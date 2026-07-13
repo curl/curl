@@ -78,13 +78,42 @@ static CURLcode setopt_set_timeout_ms(timediff_t *ptimeout_ms, long ms)
   return CURLE_OK;
 }
 
+/* A string option that curl writes into a protocol request line or header must
+   not carry a CR or LF: such a byte ends the line and lets an extra request or
+   header be injected onto the connection. These ids are checked elsewhere
+   instead, so they are skipped here. */
+static bool setstropt_crlf_exempt(enum dupstring id)
+{
+  switch(id) {
+  case STRING_SET_URL:
+    /* the URL parser rejects these bytes with CURLE_URL_MALFORMAT */
+  case STRING_USERNAME:
+  case STRING_PASSWORD:
+#ifndef CURL_DISABLE_PROXY
+  case STRING_PROXYUSERNAME:
+  case STRING_PROXYPASSWORD:
+#endif
+    /* checked at transfer time instead: protocols that encode credentials
+       accept these bytes, the others reject them (PROTOPT_USERPWDCTRL) */
+    return TRUE;
+  default:
+    return FALSE;
+  }
+}
+
 CURLcode Curl_setstropt(struct Curl_easy *data,
                         enum dupstring id, const char *s)
 {
   size_t slen = s ? strlen(s) : 0;
   DEBUGASSERT((unsigned)id <= UINT8_MAX);
-  if(s && (slen > CURL_MAX_INPUT_LENGTH))
-    return CURLE_BAD_FUNCTION_ARGUMENT;
+  if(s) {
+    if(slen > CURL_MAX_INPUT_LENGTH)
+      return CURLE_BAD_FUNCTION_ARGUMENT;
+    /* every string option is stored through here, so this single scan covers
+       them all and no lookup of the option type is needed */
+    if(!setstropt_crlf_exempt(id) && s[strcspn(s, "\r\n")])
+      return CURLE_BAD_FUNCTION_ARGUMENT;
+  }
 
   return CURL_EASY_STR_SET(data, (uint8_t)id, s, slen);
 }
