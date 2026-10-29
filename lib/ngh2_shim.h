@@ -27,6 +27,16 @@
 
 #ifdef USE_NGHTTP2
 
+#if NGHTTP2_VERSION_NUM < 0x010f00
+#error "nghttp2 1.15.0 or greater required"
+#endif
+
+#define NGHTTP2_HAS_SET_LOCAL_WINDOW_SIZE 1
+
+#if NGHTTP2_VERSION_NUM >= 0x012f00 /* with 1.47.0 */
+#define NGHTTP2_HAS_PRIORITY_UPDATE 1
+#endif
+
 /* From the nghttp2 documentation:
  * > The errors < :enum:`nghttp2_error.NGHTTP2_ERR_FATAL` mean that
  * > the library is under unexpected condition and processing was
@@ -105,6 +115,12 @@ int Curl_ngh2_submit_goaway(struct curl_ngh2 *ngh2, uint8_t flags,
                             int32_t last_stream_id, uint32_t error_code,
                             const uint8_t *opaque_data,
                             size_t opaque_data_len);
+
+#if NGHTTP2_HAS_PRIORITY_UPDATE
+int Curl_ngh2_submit_priority_update(
+  struct curl_ngh2 *ngh2, uint8_t flags, int32_t stream_id,
+  const uint8_t *field_value, size_t field_value_len);
+#endif
 
 #endif /* USE_NGHTTP2 */
 

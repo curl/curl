@@ -313,6 +313,7 @@ TESTS_C = \
   lib2120.c \
   lib2267.c \
   lib2270.c \
+  lib2287.c \
   lib2301.c \
   lib2302.c \
   lib2304.c \
