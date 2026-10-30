@@ -277,6 +277,7 @@ CURLcode Curl_pp_readresp(struct Curl_easy *data,
   CURLcode result = CURLE_OK;
   size_t gotbytes;
   char buffer[900];
+  size_t toread = sizeof(buffer);
   int maxloops = 10;
 
   *code = 0; /* 0 for errors or not done */
@@ -298,7 +299,13 @@ CURLcode Curl_pp_readresp(struct Curl_easy *data,
       if(!maxloops--) /* do not get stuck */
         return CURLE_OK;
 
-      result = pp_recv(pp, data, buffer, sizeof(buffer), &gotbytes);
+      /* do not read more than what still fits in recvbuf (dynbuf keeps one
+         byte for the null terminator) */
+      toread = DYN_PINGPPONG_CMD - 1 - curlx_dyn_len(&pp->recvbuf);
+      if(!toread || (toread > sizeof(buffer)))
+        toread = sizeof(buffer);
+
+      result = pp_recv(pp, data, buffer, toread, &gotbytes);
       if(result == CURLE_AGAIN)
         return CURLE_OK;
 
@@ -321,7 +328,61 @@ CURLcode Curl_pp_readresp(struct Curl_easy *data,
 
     do {
       const char *line = curlx_dyn_ptr(&pp->recvbuf);
-      const char *nl = memchr(line, '\n', curlx_dyn_len(&pp->recvbuf));
+      size_t buflen = curlx_dyn_len(&pp->recvbuf);
+      const char *nl = memchr(line, '\n', buflen);
+
+      if(pp->streaming) {
+        /* Continuation of a response line too long for recvbuf. Stream it to
+           the body until the terminating newline arrives. */
+        size_t end = nl ? (size_t)(nl - line + 1) : buflen;
+        if(memchr(line, 0, end)) {
+          failf(data, "NUL byte in server response line");
+          return CURLE_WEIRD_SERVER_REPLY;
+        }
+        if(end) {
+          result = Curl_client_write(data, CLIENTWRITE_BODY, line, end);
+          if(result)
+            return result;
+        }
+        if(nl) {
+          /* the streamed line is complete: drop it and scan any remainder */
+          pp->streaming = FALSE;
+          if(buflen > end)
+            /* keep whatever follows (e.g. the tagged response line) */
+            curlx_dyn_tail(&pp->recvbuf, buflen - end);
+          else
+            curlx_dyn_reset(&pp->recvbuf);
+          continue;
+        }
+        /* no newline yet: all buffered data has been delivered, drop it */
+        pp->overflow = 0;
+        curlx_dyn_reset(&pp->recvbuf);
+        break;
+      }
+
+      if(!nl && pp->stream_resp && (buflen >= DYN_PINGPPONG_CMD - 1) &&
+         pp->stream_resp(data, conn, line, buflen)) {
+        /* The response line fills recvbuf without a newline, so it cannot be
+           buffered whole. The protocol wants it streamed to the body (an IMAP
+           SEARCH reply can be arbitrarily long). From now on deliver it as it
+           arrives and leave the header callback out; lines that fit recvbuf
+           are still processed by the normal path below, keeping the header
+           callback before the body for them. */
+        if(memchr(line, 0, buflen)) {
+          failf(data, "NUL byte in server response line");
+          return CURLE_WEIRD_SERVER_REPLY;
+        }
+        result = Curl_client_write(data, CLIENTWRITE_BODY, line, buflen);
+        if(result)
+          return result;
+        infof(data, "Response line too long for the header callback, "
+              "delivered to the body only");
+        pp->streaming = TRUE;
+        pp->overflow = 0;
+        curlx_dyn_reset(&pp->recvbuf);
+        break;
+      }
+
       if(nl) {
         /* a newline is CRLF in pp-talk, so the CR is ignored as
            the line is not really terminated until the LF comes */
@@ -374,7 +435,7 @@ CURLcode Curl_pp_readresp(struct Curl_easy *data,
 
     } while(1); /* while there is buffer left to scan */
 
-  } while(gotbytes == sizeof(buffer));
+  } while(gotbytes == toread);
 
   pp->pending_resp = FALSE;
 

@@ -88,7 +88,18 @@ struct pingpong {
   Curl_pp_poll_cb *do_poll;
   void *io_user_data;
 
+  /* Optional. Called when an incomplete response line has filled the receive
+     buffer without a terminating newline, to ask the protocol whether its
+     content should be streamed to the download body as it arrives instead of
+     failing the transfer (as for an IMAP "* SEARCH ..." reply that lists all
+     matching message numbers on one line, which can be arbitrarily long).
+     Returns TRUE to stream. Once streaming starts, the rest of the line is
+     streamed too and it is not passed to the header callback. Lines that fit
+     in the receive buffer are handled as usual. */
+  bool (*stream_resp)(struct Curl_easy *data, struct connectdata *conn,
+                      const char *line, size_t len);
   BIT(initialized);
+  BIT(streaming);     /* streaming an overlong response line to the body */
   BIT(pending_resp);  /* set TRUE when a server response is pending or in
                          progress, and is cleared once the last response is
                          read */
