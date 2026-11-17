@@ -574,7 +574,7 @@ CURLcode Curl_pretransfer(struct Curl_easy *data)
     result = Curl_hsts_loadcb(data, data->hsts);
   }
 
-  data->req.headerbytecount = 0;
+  data->req.resp_all_hds_len = 0;
   /* a previous transfer on this handle may have ended with a rewind request
    * still pending (a follow or auth retry that failed). This is a new
    * transfer, so drop those readers now instead of letting a later upload
@@ -605,7 +605,7 @@ CURLcode Curl_retry_request(struct Curl_easy *data, char **url)
     return CURLE_OK;
 
   if(conn->bits.reuse &&
-     (data->req.bytecount + data->req.headerbytecount == 0) &&
+     (data->req.bytecount + data->req.resp_all_hds_len == 0) &&
      ((!data->req.no_body && !data->req.done) ||
       (conn->scheme->protocol & PROTO_FAMILY_HTTP))
 #ifndef CURL_DISABLE_RTSP
@@ -621,7 +621,7 @@ CURLcode Curl_retry_request(struct Curl_easy *data, char **url)
        it again. Bad luck. Retry the same request on a fresh connect! */
     retry = TRUE;
   else if(data->req.refused_stream &&
-          (data->req.bytecount + data->req.headerbytecount == 0)) {
+          (data->req.bytecount + data->req.resp_all_hds_len == 0)) {
     /* This was sent on a refused stream, safe to rerun. A refused stream
        error can only happen on multiplexed protoccols (HTTP/2+3).
        While this *should* imply that the server never processed any
