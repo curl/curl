@@ -1381,13 +1381,19 @@ static CURLcode setopt_slist(struct Curl_easy *data, CURLoption option,
     break;
 #endif
 #ifndef CURL_DISABLE_SMTP
-  case CURLOPT_MAIL_RCPT:
+  case CURLOPT_MAIL_RCPT: {
     /* Set the list of mail recipients */
+    const struct curl_slist *item;
+    for(item = slist; item; item = item->next) {
+      if(item->data && strpbrk(item->data, "\r\n"))
+        return CURLE_BAD_FUNCTION_ARGUMENT;
+    }
     Curl_frzn_strs_safefree(&s->a.mail_rcpt);
     s->a.mail_rcpt = Curl_frzn_strs_from_slist(slist);
     if(slist && !s->a.mail_rcpt)
       result = CURLE_OUT_OF_MEMORY;
     break;
+  }
 #endif
   case CURLOPT_CONNECT_TO:
     Curl_frzn_strs_safefree(&s->a.connect_to);
