@@ -34,7 +34,7 @@ wolfSSL (added in 7.87.0).
 Unrecognized and unsupported proxy protocol schemes cause an error.
 
 If the port number is not specified in the proxy string, it is assumed to be
-1080.
+443 for HTTPS proxies and 1080 for all other proxies.
 
 This option overrides existing environment variables that set the proxy to
 use. If there is an environment variable setting a proxy, you can set proxy to
