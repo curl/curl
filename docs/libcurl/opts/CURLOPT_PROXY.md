@@ -36,7 +36,7 @@ numerical IP address. A numerical IPv6 address must be written within
 To specify port number in this string, append `:[port]` to the end of the host
 name. The proxy's port number may optionally (but discouraged) be specified
 with the separate option CURLOPT_PROXYPORT(3). If not specified, libcurl
-defaults to using port 1080 for proxies.
+uses port 443 for HTTPS proxies and 1080 for all other proxies.
 
 The proxy string may be prefixed with `[scheme]://` to specify which kind of
 proxy is used.
