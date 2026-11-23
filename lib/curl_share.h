@@ -48,7 +48,7 @@ struct Curl_share {
 
   curl_refcount ref_count;
 #ifdef USE_MUTEX
-   /* do `ref_count` and `has_been_shared` checks using this mutex. */
+  /* do `ref_count` and `has_been_shared` checks using this mutex. */
   curl_mutex_t lock;
   int has_been_shared;
 #else
