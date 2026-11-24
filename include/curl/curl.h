@@ -3333,6 +3333,8 @@ CURL_EXTERN CURLcode curl_easy_ssls_export(CURL *curl,
                                            curl_ssls_export_cb *export_fn,
                                            void *userptr);
 
+CURL_EXTERN unsigned int curl_easy_header_origin(CURL *curl);
+
 #ifdef __cplusplus
 } /* end of extern "C" */
 #endif

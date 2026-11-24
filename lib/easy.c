@@ -1533,3 +1533,13 @@ void Curl_meta_reset(struct Curl_easy *data)
 {
   Curl_hash_clean(&data->meta_hash);
 }
+
+unsigned int curl_easy_header_origin(CURL *curl)
+{
+  /* we only return something when called within the header callback */
+  struct Curl_easy *data = curl;
+  if(GOOD_EASY_HANDLE(data) && Curl_api_is_in_callback(data) &&
+     data->conn && data->state.header_origin)
+    return data->state.header_origin;
+  return 0;
+}

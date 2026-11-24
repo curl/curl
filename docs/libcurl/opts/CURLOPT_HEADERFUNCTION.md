@@ -84,6 +84,8 @@ response-body. 2) it comes after the final header line (CR LF) 3) a Trailer:
 header among the regular response-headers mention what header(s) to expect in
 the trailer.
 
+Use curl_easy_header_origin(3) to get header origin information.
+
 For non-HTTP protocols like FTP, POP3, IMAP and SMTP this function gets called
 with the server responses to the commands that libcurl sends.
 

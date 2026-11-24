@@ -586,6 +586,7 @@ struct UrlState {
                                CONN_MAX_RETRIES */
   uint8_t httpreq; /* Curl_HttpReq; what kind of HTTP request (if any)
                             is this */
+  uint8_t header_origin;
 #ifndef CURL_DISABLE_HSTS
   uint8_t hsts_flags; /* CURLHSTS_* bits for this handle */
 #endif
