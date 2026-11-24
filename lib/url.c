@@ -1021,7 +1021,7 @@ static cpool_match_result url_match_conn(struct connectdata *conn,
 
   /* The connection matches all conditions, but do we want to use it? */
   if(wait_pipe) {
-    /* The connection fits, but it's multiplex state has not been determined
+    /* The connection fits, but its multiplex state has not been determined
      * yet. Put the transfer into PENDING and wait for conn state change. */
     DEBUGASSERT(!m->found);
     m->wait_pipe = TRUE;
