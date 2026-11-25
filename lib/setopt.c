@@ -870,6 +870,8 @@ static CURLcode setopt_long_net(struct Curl_easy *data, CURLoption option,
     break;
   case CURLOPT_HAPPY_EYEBALLS_TIMEOUT_MS:
     return setopt_set_timeout_ms(&s->happy_eyeballs_timeout, arg);
+  case CURLOPT_HAPPY_EYEBALLS_RES_DELAY_MS:
+    return setopt_set_timeout_ms(&s->happy_eyeballs_res_delay, arg);
   case CURLOPT_UPKEEP_INTERVAL_MS:
     return setopt_set_timeout_ms(&s->upkeep_interval_ms, arg);
   case CURLOPT_MAXAGE_CONN:

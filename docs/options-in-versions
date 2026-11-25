@@ -82,6 +82,7 @@
 --ftp-ssl-control                    7.16.0
 --get (-G)                           7.8.1
 --globoff (-g)                       7.6
+--happy-eyeballs-res-delay-ms        8.24.0
 --happy-eyeballs-timeout-ms          7.59.0
 --haproxy-protocol                   7.60.0
 --haproxy-clientip                   8.2.0

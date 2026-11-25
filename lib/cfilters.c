@@ -172,6 +172,7 @@ void Curl_cfchain_trc(struct Curl_easy *data,
 }
 #endif /* CURLVERBOSE */
 
+/* @unittest 2608 */
 void Curl_conn_cf_discard_chain(struct Curl_cfilter **pcf,
                                 struct Curl_easy *data)
 {

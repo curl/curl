@@ -1176,6 +1176,10 @@ static CURLcode misc_setopts(struct OperationConfig *config, CURL *curl)
     my_setopt_long(curl, CURLOPT_HAPPY_EYEBALLS_TIMEOUT_MS,
                    config->happy_eyeballs_timeout_ms);
 
+  if(config->happy_eyeballs_res_delay_ms != CURL_HET_RES_DEFAULT)
+    my_setopt_long(curl, CURLOPT_HAPPY_EYEBALLS_RES_DELAY_MS,
+                   config->happy_eyeballs_res_delay_ms);
+
   my_setopt_long(curl, CURLOPT_DISALLOW_USERNAME_IN_URL,
                  config->disallow_username_in_url);
 

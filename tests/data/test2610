@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+cmdline
+--happy-eyeballs-res-delay-ms
+</keywords>
+</info>
+
+<client>
+<name>
+Negative resolution delay is rejected
+</name>
+<command>
+--happy-eyeballs-res-delay-ms -1
+</command>
+</client>
+
+<verify>
+<errorcode>
+2
+</errorcode>
+</verify>
+</testcase>
