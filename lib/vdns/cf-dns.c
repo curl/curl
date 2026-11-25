@@ -43,12 +43,15 @@
 struct cf_dns_ctx {
   struct Curl_dns_entry *dns;
   struct Curl_peer *peer;
+  struct curltime he_resolve_start;
   CURLcode resolv_result;
-  timediff_t he_aaaa_await_ms;
+  timediff_t he_resolve_delay_ms;
   uint32_t resolv_id;
   uint8_t dns_queries;
   uint8_t transport;
   BIT(started);
+  BIT(he_resolve_started);
+  BIT(he_resolve_done);
   BIT(announced);
   BIT(for_proxy);
 };
@@ -69,14 +72,14 @@ static struct cf_dns_ctx *cf_dns_ctx_create(struct Curl_easy *data,
   ctx->dns_queries = dns_queries;
   ctx->transport = transport;
   ctx->for_proxy = for_proxy;
-  ctx->he_aaaa_await_ms = CURL_HE_AAAA_AWAIT_MS;
+  ctx->he_resolve_delay_ms = CURL_HE_AAAA_AWAIT_MS;
 #ifdef DEBUGBUILD
   {
     const char *p = getenv("CURL_DBG_HE_AAAA_AWAIT_MS");
     if(p) {
       curl_off_t l;
       if(!curlx_str_number(&p, &l, UINT32_MAX)) {
-        ctx->he_aaaa_await_ms = (uint32_t)l;
+        ctx->he_resolve_delay_ms = (uint32_t)l;
       }
     }
   }
@@ -243,45 +246,92 @@ static CURLcode cf_dns_start(struct Curl_cfilter *cf,
   }
 }
 
-static bool cf_dns_ready_to_connect(struct Curl_cfilter *cf,
-                                    struct Curl_easy *data)
+/* Return TRUE if there is a positive answer for a queried address family */
+static bool cf_dns_have_addr(struct Curl_easy *data, struct cf_dns_ctx *ctx)
 {
-  struct cf_dns_ctx *ctx = cf->ctx;
-
-  if(ctx->resolv_result)
-    return TRUE;
-  else if(ctx->dns)
-    return TRUE;
-#ifdef USE_CURL_ASYNC
-  else if(CURL_DNSQ_IS_ADDR(ctx->dns_queries)) {
-    const struct curltime *pnow;
-    timediff_t remain_ms;
-    /* For Happy Eyeballing, we can start on either A or AAAA resolves,
-     * but AAAA is preferred. We enforce a small delay for missing
-     * AAAA to arrive, then we let the connect continue.
-     * Note: if AAAA was never started (-4), it is considered to have
-     * an answer (e.g. a negative one). */
-    if(Curl_resolv_has_answers(data, ctx->resolv_id, CURL_DNSQ_AAAA))
+  (void)data; /* not used in all builds */
+  if(ctx->dns) {
+    /* A cached DNS entry may contain families we never queried for. */
+    if((ctx->dns_queries & CURL_DNSQ_A) &&
+       Curl_addrinfo_get(ctx->dns->addr, AF_INET, 0))
       return TRUE;
-    pnow = Curl_pgrs_now(data);
-    remain_ms = ctx->he_aaaa_await_ms -
-                Curl_resolv_elapsed_ms(data, ctx->resolv_id, pnow);
-    if(remain_ms <= 0)
+#ifdef USE_IPV6
+    if((ctx->dns_queries & CURL_DNSQ_AAAA) &&
+       Curl_addrinfo_get(ctx->dns->addr, AF_INET6, 0))
       return TRUE;
-    CURL_TRC_CF(data, cf, "[%s] still waiting %" FMT_TIMEDIFF_T
-                "ms for AAAA result",
-                Curl_resolv_query_str(ctx->dns_queries), remain_ms);
-    Curl_expire_set(data, EXPIRE_HAPPY_EYEBALLS, remain_ms, pnow);
+#endif
     return FALSE;
   }
-  else {
+  if(Curl_resolv_get_ai(data, ctx->resolv_id, AF_INET, 0))
+    return TRUE;
+#ifdef USE_IPV6
+  if(Curl_resolv_get_ai(data, ctx->resolv_id, AF_INET6, 0))
+    return TRUE;
+#endif
+  return FALSE;
+}
+
+/* @unittest 2608 */
+UNITTEST bool cf_dns_ready_to_connect(struct Curl_cfilter *cf,
+                                      struct Curl_easy *data,
+                                      const struct curltime *pnow);
+UNITTEST bool cf_dns_ready_to_connect(struct Curl_cfilter *cf,
+                                      struct Curl_easy *data,
+                                      const struct curltime *pnow)
+{
+  struct cf_dns_ctx *ctx = cf->ctx;
+  bool have_addr, preferred_answered, https_answered;
+  timediff_t remain_ms;
+
+  /* Only the address filter applies the delay, HTTPS-only filters pass. */
+  if(ctx->resolv_result || ctx->he_resolve_done || ctx->peer->unix_socket ||
+     !CURL_DNSQ_IS_ADDR(ctx->dns_queries))
+    return TRUE;
+
+  have_addr = cf_dns_have_addr(data, ctx);
+  /* No usable address, the delay has not started. If the resolve is done,
+   * nothing would wake us up again: let later stages report the failure. */
+  if(!have_addr)
+    return !!ctx->dns;
+
+  preferred_answered = !!ctx->dns;
+#ifdef USE_CURL_ASYNC
+  /* IPv6 is preferred. A family that was not queried counts as answered. */
+  if(!preferred_answered)
+    preferred_answered = Curl_resolv_has_answers(data, ctx->resolv_id,
+                                                 CURL_DNSQ_AAAA);
+#endif
+  https_answered = Curl_dns_cf_resolved_https(data, cf, ctx->peer);
+#ifdef USE_HTTPSRR
+  if(https_answered) {
+    const struct Curl_https_rrinfo *hinfo =
+      Curl_dns_cf_get_https(data, cf, ctx->peer);
+    /* AliasMode alone is not service information, HEv3 section 4.2.1 */
+    if(hinfo && !hinfo->priority)
+      https_answered = FALSE;
+  }
+#endif
+  /* HEv3 section 4.2: go on when the preferred family and service
+   * information are answered, or one delay after the first usable address */
+  if(preferred_answered && https_answered) {
+    ctx->he_resolve_done = TRUE;
     return TRUE;
   }
-#else
-  (void)data;
-  DEBUGASSERT(0); /* We should not come here */
+  if(!ctx->he_resolve_started) {
+    ctx->he_resolve_started = TRUE;
+    ctx->he_resolve_start = *pnow;
+  }
+  remain_ms = ctx->he_resolve_delay_ms -
+              curlx_ptimediff_ms(pnow, &ctx->he_resolve_start);
+  if(remain_ms <= 0) {
+    ctx->he_resolve_done = TRUE;
+    return TRUE;
+  }
+  CURL_TRC_CF(data, cf, "[%s] still waiting %" FMT_TIMEDIFF_T
+              "ms for preferred addresses or HTTPS service information",
+              Curl_resolv_query_str(ctx->dns_queries), remain_ms);
+  Curl_expire_set(data, EXPIRE_HAPPY_EYEBALLS, remain_ms, pnow);
   return FALSE;
-#endif /* USE_CURL_ASYNC */
 }
 
 static CURLcode cf_dns_connect(struct Curl_cfilter *cf,
@@ -326,8 +376,8 @@ static CURLcode cf_dns_connect(struct Curl_cfilter *cf,
     cf_dns_report(cf, data, ctx->dns);
   }
 
-  /* Delay connection sub-filters when we are still waiting for AAAA */
-  if(!cf_dns_ready_to_connect(cf, data)) {
+  /* Allow preferred addresses and service information a short delay. */
+  if(!cf_dns_ready_to_connect(cf, data, Curl_pgrs_now(data))) {
     return CURLE_OK;
   }
 
@@ -438,12 +488,19 @@ struct Curl_cftype Curl_cft_dns = {
   Curl_cf_def_query,
 };
 
-static CURLcode cf_dns_create(struct Curl_cfilter **pcf,
-                              struct Curl_easy *data,
-                              struct Curl_peer *peer,
-                              uint8_t dns_queries,
-                              uint8_t transport,
-                              bool for_proxy)
+/* @unittest 2608 */
+UNITTEST CURLcode cf_dns_create(struct Curl_cfilter **pcf,
+                                struct Curl_easy *data,
+                                struct Curl_peer *peer,
+                                uint8_t dns_queries,
+                                uint8_t transport,
+                                bool for_proxy);
+UNITTEST CURLcode cf_dns_create(struct Curl_cfilter **pcf,
+                                struct Curl_easy *data,
+                                struct Curl_peer *peer,
+                                uint8_t dns_queries,
+                                uint8_t transport,
+                                bool for_proxy)
 {
   struct Curl_cfilter *cf = NULL;
   struct cf_dns_ctx *ctx;
@@ -694,7 +751,9 @@ bool Curl_dns_cf_resolved_https(struct Curl_easy *data,
         struct cf_dns_ctx *ctx = cf->ctx;
         if(Curl_peer_same_destination(ctx->peer, peer) &&
            (ctx->dns_queries & CURL_DNSQ_HTTPS)) {
-          if(ctx->dns)
+          if(!ctx->started)
+            return FALSE;
+          else if(ctx->dns || ctx->resolv_result)
             return TRUE;
           else
             return Curl_resolv_knows_https(data, ctx->resolv_id);
