@@ -27,9 +27,9 @@ import argparse
 import datetime
 import json
 import logging
-import os
 import re
 import sys
+from pathlib import Path
 from statistics import mean
 from typing import Any, Dict, List, Optional
 
@@ -54,6 +54,10 @@ log = logging.getLogger(__name__)
 class ScoreCardError(Exception):
     pass
 
+KB = 1024
+MB = KB ** 2
+GB = KB ** 3
+
 
 class Card:
     @classmethod
@@ -62,34 +66,34 @@ class Card:
 
     @classmethod
     def fmt_size(cls, val):
-        if val >= (1024 * 1024 * 1024):
-            return f'{val / (1024 * 1024 * 1024):0.000f}GB'
-        if val >= (1024 * 1024):
-            return f'{val / (1024 * 1024):0.000f}MB'
-        if val >= 1024:
-            return f'{val / 1024:0.000f}KB'
+        if val >= GB:
+            return f'{val / GB:0.000f}GB'
+        if val >= MB:
+            return f'{val / MB:0.000f}MB'
+        if val >= KB:
+            return f'{val / KB:0.000f}KB'
         return f'{val:0.000f}B'
 
     @classmethod
     def fmt_mbs(cls, val):
         if val is None or val < 0:
             return '--'
-        if val >= (1024 * 1024 * 1024):
-            return f'{val / (1024 * 1024 * 1024):.3g} GB/s'
-        if val >= (1024 * 1024):
-            return f'{val / (1024 * 1024):.3g} MB/s'
-        if val >= 1024:
-            return f'{val / 1024:.3g} KB/s'
+        if val >= GB:
+            return f'{val / GB:.3g} GB/s'
+        if val >= MB:
+            return f'{val / MB:.3g} MB/s'
+        if val >= KB:
+            return f'{val / KB:.3g} KB/s'
         return f'{val:.3g} B/s'
 
     @classmethod
     def fmt_speed(cls, val):
         if val is None or val < 0:
             return '--'
-        if val >= (10 * 1024 * 1024):
-            return f'{(val / (1024 * 1024)):.3f} MB/s'
-        if val >= (10 * 1024):
-            return f'{val / 1024:.3f} KB/s'
+        if val >= (10 * MB):
+            return f'{(val / MB):.3f} MB/s'
+        if val >= (10 * KB):
+            return f'{val / KB:.3f} KB/s'
         return f'{val:.3f} B/s'
 
     @classmethod
@@ -97,10 +101,10 @@ class Card:
         if val is None or val < 0:
             return '--'
         pct = ((val / limit) * 100) - 100
-        if val >= (10 * 1024 * 1024):
-            return f'{(val / (1024 * 1024)):.3f} MB/s, {pct:+.1f}%'
-        if val >= (10 * 1024):
-            return f'{val / 1024:.3f} KB/s, {pct:+.1f}%'
+        if val >= (10 * MB):
+            return f'{(val / MB):.3f} MB/s, {pct:+.1f}%'
+        if val >= (10 * KB):
+            return f'{val / KB:.3f} KB/s, {pct:+.1f}%'
         return f'{val:.3f} B/s, {pct:+.1f}%'
 
     @classmethod
@@ -154,12 +158,13 @@ class Card:
         size = int(m.group(1))
         if not m.group(2):
             pass
-        elif m.group(2).lower() == 'kb':
-            size *= 1024
-        elif m.group(2).lower() == 'mb':
-            size *= 1024 * 1024
-        elif m.group(2).lower() == 'gb':
-            size *= 1024 * 1024 * 1024
+        size_str = m.group(2).lower()
+        if size_str == 'kb':
+            size *= KB
+        elif size_str == 'mb':
+            size *= MB
+        elif size_str == 'gb':
+            size *= GB
         return size
 
     @classmethod
@@ -336,17 +341,17 @@ class ScoreRunner:
             self.info('ok.\n')
         return props
 
-    def _make_docs_file(self, docs_dir: str, fname: str, fsize: int):
-        fpath = os.path.join(docs_dir, fname)
+    def _make_docs_file(self, docs_dir: Path, fname: str, fsize: int):
+        fpath = docs_dir / fname
         data1k = 1024*'x'
         flen = 0
-        with open(fpath, 'w') as fd:
+        with fpath.open('w') as fd:
             while flen < fsize:
                 fd.write(data1k)
                 flen += len(data1k)
         return fpath
 
-    def setup_resources(self, server_docs: str,
+    def setup_resources(self, server_docs: Path,
                         downloads: Optional[List[int]] = None):
         if downloads is not None:
             for fsize in downloads:
@@ -462,7 +467,7 @@ class ScoreRunner:
             return Card.mk_speed_cell(samples, profiles, errors, self._limit_rate_num)
         return Card.mk_mbs_cell(samples, profiles, errors)
 
-    def downloads(self, count: int, fsizes: List[int], meta: Dict[str, Any]) -> Dict[str, Any]:
+    def downloads(self, count: int, fsizes: List[int], meta: dict[str, Any]) -> dict[str, Any]:
         nsamples = meta['samples']
         max_parallel = self._download_parallel if self._download_parallel > 0 else count
         cols = ['size']
@@ -554,7 +559,7 @@ class ScoreRunner:
                              suppress_cl=self.suppress_cl,
                              extra_args=xargs)
 
-    def ul_single(self, url: str, fsize: int, fpath: str, nsamples: int = 1):
+    def ul_single(self, url: str, fsize: int, fpath: Path, nsamples: int = 1):
         samples = []
         errors = []
         profiles = []
@@ -570,7 +575,7 @@ class ScoreRunner:
                 profiles.append(r.profile)
         return Card.mk_mbs_cell(samples, profiles, errors)
 
-    def ul_serial(self, url: str, fsize: int, fpath: str, count: int, nsamples: int = 1):
+    def ul_serial(self, url: str, fsize: int, fpath: Path, count: int, nsamples: int = 1):
         samples = []
         errors = []
         profiles = []
@@ -590,7 +595,7 @@ class ScoreRunner:
                 profiles.append(r.profile)
         return Card.mk_mbs_cell(samples, profiles, errors)
 
-    def ul_parallel(self, url: str, fsize: int, fpath: str, count: int, nsamples: int = 1):
+    def ul_parallel(self, url: str, fsize: int, fpath: Path, count: int, nsamples: int = 1):
         samples = []
         errors = []
         profiles = []
@@ -613,7 +618,7 @@ class ScoreRunner:
                 profiles.append(r.profile)
         return Card.mk_mbs_cell(samples, profiles, errors)
 
-    def uploads(self, count: int, fsizes: List[int], meta: Dict[str, Any]) -> Dict[str, Any]:
+    def uploads(self, count: int, fsizes: List[int], meta: dict[str, Any]) -> dict[str, Any]:
         nsamples = meta['samples']
         max_parallel = self._upload_parallel if self._upload_parallel > 0 else count
         cols = ['size']
@@ -695,7 +700,7 @@ class ScoreRunner:
             profiles.append(r.profile)
         return Card.mk_reqs_cell(samples, profiles, errors)
 
-    def requests(self, count: int, meta: Dict[str, Any]) -> Dict[str, Any]:
+    def requests(self, count: int, meta: dict[str, Any]) -> dict[str, Any]:
         url = f'{self._scheme}://{self._domain}:{self.server_port}/reqs10.data'
         fsize = 10 * 1024
         cols = ['size', 'total']
@@ -749,7 +754,7 @@ class ScoreRunner:
                 'os': self.env.curl_os(),
                 'server': self.server_descr,
                 'samples': nsamples,
-                'date': f'{datetime.datetime.now(datetime.timezone.utc).isoformat()}',
+                'date': f'{datetime.datetime.now(datetime.UTC).isoformat()}',
             }
         }
         if self._limit_rate:
@@ -808,7 +813,7 @@ class ScoreRunner:
         return score
 
 
-def run_score(args, protocol):
+def run_score(args: argparse.Namespace, protocol: str):
     if protocol not in ['http/1.1', 'h1', 'h2', 'h3', 'ws', 'ftp', 'ftps']:
         sys.stderr.write(f'ERROR: protocol "{protocol}" not known to scorecard\n')
         sys.exit(1)
@@ -878,7 +883,7 @@ def run_score(args, protocol):
     wsserver = None
     ftpserver = None
     try:
-        cards = []
+        cards: List[ScoreRunner] = []
 
         if args.remote:
             m = re.match(r'^(.+):(\d+)$', args.remote)
@@ -1076,11 +1081,11 @@ def run_score(args, protocol):
     return rv
 
 
-def print_file(filename):
-    if not os.path.exists(filename):
-        sys.stderr.write(f"ERROR: file does not exist {filename}\n")
+def print_file(filepath: Path):
+    if not filepath.exists():
+        sys.stderr.write(f"ERROR: file does not exist {filepath}\n")
         return 1
-    with open(filename) as file:
+    with filepath.open() as file:
         data = json.load(file)
     Card.print_score(data)
     return 0
@@ -1105,7 +1110,7 @@ def main():
                         help="evaluate caddy server only")
     parser.add_argument("--curl-verbose", action='store_true',
                         default=False, help="run curl with `-v`")
-    parser.add_argument("--print", type=str, default=None, metavar='filename',
+    parser.add_argument("--print", type=Path, default=None, metavar='filename',
                         help="print the results from a JSON file")
     parser.add_argument("protocol", default=None, nargs='?',
                         help="Name of protocol to score")
