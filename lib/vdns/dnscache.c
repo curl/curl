@@ -865,10 +865,10 @@ CURLcode Curl_loadhostpairs(struct Curl_easy *data)
   /* Default is no wildcard found */
   data->state.wildcard_resolve = FALSE;
 
-  for(idx = 0; idx < Curl_frzn_strs_count(data->set.resolve); ++idx) {
+  for(idx = 0; idx < Curl_frzn_strs_count(data->set.a.resolve); ++idx) {
     struct Curl_str source;
 
-    host = entry = Curl_frzn_strs_get_str(data->set.resolve, idx);
+    host = entry = Curl_frzn_strs_get_str(data->set.a.resolve, idx);
     if(!host)
       continue;
     if(*host == '-') {

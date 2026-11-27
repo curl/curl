@@ -157,20 +157,38 @@ void Curl_freeset(struct Curl_easy *data)
   CURL_EASY_STR_CLEAR0(data, STRING_KEY_PASSWD_PROXY);
 #endif
   Curl_u8_strset_clear(&data->set.strings);
-  curlx_safefree(data->set.str_copypostfields);
+  curlx_safefree(data->set.a.str_copypostfields);
 
   for(j = (enum dupblob)0; j < BLOB_LAST; j++) {
-    curlx_safefree(data->set.blobs[j]);
+    curlx_safefree(data->set.a.blobs[j]);
   }
 
-  Curl_frzn_strs_safefree(&data->set.resolve);
-  Curl_frzn_strs_safefree(&data->set.connect_to);
+  Curl_frzn_strs_safefree(&data->set.a.resolve);
+  Curl_frzn_strs_safefree(&data->set.a.connect_to);
+#ifndef CURL_DISABLE_HSTS
+  Curl_frzn_strs_safefree(&data->set.a.hsts_files);
+#endif
+#ifndef CURL_DISABLE_TELNET
+  Curl_frzn_strs_safefree(&data->set.a.telnet_options);
+#endif
+#ifndef CURL_DISABLE_HTTP
+  Curl_frzn_strs_safefree(&data->set.a.http200aliases);
+#endif
+#if !defined(CURL_DISABLE_FTP) || defined(USE_SSH)
+  Curl_frzn_strs_safefree(&data->set.a.quote);
+  Curl_frzn_strs_safefree(&data->set.a.postquote);
+  Curl_frzn_strs_safefree(&data->set.a.prequote);
+#endif
+#ifndef CURL_DISABLE_SMTP
+  Curl_frzn_strs_safefree(&data->set.a.mail_rcpt);
+#endif
+
   Curl_bufref_free(&data->state.referer);
   Curl_bufref_free(&data->state.url);
 
 #if !defined(CURL_DISABLE_MIME) || !defined(CURL_DISABLE_FORM_API)
-  Curl_mime_cleanpart(data->set.mimepostp);
-  curlx_safefree(data->set.mimepostp);
+  Curl_mime_cleanpart(data->set.a.mimepostp);
+  curlx_safefree(data->set.a.mimepostp);
 #endif
 
 #ifndef CURL_DISABLE_COOKIES
@@ -264,7 +282,6 @@ CURLcode Curl_close(struct Curl_easy **datap)
   Curl_hsts_save(data, data->hsts, CURL_EASY_STR(data, STRING_HSTS));
   if(!data->share || !data->share->hsts)
     Curl_hsts_cleanup(&data->hsts);
-  curl_slist_free_all(data->state.hstslist); /* clean up list */
 #endif
 #if !defined(CURL_DISABLE_HTTP) && !defined(CURL_DISABLE_DIGEST_AUTH)
   Curl_http_auth_cleanup_digest(data);
@@ -1717,7 +1734,7 @@ static CURLcode url_set_conn_peer(struct Curl_easy *data,
   CURLcode result = CURLE_OK;
   struct Curl_peer *origin = conn->origin;
   struct Curl_peer *via_peer = NULL;
-  struct Curl_frzn_strs *cto_strs = data->set.connect_to;
+  struct Curl_frzn_strs *cto_strs = data->set.a.connect_to;
   const char *s;
   size_t i;
 

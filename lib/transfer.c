@@ -510,12 +510,14 @@ CURLcode Curl_pretransfer(struct Curl_easy *data)
     Curl_cookie_run(data); /* activate */
 
   /* If there is a list of host pairs to deal with */
-  if(!result && data->set.resolve && !data->state.resolve_loaded)
+  if(!result && data->set.a.resolve && !data->state.resolve_loaded)
     result = Curl_loadhostpairs(data);
 
+#ifndef CURL_DISABLE_HSTS
   if(!result)
     /* If there is a list of hsts files to read */
-    result = Curl_hsts_loadfiles(data);
+    result = Curl_hsts_loadfiles(data, data->set.a.hsts_files);
+#endif
 
   if(!result) {
     /* Allow data->set.use_port to set which port to use. This needs to be
