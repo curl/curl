@@ -183,6 +183,13 @@ static CURLcode test_unit1660(const char *arg)
 
   curl_msnprintf(savename, sizeof(savename), "%s.save", arg);
   (void)Curl_hsts_save(easy, h, savename);
+
+#if defined(HAVE_UNISTD_H) && !defined(_WIN32)
+  if(!access("/dev/full", W_OK)) {
+    result = Curl_hsts_save(easy, h, "/dev/full");
+    fail_unless(result == CURLE_WRITE_ERROR, "HSTS write error ignored");
+  }
+#endif
   Curl_hsts_cleanup(&h);
   curl_easy_cleanup(easy);
   curl_global_cleanup();

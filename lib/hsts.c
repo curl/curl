@@ -397,7 +397,10 @@ CURLcode Curl_hsts_save(struct Curl_easy *data, struct hsts *h,
       n = Curl_node_next(e);
       hsts_out(sts, out);
     }
-    curlx_fclose(out);
+    if(fflush(out) || ferror(out))
+      result = CURLE_WRITE_ERROR;
+    if(curlx_fclose(out))
+      result = CURLE_WRITE_ERROR;
     if(!result && tempstore && curlx_rename(tempstore, file))
       result = CURLE_WRITE_ERROR;
 
