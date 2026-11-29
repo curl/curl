@@ -171,6 +171,78 @@ static CURLcode test_unit1660(const char *arg)
   result = Curl_hsts_parse(h, "long.example", "max-age=0");
   fail_if(result, "failed to remove HSTS test entry");
 
+  /* Verify that copying HSTS entries merges duplicate hosts. */
+  {
+    struct hsts *src = Curl_hsts_init();
+    struct hsts *dst = Curl_hsts_init();
+
+    if(src && dst) {
+      result = Curl_hsts_parse(src, "merge.example",
+                               "max-age=100; includeSubDomains");
+      fail_if(result, "failed to populate source HSTS cache");
+
+      result = Curl_hsts_parse(dst, "merge.example", "max-age=200");
+      fail_if(result, "failed to populate destination HSTS cache");
+
+      result = Curl_hsts_copy(dst, src);
+      fail_if(result, "failed to copy HSTS cache");
+
+      fail_if(Curl_llist_count(&dst->list) != 1,
+              "HSTS copy created duplicate entries");
+
+      e = hsts_check(src, "merge.example",
+                     strlen("merge.example"), FALSE);
+      fail_if(!e, "missing source HSTS entry");
+
+      {
+        struct stsentry *merged =
+          hsts_check(dst, "merge.example",
+                     strlen("merge.example"), FALSE);
+
+        fail_if(!merged, "missing merged HSTS entry");
+        if(e && merged) {
+          fail_if(merged->expires != e->expires + 100,
+                  "HSTS copy did not preserve larger expiry");
+          fail_if(!merged->includeSubDomains,
+                  "HSTS copy lost includeSubDomains");
+        }
+      }
+      /* Verify that a longer source expiry is also preserved. */
+      result = Curl_hsts_parse(src, "merge.example", "max-age=300");
+      fail_if(result, "failed to update source HSTS entry");
+
+      result = Curl_hsts_copy(dst, src);
+      fail_if(result, "failed to copy updated HSTS cache");
+
+      fail_if(Curl_llist_count(&dst->list) != 1,
+              "HSTS copy created duplicate entries");
+
+      e = hsts_check(dst, "merge.example",
+                     strlen("merge.example"), FALSE);
+      if(e) {
+        struct stsentry *source =
+          hsts_check(src, "merge.example",
+                     strlen("merge.example"), FALSE);
+
+        fail_if(!source, "missing source HSTS entry");
+        if(source)
+          fail_if(e->expires != source->expires,
+                  "HSTS copy did not update expiry");
+        fail_if(!e->includeSubDomains,
+                "HSTS copy lost existing includeSubDomains");
+      }
+      else {
+        fail_if(TRUE, "missing merged HSTS entry");
+      }
+    }
+    else {
+      fail_if(TRUE, "failed to initialize HSTS caches");
+    }
+
+    Curl_hsts_cleanup(&src);
+    Curl_hsts_cleanup(&dst);
+  }
+
   curl_mprintf("Number of entries: %zu\n", Curl_llist_count(&h->list));
 
   /* verify that it is exists for 7 seconds */
