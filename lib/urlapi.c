@@ -534,16 +534,16 @@ static const bool invalid_host_char[256] = {
   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1  /* 0x70-0x7F */
 };
 
-/* This function assumes 'hostname' now starts with [. It trims 'hostname' in
- * place and it sets u->zoneid if present.
+/* This function assumes the hostname now starts with [. It replaces the
+ * hostname with its normalized form and it sets u->zoneid if present.
  *
  * @unittest 1675
  */
-UNITTEST CURLUcode ipv6_parse(struct Curl_URL *u, char *hostname,
-                              size_t hlen);
-UNITTEST CURLUcode ipv6_parse(struct Curl_URL *u, char *hostname,
-                              size_t hlen) /* length of hostname */
+UNITTEST CURLUcode ipv6_parse(struct Curl_URL *u, struct dynbuf *host);
+UNITTEST CURLUcode ipv6_parse(struct Curl_URL *u, struct dynbuf *host)
 {
+  char *hostname = curlx_dyn_ptr(host);
+  size_t hlen = curlx_dyn_len(host);
   size_t len;
   char *hp;
   const char *endbracket;
@@ -586,17 +586,24 @@ UNITTEST CURLUcode ipv6_parse(struct Curl_URL *u, char *hostname,
     hlen = len;
   }
 
-  /* Normalize the IPv6 address */
+  /* Normalize the IPv6 address. The normalized form can be longer than the
+   * input, for example "[::ffff:7f00:1]" becomes "[::ffff:127.0.0.1]", so
+   * never write it back into the original buffer. */
   {
     char dest[16]; /* fits a binary IPv6 address */
+    char normalized[sizeof("ffff:ffff:ffff:ffff:ffff:ffff:255.255.255.255")];
+    size_t nlen;
     hostname[hlen] = 0; /* end the address there */
     if(curlx_inet_pton(AF_INET6, hostname, dest) != 1)
       return CURLUE_BAD_IPV6;
-    if(!curlx_inet_ntop(AF_INET6, dest, hostname, hlen + 1)) {
-      hlen = strlen(hostname); /* might be shorter now */
-      hostname[hlen + 1] = 0;
-    }
-    hostname[hlen] = ']'; /* restore ending bracket */
+    if(curlx_inet_ntop(AF_INET6, dest, normalized, sizeof(normalized)))
+      return CURLUE_BAD_IPV6;
+    nlen = strlen(normalized);
+    curlx_dyn_reset(host);
+    if(curlx_dyn_add(host, "[") ||
+       curlx_dyn_addn(host, normalized, nlen) ||
+       curlx_dyn_add(host, "]"))
+      return CURLUE_OUT_OF_MEMORY;
   }
   return CURLUE_OK;
 }
@@ -639,15 +646,17 @@ CURLUcode Curl_hostname_check(const char *hostname, size_t hlen)
 }
 
 /* the input is a hostname or perhaps an IPv6 address */
-static CURLUcode hostname_check6(struct Curl_URL *u, char *hostname,
-                                 size_t hlen) /* length of hostname */
+static CURLUcode hostname_check6(struct Curl_URL *u, struct dynbuf *host)
 {
+  char *hostname = curlx_dyn_ptr(host);
+  size_t hlen = curlx_dyn_len(host);
+
   DEBUGASSERT(hostname);
 
   if(!hlen)
     return CURLUE_NO_HOST;
   else if(hostname[0] == '[')
-    return ipv6_parse(u, hostname, hlen);
+    return ipv6_parse(u, host);
 
   return Curl_hostname_check(hostname, hlen);
 }
@@ -837,7 +846,7 @@ static CURLUcode parse_authority(struct Curl_URL *u,
   if(uc)
     ;
   else if(auth[offset] == '[')
-    uc = ipv6_parse(u, curlx_dyn_ptr(host), curlx_dyn_len(host));
+    uc = ipv6_parse(u, host);
   else {
     const char *hptr = curlx_dyn_ptr(host);
     size_t hlen = curlx_dyn_len(host);
@@ -2197,29 +2206,31 @@ static CURLUcode url_sethost(CURLU *u, struct dynbuf *encp,
     size_t dlen;
     char *decoded = NULL;
     CURLcode result = Curl_urldecode(newp, n, &decoded, &dlen, REJECT_CTRL);
-    if(result || hostname_check6(u, decoded, dlen))
+    if(result)
       bad = TRUE;
-    else if(decoded[0] == '[') {
-      /* store the normalized IPv6 address, the zone id is kept separately */
-      curlx_dyn_reset(encp);
-      if(curlx_dyn_add(encp, decoded))
-        bad = TRUE;
-    }
     else {
       struct dynbuf dbuf;
       curlx_dyn_init(&dbuf, CURL_MAX_INPUT_LENGTH);
       if(curlx_dyn_addn(&dbuf, decoded, dlen))
         bad = TRUE;
+      else if(hostname_check6(u, &dbuf))
+        bad = TRUE;
+      else if(decoded[0] == '[') {
+        /* store the normalized IPv6 address, the zone id is kept separately */
+        curlx_dyn_reset(encp);
+        if(curlx_dyn_addn(encp, curlx_dyn_ptr(&dbuf), curlx_dyn_len(&dbuf)))
+          bad = TRUE;
+      }
       else if(ipv4_normalize(&dbuf) == HOST_IPV4) {
         curlx_dyn_reset(encp);
         if(curlx_dyn_addn(encp, curlx_dyn_ptr(&dbuf), curlx_dyn_len(&dbuf)))
           bad = TRUE;
       }
       curlx_dyn_free(&dbuf);
+      curlx_free(decoded);
     }
-    curlx_free(decoded);
   }
-  else if(hostname_check6(u, newp, n))
+  else if(hostname_check6(u, encp))
     bad = TRUE;
   else if(ipv4_normalize(encp) == HOST_ERROR)
     bad = TRUE;
