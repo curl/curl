@@ -228,6 +228,7 @@ static CURLcode test_unit1614(const char *arg)
     { ADDR1614, ADDR1614, 127, TRUE },
     { ADDR1614, ADDR1614, 128, TRUE },
     { ADDR1614, ADDR1614, 129, FALSE },
+    { ADDR1614, "2001:db8::1", 0, TRUE },
     { NULL, NULL, 0, FALSE } /* end marker */
   };
 #endif
