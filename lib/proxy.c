@@ -106,7 +106,6 @@ UNITTEST bool cidr6_match(const char *ipv6, const char *network,
                           int bits)
 {
 #ifdef USE_IPV6
-  static const char null6[16]= { 0 };
   unsigned int bytes;
   unsigned int rest;
   unsigned char address[16];
@@ -123,9 +122,6 @@ UNITTEST bool cidr6_match(const char *ipv6, const char *network,
     return FALSE;
   if(curlx_inet_pton(AF_INET6, network, check) != 1)
     return FALSE;
-  if((bytes == 16) && !bits && !memcmp(null6, check, 16))
-    /* ::/0 matches everything */
-    return TRUE;
   if(bytes && memcmp(address, check, bytes))
     return FALSE;
   if(rest && ((address[bytes] ^ check[bytes]) & (0xff << (8 - rest))))
