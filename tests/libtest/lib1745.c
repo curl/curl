@@ -51,7 +51,7 @@ static CURLcode test_lib1745(const char *URL)
 
   easy_setopt(curl, CURLOPT_URL, URL);
   easy_setopt(curl, CURLOPT_PROXY, libtest_arg2);
-  easy_setopt(curl, CURLOPT_PROXYTYPE, (long)CURLPROXY_SOCKS5);
+  easy_setopt(curl, CURLOPT_PROXYTYPE, CURLPROXY_SOCKS5);
   easy_setopt(curl, CURLOPT_PROXYUSERPWD, "silly:person");
 
   /* the proxy picks no authentication for the control connection and
@@ -62,8 +62,7 @@ static CURLcode test_lib1745(const char *URL)
 
   /* the control connection did not authenticate, so it must not be
      reused for this one */
-  easy_setopt(curl, CURLOPT_SOCKS5_AUTH,
-              (long)(CURLAUTH_BASIC | CURLAUTH_ONLY));
+  easy_setopt(curl, CURLOPT_SOCKS5_AUTH, CURLAUTH_BASIC | CURLAUTH_ONLY);
   result = curl_easy_perform(curl);
 
 test_cleanup:

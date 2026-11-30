@@ -61,7 +61,7 @@ static CURLcode test_lib3598(const char *arg)
   result = curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
   fail_unless(result == CURLE_OK, "CURLOPT_HTTPHEADER failed");
   result = curl_easy_setopt(curl, CURLOPT_MIME_OPTIONS,
-                            (long)CURLMIMEOPT_FORMESCAPE);
+                            CURLMIMEOPT_FORMESCAPE);
   fail_unless(result == CURLE_OK, "CURLOPT_MIME_OPTIONS failed");
   result = curl_easy_setopt(curl, CURLOPT_MIMEPOST, mime);
   fail_unless(result == CURLE_OK, "CURLOPT_MIMEPOST failed");
