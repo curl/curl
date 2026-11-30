@@ -10,12 +10,18 @@ libtest
 </keywords>
 </info>
 
-# In a build without MD5 support, a Digest challenge that lists nonce
-# before algorithm=MD5 is declined. The half-parsed challenge state must
-# be cleaned up: a second transfer on the same handle (same origin) that
-# is offered a SHA-256 challenge must be sent and authenticate normally.
-# Before the fix, the second transfer was never sent and failed with
-# error 61 (CURLE_BAD_CONTENT_ENCODING).
+# In a build without MD5 support, two kinds of Digest challenges must
+# be declined: one without an algorithm token (which defaults to MD5,
+# RFC 7616, section 3.3), and one that lists nonce before
+# algorithm=MD5. The half-parsed challenge state must be cleaned up
+# in both cases: a later transfer on the same handle (same origin)
+# that is offered a SHA-256 challenge must be sent and authenticate
+# normally.
+# Before the fix, the algorithm-less challenge already failed the
+# first transfer with error 61 (CURLE_BAD_CONTENT_ENCODING) when the
+# response to the challenge was generated, and a declined MD5
+# challenge left state that made the next transfer fail with error 61
+# without being sent.
 #
 # The challenges carry no qop so that the authenticated request can be
 # verified exactly (same style as test2067).
@@ -24,7 +30,7 @@ libtest
 <data1 crlf="headers">
 HTTP/1.1 401 authentication please
 Server: Apache/1.3.27 (Darwin) mod_ssl/2.8.12 OpenSSL/0.9.6b
-WWW-Authenticate: Digest realm="testrealm", nonce="1053604144", algorithm=MD5
+WWW-Authenticate: Digest realm="testrealm", nonce="1053604144"
 Content-Type: text/html; charset=iso-8859-1
 Content-Length: 0
 
@@ -32,19 +38,27 @@ Content-Length: 0
 <data2 crlf="headers">
 HTTP/1.1 401 authentication please
 Server: Apache/1.3.27 (Darwin) mod_ssl/2.8.12 OpenSSL/0.9.6b
-WWW-Authenticate: Digest realm="testrealm", nonce="2053604144", algorithm=SHA-256
+WWW-Authenticate: Digest realm="testrealm", nonce="2053604144", algorithm=MD5
 Content-Type: text/html; charset=iso-8859-1
 Content-Length: 0
 
 </data2>
-<data1002 crlf="headers">
+<data3 crlf="headers">
+HTTP/1.1 401 authentication please
+Server: Apache/1.3.27 (Darwin) mod_ssl/2.8.12 OpenSSL/0.9.6b
+WWW-Authenticate: Digest realm="testrealm", nonce="3053604144", algorithm=SHA-256
+Content-Type: text/html; charset=iso-8859-1
+Content-Length: 0
+
+</data3>
+<data1003 crlf="headers">
 HTTP/1.1 200 A OK
 Server: Apache/1.3.27 (Darwin) mod_ssl/2.8.12 OpenSSL/0.9.6b
 Content-Type: text/html; charset=iso-8859-1
 Content-Length: 3
 
 ok
-</data1002>
+</data1003>
 </reply>
 
 <client>
@@ -59,10 +73,10 @@ digest
 sha256
 </features>
 <name>
-HTTP Digest: declined MD5 challenge does not break later transfers
+HTTP Digest: declined challenges do not break later transfers
 </name>
 <command>
-http://%HOSTIP:%HTTPPORT/%TESTNUMBER0001 http://%HOSTIP:%HTTPPORT/%TESTNUMBER0002
+http://%HOSTIP:%HTTPPORT/%TESTNUMBER0001 http://%HOSTIP:%HTTPPORT/%TESTNUMBER0002 http://%HOSTIP:%HTTPPORT/%TESTNUMBER0003
 </command>
 </client>
 
@@ -76,9 +90,13 @@ GET /%TESTNUMBER0002 HTTP/1.1
 Host: %HOSTIP:%HTTPPORT
 Accept: */*
 
-GET /%TESTNUMBER0002 HTTP/1.1
+GET /%TESTNUMBER0003 HTTP/1.1
 Host: %HOSTIP:%HTTPPORT
-Authorization: Digest username="user", realm="testrealm", nonce="2053604144", uri="/%TESTNUMBER0002", response="3e194b746e02aaa3c438052580624ef43a2300a3a5de780d378a9355b8591b7d", algorithm=SHA-256
+Accept: */*
+
+GET /%TESTNUMBER0003 HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+Authorization: Digest username="user", realm="testrealm", nonce="3053604144", uri="/29680003", response="ed878be39de2a60d6037e27b5f16287ee57bcff49e32e3a2dac65f9096aab618", algorithm=SHA-256
 Accept: */*
 
 </protocol>
