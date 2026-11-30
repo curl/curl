@@ -633,7 +633,7 @@ sub checksystemfeatures {
                 $feature{"sshkeyalgo"} = ($ENV{'CURL_TEST_SSH_KEYALGO'} and
                     $ENV{'CURL_TEST_SSH_KEYALGO'} =~ /^(?:rsa|ecdsa|ed25519)$/) ? $ENV{'CURL_TEST_SSH_KEYALGO'} : 'rsa';
             }
-            if($libcurl =~ /libssh\/([0-9.]*)\//i) {
+if($libcurl =~ /libssh\/([0-9.]+)(?:\s|$)/i) {
                 my $sshversion = $1;
                 $feature{"libssh"} = 1;
                 if($sshversion =~ /^(\d+)\.(\d+)\.(\d+)$/) {
