@@ -26,6 +26,10 @@ install:
 test:
 
 # this list is in numerical order
+#
+# Word of advice: pick a random number when you create a new test, to reduce
+# the collision risk. `./scripts/testnum` makes this easy.
+
 TESTCASES = \
   test1 \
   test2 \
