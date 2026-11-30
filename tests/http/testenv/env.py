@@ -34,7 +34,7 @@ import tempfile
 import time
 from configparser import ConfigParser, ExtendedInterpolation
 from datetime import timedelta
-from typing import Dict, List, Optional
+from typing import ClassVar, Dict, List, Optional
 
 import pytest
 from filelock import FileLock
@@ -119,7 +119,7 @@ class HttpdUtil:
     # test_25_pq_groups.py
     PQ_GROUP = 'X25519MLKEM768'
     # modules a minimal mod_ssl configuration needs
-    PROBE_MODULES = {
+    PROBE_MODULES: ClassVar[Dict[str, str]] = {
         'mpm_event': 'mod_mpm_event.so',
         'unixd': 'mod_unixd.so',
         'authz_core': 'mod_authz_core.so',
@@ -149,6 +149,7 @@ class HttpdUtil:
             p = subprocess.run(args=[httpd_cmd, '-l'],
                                capture_output=True, text=True, check=False)
         except Exception:
+            log.exception('failed to list httpd builtin modules')
             return set()
         if p.returncode != 0:
             return set()
@@ -211,8 +212,7 @@ class HttpdUtil:
                         f'ErrorLog {os.path.join(tmp, "error_log")}',
                         f'Listen 127.0.0.1:{port}',
                         *load_lines,
-                        'SSLSessionCache '
-                        f'"shmcb:{os.path.join(tmp, "ssl_scache")}(512000)"',
+                        f'SSLSessionCache "shmcb:{os.path.join(tmp, "ssl_scache")}(512000)"',
                         f'<VirtualHost 127.0.0.1:{port}>',
                         '    SSLEngine on',
                         f'    SSLCertificateFile {cert}',
