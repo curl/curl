@@ -57,7 +57,7 @@ static CURLcode test_lib2969(const char *URL)
   }
 
   easy_setopt(curl, CURLOPT_USERPWD, "user:pass");
-  easy_setopt(curl, CURLOPT_HTTPAUTH, (long)CURLAUTH_DIGEST);
+  easy_setopt(curl, CURLOPT_HTTPAUTH, CURLAUTH_DIGEST);
 
   /* first transfer: the algorithm-less challenge is declined */
   easy_setopt(curl, CURLOPT_URL, URL);
