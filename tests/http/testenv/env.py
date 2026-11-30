@@ -646,7 +646,7 @@ class Env:
         return cls.CONFIG.nghttpx_with_h3
 
     @staticmethod
-        def have_openssl_ech() -> bool:
+    def have_openssl_ech() -> bool:
         return Env.CONFIG.openssl_ech
 
     @staticmethod
@@ -655,7 +655,7 @@ class Env:
         if config.httpd_pq_groups is None:
             config.httpd_pq_groups = HttpdUtil.can_pq_groups(
                 config.httpd, config.apxs, config.openssl)
-                return config.httpd_pq_groups
+            return config.httpd_pq_groups
 
     @staticmethod
     def have_nghttpx_ech() -> bool:
