@@ -317,6 +317,9 @@ static CURLcode pre_transfer(struct per_transfer *per)
   }
   per->uploadfilesize = uploadfilesize;
   per->start = curlx_now();
+  if(!per->num_retries)
+    /* the retry timer starts with the first attempt */
+    per->retrystart = per->start;
   return result;
 }
 
@@ -1549,7 +1552,6 @@ static CURLcode create_single(struct OperationConfig *config,
     per->retry_sleep_default = config->retry_delay_ms;
     per->retry_remaining = config->req_retry;
     per->retry_sleep = per->retry_sleep_default; /* ms */
-    per->retrystart = curlx_now();
 
     /* Here's looping around each globbed URL */
     if(++state->urlidx >= state->urlnum) {
