@@ -17,9 +17,6 @@ sftp
 <features>
 libssh-aio
 </features>
-<tool>
-lib2343
-</tool>
 <name>
 SFTP unknown-size upload reports EOF after WRITE acknowledgment
 </name>
