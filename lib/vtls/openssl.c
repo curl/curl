@@ -2758,7 +2758,14 @@ static CURLcode ossl_win_load_store(struct Curl_easy *data,
 
   *padded = FALSE;
 
-  hStore = CertOpenSystemStoreA(0, win_store);
+  /* Open the store read-only: enumerating trusted CAs needs no write
+     access, and a restricted process (no write access to HKCU) gets
+     ERROR_ACCESS_DENIED from the default read/write open. */
+  hStore = CertOpenStore(CERT_STORE_PROV_SYSTEM_A, 0, 0,
+                         CERT_SYSTEM_STORE_CURRENT_USER |
+                         CERT_STORE_READONLY_FLAG |
+                         CERT_STORE_OPEN_EXISTING_FLAG,
+                         win_store);
   if(hStore) {
     PCCERT_CONTEXT pContext = NULL;
     /* The array of enhanced key usage OIDs varies per certificate and
