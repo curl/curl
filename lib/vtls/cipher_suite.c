@@ -632,6 +632,7 @@ static int cs_zip_to_str(const uint8_t zip[6], char *buf, size_t buf_size)
   return 0;
 }
 
+/* @unittest 3205 */
 uint16_t Curl_cipher_suite_lookup_id(const char *cs_str, size_t cs_len)
 {
   size_t i;
@@ -660,6 +661,7 @@ static bool cs_is_separator(char c)
   return FALSE;
 }
 
+/* @unittest 3205 */
 uint16_t Curl_cipher_suite_walk_str(const char **str, const char **end)
 {
   /* move string pointer to first non-separator or end of string */
@@ -673,6 +675,7 @@ uint16_t Curl_cipher_suite_walk_str(const char **str, const char **end)
   return Curl_cipher_suite_lookup_id(*str, *end - *str);
 }
 
+/* @unittest 3205 */
 int Curl_cipher_suite_get_str(uint16_t id, char *buf, size_t buf_size,
                               bool prefer_rfc)
 {

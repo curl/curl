@@ -357,6 +357,8 @@ static CURLcode altsvc_out(struct altsvc *as, FILE *fp)
 /*
  * Curl_altsvc_init() creates a new altsvc cache.
  * It returns the new instance or NULL if something goes wrong.
+ *
+ * @unittest 1654
  */
 struct altsvcinfo *Curl_altsvc_init(void)
 {
@@ -379,6 +381,9 @@ struct altsvcinfo *Curl_altsvc_init(void)
 
 /*
  * Curl_altsvc_load() loads alt-svc from file.
+ *
+ * @unittest 1654
+ * @unittest 1669
  */
 CURLcode Curl_altsvc_load(struct altsvcinfo *asi, const char *file)
 {
@@ -407,6 +412,8 @@ CURLcode Curl_altsvc_ctrl(struct Curl_easy *data, const long ctrl)
 /*
  * Curl_altsvc_cleanup() frees an altsvc cache instance and all associated
  * resources.
+ *
+ * @unittest 1654
  */
 void Curl_altsvc_cleanup(struct altsvcinfo **asi)
 {
@@ -427,6 +434,8 @@ void Curl_altsvc_cleanup(struct altsvcinfo **asi)
 
 /*
  * Curl_altsvc_save() writes the altsvc cache to a file.
+ *
+ * @unittest 1654
  */
 CURLcode Curl_altsvc_save(struct Curl_easy *data,
                           struct altsvcinfo *asi, const char *file)
@@ -628,6 +637,8 @@ static bool altsvc_parse_dest(const char **pp,
  * Currently this function rejects invalid data without returning an error.
  * Invalid hostname, port number will result in the specific alternative
  * being rejected. Unknown protocols are skipped.
+ *
+ * @unittest 1654
  */
 CURLcode Curl_altsvc_parse(struct Curl_easy *data,
                            struct altsvcinfo *asi, const char *value,
@@ -738,6 +749,8 @@ CURLcode Curl_altsvc_parse(struct Curl_easy *data,
 
 /*
  * Return TRUE on a match
+ *
+ * @unittest 1654
  */
 bool Curl_altsvc_lookup(struct altsvcinfo *asi,
                         struct Curl_peer *origin,

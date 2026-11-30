@@ -187,11 +187,13 @@ static void node_uremove(struct Curl_llist_node *e, void *user)
   }
 }
 
+/* @unittest 1300 */
 void Curl_node_remove(struct Curl_llist_node *e)
 {
   node_uremove(e, NULL);
 }
 
+/* @unittest 1300 */
 void Curl_llist_destroy(struct Curl_llist *list, void *user)
 {
   if(list) {

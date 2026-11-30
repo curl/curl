@@ -178,7 +178,8 @@ timediff_t Curl_timeleft_ms(struct Curl_easy *data)
 }
 
 /* Like Curl_timeleft_now_ms() but without the connect timeout: only the
-   overall timeout is considered. */
+   overall timeout is considered.
+   @unittest 1303 */
 timediff_t Curl_timeleft_total_now_ms(struct Curl_easy *data,
                                       const struct curltime *pnow)
 {

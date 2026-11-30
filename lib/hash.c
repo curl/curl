@@ -478,6 +478,7 @@ void Curl_hash_clean(struct Curl_hash *h)
   }
 }
 
+/* @unittest 1603 */
 size_t Curl_hash_count(struct Curl_hash *h)
 {
   DEBUGASSERT(h->init == HASHINIT);

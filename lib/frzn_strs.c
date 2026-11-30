@@ -25,11 +25,13 @@
 
 #include "frzn_strs.h"
 
+/* @unittest 3903 */
 void Curl_frzn_strs_free(struct Curl_frzn_strs *fstrs)
 {
   curlx_free(fstrs);
 }
 
+/* @unittest 3903 */
 void Curl_frzn_strs_safefree(struct Curl_frzn_strs **pfstrs)
 {
   curlx_safefree(*pfstrs);
@@ -49,6 +51,7 @@ static char *frzn_strs_copy_in(char *cdest,
   return cdest;
 }
 
+/* @unittest 3903 */
 struct Curl_frzn_strs *Curl_frzn_strs_from_slist(struct curl_slist *src)
 {
   struct curl_slist *l;
@@ -129,6 +132,7 @@ static struct Curl_frzn_strs *frzn_strs_dup(struct Curl_frzn_strs *src,
   return fstrs;
 }
 
+/* @unittest 3903 */
 struct Curl_frzn_strs *Curl_frzn_strs_dup(struct Curl_frzn_strs *src)
 {
   return frzn_strs_dup(src, NULL);

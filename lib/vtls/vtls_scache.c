@@ -360,6 +360,7 @@ out:
   return result;
 }
 
+/* @unittest 3304 */
 CURLcode Curl_ssl_peer_key_make(const struct ssl_peer *peer,
                                 struct ssl_filter_config *sslc,
                                 const char *tls_id,

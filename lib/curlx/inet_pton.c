@@ -199,6 +199,8 @@ static int inet_pton6(const char *src, unsigned char *dst)
  *
  * author:
  *      Paul Vixie, 1996.
+ *
+ * @unittest 1961
  */
 int curlx_inet_pton(int af, const char *src, void *dst)
 {

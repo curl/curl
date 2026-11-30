@@ -120,6 +120,8 @@ static bool hostmatch(const char *hostname,
 
 /*
  * Curl_cert_hostcheck() returns TRUE if a match and FALSE if not.
+ *
+ * @unittest 1397
  */
 bool Curl_cert_hostcheck(const char *match, size_t matchlen,
                          const char *hostname, size_t hostlen)

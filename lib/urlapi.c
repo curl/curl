@@ -2346,6 +2346,7 @@ CURLUcode curl_url_set(CURLU *u, CURLUPart what,
   return CURLUE_OK;
 }
 
+/* @unittest 1675 */
 bool Curl_url_same_origin(CURLU *base, CURLU *href)
 {
   const struct Curl_scheme *s = NULL;

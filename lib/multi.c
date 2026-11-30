@@ -3650,6 +3650,8 @@ CURLMcode curl_multi_timeout(CURLM *m,
 /*
  * Tell the application it should update its timers, if it subscribes to the
  * update timer callback.
+ *
+ * @unittest 3230
  */
 CURLMcode Curl_update_timer(struct Curl_multi *multi)
 {

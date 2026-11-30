@@ -1572,6 +1572,8 @@ static CURLcode setup_connection_internals(struct Curl_easy *data,
  *                     completion.
  *
  * Returns CURLE_OK on success.
+ *
+ * @unittest 1620
  */
 CURLcode Curl_parse_login_details(const char *login, const size_t len,
                                   char **userp, char **passwdp,

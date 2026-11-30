@@ -526,6 +526,7 @@ CURLcode Curl_cwriter_unpause(struct Curl_easy *data, bool flush)
     Curl_cwriter_flush(data, data->req.writer.stack, FALSE) : CURLE_OK;
 }
 
+/* @unittest 3307 */
 CURLcode Curl_creader_read(struct Curl_easy *data,
                            struct Curl_creader *reader,
                            char *buf, size_t blen, size_t *nread, bool *eos)
@@ -546,6 +547,7 @@ void Curl_creader_clear_eos(struct Curl_easy *data,
   }
 }
 
+/* @unittest 3307 */
 CURLcode Curl_creader_def_init(struct Curl_easy *data,
                                struct Curl_creader *reader)
 {
@@ -554,6 +556,7 @@ CURLcode Curl_creader_def_init(struct Curl_easy *data,
   return CURLE_OK;
 }
 
+/* @unittest 3307 */
 void Curl_creader_def_close(struct Curl_easy *data,
                             struct Curl_creader *reader)
 {
@@ -561,6 +564,7 @@ void Curl_creader_def_close(struct Curl_easy *data,
   (void)reader;
 }
 
+/* @unittest 3307 */
 CURLcode Curl_creader_def_read(struct Curl_easy *data,
                                struct Curl_creader *reader,
                                char *buf, size_t blen,
@@ -591,6 +595,7 @@ curl_off_t Curl_creader_def_total_length(struct Curl_easy *data,
          reader->next->crt->total_length(data, reader->next) : -1;
 }
 
+/* @unittest 3307 */
 CURLcode Curl_creader_def_resume_from(struct Curl_easy *data,
                                       struct Curl_creader *reader,
                                       curl_off_t offset)
@@ -601,6 +606,7 @@ CURLcode Curl_creader_def_resume_from(struct Curl_easy *data,
   return CURLE_READ_ERROR;
 }
 
+/* @unittest 3307 */
 CURLcode Curl_creader_def_cntrl(struct Curl_easy *data,
                                 struct Curl_creader *reader,
                                 Curl_creader_cntrl opcode)
@@ -619,6 +625,7 @@ bool Curl_creader_def_is_paused(struct Curl_easy *data,
   return FALSE;
 }
 
+/* @unittest 3307 */
 void Curl_creader_def_done(struct Curl_easy *data,
                            struct Curl_creader *reader, int premature)
 {
@@ -948,6 +955,7 @@ static const struct Curl_crtype cr_in = {
   sizeof(struct cr_in_ctx)
 };
 
+/* @unittest 3307 */
 CURLcode Curl_creader_create(struct Curl_creader **preader,
                              struct Curl_easy *data,
                              const struct Curl_crtype *crt,
@@ -1159,6 +1167,7 @@ static CURLcode do_init_reader_stack(struct Curl_easy *data,
   return result;
 }
 
+/* @unittest 3307 */
 CURLcode Curl_creader_set_fread(struct Curl_easy *data, curl_off_t len)
 {
   CURLcode result;
@@ -1200,6 +1209,7 @@ CURLcode Curl_creader_add(struct Curl_easy *data,
   return CURLE_OK;
 }
 
+/* @unittest 3307 */
 CURLcode Curl_creader_set(struct Curl_easy *data, struct Curl_creader *r)
 {
   DEBUGASSERT(r);

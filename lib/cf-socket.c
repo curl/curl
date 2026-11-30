@@ -597,6 +597,8 @@ int Curl_socket_close(struct Curl_easy *data, struct connectdata *conn,
  *                   or NULL if the caller is not interested.
  *
  * Returns CURLE_OK on success.
+ *
+ * @unittest 1663
  */
 CURLcode Curl_parse_interface(const char *input,
                               char **dev, char **iface, char **host)

@@ -273,7 +273,8 @@ const struct HMAC_params Curl_HMAC_SHA256 = {
  * input_len [in] - The input length.
  *
  * Returns CURLE_OK on success.
- * @unittest: 1601
+ *
+ * @unittest 1601
  */
 CURLcode Curl_sha256it(uint8_t *digest, const void *input, size_t input_len)
 {
@@ -302,6 +303,7 @@ const struct HMAC_params Curl_HMAC_SHA256 = {
   CURL_SHA256_DIGEST_LEN /* Result size. */
 };
 
+/* @unittest 1601 */
 CURLcode Curl_sha256it(uint8_t *digest, const void *input, size_t input_len)
 {
   (void)digest;

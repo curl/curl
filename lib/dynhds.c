@@ -58,6 +58,7 @@ static void entry_free(struct dynhds_entry *e)
   curlx_free(e);
 }
 
+/* @unittest 2602 */
 void Curl_dynhds_init(struct dynhds *dynhds, uint32_t max_entries,
                       uint32_t max_strs_size)
 {
@@ -69,6 +70,7 @@ void Curl_dynhds_init(struct dynhds *dynhds, uint32_t max_entries,
   dynhds->opts = 0;
 }
 
+/* @unittest 2602 */
 void Curl_dynhds_reset(struct dynhds *dynhds)
 {
   DEBUGASSERT(dynhds);
@@ -83,6 +85,7 @@ void Curl_dynhds_reset(struct dynhds *dynhds)
   dynhds->hds_len = dynhds->strs_len = 0;
 }
 
+/* @unittest 2602 */
 void Curl_dynhds_cleanup(struct dynhds *dynhds)
 {
   DEBUGASSERT(dynhds);
@@ -91,6 +94,7 @@ void Curl_dynhds_cleanup(struct dynhds *dynhds)
   dynhds->hds_allc = 0;
 }
 
+/* @unittest 2602 */
 uint32_t Curl_dynhds_count(struct dynhds *dynhds)
 {
   return dynhds->hds_len;
@@ -107,6 +111,7 @@ struct dynhds_entry *Curl_dynhds_getn(struct dynhds *dynhds, uint32_t n)
   return (n < dynhds->hds_len) ? dynhds->hds[n] : NULL;
 }
 
+/* @unittest 2602 */
 struct dynhds_entry *Curl_dynhds_get(struct dynhds *dynhds, const char *name,
                                      size_t namelen)
 {
@@ -120,11 +125,13 @@ struct dynhds_entry *Curl_dynhds_get(struct dynhds *dynhds, const char *name,
   return NULL;
 }
 
+/* @unittest 2602 */
 struct dynhds_entry *Curl_dynhds_cget(struct dynhds *dynhds, const char *name)
 {
   return Curl_dynhds_get(dynhds, name, strlen(name));
 }
 
+/* @unittest 2602 */
 CURLcode Curl_dynhds_add(struct dynhds *dynhds,
                          const char *name, size_t namelen,
                          const char *value, size_t valuelen)
@@ -189,6 +196,7 @@ out:
   return result;
 }
 
+/* @unittest 2602 */
 CURLcode Curl_dynhds_cadd(struct dynhds *dynhds,
                           const char *name, const char *value)
 {
@@ -198,6 +206,7 @@ CURLcode Curl_dynhds_cadd(struct dynhds *dynhds,
                          value, value ? strlen(value) : 0);
 }
 
+/* @unittest 2602 */
 CURLcode Curl_dynhds_h1_add_line(struct dynhds *dynhds,
                                  const char *line, size_t line_len)
 {
@@ -232,6 +241,7 @@ CURLcode Curl_dynhds_h1_add_line(struct dynhds *dynhds,
   return Curl_dynhds_add(dynhds, name, namelen, value, valuelen);
 }
 
+/* @unittest 2602 */
 CURLcode Curl_dynhds_h1_cadd_line(struct dynhds *dynhds, const char *line)
 {
   return Curl_dynhds_h1_add_line(dynhds, line, line ? strlen(line) : 0);
@@ -356,6 +366,7 @@ UNITTEST size_t dynhds_cremove(struct dynhds *dynhds, const char *name)
 
 #endif /* UNITTESTS */
 
+/* @unittest 2602 */
 CURLcode Curl_dynhds_h1_dprint(struct dynhds *dynhds, struct dynbuf *dbuf)
 {
   CURLcode result = CURLE_OK;

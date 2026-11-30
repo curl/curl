@@ -30,6 +30,7 @@ static struct Curl_tree *splay(timediff_t key,
                                struct Curl_tree *root);
 
 #ifdef UNITTESTS
+/* @unittest 1309 */
 uint32_t Curl_splayget(struct Curl_tree *node)
 {
   DEBUGASSERT(node);
@@ -38,6 +39,7 @@ uint32_t Curl_splayget(struct Curl_tree *node)
 
 #endif
 
+/* @unittest 1309 */
 void Curl_timeouts_init(struct Curl_timeouts *timeouts,
                         const struct curltime *ptime_base)
 {
@@ -52,6 +54,7 @@ bool Curl_timeouts_has(struct Curl_easy *data)
   return node && node->registered;
 }
 
+/* @unittest 1309 */
 timediff_t Curl_timeouts_offset_us(struct Curl_timeouts *timeouts,
                                    const struct curltime *pts)
 {
@@ -61,6 +64,7 @@ timediff_t Curl_timeouts_offset_us(struct Curl_timeouts *timeouts,
   return curlx_ptimediff_us(pts, &time_base);
 }
 
+/* @unittest 1309 */
 int Curl_timeouts_next_ms(struct Curl_timeouts *timeouts,
                           const struct curltime *pnow,
                           timediff_t *pexpire_offset_us,

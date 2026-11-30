@@ -188,6 +188,8 @@ static CURLcode my_sha512_256_final(uint8_t *digest, void *ctx)
  * @param[in] input the pointer to the data to process
  * @param[in] input_len the size of the data pointed by @a input
  * @return always #CURLE_OK
+ *
+ * @unittest 1601
  */
 CURLcode Curl_sha512_256it(uint8_t *digest,
                            const void *input, size_t input_len)
