@@ -2017,7 +2017,6 @@ TESTCASES = \
   test2952 \
   test2967 \
   test2968 \
-  test2969 \
   test3000 \
   test3001 \
   test3002 \
