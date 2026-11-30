@@ -1165,6 +1165,10 @@ void curl_easy_reset(CURL *curl)
   if(CURL_EAPI_ENTER(&guard, curl, easy_reset, NULL)) {
     struct Curl_easy *data = curl;
 
+    /* Deny resetting an easy handle while it is added to a multi. */
+    if(data->multi)
+      goto out;
+
     data->state.last_conn_id = -1; /* clear remembered connection id */
     data->state.last_cpid = UINT32_MAX;
     Curl_req_hard_reset(&data->req, data);
@@ -1199,6 +1203,7 @@ void curl_easy_reset(CURL *curl)
 #endif
     data->master_mid = UINT32_MAX;
   }
+out:
   CURL_EAPI_LEAVE(&guard);
 }
 
