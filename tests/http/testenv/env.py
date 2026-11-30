@@ -403,7 +403,7 @@ class EnvConfig:
             if m and int(m.group(1)) >= 4:
                 self.openssl_ech = True
 
-                ttpx = self.config["nghttpx"]["nghttpx"]
+        self.nghttpx = self.config["nghttpx"]["nghttpx"]
         if len(self.nghttpx.strip()) == 0:
             self.nghttpx = None
         self.nghttpx_ech = False
