@@ -11,6 +11,7 @@ See-also:
   - CURLOPT_MAXAGE_CONN (3)
   - CURLOPT_RESOLVE (3)
   - CURLMOPT_NETWORK_CHANGED (3)
+  - CURLSHOPT_SHARE (3)
 Protocol:
   - All
 Added-in: 7.9.3
@@ -56,6 +57,11 @@ Since curl 8.16.0, failed name resolves are stored in the DNS cache for half
 the set timeout period. Since curl 8.22.0, this only happens when the
 resolver answered that the name does not exist, not on transient or local
 resolver failures.
+
+When easy handles share a DNS cache, the handle looking up an entry uses its
+own timeout to decide whether the entry is stale. A handle with a timeout of
+-1 can reuse a cached failure even after the timeout of the handle that stored
+it has elapsed.
 
 # DEFAULT
 
