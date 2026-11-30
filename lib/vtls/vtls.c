@@ -292,6 +292,10 @@ void Curl_ssl_free_certinfo(struct Curl_easy *data)
   }
 }
 
+/*
+ * @unittest 1651
+ * @unittest 1676
+ */
 CURLcode Curl_ssl_init_certinfo(struct Curl_easy *data, int num)
 {
   struct curl_certinfo *ci = &data->info.certs;

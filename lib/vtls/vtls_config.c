@@ -108,6 +108,7 @@ void Curl_ssl_config_init(struct ssl_easy_config *sslc)
   sslc->cache_session = TRUE; /* caching by default */
 }
 
+/* @unittest 3303 */
 void Curl_ssl_config_cleanup(struct ssl_filter_config *sslc)
 {
   if(sslc->deep_copy) {
@@ -178,6 +179,7 @@ static bool match_ssl_primary_config(struct Curl_easy *data,
   return FALSE;
 }
 
+/* @unittest 3303 */
 bool Curl_ssl_conn_config_match(struct Curl_easy *data,
                                 struct ssl_filter_config *conn_config,
                                 struct connectdata *candidate,
@@ -269,6 +271,7 @@ static char *ssl_easy_steal(struct Curl_easy *data, enum dupstring id)
   return CURL_UNCONST(CURL_EASY_STR(data, id));
 }
 
+/* @unittest 3303 */
 CURLcode Curl_ssl_filter_config_tmp_init(
   struct Curl_easy *data, struct Curl_peer *origin,
   struct ssl_filter_config *ssl_origin,
@@ -423,6 +426,7 @@ CURLcode Curl_ssl_filter_config_tmp_init(
   return CURLE_OK;
 }
 
+/* @unittest 3303 */
 CURLcode Curl_ssl_conn_config_clone(struct ssl_filter_config *ssl_config,
                                     struct ssl_filter_config *proxy_ssl_config,
                                     struct connectdata *conn)
@@ -442,6 +446,7 @@ CURLcode Curl_ssl_conn_config_clone(struct ssl_filter_config *ssl_config,
   return CURLE_OK;
 }
 
+/* @unittest 3303 */
 void Curl_ssl_conn_config_cleanup(struct connectdata *conn)
 {
   Curl_ssl_config_cleanup(&conn->ssl_config);

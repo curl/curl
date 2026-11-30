@@ -1563,8 +1563,11 @@ CURLcode curl_mime_subparts(curl_mimepart *part, curl_mime *subparts)
   return Curl_mime_set_subparts(part, subparts, TRUE);
 }
 
-/* Readback from top mime. */
-/* Argument is the dummy top part. */
+/* Readback from top mime.
+ * Argument is the dummy top part.
+ *
+ * @unittest 3227
+ */
 size_t Curl_mime_read(char *buffer, size_t size, size_t nitems, void *instream)
 {
   curl_mimepart *part = (curl_mimepart *)instream;
@@ -1913,6 +1916,7 @@ static CURLcode mime_prepare_headers(struct Curl_easy *data,
   return result;
 }
 
+/* @unittest 3227 */
 CURLcode Curl_mime_prepare_headers(struct Curl_easy *data,
                                    curl_mimepart *part,
                                    const char *contenttype,

@@ -773,6 +773,7 @@ CURLcode Curl_cfchain_adjust_pollset(struct Curl_easy *data,
   return CURLE_OK;
 }
 
+/* @unittest 2606 */
 CURLcode Curl_conn_adjust_pollset(struct Curl_easy *data,
                                   struct connectdata *conn,
                                   struct easy_pollset *ps)

@@ -208,6 +208,7 @@ static bool countcheck(const char *func, int line, const char *source)
   return FALSE; /* allow this */
 }
 
+/* @unittest 1330 */
 ALLOC_FUNC
 void *curl_dbg_malloc(size_t wantedsize, int line, const char *source)
 {
@@ -362,6 +363,7 @@ void *curl_dbg_realloc(void *ptr, size_t wantedsize,
   return NULL;
 }
 
+/* @unittest 1330 */
 void curl_dbg_free(void *ptr, int line, const char *source)
 {
   if(ptr) {
