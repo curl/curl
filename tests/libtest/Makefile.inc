@@ -317,6 +317,7 @@ TESTS_C = \
   lib2308.c \
   lib2309.c \
   lib2313.c \
+  lib2343.c \
   lib2380.c \
   lib2397.c \
   lib2402.c \

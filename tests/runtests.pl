@@ -634,7 +634,12 @@ sub checksystemfeatures {
                     $ENV{'CURL_TEST_SSH_KEYALGO'} =~ /^(?:rsa|ecdsa|ed25519)$/) ? $ENV{'CURL_TEST_SSH_KEYALGO'} : 'rsa';
             }
             if($libcurl =~ /libssh\/([0-9.]*)\//i) {
+                my $sshversion = $1;
                 $feature{"libssh"} = 1;
+                if($sshversion =~ /^(\d+)\.(\d+)\.(\d+)$/) {
+                    $feature{"libssh-aio"} =
+                        ($1 > 0 || $2 > 11 || ($2 == 11 && $3 > 0));
+                }
                 $feature{"sshkeyalgo"} = ($ENV{'CURL_TEST_SSH_KEYALGO'} and
                     $ENV{'CURL_TEST_SSH_KEYALGO'} =~ /^(?:rsa|ecdsa|ed25519)$/) ? $ENV{'CURL_TEST_SSH_KEYALGO'} : 'rsa';
                 # Detect simple cases of default libssh configuration files ending up

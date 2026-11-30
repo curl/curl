@@ -509,6 +509,7 @@ Features testable here are:
 - `large-size` - size_t is larger than 32-bit
 - `libssh2`
 - `libssh`
+- `libssh-aio` - a libssh version with asynch I/O support
 - `badlibssh` - libssh configuration incompatible with the test suite
 - `libz`
 - `local-http` - the HTTP server runs on 127.0.0.1

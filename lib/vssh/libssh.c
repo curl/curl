@@ -3048,7 +3048,6 @@ static CURLcode sftp_send(struct Curl_easy *data,
   struct ssh_conn *sshc = Curl_conn_meta_get(conn, CURL_META_SSH_CONN);
   ssize_t nwrite;
 
-  (void)eos;
   *pnwritten = 0;
 
   if(!sshc)
@@ -3057,6 +3056,9 @@ static CURLcode sftp_send(struct Curl_easy *data,
 #if LIBSSH_VERSION_INT > SSH_VERSION_INT(0, 11, 0)
   switch(sshc->sftp_send_state) {
   case 0:
+    /* libssh's async write API rejects empty writes. */
+    if(eos && !len)
+      return CURLE_OK;
     sftp_file_set_nonblocking(sshc->sftp_file);
     if(sftp_aio_begin_write(sshc->sftp_file, mem, len,
                             &sshc->sftp_send_aio) == SSH_ERROR) {
@@ -3086,6 +3088,7 @@ static CURLcode sftp_send(struct Curl_easy *data,
     return CURLE_SEND_ERROR;
   }
 #else
+  (void)eos;
   /*
    * limit the writes to the maximum specified in Section 3 of
    * https://datatracker.ietf.org/doc/html/draft-ietf-secsh-filexfer-02

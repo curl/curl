@@ -1943,6 +1943,7 @@ TESTCASES = \
   test2313 \
   test2318 \
   test2330 \
+  test2343 \
   test2349 \
   test2380 \
   test2397 \
