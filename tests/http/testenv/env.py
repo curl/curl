@@ -651,7 +651,7 @@ class Env:
         # HttpdUtil caches the probe result, so this stays cheap
         # after the first call and costs nothing in test runs that
         # never ask for it.
-    config = Env.CONFIG
+        config = Env.CONFIG
         return HttpdUtil.can_pq_groups(
                 config.httpd, config.apxs, config.openssl)
         
