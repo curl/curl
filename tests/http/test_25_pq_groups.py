@@ -23,7 +23,6 @@
 ###########################################################################
 #
 import logging
-import re
 
 import pytest
 from testenv import CurlClient, Env
