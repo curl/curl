@@ -403,10 +403,7 @@ class EnvConfig:
             if m and int(m.group(1)) >= 4:
                 self.openssl_ech = True
 
-                # probed lazily by Env.have_httpd_pq_groups()
-        self.httpd_pq_groups = None
-
-        self.nghttpx = self.config["nghttpx"]["nghttpx"]
+                ttpx = self.config["nghttpx"]["nghttpx"]
         if len(self.nghttpx.strip()) == 0:
             self.nghttpx = None
         self.nghttpx_ech = False
@@ -651,12 +648,13 @@ class Env:
 
     @staticmethod
     def have_httpd_pq_groups() -> bool:
+        # HttpdUtil caches the probe result, so this stays cheap
+        # after the first call and costs nothing in test runs that
+        # never ask for it.
         config = Env.CONFIG
-        if config.httpd_pq_groups is None:
-            config.httpd_pq_groups = HttpdUtil.can_pq_groups(
+            return HttpdUtil.can_pq_groups(
                 config.httpd, config.apxs, config.openssl)
-        return config.httpd_pq_groups
-
+        
     @staticmethod
     def have_nghttpx_ech() -> bool:
         return Env.CONFIG.nghttpx_ech
