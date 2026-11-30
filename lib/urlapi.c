@@ -544,10 +544,8 @@ UNITTEST CURLUcode ipv6_parse(struct Curl_URL *u, char *hostname,
 UNITTEST CURLUcode ipv6_parse(struct Curl_URL *u, char *hostname,
                               size_t hlen, struct dynbuf *host)
 {
-  size_t len;
   char *hp;
   const char *endbracket;
-  size_t zonelen = 0;
   DEBUGASSERT(*hostname == '[');
   if(hlen < 4) /* '[::]' is the shortest possible valid string */
     return CURLUE_BAD_IPV6;
@@ -557,56 +555,49 @@ UNITTEST CURLUcode ipv6_parse(struct Curl_URL *u, char *hostname,
   hostname++;
   hlen -= 2;
 
-  /* only valid IPv6 letters are ok */
-  for(hp = hostname, len = 0;
-      ISXDIGIT(*hp) || (*hp == ':') || (*hp == '.');
-      len++, hp++)
-    ;
+  /* zone id */
+  hp = strchr(hostname, '%');
+  if(hp) {
+    size_t zonelen = 0;
+    char *zoneid = NULL;
+    /* this could now be '%[zone id]' */
+    hp++;
+    while(!invalid_host_char[(unsigned char)hp[zonelen]] &&
+          (hp[zonelen] != ']') &&
+          (zonelen < (MAX_ZONEID_LEN - 1)))
+      zonelen++;
 
-  if(hlen != len) {
-    if(hostname[len] == '%') {
-      /* this could now be '%[zone id]' */
-      int i = 0;
-      hp = &hostname[len + 1];
-      while(!invalid_host_char[(unsigned char)*hp] && (*hp != ']') &&
-            (i < (MAX_ZONEID_LEN - 1))) {
-        i++;
-        hp++;
-      }
-      if(!i || (hp != endbracket))
-        return CURLUE_BAD_IPV6;
-      zonelen = i;
-    }
-    else
+    if(!zonelen || (&hp[zonelen] != endbracket))
       return CURLUE_BAD_IPV6;
+
+    zoneid = curlx_memdup0(hp, zonelen);
+    if(!zoneid)
+      return CURLUE_OUT_OF_MEMORY;
+    curlx_free(u->zoneid);
+    u->zoneid = zoneid;
+
     /* hostname is fine */
-    hlen = len;
+    hlen -= zonelen + 1;
   }
 
   /* Normalize the IPv6 address */
   {
     char addr[16]; /* fits a binary IPv6 address */
     char dest[MAX_IPADR_LEN];
-    char *zoneid = NULL;
     CURLcode result;
     hostname[hlen] = 0; /* end the address there */
     if((curlx_inet_pton(AF_INET6, hostname, addr) != 1) ||
        curlx_inet_ntop(AF_INET6, addr, dest, sizeof(dest)))
       return CURLUE_BAD_IPV6;
-    if(zonelen) {
-      zoneid = curlx_memdup0(&hostname[hlen + 1], zonelen);
-      if(!zoneid)
-        return CURLUE_OUT_OF_MEMORY;
-    }
     curlx_dyn_reset(host);
-    result = curlx_dyn_addf(host, "[%s]", dest);
+    result = curlx_dyn_addn(host, "[", 1);
+    if(!result)
+      result = curlx_dyn_add(host, dest);
+    if(!result)
+      result = curlx_dyn_addn(host, "]", 1);
     if(result) {
-      curlx_free(zoneid);
+      curlx_safefree(u->zoneid);
       return cc2cu(result);
-    }
-    if(zoneid) {
-      curlx_free(u->zoneid);
-      u->zoneid = zoneid;
     }
   }
   return CURLUE_OK;
