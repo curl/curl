@@ -654,7 +654,7 @@ class Env:
         config = Env.CONFIG
         return HttpdUtil.can_pq_groups(
                 config.httpd, config.apxs, config.openssl)
-        
+
     @staticmethod
     def have_nghttpx_ech() -> bool:
         return Env.CONFIG.nghttpx_ech
