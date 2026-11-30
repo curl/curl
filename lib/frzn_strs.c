@@ -92,7 +92,6 @@ struct Curl_frzn_strs *Curl_frzn_strs_from_slist(struct curl_slist *src)
   return fstrs;
 }
 
-/* @unittest 3903 */
 static struct Curl_frzn_strs *frzn_strs_dup(struct Curl_frzn_strs *src,
                                             const char *opt_str)
 {
@@ -133,6 +132,7 @@ static struct Curl_frzn_strs *frzn_strs_dup(struct Curl_frzn_strs *src,
   return fstrs;
 }
 
+/* @unittest 3903 */
 struct Curl_frzn_strs *Curl_frzn_strs_dup(struct Curl_frzn_strs *src)
 {
   return frzn_strs_dup(src, NULL);
