@@ -72,7 +72,8 @@ EXTRA_DIST =             \
   test_21_resolve.py     \
   test_22_httpsrr.py     \
   test_23_ech.py         \
-  test_24_ocsp.py        \
+  test_24_ocsp.py   \
+  test_25_pq_groups.py   \
   test_30_vsftpd.py      \
   test_31_vsftpds.py     \
   test_32_ftps_vsftpd.py \
