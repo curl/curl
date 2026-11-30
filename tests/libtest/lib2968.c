@@ -55,7 +55,7 @@ static CURLcode test_lib2968(const char *URL)
   }
 
   easy_setopt(curl, CURLOPT_USERPWD, "user:pass");
-  easy_setopt(curl, CURLOPT_HTTPAUTH, (long)CURLAUTH_DIGEST);
+  easy_setopt(curl, CURLOPT_HTTPAUTH, CURLAUTH_DIGEST);
 
   /* first transfer: the MD5 challenge is declined */
   easy_setopt(curl, CURLOPT_URL, URL);

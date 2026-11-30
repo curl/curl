@@ -1401,7 +1401,7 @@ error:
 static int test_vversions(void)
 {
   int rc = var557(51, "testing %s and %d is %s and %ld\n",
-                  "a string", -443, "super fun", (long)9876543);
+                  "a string", -443, "super fun", 9876543L);
   return rc;
 }
 
