@@ -800,7 +800,6 @@ struct UserDefined {
   uint32_t httpauth;  /* kind of HTTP authentication to use (bitmask) */
   uint32_t proxyauth; /* kind of proxy authentication to use (bitmask) */
   void *postfields;  /* if POST, set the fields' values here */
-  char *str_copypostfields; /* CURLOPT_COPYPOSTFIELDS value */
   curl_seek_callback seek_func;      /* function that seeks the input */
   curl_off_t postfieldsize; /* if POST, this might have a size to use instead
                                of strlen(), and then the data *may* be binary
@@ -846,23 +845,34 @@ struct UserDefined {
   curl_off_t set_resume_from;  /* continue [ftp] transfer from here */
   struct curl_slist *headers; /* linked list of extra headers */
   struct curl_httppost *httppost;  /* linked list of old POST data */
-#if !defined(CURL_DISABLE_MIME) || !defined(CURL_DISABLE_FORM_API)
-  curl_mimepart *mimepostp;  /* MIME/POST data. */
-#endif
-#ifndef CURL_DISABLE_TELNET
-  struct Curl_frzn_strs *telnet_options; /* list of telnet options */
-#endif
-  struct Curl_frzn_strs *resolve; /* list of names to add/remove from
-                                     DNS cache */
-  struct Curl_frzn_strs *connect_to; /* list of host:port mappings to override
-                                        the hostname and port to connect to */
+  struct {
+    struct Curl_frzn_strs *resolve; /* names to add/remove from DNS cache */
+    struct Curl_frzn_strs *connect_to; /* host:port mappings to override
+                                          hostname and port to connect to */
 #ifndef CURL_DISABLE_HSTS
-  struct Curl_frzn_strs *hsts_files; /* list of HSTS files set by
-                                        curl_easy_setopt(HSTS) calls */
+    struct Curl_frzn_strs *hsts_files; /* list of HSTS files set by
+                                          curl_easy_setopt(HSTS) calls */
 #endif
 #ifndef CURL_DISABLE_HTTP
-  struct Curl_frzn_strs *http200aliases; /* list of aliases for http200 */
+    struct Curl_frzn_strs *http200aliases; /* list of aliases for http200 */
 #endif
+#if !defined(CURL_DISABLE_FTP) || defined(USE_SSH)
+    struct Curl_frzn_strs *quote;     /* after connection is established */
+    struct Curl_frzn_strs *postquote; /* after the transfer */
+    struct Curl_frzn_strs *prequote;  /* before the transfer, after type */
+#endif
+#ifndef CURL_DISABLE_SMTP
+    struct Curl_frzn_strs *mail_rcpt; /* list of mail recipients */
+#endif
+#ifndef CURL_DISABLE_TELNET
+    struct Curl_frzn_strs *telnet_options; /* list of telnet options */
+#endif
+#if !defined(CURL_DISABLE_MIME) || !defined(CURL_DISABLE_FORM_API)
+    curl_mimepart *mimepostp;  /* MIME/POST data. */
+#endif
+    char *str_copypostfields; /* CURLOPT_COPYPOSTFIELDS value */
+    struct curl_blob *blobs[BLOB_LAST];
+  } a;
   time_t timevalue;       /* what time to compare with */
   struct ssl_easy_config ssl;  /* user defined SSL stuff */
   curl_ssl_ctx_callback ssl_fsslctx; /* function to initialize SSL ctx */
@@ -885,14 +895,6 @@ struct UserDefined {
 #ifndef CURL_DISABLE_FTP
   timediff_t accepttimeout;   /* in milliseconds, 0 means no timeout */
 #endif
-#if !defined(CURL_DISABLE_FTP) || defined(USE_SSH)
-  struct Curl_frzn_strs *quote;     /* after connection is established */
-  struct Curl_frzn_strs *postquote; /* after the transfer */
-  struct Curl_frzn_strs *prequote;  /* before the transfer, after type */
-#endif
-#ifndef CURL_DISABLE_SMTP
-  struct Curl_frzn_strs *mail_rcpt; /* list of mail recipients */
-#endif
 #ifdef USE_LIBSSH2
   curl_sshhostkeycallback ssh_hostkeyfunc; /* hostkey check callback */
   void *ssh_hostkeyfunc_userp;         /* custom pointer to callback */
@@ -904,7 +906,6 @@ struct UserDefined {
   uint32_t new_directory_perms; /* when creating remote dirs */
 #endif
   struct u8_strset strings;
-  struct curl_blob *blobs[BLOB_LAST];
   uint32_t new_file_perms;      /* when creating remote files */
 #ifdef USE_IPV6
   uint32_t scope_id;  /* Scope id for IPv6 */
@@ -1111,8 +1112,8 @@ struct UserDefined {
 };
 
 #ifndef CURL_DISABLE_MIME
-#define IS_MIME_POST(a)                                                 \
-  ((a)->set.mimepostp && ((a)->set.mimepostp->kind != MIMEKIND_NONE))
+#define IS_MIME_POST(data)                                                 \
+  ((data)->set.a.mimepostp && ((data)->set.a.mimepostp->kind != MIMEKIND_NONE))
 #else
 #define IS_MIME_POST(a) FALSE
 #endif

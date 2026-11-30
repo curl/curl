@@ -936,44 +936,35 @@ static CURLcode dupset(struct Curl_easy *dst, struct Curl_easy *src)
   CURLcode result = CURLE_OK;
   enum dupblob j;
 
-  /* Copy src->set into dst->set first, then deal with the strings
-     afterwards */
-  dst->set = src->set; /* this is yikes! */
-
-  /* clear frozen strings from copy */
-  dst->set.resolve = NULL;
-  dst->set.connect_to = NULL;
-
-#if !defined(CURL_DISABLE_MIME) || !defined(CURL_DISABLE_FORM_API)
-  dst->set.mimepostp = NULL;
-#endif
-  dst->set.str_copypostfields = NULL;
-
+  /* There are many members we want to copy over to the new handle,
+     but we *MUST* clear the allocated ones right after or
+     any fail here will leave pointers to the old easy's data */
+  dst->set = src->set;
+  /* Clear the string set */
   Curl_u8_strset_init(&dst->set.strings);
-  /* clear all dest string and blob pointers first, in case we error out
-     mid-function */
-  memset(dst->set.blobs, 0, BLOB_LAST * sizeof(struct curl_blob *));
+  /* Clear all the other allocated members */
+  memset(&dst->set.a, 0, sizeof(dst->set.a));
 
   /* duplicate frozen strings */
-  if(dup_frzn_strs(&dst->set.resolve, src->set.resolve) ||
+  if(dup_frzn_strs(&dst->set.a.resolve, src->set.a.resolve) ||
 #ifndef CURL_DISABLE_HSTS
-     dup_frzn_strs(&dst->set.hsts_files, src->set.hsts_files) ||
+     dup_frzn_strs(&dst->set.a.hsts_files, src->set.a.hsts_files) ||
 #endif
 #ifndef CURL_DISABLE_TELNET
-     dup_frzn_strs(&dst->set.telnet_options, src->set.telnet_options) ||
+     dup_frzn_strs(&dst->set.a.telnet_options, src->set.a.telnet_options) ||
 #endif
 #ifndef CURL_DISABLE_HTTP
-     dup_frzn_strs(&dst->set.http200aliases, src->set.http200aliases) ||
+     dup_frzn_strs(&dst->set.a.http200aliases, src->set.a.http200aliases) ||
 #endif
 #if !defined(CURL_DISABLE_FTP) || defined(USE_SSH)
-     dup_frzn_strs(&dst->set.quote, src->set.quote) ||
-     dup_frzn_strs(&dst->set.postquote, src->set.postquote) ||
-     dup_frzn_strs(&dst->set.prequote, src->set.prequote) ||
+     dup_frzn_strs(&dst->set.a.quote, src->set.a.quote) ||
+     dup_frzn_strs(&dst->set.a.postquote, src->set.a.postquote) ||
+     dup_frzn_strs(&dst->set.a.prequote, src->set.a.prequote) ||
 #endif
 #ifndef CURL_DISABLE_SMTP
-     dup_frzn_strs(&dst->set.mail_rcpt, src->set.mail_rcpt) ||
+     dup_frzn_strs(&dst->set.a.mail_rcpt, src->set.a.mail_rcpt) ||
 #endif
-     dup_frzn_strs(&dst->set.connect_to, src->set.connect_to))
+     dup_frzn_strs(&dst->set.a.connect_to, src->set.a.connect_to))
     return CURLE_OUT_OF_MEMORY;
 
   /* duplicate all strings */
@@ -983,35 +974,37 @@ static CURLcode dupset(struct Curl_easy *dst, struct Curl_easy *src)
 
   /* duplicate all blobs */
   for(j = (enum dupblob)0; j < BLOB_LAST; j++) {
-    result = Curl_setblobopt(&dst->set.blobs[j], src->set.blobs[j]);
+    result = Curl_setblobopt(&dst->set.a.blobs[j], src->set.a.blobs[j]);
     if(result)
       return result;
   }
 
   /* duplicate memory areas pointed to */
-  if(src->set.str_copypostfields) {
+  if(src->set.a.str_copypostfields) {
     if(src->set.postfieldsize == -1)
-      dst->set.str_copypostfields = curlx_strdup(src->set.str_copypostfields);
+      dst->set.a.str_copypostfields =
+        curlx_strdup(src->set.a.str_copypostfields);
     else
       /* postfieldsize is curl_off_t, curlx_memdup0() takes a size_t ... */
-      dst->set.str_copypostfields =
-        curlx_memdup0(src->set.str_copypostfields,
+      dst->set.a.str_copypostfields =
+        curlx_memdup0(src->set.a.str_copypostfields,
                       curlx_sotouz(src->set.postfieldsize));
-    if(!dst->set.str_copypostfields)
+    if(!dst->set.a.str_copypostfields)
       return CURLE_OUT_OF_MEMORY;
     /* point to the new copy */
-    dst->set.postfields = dst->set.str_copypostfields;
+    dst->set.postfields = dst->set.a.str_copypostfields;
   }
 
 #if !defined(CURL_DISABLE_MIME) || !defined(CURL_DISABLE_FORM_API)
-  if(src->set.mimepostp) {
+  if(src->set.a.mimepostp) {
     /* Duplicate mime data. Get a mimepost struct for the clone as well */
-    dst->set.mimepostp = curlx_malloc(sizeof(*dst->set.mimepostp));
-    if(!dst->set.mimepostp)
+    dst->set.a.mimepostp = curlx_malloc(sizeof(*dst->set.a.mimepostp));
+    if(!dst->set.a.mimepostp)
       return CURLE_OUT_OF_MEMORY;
 
-    Curl_mime_initpart(dst->set.mimepostp);
-    result = Curl_mime_duppart(dst, dst->set.mimepostp, src->set.mimepostp);
+    Curl_mime_initpart(dst->set.a.mimepostp);
+    result = Curl_mime_duppart(dst, dst->set.a.mimepostp,
+                               src->set.a.mimepostp);
     if(result)
       return result;
   }

@@ -1835,15 +1835,15 @@ static CURLcode ftp_state_quote(struct Curl_easy *data,
   switch(instate) {
   case FTP_QUOTE:
   default:
-    fstrs = data->set.quote;
+    fstrs = data->set.a.quote;
     break;
   case FTP_RETR_PREQUOTE:
   case FTP_STOR_PREQUOTE:
   case FTP_LIST_PREQUOTE:
-    fstrs = data->set.prequote;
+    fstrs = data->set.a.prequote;
     break;
   case FTP_POSTQUOTE:
-    fstrs = data->set.postquote;
+    fstrs = data->set.a.postquote;
     break;
   }
 
@@ -2296,7 +2296,7 @@ static CURLcode ftp_do_more(struct Curl_easy *data, domore *more)
         return result;
 
       if((data->state.list_only || !ftpc->file) &&
-         !data->set.prequote) {
+         !data->set.a.prequote) {
         /* The specified path ends with a slash, and therefore we think this
            is a directory that is requested, use LIST. Before that, we also
            need to set ASCII transfer mode. */
@@ -2310,7 +2310,7 @@ static CURLcode ftp_do_more(struct Curl_easy *data, domore *more)
         /* otherwise fall through */
       }
       else {
-        if(data->set.prequote && !ftpc->file) {
+        if(data->set.a.prequote && !ftpc->file) {
           result = ftp_nb_type(data, ftpc, ftp, TRUE,
                                FTP_RETR_LIST_TYPE);
         }
@@ -3760,8 +3760,8 @@ static CURLcode ftp_done(struct Curl_easy *data, CURLcode status,
   ftpc->dont_check = FALSE;
 
   /* Send any post-transfer QUOTE strings? */
-  if(!status && !result && !premature && data->set.postquote)
-    result = ftp_sendquote(data, ftpc, data->set.postquote);
+  if(!status && !result && !premature && data->set.a.postquote)
+    result = ftp_sendquote(data, ftpc, data->set.a.postquote);
   CURL_TRC_FTP(data, "[%s] done, result=%d", FTP_CSTATE(ftpc), (int)result);
   return result;
 }

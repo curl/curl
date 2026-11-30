@@ -852,8 +852,8 @@ static CURLcode check_telnet_options(struct Curl_easy *data,
     tn->us_preferred[CURL_TELOPT_NEW_ENVIRON] = CURL_YES;
   }
 
-  for(i = 0; i < Curl_frzn_strs_count(data->set.telnet_options); ++i) {
-    const char *option = Curl_frzn_strs_get_str(data->set.telnet_options, i);
+  for(i = 0; i < Curl_frzn_strs_count(data->set.a.telnet_options); ++i) {
+    const char *option = Curl_frzn_strs_get_str(data->set.a.telnet_options, i);
     const char *sep;
 
     if(!option)

@@ -2140,7 +2140,7 @@ static CURLcode set_post_reader(struct Curl_easy *data, Curl_HttpReq httpreq)
   switch(httpreq) {
 #ifndef CURL_DISABLE_MIME
   case HTTPREQ_POST_MIME:
-    data->state.mimepost = data->set.mimepostp;
+    data->state.mimepost = data->set.a.mimepostp;
     break;
 #endif
 #ifndef CURL_DISABLE_FORM_API
@@ -2985,8 +2985,8 @@ static statusline checkhttpprefix(struct Curl_easy *data,
   statusline onmatch = len >= 5 ? STATUS_DONE : STATUS_UNKNOWN;
   size_t i;
 
-  for(i = 0; i < Curl_frzn_strs_count(data->set.http200aliases); ++i) {
-    struct Curl_str *alias = Curl_frzn_strs_get(data->set.http200aliases, i);
+  for(i = 0; i < Curl_frzn_strs_count(data->set.a.http200aliases); ++i) {
+    struct Curl_str *alias = Curl_frzn_strs_get(data->set.a.http200aliases, i);
     if(alias && checkprefixmax(alias->str, alias->len, s, len)) {
       rc = onmatch;
       break;

@@ -1856,10 +1856,11 @@ static CURLcode ssh_state_sftp_quote_init(struct Curl_easy *data,
     return result;
   }
 
-  if(data->set.quote) {
+  if(data->set.a.quote) {
     infof(data, "SSH: sending quote commands");
-    sshc->quote_items = Curl_frzn_strs_dup(data->set.quote);
+    Curl_frzn_strs_safefree(&sshc->quote_items);
     sshc->quote_idx = 0;
+    sshc->quote_items = Curl_frzn_strs_dup(data->set.a.quote);
     if(!sshc->quote_items)
       return CURLE_OUT_OF_MEMORY;
     myssh_to(data, sshc, SSH_SFTP_QUOTE);
@@ -1873,11 +1874,11 @@ static CURLcode ssh_state_sftp_quote_init(struct Curl_easy *data,
 static CURLcode ssh_state_sftp_postquote_init(struct Curl_easy *data,
                                               struct ssh_conn *sshc)
 {
-  if(data->set.postquote) {
+  if(data->set.a.postquote) {
     infof(data, "SSH: sending quote commands");
     Curl_frzn_strs_safefree(&sshc->quote_items);
     sshc->quote_idx = 0;
-    sshc->quote_items = Curl_frzn_strs_dup(data->set.postquote);
+    sshc->quote_items = Curl_frzn_strs_dup(data->set.a.postquote);
     if(!sshc->quote_items)
       return CURLE_OUT_OF_MEMORY;
     myssh_to(data, sshc, SSH_SFTP_QUOTE);
@@ -3874,7 +3875,7 @@ static CURLcode sftp_done(struct Curl_easy *data, CURLcode status,
     /* Post quote commands are executed after the SFTP_CLOSE state to avoid
        errors that could happen due to open file handles during POSTQUOTE
        operation */
-    if(!premature && data->set.postquote && !conn->bits.retry)
+    if(!premature && data->set.a.postquote && !conn->bits.retry)
       sshc->nextstate = SSH_SFTP_POSTQUOTE_INIT;
     myssh_to(data, sshc, SSH_SFTP_CLOSE);
   }

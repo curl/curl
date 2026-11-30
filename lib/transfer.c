@@ -510,13 +510,13 @@ CURLcode Curl_pretransfer(struct Curl_easy *data)
     Curl_cookie_run(data); /* activate */
 
   /* If there is a list of host pairs to deal with */
-  if(!result && data->set.resolve && !data->state.resolve_loaded)
+  if(!result && data->set.a.resolve && !data->state.resolve_loaded)
     result = Curl_loadhostpairs(data);
 
 #ifndef CURL_DISABLE_HSTS
   if(!result)
     /* If there is a list of hsts files to read */
-    result = Curl_hsts_loadfiles(data, data->set.hsts_files);
+    result = Curl_hsts_loadfiles(data, data->set.a.hsts_files);
 #endif
 
   if(!result) {

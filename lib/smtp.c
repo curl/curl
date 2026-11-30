@@ -126,7 +126,7 @@ struct smtp_conn {
 struct SMTP {
   curl_pp_transfer transfer;
   char *custom;            /* Custom Request */
-  size_t rcpt_idx;         /* index of data->set.mail_rcpt to process */
+  size_t rcpt_idx;         /* index of data->set.a.mail_rcpt to process */
   int rcpt_last_error;     /* The last error received for RCPT TO command */
   size_t eob;              /* Number of bytes of the EOB (End Of Body) that
                               have been received so far */
@@ -838,7 +838,7 @@ static CURLcode smtp_perform_command(struct Curl_easy *data,
                                      struct SMTP *smtp)
 {
   const char *rcpt =
-    Curl_frzn_strs_get_str(data->set.mail_rcpt, smtp->rcpt_idx);
+    Curl_frzn_strs_get_str(data->set.a.mail_rcpt, smtp->rcpt_idx);
   CURLcode result = CURLE_OK;
 
   if(rcpt) {
@@ -1008,7 +1008,7 @@ static CURLcode smtp_perform_mail(struct Curl_easy *data,
 #ifndef CURL_DISABLE_MIME
   /* Prepare the mime data if some. */
   if(IS_MIME_POST(data)) {
-    curl_mimepart *postp = data->set.mimepostp;
+    curl_mimepart *postp = data->set.a.mimepostp;
 
     /* Use the whole structure as data. */
     postp->flags &= ~(unsigned int)MIME_BODY_ONLY;
@@ -1050,8 +1050,8 @@ static CURLcode smtp_perform_mail(struct Curl_easy *data,
      in the envelope, as per RFC-6531 sect. 3.4 */
   if(smtpc->utf8_supported && !utf8) {
     size_t i;
-    for(i = 0; i < Curl_frzn_strs_count(data->set.mail_rcpt); ++i) {
-      const char *rcpt = Curl_frzn_strs_get_str(data->set.mail_rcpt, i);
+    for(i = 0; i < Curl_frzn_strs_count(data->set.a.mail_rcpt); ++i) {
+      const char *rcpt = Curl_frzn_strs_get_str(data->set.a.mail_rcpt, i);
       /* Does the hostname contain non-ASCII characters? */
       if(rcpt && !Curl_is_ASCII_name(rcpt)) {
         utf8 = TRUE;
@@ -1099,7 +1099,7 @@ static CURLcode smtp_perform_rcpt_to(struct Curl_easy *data,
                                      struct SMTP *smtp)
 {
   const char *rcpt =
-    Curl_frzn_strs_get_str(data->set.mail_rcpt, smtp->rcpt_idx);
+    Curl_frzn_strs_get_str(data->set.a.mail_rcpt, smtp->rcpt_idx);
   CURLcode result = CURLE_OK;
   char *address = NULL;
   struct hostname host = { NULL, NULL, NULL, NULL };
@@ -1352,7 +1352,7 @@ static CURLcode smtp_state_command_resp(struct Curl_easy *data,
                                         smtpstate instate)
 {
   const char *rcpt =
-    Curl_frzn_strs_get_str(data->set.mail_rcpt, smtp->rcpt_idx);
+    Curl_frzn_strs_get_str(data->set.a.mail_rcpt, smtp->rcpt_idx);
   CURLcode result = CURLE_OK;
   const char *line = curlx_dyn_ptr(&smtpc->pp.recvbuf);
   size_t len = smtpc->pp.nfinal;
@@ -1372,7 +1372,7 @@ static CURLcode smtp_state_command_resp(struct Curl_easy *data,
       if(rcpt) {
         smtp->rcpt_idx++;
 
-        if(smtp->rcpt_idx < Curl_frzn_strs_count(data->set.mail_rcpt)) {
+        if(smtp->rcpt_idx < Curl_frzn_strs_count(data->set.a.mail_rcpt)) {
           /* Send the next command */
           result = smtp_perform_command(data, smtpc, smtp);
         }
@@ -1447,7 +1447,7 @@ static CURLcode smtp_state_rcpt_resp(struct Curl_easy *data,
   if(!is_smtp_blocking_err) {
     smtp->rcpt_idx++;
 
-    if(smtp->rcpt_idx < Curl_frzn_strs_count(data->set.mail_rcpt)) {
+    if(smtp->rcpt_idx < Curl_frzn_strs_count(data->set.a.mail_rcpt)) {
       /* Send the next RCPT TO command */
       result = smtp_perform_rcpt_to(data, smtpc, smtp);
     }
@@ -1744,7 +1744,7 @@ static CURLcode smtp_done(struct Curl_easy *data, CURLcode status,
     connclose(conn); /* marked for closure */
     result = status;         /* use the already set error code */
   }
-  else if(!data->set.connect_only && data->set.mail_rcpt &&
+  else if(!data->set.connect_only && data->set.a.mail_rcpt &&
           (data->state.upload || IS_MIME_POST(data))) {
 
     smtp_state(data, smtpc, SMTP_POSTDATA);
@@ -1800,7 +1800,7 @@ static CURLcode smtp_perform(struct Curl_easy *data,
   smtp->eob = 2;
 
   /* Start the first command in the DO phase */
-  if((data->state.upload || IS_MIME_POST(data)) && data->set.mail_rcpt)
+  if((data->state.upload || IS_MIME_POST(data)) && data->set.a.mail_rcpt)
     /* MAIL transfer */
     result = smtp_perform_mail(data, smtpc);
   else
