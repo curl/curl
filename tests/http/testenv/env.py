@@ -655,7 +655,7 @@ class Env:
         if config.httpd_pq_groups is None:
             config.httpd_pq_groups = HttpdUtil.can_pq_groups(
                 config.httpd, config.apxs, config.openssl)
-            return config.httpd_pq_groups
+        return config.httpd_pq_groups
 
     @staticmethod
     def have_nghttpx_ech() -> bool:
