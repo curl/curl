@@ -111,6 +111,140 @@ class NghttpxUtil:
         return cls.CAN_ECH
 
 
+class HttpdUtil:
+    CMD = None
+    CAN_PQ_GROUPS = None
+
+    # the post-quantum hybrid group probed for, also used in
+    # test_25_pq_groups.py
+    PQ_GROUP = 'X25519MLKEM768'
+    # modules a minimal mod_ssl configuration needs
+    PROBE_MODULES = {
+        'mpm_event': 'mod_mpm_event.so',
+        'unixd': 'mod_unixd.so',
+        'authz_core': 'mod_authz_core.so',
+        'socache_shmcb': 'mod_socache_shmcb.so',
+        'ssl': 'mod_ssl.so',
+    }
+
+    @classmethod
+    def can_pq_groups(cls, httpd_cmd, apxs_cmd, openssl_cmd):
+        if httpd_cmd is None or apxs_cmd is None or openssl_cmd is None:
+            return False
+        if not os.path.isfile(httpd_cmd):
+            return False
+        if cls.CAN_PQ_GROUPS is None or httpd_cmd != cls.CMD:
+            cls.CMD = httpd_cmd
+            cls.CAN_PQ_GROUPS = cls._probe_pq_groups(
+                httpd_cmd, apxs_cmd, openssl_cmd)
+        return cls.CAN_PQ_GROUPS
+
+    @classmethod
+    def _builtin_modules(cls, httpd_cmd):
+        # source file names of modules compiled into the binary,
+        # e.g. 'mod_unixd.c'; those must not be LoadModule'd (some
+        # builds, e.g. Ubuntu's, have unixd compiled in and refuse
+        # to load it again)
+        try:
+            p = subprocess.run(args=[httpd_cmd, '-l'],
+                               capture_output=True, text=True, check=False)
+        except Exception:
+            return set()
+        if p.returncode != 0:
+            return set()
+        return {line.strip() for line in p.stdout.splitlines()
+                if line.strip().endswith('.c')}
+
+    @classmethod
+    def _probe_pq_groups(cls, httpd_cmd, apxs_cmd, openssl_cmd):
+        # Effective check: actually start the httpd binary with a
+        # minimal mod_ssl configuration that offers only the PQ
+        # hybrid group, and see whether it comes up. mod_ssl applies
+        # SSLOpenSSLConfCmd during post_config and aborts the start
+        # (AH02407) when the OpenSSL it is linked against does not
+        # know the group. A mere configuration test (`httpd -t`)
+        # does NOT apply the values and accepts any group name, so
+        # it cannot be used here; this was verified experimentally
+        # against a build linked with OpenSSL 3.0, which rejects
+        # the group at start-up but accepts it under `-t`.
+        # The openssl command is only used to mint a throwaway
+        # certificate: it may be linked against a different OpenSSL
+        # than mod_ssl, so its version proves nothing either way.
+        try:
+            p = subprocess.run(args=[apxs_cmd, '-q', 'libexecdir'],
+                               capture_output=True, text=True, check=False)
+            if p.returncode != 0:
+                return False
+            mods_dir = p.stdout.strip()
+            builtins = cls._builtin_modules(httpd_cmd)
+            load_lines = []
+            for name, mod_file in cls.PROBE_MODULES.items():
+                if f'mod_{name}.c' in builtins:
+                    continue
+                mod_path = os.path.join(mods_dir, mod_file)
+                if not os.path.isfile(mod_path):
+                    if name == 'ssl':
+                        return False
+                    continue
+                load_lines.append(f'LoadModule {name}_module {mod_path}')
+            # a free port for the probe server
+            with socket.socket() as s:
+                s.bind(('127.0.0.1', 0))
+                port = s.getsockname()[1]
+            with tempfile.TemporaryDirectory(
+                    prefix='curl-httpd-probe-') as tmp:
+                cert = os.path.join(tmp, 'cert.pem')
+                key = os.path.join(tmp, 'key.pem')
+                p = subprocess.run(
+                    args=[openssl_cmd, 'req', '-x509', '-newkey',
+                          'rsa:2048', '-nodes', '-keyout', key,
+                          '-out', cert, '-days', '1',
+                          '-subj', '/CN=localhost'],
+                    capture_output=True, text=True, check=False)
+                if p.returncode != 0:
+                    return False
+                conf = os.path.join(tmp, 'probe.conf')
+                with open(conf, 'w') as fd:
+                    fd.write('\n'.join([
+                        f'ServerRoot "{tmp}"',
+                        'PidFile httpd.pid',
+                        f'ErrorLog {os.path.join(tmp, "error_log")}',
+                        f'Listen 127.0.0.1:{port}',
+                        *load_lines,
+                        'SSLSessionCache '
+                        f'"shmcb:{os.path.join(tmp, "ssl_scache")}(512000)"',
+                        f'<VirtualHost 127.0.0.1:{port}>',
+                        '    SSLEngine on',
+                        f'    SSLCertificateFile {cert}',
+                        f'    SSLCertificateKeyFile {key}',
+                        f'    SSLOpenSSLConfCmd Groups {cls.PQ_GROUP}',
+                        '</VirtualHost>',
+                        '',
+                    ]))
+                args = [httpd_cmd, '-d', tmp, '-f', conf]
+                p = subprocess.run(args=args + ['-k', 'start'],
+                                   capture_output=True, text=True,
+                                   check=False)
+                if p.returncode != 0:
+                    return False
+                try:
+                    # wait until the port accepts a connection
+                    deadline = time.time() + 10
+                    while time.time() < deadline:
+                        with socket.socket() as s:
+                            if s.connect_ex(('127.0.0.1', port)) == 0:
+                                return True
+                        time.sleep(0.1)
+                    return False
+                finally:
+                    subprocess.run(args=args + ['-k', 'stop'],
+                                   capture_output=True, text=True,
+                                   check=False)
+        except Exception:
+            log.exception('failed to probe httpd PQ group support')
+            return False
+
+
 class EnvConfig:
     def __init__(
         self,
@@ -268,6 +402,9 @@ class EnvConfig:
             m = re.match(r'OpenSSL (\d+).*', self.openssl_version)
             if m and int(m.group(1)) >= 4:
                 self.openssl_ech = True
+
+                # probed lazily by Env.have_httpd_pq_groups()
+        self.httpd_pq_groups = None
 
         self.nghttpx = self.config["nghttpx"]["nghttpx"]
         if len(self.nghttpx.strip()) == 0:
@@ -509,8 +646,16 @@ class Env:
         return cls.CONFIG.nghttpx_with_h3
 
     @staticmethod
-    def have_openssl_ech() -> bool:
+        def have_openssl_ech() -> bool:
         return Env.CONFIG.openssl_ech
+
+    @staticmethod
+    def have_httpd_pq_groups() -> bool:
+        config = Env.CONFIG
+        if config.httpd_pq_groups is None:
+            config.httpd_pq_groups = HttpdUtil.can_pq_groups(
+                config.httpd, config.apxs, config.openssl)
+                return config.httpd_pq_groups
 
     @staticmethod
     def have_nghttpx_ech() -> bool:
