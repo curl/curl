@@ -3048,18 +3048,18 @@ static statusline checkprotoprefix(struct Curl_easy *data,
 static CURLcode http_header_a(struct Curl_easy *data,
                               const char *hd, size_t hdlen)
 {
-  struct SingleRequest *k = &data->req;
 #ifndef CURL_DISABLE_ALTSVC
-  const char *v;
-  v = (data->asi && (k->httpcode/100 >= 2) &&
-       (Curl_xfer_is_secure(data) ||
+  struct SingleRequest *k = &data->req;
+  const char *v = (data->asi && (k->httpcode/100 >= 2) &&
+                   (Curl_xfer_is_secure(data) ||
 #ifdef DEBUGBUILD
-        /* allow debug builds to circumvent the HTTPS restriction */
-        getenv("CURL_ALTSVC_HTTP")
+                    /* allow debug builds to circumvent the HTTPS
+                       restriction */
+                    getenv("CURL_ALTSVC_HTTP")
 #else
-        0
+                    0
 #endif
-         )) ? HD_VAL(hd, hdlen, "Alt-Svc:") : NULL;
+                     )) ? HD_VAL(hd, hdlen, "Alt-Svc:") : NULL;
   if(v) {
     /* the ALPN of the current request */
     enum alpnid id = (k->httpversion == 30) ? ALPN_h3 :
