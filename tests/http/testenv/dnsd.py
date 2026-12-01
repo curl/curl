@@ -23,11 +23,11 @@
 ###########################################################################
 #
 import logging
-import os
 import socket
 import subprocess
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Dict, List, Optional
 
 from . import CurlClient
@@ -41,21 +41,21 @@ class Dnsd:
 
     def __init__(self, env: Env):
         self.env = env
-        self._cmd = os.path.join(env.build_dir, 'tests/server/servers')
+        self._cmd = env.build_dir / 'tests' / 'server' / 'servers'
         self._port = 0
         self.name = 'dnsd'
         self._port_skey = 'dnsd'
         self._port_specs = {
             'dnsd': socket.SOCK_DGRAM,
         }
-        self._dnsd_dir = os.path.join(env.gen_dir, self.name)
+        self._dnsd_dir = env.gen_dir / self.name
         self._log_dir = self._dnsd_dir
-        self._lock_dir = os.path.join(self._dnsd_dir, 'lock')
-        self._tmp_dir = os.path.join(self._dnsd_dir, 'tmp')
-        self._log_file = os.path.join(self._log_dir, 'dnsd.log')
-        self._conf_file = os.path.join(self._log_dir, 'dnsd.cmd')
-        self._pid_file = os.path.join(self._log_dir, 'dnsd.pid')
-        self._error_log = os.path.join(self._log_dir, 'dnsd.err.log')
+        self._lock_dir = self._dnsd_dir / 'lock'
+        self._tmp_dir = self._dnsd_dir / 'tmp'
+        self._log_file = self._log_dir / 'dnsd.log'
+        self._conf_file = self._log_dir / 'dnsd.cmd'
+        self._pid_file = self._log_dir / 'dnsd.pid'
+        self._error_log = self._log_dir / 'dnsd.err.log'
         self._error_fd = None
         self._process = None
 
@@ -75,7 +75,7 @@ class Dnsd:
         self._rmf(self._error_log)
 
     def exists(self):
-        return os.path.exists(self._cmd)
+        return self._cmd.exists()
 
     def is_running(self):
         if self._process:
@@ -131,7 +131,7 @@ class Dnsd:
             '--logfile', f'{self._log_file}',
             '--pidfile', f'{self._pid_file}',
         ]
-        self._error_fd = open(self._error_log, 'a')  # noqa: SIM115
+        self._error_fd = self._error_log.open('a')  # noqa: SIM115
         self._process = subprocess.Popen(args=args, stderr=self._error_fd)
         if self._process.returncode is not None:
             return False
@@ -139,8 +139,8 @@ class Dnsd:
 
     def wait_dead(self, timeout: timedelta):
         curl = CurlClient(env=self.env, run_dir=self._tmp_dir)
-        try_until = datetime.now(timezone.utc) + timeout
-        while datetime.now(timezone.utc) < try_until:
+        try_until = datetime.now(UTC) + timeout
+        while datetime.now(UTC) < try_until:
             r = curl.http_get(url=f'http://127.0.0.1:{self._port}/')
             if r.exit_code != 0:
                 return True
@@ -151,8 +151,8 @@ class Dnsd:
     def wait_live(self, timeout: timedelta):
         curl = CurlClient(env=self.env, run_dir=self._tmp_dir,
                           timeout=timeout.total_seconds())
-        try_until = datetime.now(timezone.utc) + timeout
-        while datetime.now(timezone.utc) < try_until:
+        try_until = datetime.now(UTC) + timeout
+        while datetime.now(UTC) < try_until:
             r = curl.http_get(url=f'http://127.0.0.1:{self._port}/')
             if r.exit_code == 0:
                 return True
@@ -160,13 +160,11 @@ class Dnsd:
         log.error(f"Server still not responding after {timeout}")
         return False
 
-    def _rmf(self, path):
-        if os.path.exists(path):
-            os.remove(path)
+    def _rmf(self, path: Path):
+        path.unlink(missing_ok=True)
 
-    def _mkpath(self, path):
-        if not os.path.exists(path):
-            os.makedirs(path)
+    def _mkpath(self, path: Path):
+        path.mkdir(parents=True, exist_ok=True)
 
     def set_answers(self, addr_a: Optional[List[str]] = None,
                     addr_aaaa: Optional[List[str]] = None,
@@ -194,5 +192,5 @@ class Dnsd:
         if rcode_aaaa:
             conf.append(f'Rcode-AAAA: {rcode_aaaa}')
         conf.append('\n')
-        with open(self._conf_file, 'w') as fd:
+        with self._conf_file.open('w') as fd:
             fd.write("\n".join(conf))
