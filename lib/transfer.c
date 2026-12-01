@@ -130,7 +130,7 @@ bool Curl_meets_timecondition(struct Curl_easy *data, time_t timeofdoc)
     }
     break;
   case CURL_TIMECOND_IFUNMODSINCE:
-    if(timeofdoc >= data->set.timevalue) {
+    if(timeofdoc > data->set.timevalue) {
       infof(data, "The requested document is not old enough");
       data->info.timecond = TRUE;
       return FALSE;
