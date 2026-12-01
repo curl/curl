@@ -370,8 +370,8 @@ jobs:
           if [ "${MATRIX_BUILD}" = 'cmake' ]; then
             for _chkprefill in '' ${MATRIX_CHKPREFILL}; do
               if [[ "${MATRIX_ENV}" = 'clang'* ]]; then
-                options='-DCMAKE_C_COMPILER=Clang'
-                options+=' -Wno-author'  # workaround for CMake's own modules triggering a warning due to Windows-Clang.cmake filename casing.
+                options='-DCMAKE_C_COMPILER_ID=Clang'
+                options='-DCMAKE_C_COMPILER=clang'
               else
                 options='-DCMAKE_C_COMPILER=gcc'
               fi
