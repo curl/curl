@@ -166,6 +166,10 @@ void Curl_freeset(struct Curl_easy *data)
 
   Curl_frzn_strs_safefree(&data->set.a.resolve);
   Curl_frzn_strs_safefree(&data->set.a.connect_to);
+  Curl_frzn_strs_safefree(&data->set.a.headers);
+#ifndef CURL_DISABLE_PROXY
+  Curl_frzn_strs_safefree(&data->set.a.proxyheaders);
+#endif
 #ifndef CURL_DISABLE_HSTS
   Curl_frzn_strs_safefree(&data->set.a.hsts_files);
 #endif

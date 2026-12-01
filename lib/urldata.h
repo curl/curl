@@ -843,12 +843,15 @@ struct UserDefined {
   curl_off_t max_recv_speed; /* high speed limit in bytes/second for
                                 download */
   curl_off_t set_resume_from;  /* continue [ftp] transfer from here */
-  struct curl_slist *headers; /* linked list of extra headers */
   struct curl_httppost *httppost;  /* linked list of old POST data */
   struct {
     struct Curl_frzn_strs *resolve; /* names to add/remove from DNS cache */
     struct Curl_frzn_strs *connect_to; /* host:port mappings to override
                                           hostname and port to connect to */
+    struct Curl_frzn_strs *headers; /* list of extra headers */
+#ifndef CURL_DISABLE_PROXY
+    struct Curl_frzn_strs *proxyheaders; /* list of extra CONNECT headers */
+#endif
 #ifndef CURL_DISABLE_HSTS
     struct Curl_frzn_strs *hsts_files; /* list of HSTS files set by
                                           curl_easy_setopt(HSTS) calls */
@@ -879,7 +882,6 @@ struct UserDefined {
   void *ssl_fsslctxp;        /* parameter for callback */
 #ifndef CURL_DISABLE_PROXY
   struct ssl_easy_config proxy_ssl;  /* user defined SSL stuff for proxy */
-  struct curl_slist *proxyheaders; /* linked list of extra CONNECT headers */
   uint16_t proxyport;       /* If non-zero, use this port number by
                                default. If the proxy string features a
                                ":[port]" that one will override this. */

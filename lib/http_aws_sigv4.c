@@ -26,6 +26,7 @@
 #if !defined(CURL_DISABLE_HTTP) && !defined(CURL_DISABLE_AWS)
 
 #include "urldata.h"
+#include "frzn_strs.h"
 #include "strcase.h"
 #include "curlx/strdup.h"
 #include "http_aws_sigv4.h"
@@ -56,9 +57,9 @@ static void sha256_to_hex(char *dst, unsigned char *sha)
                  (unsigned char *)dst, SHA256_HEX_LENGTH);
 }
 
-static char *find_date_hdr(struct Curl_easy *data, const char *sig_hdr)
+static const char *find_date_hdr(struct Curl_easy *data, const char *sig_hdr)
 {
-  char *tmp = Curl_checkheaders(data, sig_hdr, strlen(sig_hdr));
+  const char *tmp = Curl_checkheaders(data, sig_hdr, strlen(sig_hdr));
 
   if(tmp)
     return tmp;
@@ -432,6 +433,8 @@ static CURLcode make_headers(struct Curl_easy *data,
   struct curl_slist *tmp_head = NULL;
   CURLcode result = CURLE_OUT_OF_MEMORY;
   struct curl_slist *l;
+  const char *hd;
+  size_t i;
 
   curl_msnprintf(date_hdr_key, DATE_HDR_KEY_LEN, "X-%.*s-Date",
                  (int)plen, provider1);
@@ -479,22 +482,26 @@ static CURLcode make_headers(struct Curl_easy *data,
      user headers with a value of whitespace only, or without a colon or
      semi-colon, are not added to this list.
      */
-  for(l = data->set.headers; l; l = l->next) {
+  for(i = 0; i < Curl_frzn_strs_count(data->set.a.headers); ++i) {
+    const char *ptr, *sep;
     char *dupdata;
-    const char *ptr;
-    const char *sep = strchr(l->data, ':');
+
+    hd = Curl_frzn_strs_get_str(data->set.a.headers, i);
+    if(!hd)
+      continue;
+    sep = strchr(hd, ':');
     if(!sep)
-      sep = strchr(l->data, ';');
+      sep = strchr(hd, ';');
     if(!sep || (*sep == ':' && !*(sep + 1)))
       continue;
     for(ptr = sep + 1; ISBLANK(*ptr); ++ptr)
       ;
     if(!*ptr && ptr != sep + 1) /* a value of whitespace only */
       continue;
-    dupdata = curlx_strdup(l->data);
+    dupdata = curlx_strdup(hd);
     if(!dupdata)
       goto fail;
-    dupdata[sep - l->data] = ':';
+    dupdata[sep - hd] = ':';
     tmp_head = Curl_slist_append_nodup(head, dupdata);
     if(!tmp_head) {
       curlx_free(dupdata);
@@ -505,8 +512,9 @@ static CURLcode make_headers(struct Curl_easy *data,
 
   trim_headers(head);
 
-  *date_header = find_date_hdr(data, date_hdr_key);
-  if(!*date_header) {
+  *date_header = NULL;
+  hd = find_date_hdr(data, date_hdr_key);
+  if(!hd) {
     tmp_head = curl_slist_append(head, date_full_hdr);
     if(!tmp_head)
       goto fail;
@@ -518,11 +526,9 @@ static CURLcode make_headers(struct Curl_easy *data,
   else {
     const char *value;
     const char *endp;
-    value = strchr(*date_header, ':');
-    if(!value) {
-      *date_header = NULL;
+    value = strchr(hd, ':');
+    if(!value)
       goto fail;
-    }
     ++value;
     curlx_str_passblanks(&value);
     endp = value;
@@ -536,7 +542,6 @@ static CURLcode make_headers(struct Curl_easy *data,
     else
       /* bad timestamp length */
       timestamp[0] = 0;
-    *date_header = NULL;
   }
 
   result = sort_headers(head);

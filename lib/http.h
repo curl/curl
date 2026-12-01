@@ -75,10 +75,10 @@ bool Curl_compareheader(const char *headerline,  /* line to check */
 
 char *Curl_copy_header_value(const char *header);
 
-char *Curl_checkProxyheaders(struct Curl_easy *data,
-                             const struct connectdata *conn,
-                             const char *thisheader,
-                             const size_t thislen);
+const char *Curl_checkProxyheaders(struct Curl_easy *data,
+                                   const struct connectdata *conn,
+                                   const char *thisheader,
+                                   const size_t thislen);
 
 CURLcode Curl_add_timecondition(struct Curl_easy *data, struct dynbuf *req);
 CURLcode Curl_add_custom_headers(struct Curl_easy *data,

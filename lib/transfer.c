@@ -81,18 +81,19 @@
  *
  * Returns a pointer to the first matching header or NULL if none matched.
  */
-char *Curl_checkheaders(const struct Curl_easy *data,
-                        const char *thisheader,
-                        const size_t thislen)
+const char *Curl_checkheaders(const struct Curl_easy *data,
+                              const char *thisheader,
+                              const size_t thislen)
 {
-  struct curl_slist *head;
+  size_t i;
   DEBUGASSERT(thislen);
   DEBUGASSERT(thisheader[thislen - 1] != ':');
 
-  for(head = data->set.headers; head; head = head->next) {
-    if(curl_strnequal(head->data, thisheader, thislen) &&
-       Curl_headersep(head->data[thislen]))
-      return head->data;
+  for(i = 0; i < Curl_frzn_strs_count(data->set.a.headers); ++i) {
+    const char *hd = Curl_frzn_strs_get_str(data->set.a.headers, i);
+    if(hd && curl_strnequal(hd, thisheader, thislen) &&
+       Curl_headersep(hd[thislen]))
+      return hd;
   }
 
   return NULL;
