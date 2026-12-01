@@ -230,6 +230,7 @@ ParameterError varexpand(const char *line, struct dynbuf *out, bool *replaced)
       result = curlx_dyn_addn(out, "{{", 2);
       if(result)
         return PARAM_NO_MEM;
+      added = TRUE;
       line = &envp[2];
     }
     else {

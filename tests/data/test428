@@ -46,6 +46,7 @@ Expand environment variables within config file
 --variable %BLANK
 --variable %curl_NOT_SET=default
 --expand-data 1{{FUNVALUE}}2{{VALUE2}}3{{curl_NOT_SET}}4{{BLANK}}5\{{verbatim}}6{{not.good}}7{{}}
+--expand-data \{{FUNVALUE}}
 </file>
 <command>
 http://%HOSTIP:%HTTPPORT/%TESTNUMBER -K %LOGDIR/cmd
@@ -58,10 +59,10 @@ POST /%TESTNUMBER HTTP/1.1
 Host: %HOSTIP:%HTTPPORT
 User-Agent: curl/%VERSION
 Accept: */*
-Content-Length: 54
+Content-Length: 67
 Content-Type: application/x-www-form-urlencoded
 
-1contents2curl3default45{{verbatim}}6{{not.good}}7{{}}
+1contents2curl3default45{{verbatim}}6{{not.good}}7{{}}&{{FUNVALUE}}
 </protocol>
 </verify>
 </testcase>
