@@ -367,13 +367,13 @@ jobs:
               CFLAGS_CMAKE="-specs=$(cygpath -w "${specs}")"
             fi
           fi
+          if [[ "${MATRIX_ENV}" = 'clang'* ]]; then
+            export CC='clang --driver-mode=gcc'  # make it work on case-sensitive ReFS volumes
+          else
+            export CC=gcc
+          fi
           if [ "${MATRIX_BUILD}" = 'cmake' ]; then
             for _chkprefill in '' ${MATRIX_CHKPREFILL}; do
-              if [[ "${MATRIX_ENV}" = 'clang'* ]]; then
-                options='-DCMAKE_C_COMPILER=clang'
-              else
-                options='-DCMAKE_C_COMPILER=gcc'
-              fi
               [ "${MATRIX_SYS}" = 'msys' ] && options+=' -D_CURL_PREFILL=ON'
               [ "${MATRIX_TEST}" = 'uwp' ] && options+=' -DCMAKE_SYSTEM_NAME=WindowsStore'
               [ "${TFLAGS}" = 'skiprun' ] && options+=' -D_CURL_SKIP_BUILD_CERTS=ON'
