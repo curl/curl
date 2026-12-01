@@ -29,6 +29,7 @@ void curlx_str_init(struct Curl_str *out)
   out->len = 0;
 }
 
+/* @unittest 3271 */
 void curlx_str_assign(struct Curl_str *out, const char *str, size_t len)
 {
   out->str = str;

@@ -291,6 +291,7 @@ CURLcode Curl_cf_send_bufq(struct Curl_cfilter *cf,
     return Curl_bufq_pass(bufq, cf_bufq_writer, &io, pnwritten);
 }
 
+/* @unittest 2600 */
 CURLcode Curl_cf_create(struct Curl_cfilter **pcf,
                         const struct Curl_cftype *cft,
                         void *ctx)
@@ -311,6 +312,7 @@ out:
   return result;
 }
 
+/* @unittest 2606 */
 void Curl_cfchain_init(struct Curl_cfchain *chain,
                        struct connectdata *conn,
                        bool primary)
@@ -345,6 +347,7 @@ void Curl_cfchain_reset(struct Curl_cfchain *chain,
   chain->ipv6 = FALSE;
 }
 
+/* @unittest 2606 */
 void Curl_cfchain_cleanup(struct Curl_cfchain *chain,
                           struct Curl_easy *data)
 {
@@ -353,6 +356,9 @@ void Curl_cfchain_cleanup(struct Curl_cfchain *chain,
   chain->parent = NULL;
 }
 
+/* @unittest 2600
+   @unittest 2606
+*/
 void Curl_cfchain_add(struct Curl_cfchain *chain,
                       struct Curl_cfilter *cf)
 {
@@ -437,6 +443,7 @@ CURLcode Curl_conn_cf_connect(struct Curl_cfilter *cf,
   return CURLE_FAILED_INIT;
 }
 
+/* @unittest 2640 */
 CURLcode Curl_conn_cf_send(struct Curl_cfilter *cf, struct Curl_easy *data,
                            const uint8_t *buf, size_t len, bool eos,
                            size_t *pnwritten)

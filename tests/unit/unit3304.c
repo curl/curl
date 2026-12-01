@@ -23,8 +23,8 @@
  ***************************************************************************/
 
 /* Unit tests for TLS session cache peer key discrimination on mTLS fields.
- * Verifies that Curl_ssl_peer_key_build() produces distinct keys when two
- * handles differ only on key, key_type or cert_type.  key_passwd is NOT
+ * Verifies that Curl_ssl_peer_key_build produces distinct keys when two
+ * handles differ only on key, key_type or cert_type. key_passwd is NOT
  * embedded in the peer key; it is compared separately at session lookup via
  * cf_ssl_scache_match_auth().
  */

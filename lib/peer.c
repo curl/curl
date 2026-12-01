@@ -297,6 +297,7 @@ CURLcode Curl_peer_uds_create(const struct Curl_scheme *scheme,
 }
 #endif /* USE_UNIX_SOCKETS */
 
+/* @unittest 3303 */
 void Curl_peer_link(struct Curl_peer **pdest, struct Curl_peer *src)
 {
   if(*pdest != src) {

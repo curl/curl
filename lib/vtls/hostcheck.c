@@ -71,9 +71,7 @@ static bool pmatch(const char *hostname, size_t hostlen,
  *
  * Return TRUE on a match. FALSE if not.
  *
- * @unittest: 1397
  */
-
 static bool hostmatch(const char *hostname,
                       size_t hostlen,
                       const char *pattern,

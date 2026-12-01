@@ -76,11 +76,14 @@ CS_0 = @echo "  RUN     " $@;
 CS_1 =
 CS_ = $(CS_0)
 
+unittested:
+	$(CHECKSRC)(cd $(top_builddir) && @PERL@ $(srcdir)/scripts/unittested $(srcdir))
+
 checksrc:
 	$(CHECKSRC)(@PERL@ $(top_srcdir)/scripts/checksrc.pl -D$(srcdir) -W$(srcdir)/$(BUNDLE).c $(TESTS_C))
 
 if NOT_CURL_CI
-all-local: checksrc
+all-local: checksrc unittested
 endif
 
 clean-local:

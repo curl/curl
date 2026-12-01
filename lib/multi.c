@@ -918,6 +918,8 @@ bool Curl_multiplex_wanted(const struct Curl_multi *multi)
  *
  * This is the only function that should clear data->conn. This will
  * occasionally be called with the data->conn pointer already cleared.
+ *
+ * @unittest 2642
  */
 void Curl_detach_connection(struct Curl_easy *data)
 {
@@ -940,6 +942,8 @@ void Curl_detach_connection(struct Curl_easy *data)
  * This is the only function that should assign data->conn.
  * `matched == TRUE` means the transfer's properties match this
  * connection and it is not a temporary attach for maintenance.
+ *
+ * @unittest 2642
  */
 void Curl_attach_connection(struct Curl_easy *data,
                             struct connectdata *conn,
@@ -3816,6 +3820,7 @@ static CURLMcode multi_set_timeout(struct Curl_easy *data,
  * time that is later than the current head of queue.
  *
  * Expire replaces a former timeout using the same id if already set.
+ * @unittest 3230
  */
 void Curl_expire_set(struct Curl_easy *data,
                      expire_id eid, timediff_t ms,
@@ -3893,6 +3898,8 @@ void Curl_expire_latest(struct Curl_easy *data,
   Curl_expire_set(data, eid, ms, pnow);
 }
 
+/* @unittest 2600
+*/
 void Curl_expire(struct Curl_easy *data,
                  timediff_t milli, expire_id eid)
 {
@@ -3911,6 +3918,7 @@ void Curl_expire_clear(struct Curl_easy *data, expire_id eid)
 
 /*
  * Clear ALL timeout values for this handle.
+ * @unittest 3230
  */
 void Curl_expire_clear_all(struct Curl_easy *data)
 {
@@ -4298,12 +4306,14 @@ uint32_t Curl_multi_xfers_attached(struct Curl_multi *multi)
   return Curl_uint32_tbl_count(&multi->xfers) - 1;
 }
 
+/* @unittest 3230 */
 void Curl_multi_mark_dirty(struct Curl_easy *data)
 {
   if(data->multi && data->mid != UINT32_MAX)
     Curl_uint32_bset_add(&data->multi->dirty, data->mid);
 }
 
+/* @unittest 3230 */
 void Curl_multi_clear_dirty(struct Curl_easy *data)
 {
   if(data->multi && data->mid != UINT32_MAX)

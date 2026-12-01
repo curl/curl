@@ -68,6 +68,7 @@
 #  define vqualifier
 #endif
 
+/* @unittest 1305 */
 void Curl_freeaddrinfo(struct Curl_addrinfo *cahead)
 {
   struct Curl_addrinfo *vqualifier canext;

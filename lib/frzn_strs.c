@@ -31,7 +31,6 @@ void Curl_frzn_strs_free(struct Curl_frzn_strs *fstrs)
   curlx_free(fstrs);
 }
 
-/* @unittest 3903 */
 void Curl_frzn_strs_safefree(struct Curl_frzn_strs **pfstrs)
 {
   curlx_safefree(*pfstrs);

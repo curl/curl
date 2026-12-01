@@ -1848,7 +1848,6 @@ static CURLcode ossl_set_provider(struct Curl_easy *data,
 #define ossl_provider_cleanup(x)
 #endif
 
-/* @unittest 2641 */
 static CURLcode ossl_shutdown(struct Curl_cfilter *cf,
                               struct Curl_easy *data,
                               bool send_shutdown, bool *done)

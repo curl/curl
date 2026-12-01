@@ -206,7 +206,6 @@ CURLcode Curl_dynhds_cadd(struct dynhds *dynhds,
                          value, value ? strlen(value) : 0);
 }
 
-/* @unittest 2602 */
 CURLcode Curl_dynhds_h1_add_line(struct dynhds *dynhds,
                                  const char *line, size_t line_len)
 {

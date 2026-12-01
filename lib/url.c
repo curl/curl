@@ -144,6 +144,7 @@ static curl_prot_t get_protocol_family(const struct Curl_scheme *s)
   return s->family;
 }
 
+/* @unittest 1620 */
 void Curl_freeset(struct Curl_easy *data)
 {
   /* Free all dynamic strings stored in the data->set substructure. */
@@ -213,6 +214,7 @@ static void up_free(struct Curl_easy *data)
  * cleanup and free all resources associated with this Curl_easy.
  *
  * We ignore SIGPIPE when this is called from curl_easy_cleanup.
+ * @unittest 1620
  */
 CURLcode Curl_close(struct Curl_easy **datap)
 {
@@ -470,6 +472,8 @@ static void easy_meta_freeentry(void *p)
  * @param curl is a pointer to a Curl_easy pointer that gets set by this
  * function.
  * @return CURLcode
+ *
+ * @unittest 1620
  */
 CURLcode Curl_open(struct Curl_easy **curl)
 {
@@ -512,6 +516,9 @@ CURLcode Curl_open(struct Curl_easy **curl)
   return CURLE_OK;
 }
 
+/* @unittest 1693
+   @unittest 2642
+*/
 void Curl_conn_free(struct Curl_easy *data, struct connectdata *conn)
 {
   DEBUGASSERT(conn);
@@ -2411,6 +2418,7 @@ out:
   return result;
 }
 
+/* @unittest 1620 */
 CURLcode Curl_connect(struct Curl_easy *data, bool *pconnected)
 {
   CURLcode result;
@@ -2483,6 +2491,7 @@ out:
  * the transfer.
  *
  * Allow this function to get called with 'conn' set to NULL.
+ * @unittest 1620
  */
 
 CURLcode Curl_init_transfer(struct Curl_easy *data, struct connectdata *conn)

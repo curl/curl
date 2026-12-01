@@ -247,8 +247,8 @@ void Curl_hash_print(struct Curl_hash *h, void (*func)(void *))
 
 /* Initializes a hash structure.
  *
- * @unittest: 1602
- * @unittest: 1603
+ * @unittest 1602
+ * @unittest 1603
  */
 void Curl_hash_init(struct Curl_hash *h,
                     size_t slots,
@@ -328,6 +328,7 @@ static void hash_elem_link(struct Curl_hash *h,
   ++h->size;
 }
 
+/* @unittest 1603 */
 void *Curl_hash_add2(struct Curl_hash *h,
                      const void *key, size_t key_len, void *p,
                      Curl_hash_elem_dtor dtor)
@@ -370,9 +371,9 @@ void *Curl_hash_add2(struct Curl_hash *h,
  * data is replaced. This function also "lazily" allocates the table if
  * needed, as it is not done in the _init function (anymore).
  *
- * @unittest: 1305
- * @unittest: 1602
- * @unittest: 1603
+ * @unittest 1305
+ * @unittest 1602
+ * @unittest 1603
  */
 void *Curl_hash_add(struct Curl_hash *h,
                     const void *key, size_t key_len, void *p)
@@ -383,7 +384,7 @@ void *Curl_hash_add(struct Curl_hash *h,
 /* Remove the identified hash entry.
  * Returns non-zero on failure.
  *
- * @unittest: 1603
+ * @unittest 1603
  */
 int Curl_hash_delete(struct Curl_hash *h, const void *key, size_t key_len)
 {
@@ -414,7 +415,7 @@ int Curl_hash_delete(struct Curl_hash *h, const void *key, size_t key_len)
 
 /* Retrieves a hash element.
  *
- * @unittest: 1603
+ * @unittest 1603
  */
 void *Curl_hash_pick(struct Curl_hash *h, const void *key, size_t key_len)
 {
@@ -442,9 +443,9 @@ void *Curl_hash_pick(struct Curl_hash *h, const void *key, size_t key_len)
 /* Destroys all the entries in the given hash and resets its attributes,
  * prepping the given hash for [static|dynamic] deallocation.
  *
- * @unittest: 1305
- * @unittest: 1602
- * @unittest: 1603
+ * @unittest 1602
+ * @unittest 1603
+ * @unittest 4998
  */
 void Curl_hash_destroy(struct Curl_hash *h)
 {
@@ -459,7 +460,7 @@ void Curl_hash_destroy(struct Curl_hash *h)
 
 /* Removes all the entries in the given hash.
  *
- * @unittest: 1602
+ * @unittest 1602
  */
 void Curl_hash_clean(struct Curl_hash *h)
 {

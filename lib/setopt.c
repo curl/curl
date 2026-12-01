@@ -2896,8 +2896,6 @@ static CURLcode setopt_blob(struct Curl_easy *data, CURLoption option,
 /*
  * Do not make Curl_vsetopt() static: it is called from
  * projects/OS400/ccsidcurl.c.
- *
- * @unittest 3302
  */
 CURLcode Curl_vsetopt(struct Curl_easy *data, CURLoption option, va_list param)
 {

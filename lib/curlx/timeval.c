@@ -170,6 +170,7 @@ void curlx_pnow(struct curltime *pnow)
 
 #endif
 
+/* @unittest 2600 */
 struct curltime curlx_now(void)
 {
   struct curltime now;
@@ -181,7 +182,6 @@ struct curltime curlx_now(void)
  * Returns: time difference in number of milliseconds. For too large diffs it
  * returns max value.
  *
- * @unittest: 1323
  */
 timediff_t curlx_ptimediff_ms(const struct curltime *newer,
                               const struct curltime *older)
@@ -194,6 +194,7 @@ timediff_t curlx_ptimediff_ms(const struct curltime *newer,
   return (diff * 1000) + ((newer->tv_usec - older->tv_usec) / 1000);
 }
 
+/* @unittest 1323 */
 timediff_t curlx_timediff_ms(struct curltime newer, struct curltime older)
 {
   return curlx_ptimediff_ms(&newer, &older);
@@ -222,6 +223,7 @@ timediff_t curlx_us_to_ceil_ms(timediff_t us)
 /*
  * Returns: time difference in number of microseconds. For too large diffs it
  * returns max value.
+ * @unittest 1309
  */
 timediff_t curlx_ptimediff_us(const struct curltime *newer,
                               const struct curltime *older)
