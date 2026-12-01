@@ -2188,7 +2188,10 @@ static CURLcode set_post_reader(struct Curl_easy *data, Curl_HttpReq httpreq)
       else if(data->state.mimepost->kind == MIMEKIND_MULTIPART)
         cthdr = "multipart/form-data";
 
-      Curl_mime_frzn_headers(data->state.mimepost, data->set.a.headers);
+      result = Curl_mime_frzn_headers(data->state.mimepost,
+                                      data->set.a.headers);
+      if(result)
+        return result;
       result = Curl_mime_prepare_headers(data, data->state.mimepost, cthdr,
                                          NULL, MIMESTRATEGY_FORM);
       curl_mime_headers(data->state.mimepost, NULL, 0);

@@ -949,7 +949,7 @@ static CURLcode dupset(struct Curl_easy *dst, struct Curl_easy *src)
   if(dup_frzn_strs(&dst->set.a.resolve, src->set.a.resolve) ||
      dup_frzn_strs(&dst->set.a.headers, src->set.a.headers) ||
 #ifndef CURL_DISABLE_PROXY
-     dup_frzn_strs(&dst->set.a.headers, src->set.a.proxyheaders) ||
+     dup_frzn_strs(&dst->set.a.proxyheaders, src->set.a.proxyheaders) ||
 #endif
 #ifndef CURL_DISABLE_HSTS
      dup_frzn_strs(&dst->set.a.hsts_files, src->set.a.hsts_files) ||

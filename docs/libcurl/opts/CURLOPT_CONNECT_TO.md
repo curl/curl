@@ -72,9 +72,11 @@ port, the HTTP proxy is automatically switched to tunnel mode for this
 specific request. This is necessary because it is not possible to connect to a
 specific host or port in normal (non-tunnel) mode.
 
-When this option is passed to curl_easy_setopt(3), libcurl does not copy the
-list so you **must** keep it around until you no longer use this *handle* for
-a transfer before you call curl_slist_free_all(3) on the list.
+Before libcurl 8.24.0, the list was not copied and needed to be kept around
+until after the transfer has completed. From libcurl 8.24.0 on, the passed
+list *is* copied and the application can discard it immediately.
+As a consequence the call may now fail and modifications to the slist after
+the call no longer have any effect.
 
 Using this option multiple times makes the last set list override the previous
 ones. Set it to NULL to disable its use again.
