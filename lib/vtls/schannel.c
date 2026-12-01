@@ -164,17 +164,15 @@ static void InitSecBufferDesc(SecBufferDesc *desc, SecBuffer *BufArr,
   desc->cBuffers = NumArrElem;
 }
 
-#define SUPPORTS_TLS13       1
-#define SUPPORTS_PRIVATE_KEY 2
-#define SUPPORTS_CA_BUNDLE   3
-#define SUPPORTS_ALPN        4
-
-static bool platform_supports(const int what)
+bool Curl_platform_supports(const int what)
 {
   switch(what) {
   case SUPPORTS_CA_BUNDLE:
     return curlx_verify_windows_version(6, 1, 0, PLATFORM_WINNT,
                                         VERSION_GREATER_THAN_EQUAL);
+  case SUPPORTS_PARTIAL_CHAINS:
+  case SUPPORTS_IP_SAN:
+    /* CERT_NAME_SEARCH_ALL_NAMES_FLAG is available from Windows 8 onwards. */
   case SUPPORTS_PRIVATE_KEY:
     /* CERT_FIND_HAS_PRIVATE_KEY is only available in Windows 8 / Server 2012,
        (NT 6.2). For older versions we use CURL_FIND_ANY. */
@@ -208,7 +206,7 @@ static CURLcode schannel_set_ssl_version_min_max(DWORD *enabled_protocols,
   switch(ssl_version_max) {
   case CURL_SSLVERSION_MAX_NONE:
   case CURL_SSLVERSION_MAX_DEFAULT:
-    ssl_version_max = platform_supports(SUPPORTS_TLS13) ?
+    ssl_version_max = Curl_platform_supports(SUPPORTS_TLS13) ?
       CURL_SSLVERSION_MAX_TLSv1_3 :
       CURL_SSLVERSION_MAX_TLSv1_2;
     break;
@@ -228,7 +226,7 @@ static CURLcode schannel_set_ssl_version_min_max(DWORD *enabled_protocols,
     case CURL_SSLVERSION_TLSv1_3:
 
       /* Windows Server 2022 or newer */
-      if(platform_supports(SUPPORTS_TLS13)) {
+      if(Curl_platform_supports(SUPPORTS_TLS13)) {
         *enabled_protocols |= SP_PROT_TLS1_3_CLIENT;
         break;
       }
@@ -550,7 +548,7 @@ static CURLcode get_client_cert(struct Curl_cfilter *cf,
         return CURLE_SSL_CERTPROBLEM;
       }
 
-      cert_find_flags = platform_supports(SUPPORTS_PRIVATE_KEY) ?
+      cert_find_flags = Curl_platform_supports(SUPPORTS_PRIVATE_KEY) ?
         CERT_FIND_HAS_PRIVATE_KEY :
         CERT_FIND_ANY;
 
@@ -638,7 +636,7 @@ static CURLcode acquire_sspi_handle(struct Curl_cfilter *cf,
 
   /* We support TLS 1.3 starting in Windows Server 2022 or later
    * (OS build 20348) */
-  if(!conn_config->cipher_list && platform_supports(SUPPORTS_TLS13)) {
+  if(!conn_config->cipher_list && Curl_platform_supports(SUPPORTS_TLS13)) {
 
     SCH_CREDENTIALS credentials = { 0 };
     TLS_PARAMETERS tls_parameters = { 0 };
@@ -889,7 +887,7 @@ static CURLcode schannel_connect_step1(struct Curl_cfilter *cf,
   backend->use_alpn = connssl->alpn && s_win_has_alpn;
 
   if(conn_config->CAfile || conn_config->ca_info_blob) {
-    if(platform_supports(SUPPORTS_CA_BUNDLE))
+    if(Curl_platform_supports(SUPPORTS_CA_BUNDLE))
       backend->use_manual_cred_validation = TRUE;
     else {
       failf(data, "schannel: this version of Windows is too old to support "
@@ -2655,7 +2653,7 @@ static int schannel_init(void)
   }
   else {
     /* ALPN is supported on Windows 8.1 / Server 2012 R2 or newer. */
-    s_win_has_alpn = platform_supports(SUPPORTS_ALPN);
+    s_win_has_alpn = Curl_platform_supports(SUPPORTS_ALPN);
   }
 
   return Curl_sspi_global_init() == CURLE_OK ? 1 : 0;

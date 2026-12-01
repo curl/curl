@@ -168,5 +168,14 @@ bool Curl_schannel_set_cached_cert_store(struct Curl_cfilter *cf,
                                          struct Curl_easy *data,
                                          HCERTSTORE cert_store);
 
+#define SUPPORTS_TLS13          1
+#define SUPPORTS_PRIVATE_KEY    2
+#define SUPPORTS_CA_BUNDLE      3
+#define SUPPORTS_ALPN           4
+#define SUPPORTS_IP_SAN         5
+#define SUPPORTS_PARTIAL_CHAINS 6
+
+bool Curl_platform_supports(const int what);
+
 #endif /* USE_SCHANNEL */
 #endif /* HEADER_CURL_SCHANNEL_INT_H */
