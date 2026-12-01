@@ -2291,7 +2291,8 @@ static CURLcode url_find_or_create_conn(struct Curl_easy *data,
 
     /* Setup a "faked" transfer that will do nothing */
     result = Curl_cpool_add(data, needle, 0, 0, pnow);
-    Curl_attach_connection(data, needle, TRUE);
+    if(result) /* not added and not attached, attach for the cleanup below */
+      Curl_attach_connection(data, needle, TRUE);
     needle = NULL;
     if(!result) {
       /* Setup whatever necessary for a resumed transfer */
@@ -2374,8 +2375,7 @@ static CURLcode url_find_or_create_conn(struct Curl_easy *data,
     if(result)
       goto out;
 
-    /* All fine, attach it and forget needle */
-    Curl_attach_connection(data, needle, TRUE);
+    /* All fine, the transfer is attached to it now. Forget needle */
     needle = NULL;
 
     /* Clone the SSL filter configs into the new connection. */

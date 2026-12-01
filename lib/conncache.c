@@ -651,6 +651,10 @@ CURLcode Curl_cpool_add(struct Curl_easy *data,
   CURL_TRC_M(data, "[CPOOL] added connection %" FMT_OFF_T ". "
              "The cache now contains %u members",
              conn->connection_id, Curl_uint32_tbl_count(&cpool->conns));
+  /* Attach the transfer while the pool is locked. A connection in the pool
+   * without a transfer looks idle to transfers that use the same pool via a
+   * share. As it has not connected yet, they would close it as dead. */
+  Curl_attach_connection(data, conn, TRUE);
 out:
   cpool_bundle_unlink(&bundle);
   CPOOL_UNLOCK(cpool, data);
