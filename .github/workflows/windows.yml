@@ -263,6 +263,9 @@ jobs:
           - { name: 'wolfssl U',
               build: 'autotools', sys: 'ucrt64'    , env: 'ucrt-x86_64'  , tflags: '', openssh: 'msys',
               config: '--enable-debug --with-wolfssl --enable-windows-unicode --enable-static --disable-shared --enable-ca-native' }
+          - { name: 'wolfssl U NU',
+              build: 'autotools', sys: 'ucrt64'    , env: 'ucrt-x86_64'  , tflags: '', openssh: 'msys',
+              config: '--enable-debug --with-wolfssl --enable-windows-unicode --enable-static --disable-shared --enable-ca-native --disable-unity' }
           - { name: 'wolfssl U',
               build: 'cmake'   , sys: 'ucrt64'    , env: 'ucrt-x86_64'  , tflags: '', openssh: 'msys',
               config: '-DENABLE_DEBUG=OFF -DCURL_USE_WOLFSSL=ON -DENABLE_UNICODE=ON -DBUILD_STATIC_LIBS=ON -DBUILD_SHARED_LIBS=OFF -DCURL_CA_NATIVE=ON' }
