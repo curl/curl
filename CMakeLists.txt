@@ -1012,10 +1012,10 @@ endif()
 # Keep ZLIB detection after TLS detection,
 # and before calling curl_openssl_check_exists().
 
-set(HAVE_LIBZ OFF)
+set(HAVE_ZLIB OFF)
 curl_dependency_option(CURL_ZLIB ZLIB "ZLIB")
 if(ZLIB_FOUND)
-  set(HAVE_LIBZ ON)
+  set(HAVE_ZLIB ON)
   # Depend on ZLIB via imported targets. This allows our dependents to
   # get our dependencies transitively.
   list(APPEND CURL_LIBS ZLIB::ZLIB)
@@ -1044,7 +1044,7 @@ macro(curl_openssl_check_exists)
   cmake_push_check_state()
   if(USE_OPENSSL)
     list(APPEND CMAKE_REQUIRED_LIBRARIES OpenSSL::SSL OpenSSL::Crypto)
-    if(HAVE_LIBZ)
+    if(HAVE_ZLIB)
       list(APPEND CMAKE_REQUIRED_LIBRARIES ZLIB::ZLIB)
     endif()
     if(WIN32)
@@ -1058,7 +1058,7 @@ macro(curl_openssl_check_exists)
   if(USE_WOLFSSL)
     list(APPEND CMAKE_REQUIRED_LIBRARIES CURL::wolfssl)
     list(APPEND CMAKE_REQUIRED_DEFINITIONS "-DWOLFSSL_OPTIONS_IGNORE_SYS")
-    if(HAVE_LIBZ)
+    if(HAVE_ZLIB)
       list(APPEND CMAKE_REQUIRED_LIBRARIES ZLIB::ZLIB)  # Public wolfSSL headers also require zlib headers
     endif()
     list(APPEND CMAKE_REQUIRED_DEFINITIONS "-DHAVE_UINTPTR_T")  # to pull in stdint.h (as of wolfSSL 5.5.4)
@@ -1921,7 +1921,7 @@ if(CMAKE_C_COMPILER_ID STREQUAL "GNU")
     set_target_properties(CURL::OpenSSL_Crypto PROPERTIES INTERFACE_LINK_LIBRARIES OpenSSL::Crypto)
     list(APPEND CURL_LIBS CURL::OpenSSL_Crypto)
   endif()
-  if(HAVE_LIBZ AND TARGET ZLIB::ZLIB)
+  if(HAVE_ZLIB AND TARGET ZLIB::ZLIB)
     add_library(CURL::ZLIB INTERFACE IMPORTED)
     set_target_properties(CURL::ZLIB PROPERTIES INTERFACE_LINK_LIBRARIES ZLIB::ZLIB)
     list(APPEND CURL_LIBS CURL::ZLIB)
@@ -2058,7 +2058,7 @@ set(_items "")
 curl_add_if("SSL"           _ssl_enabled)
 curl_add_if("IPv6"          USE_IPV6)
 curl_add_if("UnixSockets"   USE_UNIX_SOCKETS)
-curl_add_if("libz"          HAVE_LIBZ)
+curl_add_if("libz"          HAVE_ZLIB)
 curl_add_if("brotli"        HAVE_BROTLI)
 curl_add_if("gsasl"         USE_GSASL)
 curl_add_if("zstd"          HAVE_ZSTD)
@@ -2419,7 +2419,7 @@ if(NOT CURL_DISABLE_INSTALL)
   #   HAVE_BROTLI
   #   HAVE_GSSAPI
   #   HAVE_LIBIDN2
-  #   HAVE_LIBZ ZLIB_VERSION_MAJOR
+  #   HAVE_ZLIB ZLIB_VERSION_MAJOR
   #   HAVE_THREADS_POSIX
   #   HAVE_THREADS_POSIX_BORINGSSL
   #   HAVE_ZSTD

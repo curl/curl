@@ -216,7 +216,7 @@ make_module()
         DEFINES="${3} 'qadrt_use_inline'"
 
         if [ "${WITH_ZLIB}" != "0" ]
-        then    DEFINES="${DEFINES} HAVE_LIBZ"
+        then    DEFINES="${DEFINES} HAVE_ZLIB"
         fi
 
         if [ "${WITH_LIBSSH2}" != "0" ]

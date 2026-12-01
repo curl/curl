@@ -1457,10 +1457,10 @@ else
       LIBS="$ZLIB_LIBS $LIBS"
       CPPFLAGS="$CPPFLAGS `$PKGCONFIG --cflags zlib`"
       OPT_ZLIB=""
-      HAVE_LIBZ="1"
+      HAVE_ZLIB="1"
     fi
 
-    if test -z "$HAVE_LIBZ"; then
+    if test -z "$HAVE_ZLIB"; then
 
       dnl Check for the lib without setting any new path, since many
       dnl people have it in the default path
@@ -1468,7 +1468,7 @@ else
       AC_CHECK_LIB(z, inflateEnd,
         dnl libz found, set the variable
         [
-          HAVE_LIBZ="1"
+          HAVE_ZLIB="1"
           ZLIB_LIBS="-lz"
           LIBS="$ZLIB_LIBS $LIBS"
         ],
@@ -1491,11 +1491,11 @@ else
       dnl zlib.h was found
       HAVE_ZLIB_H="1"
       dnl if the lib was not found already, try again with the new paths
-      if test "$HAVE_LIBZ" != "1"; then
+      if test "$HAVE_ZLIB" != "1"; then
         AC_CHECK_LIB(z, gzread,
           [
             dnl the lib was found!
-            HAVE_LIBZ="1"
+            HAVE_ZLIB="1"
             ZLIB_LIBS="-lz"
             LIBS="$ZLIB_LIBS $LIBS"
           ],
@@ -1512,26 +1512,26 @@ else
       LDFLAGS=$clean_LDFLAGS]
     )
 
-  if test "$HAVE_LIBZ" = "1" && test "$HAVE_ZLIB_H" != "1"; then
+  if test "$HAVE_ZLIB" = "1" && test "$HAVE_ZLIB_H" != "1"; then
     AC_MSG_WARN([configure found only the libz lib, not the header file!])
-    HAVE_LIBZ=""
+    HAVE_ZLIB=""
     CPPFLAGS=$clean_CPPFLAGS
     LDFLAGS=$clean_LDFLAGS
     LIBS=$clean_LIBS
     ZLIB_LIBS=""
-  elif test "$HAVE_LIBZ" != "1" && test "$HAVE_ZLIB_H" = "1"; then
+  elif test "$HAVE_ZLIB" != "1" && test "$HAVE_ZLIB_H" = "1"; then
     AC_MSG_WARN([configure found only the libz header file, not the lib!])
     CPPFLAGS=$clean_CPPFLAGS
     LDFLAGS=$clean_LDFLAGS
     LIBS=$clean_LIBS
     ZLIB_LIBS=""
-  elif test "$HAVE_LIBZ" = "1" && test "$HAVE_ZLIB_H" = "1"; then
+  elif test "$HAVE_ZLIB" = "1" && test "$HAVE_ZLIB_H" = "1"; then
     dnl both header and lib were found!
-    AC_SUBST(HAVE_LIBZ)
-    AC_DEFINE(HAVE_LIBZ, 1, [if zlib is available])
+    AC_SUBST(HAVE_ZLIB)
+    AC_DEFINE(HAVE_ZLIB, 1, [if zlib is available])
     LIBS="$ZLIB_LIBS $clean_LIBS"
 
-    dnl replace 'HAVE_LIBZ' in the automake makefile.ams
+    dnl replace 'HAVE_ZLIB' in the automake makefile.ams
     AMFIXLIB="1"
     AC_MSG_NOTICE([found both libz and libz.h header])
     dnl Android does not provide zlib.pc
@@ -1543,7 +1543,7 @@ else
 fi
 
 dnl set variable for use in automakefile(s)
-AM_CONDITIONAL(HAVE_LIBZ, test "$AMFIXLIB" = "1")
+AM_CONDITIONAL(HAVE_ZLIB, test "$AMFIXLIB" = "1")
 AC_SUBST(ZLIB_LIBS)
 
 dnl **********************************************************************
@@ -5207,7 +5207,7 @@ fi
 if test "$USE_UNIX_SOCKETS" = "1"; then
   SUPPORT_FEATURES="$SUPPORT_FEATURES UnixSockets"
 fi
-if test "$HAVE_LIBZ" = "1"; then
+if test "$HAVE_ZLIB" = "1"; then
   SUPPORT_FEATURES="$SUPPORT_FEATURES libz"
 fi
 if test "$HAVE_BROTLI" = "1"; then

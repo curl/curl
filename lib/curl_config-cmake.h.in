@@ -389,7 +389,7 @@
 #cmakedefine HAVE_IDN2_H 1
 
 /* if zlib is available */
-#cmakedefine HAVE_LIBZ 1
+#cmakedefine HAVE_ZLIB 1
 
 /* if brotli is available */
 #cmakedefine HAVE_BROTLI 1

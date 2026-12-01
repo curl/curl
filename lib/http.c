@@ -2788,7 +2788,7 @@ static CURLcode http_add_hd(struct Curl_easy *data,
     break;
 
   case H1_HD_TE:
-#ifdef HAVE_LIBZ
+#ifdef HAVE_ZLIB
     if(!Curl_checkheaders(data, STRCONST("TE")) &&
        data->set.http_transfer_encoding) {
       data->state.http_hd_te = TRUE;
