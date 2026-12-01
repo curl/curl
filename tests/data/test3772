@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+FILE
+stdin
+upload
+timeout
+</keywords>
+</info>
+
+<client>
+<features>
+file
+!win32
+</features>
+<name>
+--max-time expires while waiting for upload stdin
+</name>
+<command type="perl">
+%SRCDIR/test3772.pl %CURL %FILE_PWD/%LOGDIR/result%TESTNUMBER.txt
+</command>
+</client>
+
+<verify>
+<errorcode>
+28
+</errorcode>
+</verify>
+</testcase>

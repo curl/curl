@@ -803,6 +803,12 @@ static CURLcode post_per_transfer(struct per_transfer *per,
   }
 #endif
 
+  if(per->readtimedout) {
+    per->readtimedout = FALSE;
+    per->errorbuffer[0] = 0;
+    result = CURLE_OPERATION_TIMEDOUT;
+  }
+
   if(!per->skip) {
     result = post_check_result(per, result);
     result = post_output_handling(per, result);

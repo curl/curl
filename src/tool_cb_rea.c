@@ -41,7 +41,7 @@
 /* Wait up to a number of milliseconds for socket activity. This function
    waits on read activity on a file descriptor that is not a socket which
    makes it not work with select() or poll() on Windows. */
-static void waitfd(int waitms, int fd)
+static int waitfd(int waitms, int fd)
 {
 #ifdef HAVE_POLL
   struct pollfd set;
@@ -49,7 +49,7 @@ static void waitfd(int waitms, int fd)
   set.fd = fd;
   set.events = POLLIN;
   set.revents = 0;
-  poll(&set, 1, waitms);
+  return poll(&set, 1, waitms);
 #else
   fd_set bits;
   struct timeval timeout;
@@ -61,8 +61,9 @@ static void waitfd(int waitms, int fd)
 
     FD_ZERO(&bits);
     FD_SET(fd, &bits);
-    select(fd + 1, &bits, NULL, NULL, &timeout);
+    return select(fd + 1, &bits, NULL, NULL, &timeout);
   }
+  return 1;
 #endif
 }
 #endif
@@ -86,14 +87,28 @@ size_t tool_read_cb(char *buffer, size_t sz, size_t nmemb, void *userdata)
     struct curltime now = curlx_now();
     long msdelta = (long)curlx_timediff_ms(now, per->start);
 
-    if(msdelta > config->timeout_ms)
-      return 0; /* timeout */
+    if(msdelta >= config->timeout_ms) {
+      per->readtimedout = TRUE;
+      return CURL_READFUNC_ABORT;
+    }
 #ifndef _WIN32
-    else {
+    for(;;) {
+      int waitrc;
       long w = config->timeout_ms - msdelta;
       if(w > INT_MAX)
         w = INT_MAX;
-      waitfd((int)w, per->infd);
+      waitrc = waitfd((int)w, per->infd);
+      if(waitrc > 0)
+        break;
+      if((waitrc < 0) && (SOCKERRNO != SOCKEINTR))
+        return CURL_READFUNC_ABORT;
+
+      now = curlx_now();
+      msdelta = (long)curlx_timediff_ms(now, per->start);
+      if(msdelta >= config->timeout_ms) {
+        per->readtimedout = TRUE;
+        return CURL_READFUNC_ABORT;
+      }
     }
 #endif
   }
