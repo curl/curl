@@ -2301,7 +2301,7 @@ static CURLcode schannel_recv_decrypt(
         /* We received the close notify fine, any error we got
          * from the lower filters afterwards (e.g. the socket), is not
          * an error on the TLS data stream. That one ended here. */
-        if(result == CURLE_RECV_ERROR)
+        if(result == CURLE_RECV_ERROR || result == CURLE_AGAIN)
           result = CURLE_OK;
         infof(data,
               "schannel: server close notification received (close_notify)");
