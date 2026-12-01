@@ -19,7 +19,7 @@ ws://%HOSTIP/%TESTNUMBER
 </command>
 
 <name>
-ws PONG queued while the send buffer is blocked
+ws PONG queued while send buffer is blocked, oversized offset frame
 </name>
 </client>
 
