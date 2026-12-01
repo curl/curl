@@ -26,7 +26,7 @@
 #include "urldata.h"
 #include "curlx/dynbuf.h"
 
-#ifdef HAVE_ZLIB
+#ifdef CURL_HAVE_ZLIB
 #include <zlib.h>
 #endif
 
@@ -58,11 +58,11 @@
 /* allow no more than 5 "chained" compression steps */
 #define MAX_ENCODE_STACK 5
 
-#if defined(HAVE_ZLIB) || defined(HAVE_BROTLI) || defined(HAVE_ZSTD)
+#if defined(CURL_HAVE_ZLIB) || defined(HAVE_BROTLI) || defined(HAVE_ZSTD)
 #define DECOMPRESS_BUFFER_SIZE 16384 /* buffer size for decompressed data */
 #endif
 
-#ifdef HAVE_ZLIB
+#ifdef CURL_HAVE_ZLIB
 
 #if !defined(ZLIB_VERNUM) || (ZLIB_VERNUM < 0x1252)
 #error "zlib 1.2.5.2 or greater required"
@@ -405,7 +405,7 @@ static const struct Curl_cwtype gzip_encoding = {
   sizeof(struct zlib_writer)
 };
 
-#endif /* HAVE_ZLIB */
+#endif /* CURL_HAVE_ZLIB */
 
 #ifdef HAVE_BROTLI
 /* Brotli writer. */
@@ -700,7 +700,7 @@ static const struct Curl_cwtype identity_encoding = {
 /* supported general content decoders. */
 static const struct Curl_cwtype * const general_unencoders[] = {
   &identity_encoding,
-#ifdef HAVE_ZLIB
+#ifdef CURL_HAVE_ZLIB
   &deflate_encoding,
   &gzip_encoding,
 #endif

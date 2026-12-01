@@ -410,7 +410,7 @@ $!
 $!
 $if .not. nozlib
 $then
-$   write cvh "#define HAVE_ZLIB 1"
+$   write cvh "#define CURL_HAVE_ZLIB 1"
 $endif
 $!
 $!
