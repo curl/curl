@@ -42,7 +42,7 @@ freed explicitly when the call was successful.
 
 From libcurl 8.24.0 on, the passed list *is always* copied. *take_ownership*,
 when non-zero, causes libcurl to discard it right away on success. With
-*take_ownership* as zero, the call may discard it right after the call.
+*take_ownership* as zero, the caller may discard it right after the call.
 
 Setting a part's custom headers list multiple times is valid: only the value
 set by the last call is retained.
