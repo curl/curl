@@ -18,13 +18,13 @@ file
 --max-time expires while waiting for upload stdin
 </name>
 <command type="perl">
-%SRCDIR/test3772.pl %CURL %FILE_PWD/%LOGDIR/test%TESTNUMBER
+%SRCDIR/test3772.pl %CURL %FILE_PWD/%LOGDIR/result%TESTNUMBER.txt
 </command>
 </client>
 
 <verify>
-<stdout>
-OK
-</stdout>
+<errorcode>
+28
+</errorcode>
 </verify>
 </testcase>
