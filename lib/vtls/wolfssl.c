@@ -1721,9 +1721,14 @@ static CURLcode wssl_handshake(struct Curl_cfilter *cf, struct Curl_easy *data)
                                       0);
       CURL_TRC_CF(data, cf, "check peer certificate for IP match on %s -> %d",
                   connssl->peer.origin->hostname, ret);
-      if(ret != WOLFSSL_SUCCESS)
-        detail = DOMAIN_NAME_MISMATCH;
     }
+    else if(conn_config->verifyhost && !conn_config->verifypeer) {
+      /* WOLFSSL_VERIFY_NONE skips the handshake's DNS name check. */
+      ret = wolfSSL_X509_check_host(cert, connssl->peer.sni,
+                                    strlen(connssl->peer.sni), 0, NULL);
+    }
+    if(ret != WOLFSSL_SUCCESS)
+      detail = DOMAIN_NAME_MISMATCH;
     wolfSSL_X509_free(cert);
   }
 
