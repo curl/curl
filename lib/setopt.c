@@ -407,7 +407,7 @@ static CURLcode setopt_long_bool(struct Curl_easy *data, CURLoption option,
      * using the PUT request.
      */
     if(enabled) {
-      /* If this is HTTP, PUT is what's needed to "upload" */
+      /* If this is HTTP, PUT is what is needed to "upload" */
       s->method = HTTPREQ_PUT;
       s->opt_no_body = FALSE; /* this is implied */
     }
