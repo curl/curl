@@ -755,6 +755,10 @@ static size_t read_part_content(curl_mimepart *part, char *buffer,
     }
   }
 
+  if(!sz && part->datasize != (curl_off_t)-1 &&
+     part->state.offset < part->datasize)
+    sz = READ_ERROR;
+
   switch(sz) {
   case STOP_FILLING:
     break;
