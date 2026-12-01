@@ -23,11 +23,11 @@
 ###########################################################################
 #
 import logging
-import os
 import socket
 import subprocess
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Dict
 
 from . import CurlClient
@@ -48,13 +48,13 @@ class Dante:
         self._port_specs = {
             'danted': socket.SOCK_STREAM,
         }
-        self._dante_dir = os.path.join(env.gen_dir, self.name)
-        self._run_dir = os.path.join(self._dante_dir, 'run')
-        self._tmp_dir = os.path.join(self._dante_dir, 'tmp')
-        self._conf_file = os.path.join(self._dante_dir, 'test.conf')
-        self._dante_log = os.path.join(self._dante_dir, 'dante.log')
-        self._error_log = os.path.join(self._dante_dir, 'error.log')
-        self._pid_file = os.path.join(self._dante_dir, 'dante.pid')
+        self._dante_dir = env.gen_dir / self.name
+        self._run_dir = self._dante_dir / 'run'
+        self._tmp_dir = self._dante_dir / 'tmp'
+        self._conf_file = self._dante_dir / 'test.conf'
+        self._dante_log = self._dante_dir / 'dante.log'
+        self._error_log = self._dante_dir / 'error.log'
+        self._pid_file = self._dante_dir / 'dante.pid'
         self._error_fd = None
         self._process = None
 
@@ -74,7 +74,7 @@ class Dante:
         self._rmf(self._dante_log)
 
     def exists(self):
-        return os.path.exists(self._cmd)
+        return Path(self._cmd).exists()
 
     def is_running(self):
         if self._process:
@@ -126,7 +126,7 @@ class Dante:
             '-p', f'{self._pid_file}',
             '-d', '0',
         ]
-        self._error_fd = open(self._error_log, 'a')  # noqa: SIM115
+        self._error_fd = self._error_log.open('a')  # noqa: SIM115
         self._process = subprocess.Popen(args=args, stderr=self._error_fd)
         if self._process.returncode is not None:
             return False
@@ -137,8 +137,8 @@ class Dante:
                           timeout=timeout.total_seconds(), socks_args=[
                               '--socks5', f'127.0.0.1:{self._port}'
                           ])
-        try_until = datetime.now(timezone.utc) + timeout
-        while datetime.now(timezone.utc) < try_until:
+        try_until = datetime.now(UTC) + timeout
+        while datetime.now(UTC) < try_until:
             time.sleep(.1)
             r = curl.http_get(url=f'http://{self.env.domain1}:{self.env.http_port}/')
             if r.exit_code == 0:
@@ -146,13 +146,11 @@ class Dante:
         log.error(f"Server still not responding after {timeout}")
         return False
 
-    def _rmf(self, path):
-        if os.path.exists(path):
-            os.remove(path)
+    def _rmf(self, path: Path):
+        path.unlink(missing_ok=True)
 
-    def _mkpath(self, path):
-        if not os.path.exists(path):
-            os.makedirs(path)
+    def _mkpath(self, path: Path):
+        path.mkdir(parents=True, exist_ok=True)
 
     def _write_config(self):
         conf = [
@@ -173,5 +171,5 @@ class Dante:
             '}',
             '\n',
         ]
-        with open(self._conf_file, 'w') as fd:
+        with self._conf_file.open('w') as fd:
             fd.write("\n".join(conf))
