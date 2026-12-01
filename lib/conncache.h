@@ -154,6 +154,8 @@ typedef cpool_do_result Curl_cpool_return_cb(struct Curl_easy *data,
  * connection pool's lock.
  * The callback is always invoked, even if the transfer has no connection
  * pool associated.
+ * Before that, the transfer is detached from the connection, also under
+ * the lock.
  */
 void Curl_cpool_return(struct Curl_easy *data,
                        struct connectdata *conn,

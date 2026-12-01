@@ -951,6 +951,12 @@ void Curl_cpool_return(struct Curl_easy *data,
 
   CPOOL_LOCK(cpool, data);
 
+  /* Detach the transfer while the pool is locked. A connection in the pool
+   * without a transfer may be reused or closed by transfers that use the
+   * same pool via a share. */
+  DEBUGASSERT(data->conn == conn);
+  Curl_detach_connection(data);
+
   /* remember times, connection had been used just before */
   conn->lastchecked_ms = conn->lastupkeep_ms = conn->lastused_ms =
     curlx_ptimediff_ms(pnow, &conn->created);
