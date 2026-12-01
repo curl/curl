@@ -62,6 +62,7 @@ static void cl_reset_reader(struct Curl_easy *data)
   }
 }
 
+/* @unittest 3307 */
 void Curl_client_cleanup(struct Curl_easy *data)
 {
   cl_reset_reader(data);
@@ -556,7 +557,6 @@ CURLcode Curl_creader_def_init(struct Curl_easy *data,
   return CURLE_OK;
 }
 
-/* @unittest 3307 */
 void Curl_creader_def_close(struct Curl_easy *data,
                             struct Curl_creader *reader)
 {

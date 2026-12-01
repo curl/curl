@@ -143,6 +143,7 @@ static void chunk_list_free(struct buf_chunk **anchor)
   }
 }
 
+/* @unittest 2601 */
 void Curl_bufcp_init(struct bufc_pool *pool,
                      size_t chunk_size, size_t spare_max)
 {
@@ -197,6 +198,7 @@ static void bufcp_put(struct bufc_pool *pool,
   }
 }
 
+/* @unittest 2601 */
 void Curl_bufcp_free(struct bufc_pool *pool)
 {
   chunk_list_free(&pool->spare);

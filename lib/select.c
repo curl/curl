@@ -460,6 +460,7 @@ unsigned int Curl_waitfds_add_ps(struct Curl_waitfds *cwfds,
   return need;
 }
 
+/* @unittest 1693 */
 void Curl_pollset_reset(struct easy_pollset *ps)
 {
 #ifdef DEBUGBUILD
@@ -468,6 +469,8 @@ void Curl_pollset_reset(struct easy_pollset *ps)
   ps->n = 0;
 }
 
+/* @unittest 1693
+   @unittest 2606 */
 void Curl_pollset_init(struct easy_pollset *ps)
 {
 #ifdef DEBUGBUILD
@@ -488,6 +491,8 @@ struct easy_pollset *Curl_pollset_create(void)
   return ps;
 }
 
+/* @unittest 1693
+   @unittest 2606 */
 void Curl_pollset_cleanup(struct easy_pollset *ps)
 {
 #ifdef DEBUGBUILD

@@ -207,7 +207,7 @@ static CURLcode copy_custom_value(const char *header, char **valp)
  * This function MUST be used after the header has already been confirmed to
  * lead with "word:".
  *
- * @unittest: 1626
+ * @unittest 1626
  */
 char *Curl_copy_header_value(const char *header)
 {
@@ -1359,7 +1359,7 @@ CURLcode Curl_http_follow(struct Curl_easy *data, const char *newurl,
  * Returns TRUE if 'headerline' contains the 'header' with given 'content'
  * (within a comma-separated list of tokens). Pass 'header' WITH the colon.
  *
- * @unittest: 1625
+ * @unittest 1625
  */
 bool Curl_compareheader(const char *headerline, /* line to check */
                         const char *header, /* header keyword _with_ colon */

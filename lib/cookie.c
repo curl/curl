@@ -1084,7 +1084,6 @@ static struct Cookie *cookiedup(struct tempcookie *co)
  * sometimes we get an IP-only hostname, and that might also be a numerical
  * IPv6 address.
  *
- * @unittest 4997
  */
 CURLcode Curl_cookie_add(struct Curl_easy *data,
                          struct CookieInfo *ci,

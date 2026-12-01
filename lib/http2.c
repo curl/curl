@@ -2612,7 +2612,6 @@ static void cf_h2_destroy(struct Curl_cfilter *cf, struct Curl_easy *data)
   }
 }
 
-/* @unittest 2642 */
 static CURLcode cf_h2_shutdown(struct Curl_cfilter *cf,
                                struct Curl_easy *data, bool *done)
 {

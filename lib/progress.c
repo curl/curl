@@ -345,8 +345,6 @@ void Curl_pgrsTimeWas(struct Curl_easy *data, timerid timer,
 /*
  * Curl_pgrsTime(). Store the current time at the given label. This fetches a
  * fresh "now" and returns it.
- *
- * @unittest 1399
  */
 void Curl_pgrsTime(struct Curl_easy *data, timerid timer)
 {

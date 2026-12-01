@@ -34,6 +34,7 @@
 
 /*
  * Init a dynbuf struct.
+ * @unittest 1653
  */
 void curlx_dyn_init(struct dynbuf *s, size_t toobig)
 {
@@ -52,6 +53,7 @@ void curlx_dyn_init(struct dynbuf *s, size_t toobig)
 /*
  * free the buffer and re-init the necessary fields. It does not touch the
  * 'init' field and thus this buffer can be reused to add data to again.
+ * @unittest 1653
  */
 void curlx_dyn_free(struct dynbuf *s)
 {
@@ -121,6 +123,7 @@ static CURLcode dyn_nappend(struct dynbuf *s,
 /*
  * Clears the string, keeps the allocation. This can also be called on a
  * buffer that already was freed.
+ * @unittest 1656
  */
 void curlx_dyn_reset(struct dynbuf *s)
 {
@@ -158,6 +161,7 @@ CURLcode curlx_dyn_tail(struct dynbuf *s, size_t trail)
 
 /*
  * Appends a buffer with length.
+ * @unittest 1657
  */
 CURLcode curlx_dyn_addn(struct dynbuf *s, const void *mem, size_t len)
 {
@@ -169,6 +173,7 @@ CURLcode curlx_dyn_addn(struct dynbuf *s, const void *mem, size_t len)
 
 /*
  * Append a null-terminated string at the end.
+ * @unittest 1653
  */
 CURLcode curlx_dyn_add(struct dynbuf *s, const char *str)
 {
@@ -233,6 +238,7 @@ CURLcode curlx_dyn_addf(struct dynbuf *s, const char *fmt, ...)
 
 /*
  * Returns a pointer to the buffer.
+ * @unittest 1656
  */
 char *curlx_dyn_ptr(const struct dynbuf *s)
 {
@@ -256,6 +262,7 @@ char *curlx_dyn_take(struct dynbuf *s, size_t *plen)
 
 /*
  * Returns an unsigned pointer to the buffer.
+ * @unittest 1657
  */
 unsigned char *curlx_dyn_uptr(const struct dynbuf *s)
 {
@@ -267,6 +274,7 @@ unsigned char *curlx_dyn_uptr(const struct dynbuf *s)
 
 /*
  * Returns the length of the buffer.
+ * @unittest 1657
  */
 size_t curlx_dyn_len(const struct dynbuf *s)
 {

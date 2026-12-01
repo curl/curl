@@ -110,10 +110,6 @@ static void mqtt_conn_dtor(const void *key, size_t klen, void *entry)
   curlx_free(entry);
 }
 
-/*
- * @unittest 1693
- * @unittest 4998
- */
 static CURLcode mqtt_setup_conn(struct Curl_easy *data,
                                 struct connectdata *conn)
 {
@@ -181,8 +177,7 @@ static CURLcode mqtt_flush(struct Curl_easy *data)
 
 /* Generic function called by the multi interface to figure out what socket(s)
    to wait for and for what actions during the DOING and PROTOCONNECT
-   states
-   @unittest 1693 */
+   states */
 static CURLcode mqtt_pollset(struct Curl_easy *data,
                              struct easy_pollset *ps)
 {
@@ -797,10 +792,6 @@ end:
   return result;
 }
 
-/*
- * @unittest 1693
- * @unittest 4998
- */
 static CURLcode mqtt_do(struct Curl_easy *data, bool *done)
 {
   struct MQTT *mq = Curl_meta_get(data, CURL_META_MQTT_EASY);
@@ -821,7 +812,6 @@ static CURLcode mqtt_do(struct Curl_easy *data, bool *done)
   return CURLE_OK;
 }
 
-/* @unittest 4998 */
 static CURLcode mqtt_done(struct Curl_easy *data,
                           CURLcode status, bool premature)
 {
@@ -868,8 +858,6 @@ static CURLcode mqtt_ping(struct Curl_easy *data)
 }
 
 /*
- * @unittest 1693
- * @unittest 4998
  */
 static CURLcode mqtt_doing(struct Curl_easy *data, bool *done)
 {
