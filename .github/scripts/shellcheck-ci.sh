@@ -17,6 +17,6 @@ git ls-files '.github/actions/**/*.yml' '.github/workflows/*.yml' | while read -
   {
     echo '#!/usr/bin/env bash'
     echo 'set -eu'
-    yq eval '.. | select(has("run") and (.run | type == "!!str")) | .run + "\ntrue\n"' "${f}"
+    yq eval '.. | select(has("run") and (.run | type == "!!str") and (.shell != "pwsh")) | .run + "\ntrue\n"' "${f}"
   } | shellcheck -
 done
