@@ -3049,19 +3049,19 @@ static CURLcode http_header_a(struct Curl_easy *data,
                               const char *hd, size_t hdlen)
 {
 #ifndef CURL_DISABLE_ALTSVC
-  const char *v;
-  v = (data->asi &&
-       (Curl_xfer_is_secure(data) ||
+  struct SingleRequest *k = &data->req;
+  const char *v = (data->asi && (k->httpcode/100 >= 2) &&
+                   (Curl_xfer_is_secure(data) ||
 #ifdef DEBUGBUILD
-        /* allow debug builds to circumvent the HTTPS restriction */
-        getenv("CURL_ALTSVC_HTTP")
+                    /* allow debug builds to circumvent the HTTPS
+                       restriction */
+                    getenv("CURL_ALTSVC_HTTP")
 #else
-        0
+                    0
 #endif
-         )) ? HD_VAL(hd, hdlen, "Alt-Svc:") : NULL;
+                     )) ? HD_VAL(hd, hdlen, "Alt-Svc:") : NULL;
   if(v) {
     /* the ALPN of the current request */
-    struct SingleRequest *k = &data->req;
     enum alpnid id = (k->httpversion == 30) ? ALPN_h3 :
       (k->httpversion == 20) ? ALPN_h2 : ALPN_h1;
     return Curl_altsvc_parse(data, data->asi, v, data->state.origin, id);
@@ -3142,7 +3142,7 @@ static CURLcode http_header_c(struct Curl_easy *data,
   }
   /* check for Content-Type: header lines to get the MIME-type */
   v = HD_VAL(hd, hdlen, "Content-Type:");
-  if(v) {
+  if(v && (k->httpcode/100 >= 2)) {
     char *contenttype = Curl_copy_header_value(hd);
     if(!contenttype)
       return CURLE_OUT_OF_MEMORY;
@@ -3293,7 +3293,7 @@ static CURLcode http_header_p(struct Curl_easy *data,
 
 #ifndef CURL_DISABLE_PROXY
   const char *v = HD_VAL(hd, hdlen, "Proxy-Connection:");
-  if(v) {
+  if(v && (k->httpcode/100 >= 2)) {
     struct connectdata *conn = data->conn;
     if((k->httpversion == 10) && conn->http_proxy.peer &&
        HD_IS_AND_SAYS(hd, hdlen, "Proxy-Connection:", "keep-alive")) {
@@ -3335,7 +3335,7 @@ static CURLcode http_header_p(struct Curl_easy *data,
     return result;
   }
 #ifdef USE_SPNEGO
-  if(HD_IS(hd, hdlen, "Persistent-Auth:")) {
+  if(HD_IS(hd, hdlen, "Persistent-Auth:") && (k->httpcode/100 >= 2)) {
     struct connectdata *conn = data->conn;
     struct negotiatedata *negdata = Curl_auth_nego_get(conn, FALSE);
     struct auth *authp = &data->state.authhost;
@@ -3363,7 +3363,7 @@ static CURLcode http_header_r(struct Curl_easy *data,
                               const char *hd, size_t hdlen)
 {
   const char *v = HD_VAL(hd, hdlen, "Retry-After:");
-  if(v) {
+  if(v && (data->req.httpcode/100 >= 2)) {
     /* Retry-After = HTTP-date / delay-seconds */
     curl_off_t retry_after = 0; /* zero for unknown or "now" */
     time_t date = 0;
@@ -3427,7 +3427,7 @@ static CURLcode http_header_s(struct Curl_easy *data,
 #endif
 #ifndef CURL_DISABLE_HSTS
   /* If enabled, the header is incoming and this is over HTTPS */
-  v = (data->hsts &&
+  v = (data->hsts && (data->req.httpcode/100 >= 2) &&
        (Curl_xfer_is_secure(data) ||
 #ifdef DEBUGBUILD
         /* allow debug builds to circumvent the HTTPS restriction */
