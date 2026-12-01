@@ -24,6 +24,7 @@
 #include "curl_setup.h"
 
 #include "dynhds.h"
+#include "frzn_strs.h"
 #include "strcase.h"
 #include "curlx/strparse.h"
 
@@ -392,56 +393,68 @@ CURLcode Curl_dynhds_h1_dprint(struct dynhds *dynhds, struct dynbuf *dbuf)
   return result;
 }
 
-CURLcode Curl_dynhds_add_slist(struct dynhds *dynhds,
-                               struct curl_slist *headers,
-                               Curl_dynhds_hd_cb *hd_cb,
-                               void *user_data)
+static bool dynhds_get_nv(const struct Curl_str *hd,
+                          struct Curl_str *name,
+                          struct Curl_str *value)
+{
+  const char *ptr = hd->str;
+  size_t hlen = hd->len;
+
+  value->str = NULL;
+  value->len = 0;
+  /* There are 2 quirks in place for custom headers:
+   * 1. setting only 'name:' to suppress a header from being sent
+   * 2. setting only 'name;' to send an empty (illegal) header
+   */
+  if(!curlx_str_until(&ptr, name, hlen, ';') &&
+     !curlx_str_single(&ptr, ';') &&
+     !curlx_str_single(&ptr, '\0') &&
+     !memchr(curlx_str(name), ':', curlx_strlen(name))) {
+    /* quirk #2, send an empty header */
+    value->str = "";
+    value->len = 0;
+  }
+  else {
+    ptr = hd->str;
+    if(!curlx_str_until(&ptr, name, hlen, ':') &&
+       !curlx_str_single(&ptr, ':')) {
+      curlx_str_untilnl(&ptr, value, hlen);
+      curlx_str_trimblanks(value);
+      if(!curlx_strlen(value))
+        /* quirk #1, do not send this */
+        return FALSE;
+    }
+    else
+      /* no colon */
+      return FALSE;
+  }
+
+  DEBUGASSERT(curlx_strlen(name) && value->str);
+  /* trim surrounding whitespace so a padded field name to
+   * prevent the name form passing checks */
+  curlx_str_trimblanks(name);
+  if(!curlx_strlen(name))
+    return FALSE;
+  return TRUE;
+}
+
+CURLcode Curl_dynhds_add_frzn_strs(struct dynhds *dynhds,
+                                   struct Curl_frzn_strs *headers,
+                                   Curl_dynhds_hd_cb *hd_cb,
+                                   void *user_data)
 {
   CURLcode result;
+  size_t i;
 
-  for(; headers; headers = headers->next) {
+  for(i = 0; i < Curl_frzn_strs_count(headers); ++i) {
     struct Curl_str name, value;
-    const char *ptr = headers->data;
-    size_t hlen = strlen(headers->data);
+    const struct Curl_str *hd = Curl_frzn_strs_get(headers, i);
 
-    value.str = NULL;
-    value.len = 0;
-    /* There are 2 quirks in place for custom headers:
-     * 1. setting only 'name:' to suppress a header from being sent
-     * 2. setting only 'name;' to send an empty (illegal) header
-     */
-    if(!curlx_str_until(&ptr, &name, hlen, ';') &&
-       !curlx_str_single(&ptr, ';') &&
-       !curlx_str_single(&ptr, '\0') &&
-       !memchr(curlx_str(&name), ':', curlx_strlen(&name))) {
-      /* quirk #2, send an empty header */
-      value.str = "";
-      value.len = 0;
-    }
-    else {
-      ptr = headers->data;
-      if(!curlx_str_until(&ptr, &name, hlen, ':') &&
-         !curlx_str_single(&ptr, ':')) {
-        curlx_str_untilnl(&ptr, &value, hlen);
-        curlx_str_trimblanks(&value);
-        if(!curlx_strlen(&value))
-          /* quirk #1, do not send this */
-          continue;
-      }
-      else
-        /* no colon */
-        continue;
-    }
-
-    DEBUGASSERT(curlx_strlen(&name) && value.str);
-    /* trim surrounding whitespace so a padded field name to
-     * prevent the name form passing checks */
-    curlx_str_trimblanks(&name);
-    if(!curlx_strlen(&name))
+    if(!hd || !dynhds_get_nv(hd, &name, &value))
       continue;
 
     if(hd_cb) {
-      result = hd_cb(user_data, &name, &value, headers->data);
+      result = hd_cb(user_data, &name, &value, hd->str);
       if(result == CURLE_AGAIN)
         continue;
       else if(result)

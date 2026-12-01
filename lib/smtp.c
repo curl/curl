@@ -1014,7 +1014,7 @@ static CURLcode smtp_perform_mail(struct Curl_easy *data,
     postp->flags &= ~(unsigned int)MIME_BODY_ONLY;
 
     /* Add external headers and mime version. */
-    curl_mime_headers(postp, data->set.headers, 0);
+    Curl_mime_frzn_headers(postp, data->set.a.headers);
     result = Curl_mime_prepare_headers(data, postp, NULL,
                                        NULL, MIMESTRATEGY_MAIL);
 

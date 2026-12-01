@@ -54,8 +54,8 @@ static void checksize(const char *name, size_t size, size_t allowed)
 #define MAX_CURL_KHKEY          24
 #define MAX_CURL_HSTSENTRY      40
 #define MAX_CURL_INDEX          16
-#define MAX_CURL_MIME           96
-#define MAX_CURL_MIMEPART       440
+#define MAX_CURL_MIME           104
+#define MAX_CURL_MIMEPART       448
 #define MAX_CURL_CERTINFO       16
 #define MAX_CURL_TLSSESSIONINFO 16
 #define MAX_CURL_BLOB           24
