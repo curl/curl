@@ -80,7 +80,8 @@ void Curl_cpool_xfer_init(struct Curl_easy *data);
  * if there was one and it still exists. */
 struct connectdata *Curl_cpool_get_last_conn(struct Curl_easy *data);
 
-/* Add the connection to the pool. */
+/* Add the connection to the pool. On success, the transfer is attached to
+ * the connection, under the lock of the pool. */
 CURLcode Curl_cpool_add(struct Curl_easy *data,
                         struct connectdata *conn,
                         uint32_t max_total,
