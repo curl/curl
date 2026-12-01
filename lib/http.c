@@ -4515,7 +4515,7 @@ CURLcode Curl_http_write_resp(struct Curl_easy *data,
     goto out;
 
   if(is_eos && data->req.header && data->req.headerline &&
-     (data->req.httpcode >= 200) && (data->req.httpversion_sent < 20)) {
+     (data->req.httpversion_sent < 20)) {
     failf(data, "transfer closed with response headers missing");
     result = CURLE_PARTIAL_FILE;
     goto out;
