@@ -871,6 +871,9 @@ static CURLcode tftp_state_machine(struct tftp_conn *state,
     break;
   case TFTP_STATE_TX:
     DEBUGF(infof(data, "TFTP_STATE_TX"));
+    /* A repeated OACK means the first DATA packet was lost. */
+    if(event == TFTP_EVENT_OACK)
+      event = TFTP_EVENT_TIMEOUT;
     result = tftp_tx(state, event);
     break;
   case TFTP_STATE_FIN:
