@@ -1251,6 +1251,13 @@ static CURLcode ws_enc_send(struct Curl_easy *data,
     }
   }
   else {
+    if((flags & CURLWS_OFFSET) && ((curl_off_t)buflen > fragsize)) {
+      /* more payload than the frame is announced to have */
+      failf(data, "[WS] unaligned frame size (sending %zu instead of "
+            "%" FMT_OFF_T ")", buflen, fragsize);
+      return CURLE_BAD_FUNCTION_ARGUMENT;
+    }
+
     result = ws_flush(data, ws, Curl_api_is_in_callback(data));
     if(result)
       return result;

@@ -171,6 +171,35 @@ static bool t2313_next(struct t2313_ctx *ctx, size_t *off, unsigned char op,
   return TRUE;
 }
 
+/* connect through the socketpair and read the upgrade request */
+static CURLcode t2313_open(struct t2313_ctx *ctx, CURL **curlp)
+{
+  CURLcode result = CURLE_OK;
+  CURL *curl;
+
+  ctx->rcvlen = 0;
+  t2313_bufsize(ctx, 4096);
+
+  easy_init(curl);
+  *curlp = curl;
+  easy_setopt(curl, CURLOPT_URL, "ws://127.0.0.1:1/");
+  easy_setopt(curl, CURLOPT_CONNECT_ONLY, 2L);
+  easy_setopt(curl, CURLOPT_OPENSOCKETFUNCTION, t2313_opensocket);
+  easy_setopt(curl, CURLOPT_OPENSOCKETDATA, ctx);
+  easy_setopt(curl, CURLOPT_SOCKOPTFUNCTION, t2313_sockopt);
+  easy_setopt(curl, CURLOPT_CLOSESOCKETFUNCTION, t2313_closesocket);
+  easy_setopt(curl, CURLOPT_PREREQFUNCTION, t2313_prereq);
+  easy_setopt(curl, CURLOPT_PREREQDATA, ctx);
+
+  result = curl_easy_perform(curl);
+  if(!result) {
+    t2313_drain(ctx);
+    ctx->rcvlen = 0;
+  }
+test_cleanup:
+  return result;
+}
+
 #define T2313_GROW_NEVER 0
 #define T2313_GROW_BEFORE_RECV 1 /* curl_ws_recv() sends the frame's rest */
 #define T2313_GROW_AFTER_RECV 2  /* one more call sends all of it */
@@ -192,26 +221,11 @@ static CURLcode t2313_run(size_t len, int grow, const char *more)
   int empty = 0;
   int i;
 
-  ctx.rcvlen = 0;
   if(CURL_SOCKETPAIR(AF_UNIX, SOCK_STREAM, 0, ctx.sock))
     return TEST_ERR_MAJOR_BAD;
-  t2313_bufsize(&ctx, 4096);
-
-  easy_init(curl);
-  easy_setopt(curl, CURLOPT_URL, "ws://127.0.0.1:1/");
-  easy_setopt(curl, CURLOPT_CONNECT_ONLY, 2L);
-  easy_setopt(curl, CURLOPT_OPENSOCKETFUNCTION, t2313_opensocket);
-  easy_setopt(curl, CURLOPT_OPENSOCKETDATA, &ctx);
-  easy_setopt(curl, CURLOPT_SOCKOPTFUNCTION, t2313_sockopt);
-  easy_setopt(curl, CURLOPT_CLOSESOCKETFUNCTION, t2313_closesocket);
-  easy_setopt(curl, CURLOPT_PREREQFUNCTION, t2313_prereq);
-  easy_setopt(curl, CURLOPT_PREREQDATA, &ctx);
-
-  result = curl_easy_perform(curl);
+  result = t2313_open(&ctx, &curl);
   if(result)
     goto test_cleanup;
-  t2313_drain(&ctx); /* the upgrade request */
-  ctx.rcvlen = 0;
 
   /* most of the frame stays in the send buffer */
   do {
@@ -276,6 +290,44 @@ test_cleanup:
   return result;
 }
 
+/* a new CURLWS_OFFSET frame given more than its size is refused before
+   anything is sent, and the next frame still goes out */
+static CURLcode t2313_offset(void)
+{
+  struct t2313_ctx ctx;
+  CURL *curl = NULL;
+  CURLcode result;
+  size_t sent = 0;
+  size_t off = 0;
+  int i;
+
+  if(CURL_SOCKETPAIR(AF_UNIX, SOCK_STREAM, 0, ctx.sock))
+    return TEST_ERR_MAJOR_BAD;
+  result = t2313_open(&ctx, &curl);
+  if(!result) {
+    result = curl_ws_send(curl, "hello world", 11, &sent, 5,
+                          CURLWS_BINARY | CURLWS_OFFSET);
+    if((result == CURLE_BAD_FUNCTION_ARGUMENT) && !sent)
+      result = t2313_send(curl, &ctx, "next", 4);
+    else
+      result = TEST_ERR_FAILURE;
+  }
+  for(i = 0; !result && (ctx.rcvlen < 10) && (i < 100); i++) {
+    curlx_wait_ms(10);
+    t2313_drain(&ctx);
+  }
+  if(!result && (!t2313_next(&ctx, &off, 0x2, "next", 4) ||
+                 (off != ctx.rcvlen)))
+    result = TEST_ERR_FAILURE;
+  if(result)
+    curl_mfprintf(stderr, "oversized offset frame failed: %d\n",
+                  (int)result);
+  curl_easy_cleanup(curl);
+  sclose(ctx.sock[0]);
+  sclose(ctx.sock[1]);
+  return result;
+}
+
 static CURLcode test_lib2313(const char *URL)
 {
   CURLcode result;
@@ -295,6 +347,8 @@ static CURLcode test_lib2313(const char *URL)
   /* the same for an empty frame */
   if(!result)
     result = t2313_run(0, T2313_GROW_BEFORE_RECV, NULL);
+  if(!result)
+    result = t2313_offset();
 
   curl_global_cleanup();
   return result;
