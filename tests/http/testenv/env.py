@@ -32,7 +32,8 @@ import subprocess
 import tempfile
 from configparser import ConfigParser, ExtendedInterpolation
 from datetime import timedelta
-from typing import Dict, List, Optional
+from pathlib import Path
+from typing import Dict, List, Optional, Union
 
 import pytest
 from filelock import FileLock
@@ -46,29 +47,31 @@ class EnvError(Exception):
     """Exception from the test environment."""
 
 
-def init_config_from(conf_path):
-    if os.path.isfile(conf_path):
+def init_config_from(conf_path: Union[str, Path]):
+    conf_path = Path(conf_path)
+    if conf_path.is_file():
         config = ConfigParser(interpolation=ExtendedInterpolation())
         config.read(conf_path)
         return config
     return None
 
 
-TESTS_HTTPD_PATH = os.path.dirname(os.path.dirname(__file__))
-PROJ_PATH = os.path.dirname(os.path.dirname(TESTS_HTTPD_PATH))
-TOP_PATH = os.path.join(os.getcwd(), os.path.pardir)
-CONFIG_PATH = os.path.join(TOP_PATH, "tests", "http", "config.ini")
-if not os.path.exists(CONFIG_PATH):
-    ALT_CONFIG_PATH = os.path.join(PROJ_PATH, "tests", "http", "config.ini")
-    if not os.path.exists(ALT_CONFIG_PATH):
+TESTS_HTTPD_PATH = Path(__file__).resolve().parents[1]
+PROJ_PATH = TESTS_HTTPD_PATH.parents[1]
+TOP_PATH = Path.cwd().parent
+INI_FILE = Path("tests/http/config.ini")
+CONFIG_PATH = TOP_PATH / INI_FILE
+if not CONFIG_PATH.exists():
+    ALT_CONFIG_PATH = PROJ_PATH / INI_FILE
+    if not ALT_CONFIG_PATH.exists():
         raise EnvError(
             f"unable to find config.ini in {CONFIG_PATH} nor {ALT_CONFIG_PATH}"
         )
     TOP_PATH = PROJ_PATH
     CONFIG_PATH = ALT_CONFIG_PATH
 DEF_CONFIG = init_config_from(CONFIG_PATH)
-CURL = os.path.join(TOP_PATH, "src", "curl")
-CURLINFO = os.path.join(TOP_PATH, "src", "curlinfo")
+CURL = TOP_PATH / "src" / "curl"
+CURLINFO = TOP_PATH / "src" / "curlinfo"
 
 
 class NghttpxUtil:
@@ -114,16 +117,16 @@ class EnvConfig:
         self,
         pytestconfig: Optional[pytest.Config] = None,
         testrun_uid=None,
-        worker_id=None,
+        worker_id: Optional[str] = None,
     ):
         self.pytestconfig = pytestconfig
         self.testrun_uid = testrun_uid
         self.worker_id = worker_id if worker_id is not None else "master"
         self.tests_dir = TESTS_HTTPD_PATH
-        self.gen_root = self.gen_dir = os.path.join(self.tests_dir, "gen")
+        self.gen_root = self.gen_dir = self.tests_dir / "gen"
         if self.worker_id != "master":
-            self.gen_dir = os.path.join(self.gen_dir, self.worker_id)
-        self.project_dir = os.path.dirname(os.path.dirname(self.tests_dir))
+            self.gen_dir = self.gen_dir / self.worker_id
+        self.project_dir = self.tests_dir.parents[1]
         self.build_dir = TOP_PATH
         self.config = DEF_CONFIG
         # check cur and its features
@@ -194,7 +197,7 @@ class EnvConfig:
             "key": "xxx",
             "cert": "xxx",
         }
-        self.htdocs_dir = os.path.join(self.gen_dir, "htdocs")
+        self.htdocs_dir = self.gen_dir / "htdocs"
         self.tld = "http.curl.se"
         self.domain1 = f"one.{self.tld}"
         self.domain1brotli = f"brotli.one.{self.tld}"
@@ -354,9 +357,11 @@ class EnvConfig:
             else:
                 raise EnvError(f"Unable to determine VsFTPD version from: {p.stderr}")
 
-        self.danted = self.config["danted"]["danted"]
-        if self.danted == "":
+        self.danted = Path(self.config["danted"]["danted"]) if self.config is not None else None
+        if self.danted == Path("."):
             self.danted = None
+        elif self.danted is not None and self.danted.parent == Path(".") and self.danted.suffix == "":
+            self.danted = str(self.danted)
         self._danted_version = None
         if self.danted is not None:
             p = subprocess.run(args=[self.danted, "-v"], capture_output=True, text=True, check=False)
@@ -438,19 +443,19 @@ class EnvConfig:
 
     def is_complete(self) -> bool:
         return (
-            os.path.isfile(self.httpd)
+            Path(self.httpd).is_file()
             and self.apxs is not None
-            and os.path.isfile(self.apxs)
+            and Path(self.apxs).is_file()
         )
 
     def get_incomplete_reason(self) -> Optional[str]:
         if self.httpd is None or len(self.httpd.strip()) == 0:
             return "httpd not configured, see `--with-test-httpd=<path>`"
-        if not os.path.isfile(self.httpd):
+        if not Path(self.httpd).is_file():
             return f"httpd ({self.httpd}) not found"
         if self.apxs is None:
             return "command apxs not found (commonly provided in apache2-dev)"
-        if not os.path.isfile(self.apxs):
+        if not Path(self.apxs).is_file():
             return f"apxs ({self.apxs}) not found"
         return None
 
@@ -479,9 +484,8 @@ class EnvConfig:
         return self._tcpdump
 
     def clear_locks(self):
-        ca_lock = os.path.join(self.gen_root, "ca/ca.lock")
-        if os.path.exists(ca_lock):
-            os.remove(ca_lock)
+        ca_lock = self.gen_root / "ca" / "ca.lock"
+        ca_lock.unlink(missing_ok=True)
 
 
 class Env:
@@ -693,23 +697,23 @@ class Env:
         return cls.have_h3_curl() and cls.have_h3_server()
 
     @classmethod
-    def httpd_version(cls) -> str:
+    def httpd_version(cls) -> Optional[str]:
         return cls.CONFIG.httpd_version
 
     @classmethod
-    def nghttpx_version(cls) -> str:
+    def nghttpx_version(cls) -> Optional[str]:
         return cls.CONFIG.nghttpx_version
 
     @classmethod
-    def caddy_version(cls) -> str:
+    def caddy_version(cls) -> Optional[str]:
         return cls.CONFIG.caddy_version
 
     @classmethod
-    def h2o_version(cls) -> str:
+    def h2o_version(cls) -> Optional[str]:
         return cls.CONFIG.h2o_version
 
     @classmethod
-    def sshd_version(cls) -> str:
+    def sshd_version(cls) -> Optional[str]:
         return cls.CONFIG.sshd_version
 
     @classmethod
@@ -729,7 +733,7 @@ class Env:
         return cls.CONFIG.vsftpd is not None
 
     @classmethod
-    def vsftpd_version(cls) -> str:
+    def vsftpd_version(cls) -> Optional[str]:
         return cls.CONFIG.vsftpd_version
 
     @classmethod
@@ -748,7 +752,7 @@ class Env:
     def tcpdump(cls) -> Optional[str]:
         return cls.CONFIG.tcpdump
 
-    def __init__(self, pytestconfig=None, env_config=None):
+    def __init__(self, pytestconfig: Optional[pytest.Config] = None, env_config: Optional[EnvConfig] = None):
         if env_config:
             Env.CONFIG = env_config
         self._verbose = pytestconfig.option.verbose if pytestconfig is not None else 0
@@ -757,10 +761,10 @@ class Env:
 
     def issue_certs(self):
         if self._ca is None:
-            # ca_dir = os.path.join(self.CONFIG.gen_root, 'ca')
-            ca_dir = os.path.join(self.gen_dir, "ca")
-            os.makedirs(ca_dir, exist_ok=True)
-            lock_file = os.path.join(ca_dir, "ca.lock")
+            # ca_dir = self.CONFIG.gen_root / "ca"
+            ca_dir = self.gen_dir / "ca"
+            ca_dir.mkdir(parents=True, exist_ok=True)
+            lock_file = ca_dir / "ca.lock"
             with FileLock(lock_file):
                 self._ca = TestCA.create_root(
                     name=self.CONFIG.tld, store_dir=ca_dir, key_type="rsa2048"
@@ -770,17 +774,18 @@ class Env:
                     self._ca.create_hashdir(self.openssl)
                 if self.have_openssl_ech():
                     for domain in [self.domain1, self.domain2]:
-                        p = subprocess.run(args=[
+                        args = [
                             self.openssl, 'ech',
-                            '-out', os.path.join(ca_dir, f'{domain}.echconfig'),
+                            '-out', ca_dir / f'{domain}.echconfig',
                             '-public_name', f'public.{domain}'
-                        ], capture_output=True, text=True, check=True)
+                        ]
+                        p = subprocess.run(args, capture_output=True, text=True, check=True)
                         if p.returncode != 0:
                             raise EnvError(f"Error generating ECHConfig for {domain}")
 
     def setup(self):
-        os.makedirs(self.gen_dir, exist_ok=True)
-        os.makedirs(self.htdocs_dir, exist_ok=True)
+        self.gen_dir.mkdir(parents=True, exist_ok=True)
+        self.htdocs_dir.mkdir(parents=True, exist_ok=True)
         self.issue_certs()
 
     def get_credentials(self, domain) -> Optional[Credentials]:
@@ -789,9 +794,9 @@ class Env:
             return creds[0]
         return None
 
-    def get_echconfig_file(self, domain) -> Optional[str]:
-        ech_file = os.path.join(self.gen_dir, f"ca/{domain}.echconfig")
-        if os.path.exists(ech_file):
+    def get_echconfig_file(self, domain) -> Optional[Path]:
+        ech_file = self.gen_dir / "ca" / f"{domain}.echconfig"
+        if ech_file.exists():
             return ech_file
         return None
 
@@ -800,7 +805,7 @@ class Env:
         if ech_file:
             ech_config = ''
             in_pem = False
-            with open(ech_file) as fd:
+            with ech_file.open() as fd:
                 for line in fd.read().splitlines():
                     if not in_pem and line == '-----BEGIN ECHCONFIG-----':
                         in_pem = True
@@ -824,27 +829,27 @@ class Env:
         self._test_timeout = val
 
     @property
-    def gen_dir(self) -> str:
+    def gen_dir(self) -> Path:
         return self.CONFIG.gen_dir
 
     @property
-    def gen_root(self) -> str:
+    def gen_root(self) -> Path:
         return self.CONFIG.gen_root
 
     @property
-    def project_dir(self) -> str:
+    def project_dir(self) -> Path:
         return self.CONFIG.project_dir
 
     @property
-    def build_dir(self) -> str:
+    def build_dir(self) -> Path:
         return self.CONFIG.build_dir
 
     @property
-    def ca(self):
+    def ca(self) -> Optional[Credentials]:
         return self._ca
 
     @property
-    def htdocs_dir(self) -> str:
+    def htdocs_dir(self) -> Path:
         return self.CONFIG.htdocs_dir
 
     @property
@@ -936,7 +941,7 @@ class Env:
         return self.CONFIG.ports[f"{prefix}proxys"]
 
     @property
-    def caddy(self) -> str:
+    def caddy(self) -> Optional[str]:
         return self.CONFIG.caddy
 
     @property
@@ -948,15 +953,16 @@ class Env:
         return self.CONFIG.ports["caddy"]
 
     @property
-    def danted(self) -> str:
+    def danted(self) -> Optional[Union[str, Path]]:
         return self.CONFIG.danted
 
     @property
-    def vsftpd(self) -> str:
-        return self.CONFIG.vsftpd
+    def vsftpd(self) -> Optional[Path]:
+        _vsftpd = self.CONFIG.vsftpd
+        return Path(_vsftpd) if _vsftpd is not None else None
 
     @property
-    def curl(self) -> str:
+    def curl(self) -> Union[str, Path]:
         return self.CONFIG.curl
 
     @property
@@ -964,16 +970,18 @@ class Env:
         return self.CONFIG.openssl
 
     @property
-    def httpd(self) -> str:
-        return self.CONFIG.httpd
+    def httpd(self) -> Path:
+        return Path(self.CONFIG.httpd)
 
     @property
-    def apxs(self) -> str:
-        return self.CONFIG.apxs
+    def apxs(self) -> Optional[Path]:
+        _apxs = self.CONFIG.apxs
+        return Path(_apxs) if _apxs is not None else None
 
     @property
-    def nghttpx(self) -> Optional[str]:
-        return self.CONFIG.nghttpx
+    def nghttpx(self) -> Optional[Path]:
+        _nghttpx = self.CONFIG.nghttpx
+        return Path(_nghttpx) if _nghttpx is not None else None
 
     @property
     def slow_network(self) -> bool:
@@ -1002,16 +1010,17 @@ class Env:
         return f"{domain}:{self.port_for(alpn_proto=alpn_proto)}"
 
     def make_data_file(
-        self, indir: str, fname: str, fsize: int, line_length: int = 1024
-    ) -> str:
+        self, indir: Union[str, Path], fname: str, fsize: int, line_length: int = 1024
+    ) -> Path:
         if line_length < 11:
             raise RuntimeError("line_length less than 11 not supported")
-        os.makedirs(indir, exist_ok=True)
-        fpath = os.path.join(indir, fname)
+        indir = Path(indir)
+        indir.mkdir(parents=True, exist_ok=True)
+        fpath = indir / fname
         s10 = string.digits
         s = round((line_length / 10) + 1) * s10
         s = s[0:line_length - 11]
-        with open(fpath, "w") as fd:
+        with fpath.open("w") as fd:
             fd.writelines(f"{i:09d}-{s}\n" for i in range(int(fsize / line_length)))
             remain = int(fsize % line_length)
             if remain != 0:
@@ -1019,19 +1028,20 @@ class Env:
                 fd.write(f"{i:09d}-{s}"[0:remain - 1] + "\n")
         return fpath
 
-    def make_data_gzipbomb(self, indir: str, fname: str, fsize: int) -> str:
-        fpath = os.path.join(indir, fname)
-        gzpath = f"{fpath}.gz"
-        varpath = f"{fpath}.var"
+    def make_data_gzipbomb(self, indir: Union[str, Path], fname: str, fsize: int) -> Path:
+        indir = Path(indir)
+        fpath = indir / fname
+        gzpath = fpath.with_name(f"{fpath.name}.gz")
+        varpath = fpath.with_name(f"{fpath.name}.var")
 
-        with open(fpath, "w") as fd:
+        with fpath.open("w") as fd:
             fd.write("not what we are looking for!\n")
         count = int(fsize / 1024)
         zero1k = bytearray(1024)
         with gzip.open(gzpath, "wb") as fd:
             for _ in range(count):
                 fd.write(zero1k)
-        with open(varpath, "w") as fd:
+        with varpath.open("w") as fd:
             fd.write(f"URI: {fname}\n")
             fd.write("\n")
             fd.write(f"URI: {fname}.gz\n")
