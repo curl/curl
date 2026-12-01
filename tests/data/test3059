@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP GET
+If-Unmodified-Since
+</keywords>
+</info>
+
+<reply>
+<data crlf="headers" nocheck="yes">
+HTTP/1.1 200 OK
+Last-Modified: Wed, 01 Jan 2020 00:00:00 GMT
+Content-Length: 6
+
+hello
+</data>
+</reply>
+
+<client>
+<server>
+http
+</server>
+<name>
+If-Unmodified-Since matches the Last-Modified date exactly
+</name>
+<command option="no-include">
+-z "-Wed, 01 Jan 2020 00:00:00 GMT" -w '%{response_code}\n' http://%HOSTIP:%HTTPPORT/%TESTNUMBER
+</command>
+</client>
+
+<verify>
+<protocol crlf="headers">
+GET /%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+User-Agent: curl/%VERSION
+Accept: */*
+If-Unmodified-Since: Wed, 01 Jan 2020 00:00:00 GMT
+
+</protocol>
+<stdout>
+hello
+200
+</stdout>
+</verify>
+</testcase>
