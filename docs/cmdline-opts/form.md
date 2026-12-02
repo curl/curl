@@ -44,7 +44,7 @@ such data is sent as chunks by HTTP and rejected by IMAP.
 
 To explicitly and purposely send a part with a blank name, set the name to `!
 `. That is an exclamation mark followed by a single space. Like `-F '!
-=blank'`.
+=blank'`. (Added in curl 8.25.0)
 
 Example: send an image to an HTTP server, where 'profile' is the name of the
 form-field to which the file **portrait.jpg** is the input:
