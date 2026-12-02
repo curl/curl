@@ -21,6 +21,26 @@
  * SPDX-License-Identifier: curl
  *
  ***************************************************************************/
+
+/* Enable the optional bounds annotations in dynbuf.h when this file is itself
+   compiled with -fbounds-safety. */
+#ifdef __has_feature
+#  if __has_feature(bounds_safety)
+#    include <ptrcheck.h>
+#    define CURL_ENABLE_BOUNDS_SAFETY_ANNOTATIONS 1
+/* The allocator returns an unchecked pointer: attach the requested size. */
+#    define DYN_FORGE_BIDI(ptr, len) \
+       __unsafe_forge_bidi_indexable(char *, (ptr), (len))
+/* A string of known length, as a pointer to that many bytes. */
+#    define DYN_FORGE_BYTES(ptr, len) \
+       __unsafe_forge_bidi_indexable(const unsigned char *, (ptr), (len))
+#  endif
+#endif
+#ifndef DYN_FORGE_BIDI
+#  define DYN_FORGE_BIDI(ptr, len) (ptr)
+#  define DYN_FORGE_BYTES(ptr, len) ((const unsigned char *)(ptr))
+#endif
+
 #include "curl_setup.h"
 
 #include "curlx/dynbuf.h"
@@ -59,15 +79,21 @@ void curlx_dyn_free(struct dynbuf *s)
 {
   DEBUGASSERT(s);
   DEBUGASSERT(s->init == DYNINIT);
-  curlx_safefree(s->bufr);
-  s->leng = s->allc = 0;
+  /* the pointer and its size need to be assigned together, which the
+     do-while in curlx_safefree() does not allow */
+  /* !checksrc! disable USESAFEFREE 1 */
+  curlx_free(s->bufr);
+  s->bufr = NULL;
+  s->allc = 0;
+  s->leng = 0;
 }
 
 /*
  * Store/append an chunk of memory to the dynbuf.
  */
 static CURLcode dyn_nappend(struct dynbuf *s,
-                            const unsigned char *mem, size_t len)
+                            const unsigned char *CURL_COUNTED_BY_OR_NULL(len)
+                            mem, size_t len)
 {
   size_t idx = s->leng;
   size_t a = s->allc;
@@ -104,7 +130,7 @@ static CURLcode dyn_nappend(struct dynbuf *s,
   }
 
   if(a != s->allc) {
-    void *p = curlx_realloc(s->bufr, a);
+    char *p = DYN_FORGE_BIDI(curlx_realloc(s->bufr, a), a);
     if(!p) {
       curlx_dyn_free(s);
       return CURLE_OUT_OF_MEMORY;
@@ -168,7 +194,7 @@ CURLcode curlx_dyn_addn(struct dynbuf *s, const void *mem, size_t len)
   DEBUGASSERT(s);
   DEBUGASSERT(s->init == DYNINIT);
   DEBUGASSERT(!s->leng || s->bufr);
-  return dyn_nappend(s, mem, len);
+  return dyn_nappend(s, DYN_FORGE_BYTES(mem, len), len);
 }
 
 /*
@@ -183,7 +209,7 @@ CURLcode curlx_dyn_add(struct dynbuf *s, const char *str)
   DEBUGASSERT(s->init == DYNINIT);
   DEBUGASSERT(!s->leng || s->bufr);
   n = strlen(str);
-  return dyn_nappend(s, (const unsigned char *)str, n);
+  return dyn_nappend(s, DYN_FORGE_BYTES(str, n), n);
 }
 
 /*
@@ -209,7 +235,8 @@ CURLcode curlx_dyn_vaddf(struct dynbuf *s, const char *fmt, va_list ap)
   str = curl_mvaprintf(fmt, ap); /* this allocs a new string to append */
 
   if(str) {
-    CURLcode result = dyn_nappend(s, (const unsigned char *)str, strlen(str));
+    size_t n = strlen(str);
+    CURLcode result = dyn_nappend(s, DYN_FORGE_BYTES(str, n), n);
     curl_free(str);
     return result;
   }

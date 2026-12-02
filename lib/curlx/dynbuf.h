@@ -25,7 +25,8 @@
  ***************************************************************************/
 
 struct dynbuf {
-  char *bufr;    /* point to a null-terminated allocated buffer */
+  /* point to a null-terminated allocated buffer */
+  char *CURL_COUNTED_BY_OR_NULL(allc) bufr;
   size_t leng;   /* number of bytes *EXCLUDING* the null-terminator */
   size_t allc;   /* size of the current allocation */
   size_t toobig; /* size limit for the buffer */
