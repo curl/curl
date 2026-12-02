@@ -1607,11 +1607,13 @@ static CURLcode single_transfer(struct OperationConfig *config,
 }
 
 static long all_added; /* number of easy handles currently added */
+static timediff_t retry_wait_ms; /* until the next delayed retry, or zero */
 
 /*
  * add_parallel_transfers() sets 'morep' to TRUE if there are more transfers
  * to add even after this call returns. sets 'addedp' to TRUE if one or more
- * transfers were added.
+ * transfers were added. It sets 'retry_wait_ms' to the time left until the
+ * next delayed retry is due, or zero if it did not find one.
  */
 static CURLcode add_parallel_transfers(CURLM *multi, CURLSH *share,
                                        bool *morep, bool *addedp)
@@ -1624,6 +1626,7 @@ static CURLcode add_parallel_transfers(CURLM *multi, CURLSH *share,
 
   *addedp = FALSE;
   *morep = FALSE;
+  retry_wait_ms = 0;
   mcode = curl_multi_get_offt(multi, CURLMINFO_XFERS_CURRENT, &nxfers);
   if(mcode) {
     DEBUGASSERT(0);
@@ -1650,10 +1653,18 @@ static CURLcode add_parallel_transfers(CURLM *multi, CURLSH *share,
     if(per->added || per->skip)
       /* already added or to be skipped */
       continue;
-    if(per->startat && (time(NULL) < per->startat)) {
-      /* this is still delaying */
-      sleeping = TRUE;
-      continue;
+    if(per->retry_delay_ms) {
+      timediff_t left_us = (per->retry_delay_ms * 1000) -
+        curlx_timediff_us(curlx_now(), per->retry_start);
+      if(left_us > 0) {
+        /* this is still delaying, wake up no earlier than when it is due */
+        timediff_t left = curlx_us_to_ceil_ms(left_us);
+        if(!retry_wait_ms || (left < retry_wait_ms))
+          retry_wait_ms = left;
+        sleeping = TRUE;
+        continue;
+      }
+      per->retry_delay_ms = 0;
     }
     per->added = TRUE;
 
@@ -1727,6 +1738,7 @@ struct parastate {
 /* object to pass to the callbacks */
 struct datauv {
   uv_timer_t timeout;
+  uv_timer_t retry; /* wakes up the loop when a delayed retry is due */
   uv_loop_t *loop;
   struct parastate *s;
 };
@@ -1768,6 +1780,13 @@ static void on_uv_timeout(uv_timer_t *req)
                              &uv->s->still_running);
     progress_meter(uv->s->multi, &uv->s->start, FALSE);
   }
+}
+
+/* callback from libuv when a delayed retry is due, uv_run() returns after
+   this and the transfer loop adds it */
+static void on_uv_retry(uv_timer_t *req)
+{
+  (void)req;
 }
 
 /* callback from libcurl to update the timeout expiry */
@@ -1868,6 +1887,7 @@ static CURLcode parallel_event(struct parastate *s)
   uv.s = s;
   uv.loop = uv_default_loop();
   uv_timer_init(uv.loop, &uv.timeout);
+  uv_timer_init(uv.loop, &uv.retry);
   uv.timeout.data = &uv;
 
   /* setup event callbacks */
@@ -1884,11 +1904,9 @@ static CURLcode parallel_event(struct parastate *s)
 
   while(!s->mcode && (s->still_running || s->more_transfers)) {
 
-    if(!s->still_running && s->more_transfers) {
-      curl_off_t nxfers;
+    if(!s->wrapitup && s->more_transfers) {
       CURLcode result_transfer;
-      /* None are running, but there may be more ready to run. Try
-       * to add more when possible. */
+      /* Add more when possible, including delayed retries that are due. */
       result_transfer = add_parallel_transfers(s->multi, s->share,
                                                &s->more_transfers,
                                                &s->added_transfers);
@@ -1897,32 +1915,32 @@ static CURLcode parallel_event(struct parastate *s)
           s->result = result_transfer;
         break;
       }
-      if(s->more_transfers) {
-        /* There are still more transfers, so not all were added. If we
-         * did not add *any*, it means there is nothing to do until time
-         * passes and a transfer becomes ready to add.
-         * Avoid busy looping by taking a small break. */
-        CURLMcode mcode = curl_multi_get_offt(
-          s->multi, CURLMINFO_XFERS_CURRENT, &nxfers);
-        if(!mcode && !nxfers) {
-          /* None have been added, must be waiting on a timeout */
-          curlx_wait_ms(500);
-        }
-      }
+      if(s->added_transfers)
+        /* we added new ones, make sure the loop does not exit yet */
+        s->still_running = 1;
     }
+    if(!s->wrapitup && retry_wait_ms)
+      uv_timer_start(&uv.retry, on_uv_retry, (uint64_t)retry_wait_ms, 0);
+    else
+      uv_timer_stop(&uv.retry);
 #if DEBUG_UV
     curl_mfprintf(tool_stderr, "parallel_event: uv_run(), "
                   "mcode=%d, %d running, %d more\n",
                   s->mcode, uv.s->still_running, s->more_transfers);
 #endif
-    uv_run(uv.loop, UV_RUN_DEFAULT);
+    /* return after each round of events to add transfers and to check for
+       retries that are due, also while other transfers are running */
+    uv_run(uv.loop, UV_RUN_ONCE);
 #if DEBUG_UV
     curl_mfprintf(tool_stderr, "parallel_event: uv_run() returned\n");
 #endif
 
-    /* early exit called */
+    /* early exit called, abort the running transfers and wait for them to
+       end, like the non-event loop does */
     if(s->wrapitup) {
-      if(s->still_running && !s->wrapitup_processed) {
+      if(!s->still_running)
+        break;
+      if(!s->wrapitup_processed) {
         struct per_transfer *per;
         for(per = transfers; per; per = per->next) {
           if(per->added)
@@ -1930,7 +1948,6 @@ static CURLcode parallel_event(struct parastate *s)
         }
         s->wrapitup_processed = TRUE;
       }
-      break;
     }
   }
 
@@ -1948,6 +1965,10 @@ static CURLcode parallel_event(struct parastate *s)
    * stack and about to be gone. multi_cleanup can trigger events! */
   (void)progress_meter(s->multi, &s->start, TRUE);
   curl_multi_cleanup(s->multi);
+  /* the timers live on the stack, take them out of the loop */
+  uv_close((uv_handle_t *)&uv.retry, NULL);
+  uv_close((uv_handle_t *)&uv.timeout, NULL);
+  uv_run(uv.loop, UV_RUN_NOWAIT);
 
 #if DEBUG_UV
   curl_mfprintf(tool_stderr, "DONE parallel_event -> %d, mcode=%d, "
@@ -1987,8 +2008,8 @@ static CURLcode check_finished(struct parastate *s)
       if(retry) {
         progress_reset_retry(ended);
         ended->added = FALSE; /* add it again */
-        /* we delay retries in full integer seconds only */
-        ended->startat = delay ? time(NULL) + (delay / 1000) : 0;
+        ended->retry_start = curlx_now();
+        ended->retry_delay_ms = delay;
       }
       else {
         progress_finalize(ended); /* before it goes away */
@@ -2099,6 +2120,7 @@ static CURLcode parallel_transfers(CURLSH *share)
 
   if(all_added) {
     while(!s->mcode && (s->still_running || s->more_transfers)) {
+      int poll_ms = 1000;
       /* If stopping prematurely (eg due to a --fail-early condition) then
          signal that any transfers in the multi should abort (via progress
          callback). */
@@ -2126,7 +2148,9 @@ static CURLcode parallel_transfers(CURLSH *share)
         }
       }
 
-      s->mcode = curl_multi_poll(s->multi, NULL, 0, 1000, NULL);
+      if(retry_wait_ms && (retry_wait_ms < poll_ms))
+        poll_ms = (int)retry_wait_ms; /* wake up for a delayed retry */
+      s->mcode = curl_multi_poll(s->multi, NULL, 0, poll_ms, NULL);
       if(!s->mcode)
         s->mcode = curl_multi_perform(s->multi, &s->still_running);
 
