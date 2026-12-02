@@ -769,6 +769,7 @@ class TestDownload:
             assert 'tweak-trailer' not in fd.read(), f'{r.dump_logs()}'
 
     @pytest.mark.skipif(condition=not Env.have_h2_curl(), reason="curl without h2")
+    @pytest.mark.skipif(condition=not Env.curl_is_verbose(), reason="needs curl verbose strings")
     def test_02_39_h2_window_update(self, env: Env, httpd):
         if not env.curl_uses_lib('nghttp2'):
             pytest.skip('only for nghttp2')
