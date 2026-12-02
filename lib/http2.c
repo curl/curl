@@ -345,10 +345,11 @@ static CURLcode cf_h2_update_local_win(struct Curl_cfilter *cf,
               "%s(%d)", stream->id, dwsize, nghttp2_strerror(rv), rv);
         return CURLE_HTTP2;
       }
-      rv = Curl_ngh2_submit_window_update(
-        &ctx->ngh2, NGHTTP2_FLAG_NONE, stream->id, dwsize - wsize);
+      /* A previous decrease may have left consumed bytes unacknowledged.
+       * With automatic updates disabled, reconsider them at the new size. */
+      rv = Curl_ngh2_session_consume(&ctx->ngh2, stream->id, 0);
       if(rv) {
-        failf(data, "[%d] nghttp2_submit_window_update() failed: "
+        failf(data, "[%d] nghttp2_session_consume() failed: "
               "%s(%d)", stream->id, nghttp2_strerror(rv), rv);
         return CURLE_HTTP2;
       }
