@@ -46,17 +46,19 @@ MESSAGES_LARGE = [
 META_PAYLOAD = bytes(i % 251 for i in range(200000))
 
 
-async def handler(websocket):
+async def handler(websocket: websockets.ServerConnection):
     peer = websocket.remote_address
     print(f"client from {peer[0]}:{peer[1]}", flush=True)
     print("handshake complete", flush=True)
 
-    if websocket.request.path == '/meta':
+    web_request = websocket.request.path if websocket.request is not None else None
+
+    if web_request == '/meta':
         await websocket.send(META_PAYLOAD)
         print(f"sent metadata frame: {len(META_PAYLOAD)} bytes", flush=True)
         return
 
-    msgs = MESSAGES_LARGE if websocket.request.path == '/large' else MESSAGES_SMALL
+    msgs = MESSAGES_LARGE if web_request == '/large' else MESSAGES_SMALL
 
     await asyncio.sleep(0.1)
     for index, payload in enumerate(msgs, start=1):
