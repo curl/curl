@@ -236,7 +236,7 @@ class NghttpxQuic(Nghttpx):
 
         def startup(ports: Dict[str, int]) -> bool:
             self._https_port = ports['nghttpx_https']
-            if self.supports_h3():
+            if self.supports_h3() and self.env.have_h3_curl():
                 self._port = self.env.h3_port
                 self._port_is_quic = True
             else:
