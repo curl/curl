@@ -106,6 +106,8 @@ struct imap_conn {
   char *mailbox;              /* The last selected mailbox */
   imapstate state;            /* Always use imap.c:state() to change state! */
   unsigned int mb_uidvalidity; /* UIDVALIDITY parsed from select response */
+  curl_off_t literal_left;    /* bytes of a literal still to be received in a
+                                 multi-message FETCH listing */
   char resptag[5];            /* Response tag to wait for */
   unsigned char preftype;     /* Preferred authentication type */
   unsigned char cmdid;        /* Last used command ID */
@@ -143,6 +145,8 @@ struct ulbits {
   int bit;
   const char *flag;
 };
+
+bool is_custom_fetch_listing(struct IMAP *imap);
 
 /***********************************************************************
  *
@@ -248,6 +252,29 @@ static const char *imap_find_literal(const char *line, size_t len)
   return NULL;
 }
 
+/*
+ * If the line ends with a literal marker '{size}', remember how many literal
+ * bytes follow so they are passed on as data and never parsed as responses.
+ */
+static void imap_note_literal(struct imap_conn *imapc,
+                              const char *line, size_t len)
+{
+  const char *end = line + len;
+  const char *p;
+  curl_off_t size;
+
+  while(end > line && (end[-1] == '\r' || end[-1] == '\n'))
+    end--;
+
+  p = imap_find_literal(line, (size_t)(end - line));
+  if(p) {
+    p++;
+    if(!curlx_str_number(&p, &size, CURL_OFF_T_MAX) &&
+       !curlx_str_single(&p, '}') && (p == end))
+      imapc->literal_left = size;
+  }
+}
+
 /***********************************************************************
  *
  * imap_matchresp()
@@ -308,6 +335,19 @@ static bool imap_endofresp(struct Curl_easy *data, struct connectdata *conn,
   DEBUGASSERT(imap);
   if(!imapc || !imap)
     return FALSE;
+
+  /* Inside a literal of a multi-message FETCH listing? Then this is raw data
+     and must not be interpreted as a response, whatever it looks like. */
+  if(imapc->literal_left > 0) {
+    size_t used = ((curl_off_t)len < imapc->literal_left) ?
+      len : (size_t)imapc->literal_left;
+    imapc->literal_left -= (curl_off_t)used;
+    if(used < len)
+      /* the rest of the line may announce another literal */
+      imap_note_literal(imapc, line + used, len - used);
+    *resp = '*';
+    return TRUE;
+  }
 
   /* Do we have a tagged command response? */
   id = imapc->resptag;
@@ -371,6 +411,9 @@ static bool imap_endofresp(struct Curl_easy *data, struct connectdata *conn,
       return FALSE;
     }
 
+    if(imapc->state == IMAP_LIST && is_custom_fetch_listing(imap))
+      imap_note_literal(imapc, line, len);
+
     *resp = '*';
     return TRUE;
   }
@@ -394,6 +437,14 @@ static bool imap_endofresp(struct Curl_easy *data, struct connectdata *conn,
       break;
     }
 
+    return TRUE;
+  }
+
+  if(imapc->state == IMAP_LIST && is_custom_fetch_listing(imap)) {
+    /* Multi-message FETCH: lines between literals, such as the closing ')',
+       are part of the response and are passed on as well. */
+    imap_note_literal(imapc, line, len);
+    *resp = '*';
     return TRUE;
   }
 
@@ -734,6 +785,8 @@ static CURLcode imap_perform_list(struct Curl_easy *data,
                                   struct IMAP *imap)
 {
   CURLcode result = CURLE_OK;
+
+  imapc->literal_left = 0;
 
   if(imap->custom)
     /* Send the custom request */
@@ -1175,7 +1228,7 @@ static CURLcode imap_state_login_resp(struct Curl_easy *data,
 }
 
 /* Detect IMAP listings vs. downloading a single email */
-static bool is_custom_fetch_listing_match(const char *params)
+bool is_custom_fetch_listing_match(const char *params)
 {
   /* match " 1:* (FLAGS ..." or " 1,2,3 (FLAGS ..." */
   if(*params++ != ' ')
@@ -1193,7 +1246,7 @@ static bool is_custom_fetch_listing_match(const char *params)
   return FALSE;
 }
 
-static bool is_custom_fetch_listing(struct IMAP *imap)
+bool is_custom_fetch_listing(struct IMAP *imap)
 {
   /* filter out "UID FETCH 1:* (FLAGS ..." queries to list emails */
   if(!imap->custom)
@@ -1227,7 +1280,9 @@ static CURLcode imap_state_listsearch_resp(struct Curl_easy *data,
   (void)instate;
 
   if(imapcode == '*' && is_custom_fetch_listing(imap)) {
-    /* custom FETCH or UID FETCH for listing is not handled here */
+    /* Multi-message FETCH: pass every line, including literal data, on as
+       it arrives. imap_endofresp() keeps track of the literals. */
+    result = Curl_client_write(data, CLIENTWRITE_BODY, line, len);
   }
   else if(imapcode == '*') {
     /* Check if this response contains a literal (e.g. FETCH responses with
