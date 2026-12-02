@@ -23,8 +23,8 @@ server. The method argument should be one of the following alternatives:
 
 ## multicwd
 Do a single CWD operation for each path part in the given URL. For deep
-hierarchies this means many commands. This is how RFC 1738 says it should be
-done. This is the default but the slowest behavior.
+hierarchies this means many commands. This is the default but the slowest
+behavior.
 
 ## nocwd
 Do no CWD at all. curl does SIZE, RETR, STOR etc and gives the full path to

@@ -58,6 +58,6 @@ fixed HTTP URL and want to save the corresponding responses in separate files:
       https://upload.example/ -o 'response-#<num>'
 
 When uploading to an SMTP server (aka "sending email"): the uploaded data is
-assumed to be RFC 5322 formatted. It has to feature the necessary set of
+assumed to be properly formatted. It has to feature the necessary set of
 headers and mail body formatted correctly by the user as curl does not
 transcode nor encode it further in any way.
