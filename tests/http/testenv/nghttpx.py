@@ -29,7 +29,8 @@ import socket
 import subprocess
 import textwrap
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import ClassVar, Dict, Optional
 
 from .curl import CurlClient
@@ -48,12 +49,12 @@ class Nghttpx:
         self._port = 0
         self._port_is_quic = False
         self._cmd = env.nghttpx
-        self._run_dir = os.path.join(env.gen_dir, name)
-        self._pid_file = os.path.join(self._run_dir, 'nghttpx.pid')
-        self._conf_file = os.path.join(self._run_dir, 'nghttpx.conf')
-        self._error_log = os.path.join(self._run_dir, 'nghttpx.log')
-        self._stderr = os.path.join(self._run_dir, 'nghttpx.stderr')
-        self._tmp_dir = os.path.join(self._run_dir, 'tmp')
+        self._run_dir = env.gen_dir / name
+        self._pid_file = self._run_dir / 'nghttpx.pid'
+        self._conf_file = self._run_dir / 'nghttpx.conf'
+        self._error_log = self._run_dir / 'nghttpx.log'
+        self._stderr = self._run_dir / 'nghttpx.stderr'
+        self._tmp_dir = self._run_dir / 'tmp'
         self._error_fd = None
         self._process: Optional[subprocess.Popen] = None
         self._cred_name = self._def_cred_name = cred_name
@@ -89,7 +90,7 @@ class Nghttpx:
         return self._uses_ech
 
     def exists(self):
-        return self._cmd and os.path.exists(self._cmd)
+        return self._cmd and self._cmd.exists()
 
     def close_log(self):
         if self._error_fd:
@@ -140,11 +141,11 @@ class Nghttpx:
             running = self._process
             self._process = None
             os.kill(running.pid, signal.SIGQUIT)
-            end_wait = datetime.now(timezone.utc) + timedelta(seconds=5)
+            end_wait = datetime.now(UTC) + timedelta(seconds=5)
             if not self.start(wait_live=False):
                 self._process = running
                 return False
-            while datetime.now(timezone.utc) < end_wait:
+            while datetime.now(UTC) < end_wait:
                 try:
                     log.debug(f'waiting for nghttpx({running.pid}) to exit.')
                     running.wait(1)
@@ -154,7 +155,7 @@ class Nghttpx:
                 except subprocess.TimeoutExpired:
                     log.warning(f'nghttpx({running.pid}), not shut down yet.')
                     os.kill(running.pid, signal.SIGQUIT)
-            if running and datetime.now(timezone.utc) >= end_wait:
+            if running and datetime.now(UTC) >= end_wait:
                 log.error(f'nghttpx({running.pid}), terminate forcefully.')
                 os.kill(running.pid, signal.SIGKILL)
                 running.terminate()
@@ -164,8 +165,8 @@ class Nghttpx:
 
     def wait_dead(self, timeout: timedelta):
         curl = CurlClient(env=self.env, run_dir=self._tmp_dir)
-        try_until = datetime.now(timezone.utc) + timeout
-        while datetime.now(timezone.utc) < try_until:
+        try_until = datetime.now(UTC) + timeout
+        while datetime.now(UTC) < try_until:
             xargs = [
                 '--trace', 'curl.trace', '--trace-time',
                 '--connect-timeout', '1'
@@ -183,8 +184,8 @@ class Nghttpx:
 
     def wait_live(self, timeout: timedelta):
         curl = CurlClient(env=self.env, run_dir=self._tmp_dir)
-        try_until = datetime.now(timezone.utc) + timeout
-        while datetime.now(timezone.utc) < try_until:
+        try_until = datetime.now(UTC) + timeout
+        while datetime.now(UTC) < try_until:
             xargs = [
                 '--trace', 'curl.trace', '--trace-time',
                 '--connect-timeout', '1', '--insecure'
@@ -199,16 +200,14 @@ class Nghttpx:
         log.error(f"Server still not responding after {timeout}")
         return False
 
-    def _rmf(self, path):
-        if os.path.exists(path):
-            os.remove(path)
+    def _rmf(self, path: Path):
+        path.unlink(missing_ok=True)
 
-    def _mkpath(self, path):
-        if not os.path.exists(path):
-            os.makedirs(path)
+    def _mkpath(self, path: Path):
+        path.mkdir(parents=True, exist_ok=True)
 
     def _write_config(self):
-        with open(self._conf_file, 'w') as fd:
+        with self._conf_file.open('w') as fd:
             fd.write(textwrap.dedent("""\
                 # nghttpx test config
                 # do we need something here?
@@ -285,7 +284,7 @@ class NghttpxQuic(Nghttpx):
                     '--ech-config-file', ech_conf
                 ])
                 self._uses_ech = True
-        self._error_fd = open(self._stderr, 'a')  # noqa: SIM115
+        self._error_fd = self._stderr.open('a')  # noqa: SIM115
         self._process = subprocess.Popen(args=args, stderr=self._error_fd)
         if self._process.returncode is not None:
             return False
@@ -346,7 +345,7 @@ class NghttpxTcp(Nghttpx):
                     '--ech-config-file', ech_conf
                 ])
                 self._uses_ech = True
-        self._error_fd = open(self._stderr, 'a')  # noqa: SIM115
+        self._error_fd = self._stderr.open('a')  # noqa: SIM115
         self._process = subprocess.Popen(args=args, stderr=self._error_fd)
         if self._process.returncode is not None:
             return False
@@ -396,7 +395,7 @@ class NghttpxFwd(Nghttpx):
             creds.pkey_file,
             creds.cert_file,
         ]
-        self._error_fd = open(self._stderr, 'a')  # noqa: SIM115
+        self._error_fd = self._stderr.open('a')  # noqa: SIM115
         self._process = subprocess.Popen(args=args, stderr=self._error_fd)
         if self._process.returncode is not None:
             return False
@@ -404,8 +403,8 @@ class NghttpxFwd(Nghttpx):
 
     def wait_dead(self, timeout: timedelta):
         curl = CurlClient(env=self.env, run_dir=self._tmp_dir)
-        try_until = datetime.now(timezone.utc) + timeout
-        while datetime.now(timezone.utc) < try_until:
+        try_until = datetime.now(UTC) + timeout
+        while datetime.now(UTC) < try_until:
             check_url = f'https://{self.env.proxy_domain}:{self._port}/'
             r = curl.http_get(url=check_url, extra_args=['--insecure'])
             if r.exit_code != 0:
@@ -417,8 +416,8 @@ class NghttpxFwd(Nghttpx):
 
     def wait_live(self, timeout: timedelta):
         curl = CurlClient(env=self.env, run_dir=self._tmp_dir)
-        try_until = datetime.now(timezone.utc) + timeout
-        while datetime.now(timezone.utc) < try_until:
+        try_until = datetime.now(UTC) + timeout
+        while datetime.now(UTC) < try_until:
             check_url = f'https://{self.env.proxy_domain}:{self._port}/'
             r = curl.http_get(url=check_url, extra_args=[
                 '--trace', 'curl.trace', '--trace-time'
