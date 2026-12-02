@@ -29,7 +29,8 @@ import socket
 import threading
 import time
 from datetime import datetime, timedelta, timezone
-from typing import Dict, Generator
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Dict, Generator, List, Tuple
 
 import pytest
 from testenv import CurlClient, Env
@@ -106,6 +107,77 @@ class HttpPureResp:
             time.sleep(.1)
         log.error(f"Server still not responding after {timeout}")
         return False
+
+
+class TimedReplies:
+    """
+    Serve scripted replies on 127.0.0.1 and log when requests arrive.
+
+    'replies' maps a path to its list of (status, headers, seconds to spread
+    the body over) for the first, second, ... request. The last entry
+    repeats.
+    """
+
+    def __init__(self, replies: Dict[str, List[Tuple[int, Dict[str, str], float]]]):
+        self.replies = replies
+        # (path, status, arrived, last byte sent), time.monotonic() values
+        self.requests: List[Tuple[str, int, float, float]] = []
+        self._lock = threading.Lock()
+        self._counts: Dict[str, int] = {}
+        owner = self
+
+        class Handler(BaseHTTPRequestHandler):
+            protocol_version = 'HTTP/1.1'
+
+            def log_message(self, format, *args):
+                pass
+
+            def do_GET(self):
+                arrived = time.monotonic()
+                with owner._lock:
+                    n = owner._counts.get(self.path, 0)
+                    owner._counts[self.path] = n + 1
+                script = owner.replies[self.path]
+                status, headers, spread = script[min(n, len(script) - 1)]
+                body = b'0123456789'
+                self.send_response(status)
+                for name, value in headers.items():
+                    self.send_header(name, value)
+                self.send_header('Content-Length', str(len(body)))
+                self.end_headers()
+                for i in range(len(body)):
+                    if i and spread:
+                        # pause between bytes, not after the last one
+                        time.sleep(spread / (len(body) - 1))
+                    self.wfile.write(body[i:i + 1])
+                    self.wfile.flush()
+                replied = time.monotonic()
+                with owner._lock:
+                    owner.requests.append((self.path, status, arrived, replied))
+
+        self._httpd = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        # server_close() then waits for all request threads to finish
+        self._httpd.daemon_threads = False
+        self.port = self._httpd.server_address[1]
+        self._thread = threading.Thread(target=self._httpd.serve_forever,
+                                        daemon=True)
+
+    def __enter__(self):
+        self._thread.start()
+        return self
+
+    def __exit__(self, *args):
+        self._httpd.shutdown()
+        self._httpd.server_close()
+
+    def log(self) -> List[Tuple[str, int, float, float]]:
+        with self._lock:
+            return sorted(self.requests, key=lambda e: e[2])
+
+    def retry_gaps(self, path: str) -> List[float]:
+        """Return the seconds from each reply on 'path' to its next request."""
+        reqs = [e for e in self.log() if e[0] == path]
+        return [b[2] - a[3] for a, b in zip(reqs, reqs[1:])]
 
 
 @pytest.mark.skipif(condition=not Env.httpd_is_at_least('2.4.55'),
@@ -320,3 +392,33 @@ class TestErrors:
         ])
         r.check_exit_code(0)
         r.check_stats(count=1, http_status=200, exitcode=0)
+
+    # In parallel mode, wait the full --retry-delay, also when it is not a
+    # whole number of seconds, and let a ready transfer use the free slot
+    # meanwhile
+    @pytest.mark.parametrize("delay", [0.2, 1.2])
+    def test_05_12_retry_delay_parallel(self, env: Env, delay):
+        with TimedReplies({
+            '/flaky': [(503, {}, 0), (503, {}, 0), (200, {}, 0)],
+            '/ready': [(200, {}, 0)],
+        }) as server:
+            curl = CurlClient(env=env)
+            url = f'http://127.0.0.1:{server.port}/{{flaky,ready}}'
+            r = curl.http_download(urls=[url], no_save=True, extra_args=[
+                '--parallel', '--parallel-max', '1',
+                '--retry', '2', '--retry-delay', f'{delay}'
+            ])
+            r.check_exit_code(0)
+        log = server.log()
+        gaps = server.retry_gaps('/flaky')
+        stats = {s['url_effective'].rsplit('/', 1)[1]:
+                 (s['http_code'], s['num_retries']) for s in r.stats}
+        assert stats == {'flaky': (200, 2), 'ready': (200, 0)}, f'{r}'
+        assert [(e[0], e[1]) for e in log] == [
+            ('/flaky', 503), ('/ready', 200), ('/flaky', 503), ('/flaky', 200)
+        ], f'{log}'
+        assert len(gaps) == 2, f'{log}'
+        for gap in gaps:
+            # never early (the server notes the time just after it sent the
+            # last byte), and not held back until the next whole second
+            assert delay - 0.01 <= gap < delay + 0.6, f'retry gaps {gaps}'
