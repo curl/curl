@@ -392,6 +392,9 @@ jobs:
               false
             fi
           else
+            if [[ "${MATRIX_ENV}" = 'clang'* ]]; then
+              export CC='clang --driver-mode=gcc'
+            fi
             export CFLAGS
             mkdir bld && cd bld && ../configure --prefix="$HOME"/curl-install --enable-unity --enable-warnings --enable-werror --disable-static \
               --disable-dependency-tracking --enable-option-checking=fatal \
