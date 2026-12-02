@@ -61,6 +61,7 @@ TESTS_C = \
   cli_h2_upgrade_extreme.c \
   cli_hx_download.c \
   cli_hx_upload.c \
+  cli_share_threads.c \
   cli_tls_session_reuse.c \
   cli_upload_pausing.c \
   cli_ws_data.c \
