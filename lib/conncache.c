@@ -906,6 +906,11 @@ static int conn_upkeep(struct cpool *cpool,
   const struct curltime *pnow = Curl_pgrs_now(admin);
 
   (void)param;
+  /* Leave a connection alone that is in use by the transfers of another
+   * multi handle or by a connect-only easy handle. With the pool of a share,
+   * these may run in another thread. */
+  if(CONN_INUSE(conn) && (conn->attached_multi != admin->multi))
+    return 0;
   if((curlx_ptimediff_ms(pnow, &conn->created) - conn->lastupkeep_ms) >=
      admin->set.upkeep_interval_ms) {
     CURLcode result;
