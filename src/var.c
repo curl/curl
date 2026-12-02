@@ -405,22 +405,12 @@ ParameterError setvariable(const char *input)
     /* this does not use curl_getenv() because we want "" support for blank
        content */
     if(*line) {
-      /* if there is a default action, we need to copy the name */
+      /* A range or default value follows the name. */
       memcpy(buf, name, nlen);
       buf[nlen] = 0;
       name = buf;
     }
     ge = getenv(name);
-    if(!*line && !ge) {
-      /* no assign, no variable, fail */
-      errorf("Variable '%s' import fail, not set", name);
-      return PARAM_EXPAND_ERROR;
-    }
-    else if(ge) {
-      /* there is a value to use */
-      content = ge;
-      clen = strlen(ge);
-    }
   }
   if(*line == '[' && ISDIGIT(line[1])) {
     /* is there a byte range specified? [num-num] */
@@ -435,9 +425,11 @@ ParameterError setvariable(const char *input)
     if(startoffset > endoffset)
       return PARAM_VAR_SYNTAX;
   }
-  if(content)
-    ;
-  else if(*line == '@') {
+  if(import && !ge && !*line) {
+    errorf("Variable '%s' import fail, not set", name);
+    return PARAM_EXPAND_ERROR;
+  }
+  if(!ge && (*line == '@')) {
     /* read from file or stdin */
     FILE *file;
     bool use_stdin;
@@ -466,11 +458,9 @@ ParameterError setvariable(const char *input)
     if(err)
       return err;
   }
-  else if(*line == '=') {
-    line++;
-    clen = strlen(line);
-    /* this is the exact content */
-    content = (char *)CURL_UNCONST(line);
+  else if(ge || (*line == '=')) {
+    content = ge ? ge : (char *)CURL_UNCONST(line + 1);
+    clen = strlen(content);
     if(startoffset || (endoffset != CURL_OFF_T_MAX)) {
       if(startoffset >= (curl_off_t)clen)
         clen = 0;
