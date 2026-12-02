@@ -950,8 +950,12 @@ struct connectdata *Curl_cpool_get_last_conn(struct Curl_easy *data)
 
     CPOOL_LOCK(cpool, data);
     conn = Curl_uint32_tbl_get(&cpool->conns, data->state.last_cpid);
+    /* Compare the ids before unlocking. The entry may hold a connection of
+     * another transfer by now, which can close it at any time. */
+    if(conn && (data->state.last_conn_id != conn->connection_id))
+      conn = NULL;
     CPOOL_UNLOCK(cpool, data);
-    if(conn && (data->state.last_conn_id == conn->connection_id))
+    if(conn)
       return conn;
     data->state.last_cpid = UINT32_MAX;
     data->state.last_conn_id = -1;
