@@ -78,7 +78,7 @@ CS_0 = @echo "  RUN     " $@;
 CS_1 =
 CS_ = $(CS_0)
 
-unittested:
+unittested: $(top_builddir)/lib/unitprotos.h
 	$(CHECKSRC)(cd $(top_builddir) && @PERL@ $(srcdir)/scripts/unittested $(srcdir))
 
 checksrc:
