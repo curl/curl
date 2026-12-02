@@ -417,7 +417,7 @@ issue.
 `oacktsize: [num]` send an `OACK` with this `tsize` value before the data
 
 `repeatoack: [tsize]` negotiate 8-byte blocks for an upload and return the
-given transfer size. Repeat the OACK before sending ACK 1 and ACK 2.
+given transfer size. Repeat the `OACK` before sending ACK 1 and ACK 2.
 
 ### `<dns>`
 
