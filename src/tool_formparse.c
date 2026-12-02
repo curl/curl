@@ -845,7 +845,8 @@ int formparse(const char *input,
   contp = strchr(contents, '=');
   if(contp) {
     int sep = '\0';
-    name = contents;
+    if(contp > contents)
+      name = contents;
     *contp++ = '\0';
 
     if(*contp == '(' && !literal_value) {
@@ -976,6 +977,8 @@ int formparse(const char *input,
     }
 
     /* Set part name. */
+    if(!strcmp("! ", name))
+      name = CURL_UNCONST("");
     SET_TOOL_MIME_PTR(part, name);
   }
   else {
