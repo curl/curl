@@ -19,7 +19,7 @@ Example:
 # `--post302`
 
 Do not convert POST requests into GET requests when following a 302 redirect.
-This non-RFC behavior is ubiquitous in web browsers, so curl does the
+This behavior is ubiquitous in web browsers, so curl does the
 conversion by default to maintain consistency. A server may require a POST to
 remain a POST after such a redirection. This option is meaningful only when
 using --location.
