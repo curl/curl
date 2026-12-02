@@ -62,8 +62,7 @@ endif()
 
 if(CMAKE_HOST_UNIX)
   add_custom_target(unittested
-    WORKING_DIRECTORY "${PROJECT_BINARY_DIR}"
-    COMMAND ${PERL_EXECUTABLE} "${PROJECT_SOURCE_DIR}/scripts/unittested" "${PROJECT_SOURCE_DIR}"
+    COMMAND ${PERL_EXECUTABLE} "${PROJECT_SOURCE_DIR}/scripts/unittested" "${PROJECT_SOURCE_DIR}" "${PROJECT_BINARY_DIR}"
     DEPENDS "${PROJECT_SOURCE_DIR}/scripts/unittested"
     COMMENT "Running unittested"
     VERBATIM USES_TERMINAL)
