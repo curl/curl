@@ -79,7 +79,7 @@ CS_1 =
 CS_ = $(CS_0)
 
 unittested: $(top_builddir)/lib/unitprotos.h
-	$(CHECKSRC)(cd $(top_builddir) && @PERL@ $(srcdir)/scripts/unittested $(srcdir))
+	$(CHECKSRC)(@PERL@ $(top_srcdir)/scripts/unittested $(top_srcdir) $(top_builddir))
 
 checksrc:
 	$(CHECKSRC)(@PERL@ $(top_srcdir)/scripts/checksrc.pl -D$(srcdir) -W$(srcdir)/$(BUNDLE).c $(TESTS_C))

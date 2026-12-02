@@ -27,6 +27,7 @@ use strict;
 use warnings;
 
 my $srcdir = $ARGV[0] || ".";
+my $builddir = $ARGV[1] || ".";
 
 my @all;
 
@@ -104,8 +105,8 @@ while(<F>) {
 close(F);
 
 # Find all UNITTEST functions used in unit tests
-open(U, "<lib/unitprotos.h") ||
-    die "missing lib/unitprotos.h";
+open(U, "<$builddir/lib/unitprotos.h") ||
+    die "missing $builddir/lib/unitprotos.h";
 while(<U>) {
     if(/^UNITTEST.*[ *!]([a-z_0-9]*)\(/i) {
         $unit{$1} = "unitproto";
