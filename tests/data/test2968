@@ -17,11 +17,6 @@ libtest
 # in both cases: a later transfer on the same handle (same origin)
 # that is offered a SHA-256 challenge must be sent and authenticate
 # normally.
-# Before the fix, the algorithm-less challenge already failed the
-# first transfer with error 61 (CURLE_BAD_CONTENT_ENCODING) when the
-# response to the challenge was generated, and a declined MD5
-# challenge left state that made the next transfer fail with error 61
-# without being sent.
 #
 # The challenges carry no qop so that the authenticated request can be
 # verified exactly (same style as test2067).

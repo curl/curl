@@ -34,11 +34,6 @@
  * First URL: 401 with an algorithm-less Digest challenge (declined)
  * Second URL: 401 with an MD5 Digest challenge (declined, ends in 401)
  * Third URL: 401 with a SHA-256 Digest challenge, then 200
- *
- * With the bug, the first perform already fails with
- * CURLE_BAD_CONTENT_ENCODING (61) when the response to the
- * algorithm-less challenge is generated, and a declined MD5 challenge
- * makes the next perform fail with error 61 without being sent.
  */
 
 static CURLcode test_lib2968(const char *URL)
