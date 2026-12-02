@@ -422,3 +422,30 @@ class TestErrors:
             # never early (the server notes the time just after it sent the
             # last byte), and not held back until the next whole second
             assert delay - 0.01 <= gap < delay + 0.6, f'retry gaps {gaps}'
+
+    # A Retry-After delay is honored while another transfer keeps running,
+    # and the retry starts without waiting for that transfer to end. The
+    # header takes precedence over the shorter --retry-delay.
+    def test_05_13_retry_after_parallel(self, env: Env):
+        with TimedReplies({
+            '/slow': [(200, {}, 2.5)],
+            '/limited': [(429, {'Retry-After': '1'}, 0), (200, {}, 0)],
+        }) as server:
+            curl = CurlClient(env=env)
+            url = f'http://127.0.0.1:{server.port}/{{slow,limited}}'
+            r = curl.http_download(urls=[url], no_save=True, extra_args=[
+                '--parallel', '--parallel-immediate', '--retry', '1',
+                '--retry-delay', '0.2'
+            ])
+            r.check_exit_code(0)
+        log = server.log()
+        gaps = server.retry_gaps('/limited')
+        stats = {s['url_effective'].rsplit('/', 1)[1]:
+                 (s['http_code'], s['num_retries']) for s in r.stats}
+        assert stats == {'slow': (200, 0), 'limited': (200, 1)}, f'{r}'
+        assert len(gaps) == 1, f'{log}'
+        assert 0.99 <= gaps[0] < 1.6, f'retry gap {gaps[0]}'
+        slow = next(e for e in log if e[0] == '/slow')
+        retried = [e[2] for e in log if e[0] == '/limited'][1]
+        # while /slow was still sending its body
+        assert slow[2] < retried < slow[3], f'{log}'
