@@ -466,8 +466,11 @@ static CURLcode socket_open(struct Curl_easy *data,
     }
 #endif
     *sockfd = CURL_SOCKET(addr->family, addr->socktype, addr->protocol);
-    if((*sockfd == CURL_SOCKET_BAD) && (SOCKERRNO == SOCKENOMEM))
-      return CURLE_OUT_OF_MEMORY;
+    if(*sockfd == CURL_SOCKET_BAD) {
+      data->state.os_errno = SOCKERRNO;
+      if(data->state.os_errno == SOCKENOMEM)
+        return CURLE_OUT_OF_MEMORY;
+    }
   }
 
   if(*sockfd == CURL_SOCKET_BAD) {
