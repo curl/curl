@@ -28,8 +28,9 @@ import signal
 import socket
 import subprocess
 import time
-from datetime import datetime, timedelta, timezone
-from typing import ClassVar, Dict, Optional
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import ClassVar, Dict, List, Optional
 
 from .curl import CurlClient
 from .env import Env
@@ -48,12 +49,12 @@ class H2o:
         self._loaded_cred_name = None
         self._error_fd = None
         self._process = None
-        self._tmp_dir = os.path.join(self.env.gen_dir, self._name)
-        self._run_dir = os.path.join(self._tmp_dir, "run")
-        self._conf_file = os.path.join(self._run_dir, "h2o.conf")
-        self._error_log = os.path.join(self._run_dir, "h2o.log")
-        self._pid_file = os.path.join(self._run_dir, "h2o.pid")
-        self._stderr = os.path.join(self._run_dir, "h2o.stderr")
+        self._tmp_dir = self.env.gen_dir / self._name
+        self._run_dir = self._tmp_dir / "run"
+        self._conf_file = self._run_dir / "h2o.conf"
+        self._error_log = self._run_dir / "h2o.log"
+        self._pid_file = self._run_dir / "h2o.pid"
+        self._stderr = self._run_dir / "h2o.stderr"
         self._cmd = env.CONFIG.h2o
         # For proxy subclasses
         self._h1_port = None
@@ -92,19 +93,17 @@ class H2o:
         lines.append("")
         return lines
 
-    def _rmf(self, path):
-        if os.path.isfile(path):
-            os.remove(path)
+    def _rmf(self, path: Path):
+        path.unlink(missing_ok=True)
 
-    def _dump_file(self, path, lines):
-        if os.path.isfile(path):
-            with open(path) as fd:
+    def _dump_file(self, path: Path, lines: List[str]):
+        if path.exists():
+            with path.open() as fd:
                 for line in fd:
                     lines.append(line.rstrip())
 
-    def _mkpath(self, path):
-        if not os.path.exists(path):
-            os.makedirs(path)
+    def _mkpath(self, path: Path):
+        path.mkdir(parents=True, exist_ok=True)
 
     def _log(self, level, msg):
         getattr(log, level)(f"[{self._name}] {msg}")
@@ -129,7 +128,7 @@ class H2o:
         self._loaded_cred_name = self._cred_name
         self.write_config()
         args = [self._cmd, "-c", self._conf_file]
-        self._error_fd = open(self._stderr, "a")  # noqa: SIM115
+        self._error_fd = self._stderr.open("a")  # noqa: SIM115
         self._process = subprocess.Popen(args=args, stderr=self._error_fd)
         if self._process.returncode is not None:
             return False
@@ -181,12 +180,12 @@ class H2o:
             running = self._process
             self._process = None
             os.kill(running.pid, signal.SIGQUIT)
-            end_wait = datetime.now(timezone.utc) + timedelta(seconds=5)
+            end_wait = datetime.now(UTC) + timedelta(seconds=5)
             exited = False
             if not self.start(wait_live=False):
                 self._process = running
                 return False
-            while datetime.now(timezone.utc) < end_wait:
+            while datetime.now(UTC) < end_wait:
                 try:
                     self._log("debug", f"waiting for h2o({running.pid}) to exit.")
                     running.wait(1)
@@ -199,7 +198,7 @@ class H2o:
                 except subprocess.TimeoutExpired:
                     self._log("warning", f"h2o({running.pid}), not shut down yet.")
                     os.kill(running.pid, signal.SIGQUIT)
-            if not exited and datetime.now(timezone.utc) >= end_wait:
+            if not exited and datetime.now(UTC) >= end_wait:
                 self._log("error", f"h2o({running.pid}), terminate forcefully.")
                 os.kill(running.pid, signal.SIGKILL)
                 running.terminate()
@@ -215,10 +214,10 @@ class H2o:
         log_prefix: str = "h2o",
     ):
         curl = CurlClient(env=self.env, run_dir=self._tmp_dir)
-        try_until = datetime.now(timezone.utc) + timeout
+        try_until = datetime.now(UTC) + timeout
         if url is None:
             url = f"https://{self._domain}:{self._port}/"
-        while datetime.now(timezone.utc) < try_until:
+        while datetime.now(UTC) < try_until:
             if live:
                 r = curl.http_get(url=url, extra_args=[
                     '--trace', 'curl.trace', '--trace-time', '--insecure'
@@ -238,7 +237,7 @@ class H2o:
 
     def write_config(self):
         # To be overridden by subclasses
-        with open(self._conf_file, "w") as fd:
+        with self._conf_file.open("w") as fd:
             fd.write("# h2o test config\n")
 
 
@@ -253,7 +252,7 @@ class H2oServer(H2o):
         super().__init__(
             env=env, name="h2o-server", domain=env.domain1, cred_name=env.domain1
         )
-        self._docs_dir = os.path.join(self.env.gen_dir, "docs")
+        self._docs_dir = self.env.gen_dir / "docs"
 
     @property
     def docs_dir(self):
@@ -281,9 +280,9 @@ class H2oServer(H2o):
         self._mkpath(self._docs_dir)
         self._mkpath(self._run_dir)
         # Create a simple test file
-        with open(os.path.join(self._docs_dir, "data.json"), "w") as f:
+        with (self._docs_dir / "data.json").open("w") as f:
             f.write('{"message": "Hello from h2o HTTP/3 server"}\n')
-        with open(self._conf_file, "w") as fd:
+        with self._conf_file.open("w") as fd:
             fd.write(f"""# h2o HTTP/3 server configuration
 server-name: "h2o-test-server"
 num-threads: 1
@@ -356,7 +355,7 @@ class H2oProxy(H2o):
         creds = self.env.get_credentials(self._cred_name)
         assert creds  # convince pytype this is not None
         self._mkpath(self._run_dir)
-        with open(self._conf_file, "w") as fd:
+        with self._conf_file.open("w") as fd:
             fd.write(f"""# h2o MASQUE proxy configuration
 server-name: "h2o-test-proxy"
 num-threads: 1
@@ -422,10 +421,10 @@ error-log: {self._error_log}
         log_prefix: str = "h2o",
     ):
         curl = CurlClient(env=self.env, run_dir=self._tmp_dir)
-        try_until = datetime.now(timezone.utc) + timeout
+        try_until = datetime.now(UTC) + timeout
         if url is None:
             url = f"https://{self.env.proxy_domain}:{self._port}/"
-        while datetime.now(timezone.utc) < try_until:
+        while datetime.now(UTC) < try_until:
             if live:
                 r = curl.http_get(
                     url=url, extra_args=["--trace", "curl.trace", "--trace-time"]
