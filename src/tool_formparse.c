@@ -977,7 +977,7 @@ int formparse(const char *input,
     }
 
     /* Set part name. */
-    if(!strcmp("! ", name))
+    if(name && !strcmp("! ", name))
       name = CURL_UNCONST("");
     SET_TOOL_MIME_PTR(part, name);
   }
