@@ -147,6 +147,7 @@ struct ulbits {
 };
 
 bool is_custom_fetch_listing(struct IMAP *imap);
+bool is_custom_fetch_listing_match(const char *params);
 
 /***********************************************************************
  *
