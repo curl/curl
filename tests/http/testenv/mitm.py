@@ -23,15 +23,16 @@
 ###########################################################################
 #
 import logging
-import os
 import select
 import shutil
 import socket
 import time
+from pathlib import Path
 from threading import Thread
-from typing import Dict
+from typing import Dict, Optional
 
-from testenv.ports import alloc_ports_and_do
+from env import Env
+from ports import alloc_ports_and_do
 
 log = logging.getLogger(__name__)
 
@@ -42,36 +43,37 @@ class MitmServerError(Exception):
 
 class MitmServer:
 
-    def __init__(self, name, env, dest_port, fwd_limit = 0):
+    def __init__(self, name: str, env: Env, dest_port, fwd_limit = 0):
         self.name = name
         self.env = env
         self.dest_port = dest_port
         self.fwd_limit = fwd_limit
-        self.run_dir = os.path.join(env.gen_dir, self.name)
-        self.err_file = os.path.join(self.run_dir, 'stderr')
+        self.run_dir = env.gen_dir / self.name
+        self.err_file = self.run_dir / 'stderr'
         self._rmrf(self.run_dir)
         self._mkpath(self.run_dir)
-        self.thread = None
+        self.thread: Optional[Thread] = None
         self.cerr = None
         self.port = 0
         self.abort = False
 
-    def _mkpath(self, path):
-        if not os.path.exists(path):
-            os.makedirs(path)
+    def _mkpath(self, path: Path):
+        path.unlink(missing_ok=True)
 
-    def _rmrf(self, path):
-        if os.path.exists(path):
+    def _rmrf(self, path: Path):
+        if path.exists():
             shutil.rmtree(path)
 
     def _run_server(self):
         listener = socket.create_server(("127.0.0.1", self.port))
-        self.cerr.write(f"listening on {self.port}\n")
+        if self.cerr is not None:
+            self.cerr.write(f"listening on {self.port}\n")
         listener.settimeout(0.2)
         while not self.abort:
             try:
                 client, _ = listener.accept()
-                self.cerr.write(f"accepted connection, opening socket to {self.dest_port}\n")
+                if self.cerr is not None:
+                    self.cerr.write(f"accepted connection, opening socket to {self.dest_port}\n")
                 server = socket.create_connection(("127.0.0.1", self.dest_port))
 
                 forwarded = swallowed = 0
@@ -86,12 +88,14 @@ class MitmServer:
                         if not data:
                             break
                         client_last_heard = time.time()
-                        self.cerr.write(f"client -> {len(data)} bytes\n")
+                        if self.cerr is not None:
+                            self.cerr.write(f"client -> {len(data)} bytes\n")
                         if self.fwd_limit:
                             passed_on = data[:max(0, self.fwd_limit - forwarded)]
                         else:
                             passed_on = data
-                        self.cerr.write(f"client -> {len(data)} bytes, pass {len(passed_on)}\n")
+                        if self.cerr is not None:
+                            self.cerr.write(f"client -> {len(data)} bytes, pass {len(passed_on)}\n")
                         server.sendall(passed_on)
                         forwarded += len(passed_on)
                         swallowed += len(data) - len(passed_on)
@@ -99,12 +103,14 @@ class MitmServer:
                         data = server.recv(65536)
                         if not data:
                             break
-                        self.cerr.write(f"server -> {len(data)} bytes\n")
+                        if self.cerr is not None:
+                            self.cerr.write(f"server -> {len(data)} bytes\n")
                         client.sendall(data)
 
                 client.close()
                 server.close()
-                self.cerr.write(f"terminating client, aborted={self.abort}\n")
+                if self.cerr is not None:
+                    self.cerr.write(f"terminating client, aborted={self.abort}\n")
             except TimeoutError:
                 pass
 
@@ -118,12 +124,13 @@ class MitmServer:
             def run_server():
                 self._run_server()
 
-            self.cerr.write(f"starting with port {self.port}\n")
+            if self.cerr is not None:
+                self.cerr.write(f"starting with port {self.port}\n")
             self.thread = Thread(target=run_server)
             self.thread.start()
             return True
 
-        self.cerr = open(self.err_file, 'w')  # noqa: SIM115
+        self.cerr = self.err_file.open('w')  # noqa: SIM115
         port_spec = {
             self.name: socket.SOCK_STREAM
         }
@@ -135,4 +142,5 @@ class MitmServer:
         self.abort = True
         if self.thread:
             self.thread.join()
-        self.cerr.close()
+        if self.cerr is not None:
+            self.cerr.close()
