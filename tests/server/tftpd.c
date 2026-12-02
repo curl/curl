@@ -846,7 +846,6 @@ static void recvtftp(struct testcase *test, const struct formats *pf)
   /* These are volatile to live through a siglongjmp */
   volatile unsigned short recvblock; /* block count */
   struct tftphdr * volatile rdp;     /* data buffer */
-  struct tftphdr *rap;      /* ack buffer */
   volatile bool expect_repeat = test->repeat_oack;
 
   recvblock = 0;
@@ -854,11 +853,10 @@ static void recvtftp(struct testcase *test, const struct formats *pf)
 #if defined(HAVE_ALARM) && defined(SIGALRM)
   mysignal(SIGALRM, timer);
 #endif
-  rap = &ackbuf.hdr;
   do {
     timeout = 0;
-    rap->th_opcode = htons(opcode_ACK);
-    rap->th_block = htons(recvblock);
+    ackbuf.hdr.th_opcode = htons(opcode_ACK);
+    ackbuf.hdr.th_block = htons(recvblock);
     recvblock++;
 #ifdef HAVE_SIGSETJMP
     (void)sigsetjmp(timeoutbuf, 1);
@@ -943,8 +941,8 @@ send_ack:
     test->ofile = 0;
   }
 
-  rap->th_opcode = htons(opcode_ACK);  /* send the "final" ack */
-  rap->th_block = htons(recvblock);
+  ackbuf.hdr.th_opcode = htons(opcode_ACK);  /* send the "final" ack */
+  ackbuf.hdr.th_block = htons(recvblock);
   (void)swrite(peer, &ackbuf.storage[0], 4);
 #if defined(HAVE_ALARM) && defined(SIGALRM)
   mysignal(SIGALRM, justtimeout);        /* abort read on timeout */
