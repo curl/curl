@@ -31,8 +31,9 @@ import socket
 import subprocess
 import textwrap
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from json import JSONEncoder
+from pathlib import Path
 from typing import ClassVar, Dict, List, Optional, Union
 
 from .curl import CurlClient, ExecResult
@@ -72,17 +73,17 @@ class Httpd:
 
     def __init__(self, env: Env):
         self.env = env
-        self._apache_dir = os.path.join(env.gen_dir, 'apache')
-        self._run_dir = os.path.join(self._apache_dir, 'run')
-        self._lock_dir = os.path.join(self._apache_dir, 'locks')
-        self._docs_dir = os.path.join(self._apache_dir, 'docs')
-        self._conf_dir = os.path.join(self._apache_dir, 'conf')
-        self._conf_file = os.path.join(self._conf_dir, 'test.conf')
-        self._logs_dir = os.path.join(self._apache_dir, 'logs')
-        self._error_log = os.path.join(self._logs_dir, 'error_log')
-        self._tmp_dir = os.path.join(self._apache_dir, 'tmp')
-        self._basic_passwords = os.path.join(self._conf_dir, 'basic.passwords')
-        self._digest_passwords = os.path.join(self._conf_dir, 'digest.passwords')
+        self._apache_dir = env.gen_dir / 'apache'
+        self._run_dir = self._apache_dir / 'run'
+        self._lock_dir = self._apache_dir / 'locks'
+        self._docs_dir = self._apache_dir / 'docs'
+        self._conf_dir = self._apache_dir / 'conf'
+        self._conf_file = self._conf_dir / 'test.conf'
+        self._logs_dir = self._apache_dir / 'logs'
+        self._error_log = self._logs_dir / 'error_log'
+        self._tmp_dir = self._apache_dir / 'tmp'
+        self._basic_passwords = self._conf_dir / 'basic.passwords'
+        self._digest_passwords = self._conf_dir / 'digest.passwords'
         self._mods_dir = None
         self._auth_digest = True
         self._proxy_auth_basic = False
@@ -98,7 +99,9 @@ class Httpd:
         self._mods_dir = p.stdout.strip()
         if self._mods_dir is None:
             raise EnvError('apache modules directory cannot be found')
-        if not os.path.exists(self._mods_dir):
+        else:
+            self._mods_dir = Path(self._mods_dir)
+        if self._mods_dir.exists():
             raise EnvError(f'apache modules directory does not exist: {self._mods_dir}')
         self._maybe_running = False
         self.ports = {}
@@ -113,7 +116,7 @@ class Httpd:
         self._rmf(self._error_log)
 
     def exists(self):
-        return os.path.exists(self.env.httpd)
+        return self.env.httpd.exists()
 
     def set_extra_config(self, domain: str, lines: Optional[Union[str, List[str]]]):
         if lines is None:
@@ -134,18 +137,18 @@ class Httpd:
 
     def _run(self, args, intext=''):
         env = os.environ.copy()
-        env['APACHE_RUN_DIR'] = self._run_dir
+        env['APACHE_RUN_DIR'] = str(self._run_dir)
         env['APACHE_RUN_USER'] = os.environ['USER']
-        env['APACHE_LOCK_DIR'] = self._lock_dir
-        env['APACHE_CONFDIR'] = self._apache_dir
+        env['APACHE_LOCK_DIR'] = str(self._lock_dir)
+        env['APACHE_CONFDIR'] = str(self._apache_dir)
         p = subprocess.run(args, capture_output=True, cwd=self.env.gen_dir,
                            input=intext.encode() if intext else None,
                            env=env, check=True)
-        start = datetime.now(timezone.utc)
+        start = datetime.now(UTC)
         return ExecResult(args=args, exit_code=p.returncode,
                           stdout=p.stdout.decode().splitlines(),
                           stderr=p.stderr.decode().splitlines(),
-                          duration=datetime.now(timezone.utc) - start)
+                          duration=datetime.now(UTC) - start)
 
     def _cmd_httpd(self, cmd: str):
         args = [self.env.httpd,
@@ -175,9 +178,9 @@ class Httpd:
         if self._maybe_running:
             self.stop()
         self._write_config()
-        with open(self._error_log, 'a') as fd:
+        with self._error_log.open('a') as fd:
             fd.write('start of server\n')
-        with open(os.path.join(self._apache_dir, 'xxx'), 'a') as fd:
+        with (self._apache_dir / 'xxx').open('a') as fd:
             fd.write('start of server\n')
         r = self._cmd_httpd('start')
         if r.exit_code != 0 or len(r.stderr):
@@ -221,8 +224,8 @@ class Httpd:
 
     def wait_dead(self, timeout: timedelta):
         curl = CurlClient(env=self.env, run_dir=self._tmp_dir)
-        try_until = datetime.now(timezone.utc) + timeout
-        while datetime.now(timezone.utc) < try_until:
+        try_until = datetime.now(UTC) + timeout
+        while datetime.now(UTC) < try_until:
             r = curl.http_get(url=f'http://{self.env.domain1}:{self.ports["http"]}/')
             if r.exit_code != 0:
                 self._maybe_running = False
@@ -234,8 +237,8 @@ class Httpd:
     def wait_live(self, timeout: timedelta):
         curl = CurlClient(env=self.env, run_dir=self._tmp_dir,
                           timeout=timeout.total_seconds())
-        try_until = datetime.now(timezone.utc) + timeout
-        while datetime.now(timezone.utc) < try_until:
+        try_until = datetime.now(UTC) + timeout
+        while datetime.now(UTC) < try_until:
             r = curl.http_get(url=f'http://{self.env.domain1}:{self.ports["http"]}/')
             if r.exit_code == 0:
                 self._maybe_running = True
@@ -244,13 +247,11 @@ class Httpd:
         log.error(f"Server still not responding after {timeout}")
         return False
 
-    def _rmf(self, path):
-        if os.path.exists(path):
-            os.remove(path)
+    def _rmf(self, path: Path):
+        path.unlink(missing_ok=True)
 
-    def _mkpath(self, path):
-        if not os.path.exists(path):
-            os.makedirs(path)
+    def _mkpath(self, path: Path):
+        path.mkdir(parents=True, exist_ok=True)
 
     def _write_config(self):
         domain1 = self.env.domain1
@@ -271,29 +272,33 @@ class Httpd:
         self._mkpath(self._docs_dir)
         self._mkpath(self._logs_dir)
         self._mkpath(self._tmp_dir)
-        self._mkpath(os.path.join(self._docs_dir, 'two'))
-        with open(os.path.join(self._docs_dir, 'data.json'), 'w') as fd:
+        data_json = self._docs_dir / 'data.json'
+        two_data_json = self._docs_dir / 'two' / 'data.json'
+        self._mkpath(two_data_json.parent)
+        with data_json.open('w') as fd:
             data = {
                 'server': f'{domain1}',
             }
             fd.write(JSONEncoder().encode(data))
-        with open(os.path.join(self._docs_dir, 'two/data.json'), 'w') as fd:
+        with two_data_json.open('w') as fd:
             data = {
                 'server': f'{domain2}',
             }
             fd.write(JSONEncoder().encode(data))
         if self._proxy_auth_basic:
-            with open(self._basic_passwords, 'w') as fd:
+            with self._basic_passwords.open('w') as fd:
                 fd.write('proxy:$apr1$FQfeInbs$WQZbODJlVg60j0ogEIlTW/\n')
         if self._auth_digest:
-            with open(self._digest_passwords, 'w') as fd:
+            with self._digest_passwords.open('w') as fd:
                 fd.write('test:restricted area:57123e269fd73d71ae0656594e938e2f\n')
-            self._mkpath(os.path.join(self.docs_dir, 'restricted/digest'))
-            with open(os.path.join(self.docs_dir, 'restricted/digest/data.json'), 'w') as fd:
+            restricted_json = self.docs_dir / 'restricted' / 'digest' / 'data.json'
+            self._mkpath(restricted_json.parent)
+
+            with restricted_json.open('w') as fd:
                 fd.write('{"area":"digest"}\n')
-        with open(self._conf_file, 'w') as fd:
+        with self._conf_file.open('w') as fd:
             for m in self.MODULES:
-                if os.path.exists(os.path.join(self._mods_dir, f'mod_{m}.so')):
+                if self._mods_dir is not None and (Path(self._mods_dir) / f'mod_{m}.so').exists():
                     fd.write(f'LoadModule {m}_module   "{self._mods_dir}/mod_{m}.so"\n')
             if Httpd.MOD_CURLTEST is not None:
                 fd.write(f'LoadModule curltest_module   "{Httpd.MOD_CURLTEST}"\n')
@@ -395,7 +400,7 @@ class Httpd:
                 '</VirtualHost>',
                 '',
             ])
-            self._mkpath(os.path.join(self._docs_dir, 'two'))
+            self._mkpath(self._docs_dir / 'two')
             conf.extend([  # https host for domain2, no h2
                 f'<VirtualHost *:{self.ports["https"]}>',
                 f'    ServerName {domain2}',
@@ -428,7 +433,7 @@ class Httpd:
                 '</VirtualHost>',
                 '',
             ])
-            self._mkpath(os.path.join(self._docs_dir, 'expired'))
+            self._mkpath(self._docs_dir / 'expired')
             conf.extend([  # https host for expired domain
                 f'<VirtualHost *:{self.ports["https"]}>',
                 f'    ServerName {exp_domain}',
@@ -478,7 +483,7 @@ class Httpd:
             ])
 
             fd.write("\n".join(conf))
-        with open(os.path.join(self._conf_dir, 'mime.types'), 'w') as fd:
+        with (self._conf_dir / 'mime.types').open('w') as fd:
             fd.write(textwrap.dedent("""\
                 text/plain            txt
                 text/html             html
@@ -571,19 +576,22 @@ class Httpd:
     def _init_curltest(self):
         if Httpd.MOD_CURLTEST is not None:
             return
-        local_dir = os.path.dirname(inspect.getfile(Httpd))
-        out_dir = os.path.join(self.env.gen_dir, 'mod_curltest')
-        in_source = os.path.join(local_dir, 'mod_curltest/mod_curltest.c')
-        out_source = os.path.join(out_dir, 'mod_curltest.c')
-        if not os.path.exists(out_dir):
-            os.mkdir(out_dir)
-        if not os.path.exists(out_source) or \
-                os.stat(in_source).st_mtime > os.stat(out_source).st_mtime:
+        local_dir = Path(inspect.getfile(Httpd)).parent
+        out_dir = self.env.gen_dir / 'mod_curltest'
+        in_source = local_dir / 'mod_curltest' / 'mod_curltest.c'
+        out_source = out_dir / 'mod_curltest.c'
+        self._mkpath(out_dir)
+        if not out_source.exists() or \
+                in_source.stat().st_mtime > out_source.stat().st_mtime:
             shutil.copy(in_source, out_source)
-        p = subprocess.run([self.env.apxs, '-c', out_source],
-                           capture_output=True, cwd=out_dir, check=False)
-        rv = p.returncode
-        if rv != 0:
-            log.error(f"compiling mod_curltest failed: {p.stderr}")
-            raise EnvError(f"compiling mod_curltest failed: {p.stderr}")
-        Httpd.MOD_CURLTEST = os.path.join(out_dir, '.libs/mod_curltest.so')
+        if self.env.apxs is not None:
+            p = subprocess.run([self.env.apxs, '-c', out_source],
+                               capture_output=True, cwd=out_dir, check=False)
+            rv = p.returncode
+            if rv != 0:
+                log.error(f"compiling mod_curltest failed: {p.stderr}")
+                raise EnvError(f"compiling mod_curltest failed: {p.stderr}")
+        else:
+            log.error("cannot run curl test: variable self.env.apxs is None")
+            raise EnvError("cannot run curl test: variable self.env.apxs is None")
+        Httpd.MOD_CURLTEST = out_dir / '.libs' / 'mod_curltest.so'
