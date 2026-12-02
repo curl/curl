@@ -2227,7 +2227,8 @@ static CURLcode ssh_state_sftp_readdir_init(struct Curl_easy *data,
     sftperr = libssh2_sftp_last_error(sshc->sftp_session);
     CURL_TRC_SSH(data, "error opening path: %lu, create=%d",
                  sftperr, (int)sshc->secondCreateDirs);
-    if(!sshc->secondCreateDirs &&
+    if(data->set.ftp_create_missing_dirs && /* we should create missing dirs */
+       !sshc->secondCreateDirs &&           /* we have not already tried */
        ((sftperr == LIBSSH2_FX_NO_SUCH_PATH) ||
         (sftperr == LIBSSH2_FX_NO_SUCH_FILE))) {
       sshc->secondCreateDirs = 1;

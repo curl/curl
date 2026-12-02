@@ -455,7 +455,8 @@ static int myssh_in_SFTP_READDIR_INIT(struct Curl_easy *data,
   if(!sshc->sftp_dir) {
     CURL_TRC_SSH(data, "error opening path create=%d",
                  (int)sshc->secondCreateDirs);
-    if(!sshc->secondCreateDirs) {
+    if(data->set.ftp_create_missing_dirs && /* we should create missing dirs */
+       !sshc->secondCreateDirs) {           /* we have not already tried */
       sshc->secondCreateDirs = 1;
       myssh_to(data, sshc, SSH_SFTP_CREATE_DIRS_INIT);
       return CURLE_OK;
