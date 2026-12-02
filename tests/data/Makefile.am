@@ -1913,6 +1913,7 @@ TESTCASES = \
   \
   test2173 \
   \
+  test2194 \
   test2200 \
   test2201 \
   test2202 \
