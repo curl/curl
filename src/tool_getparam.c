@@ -2714,7 +2714,8 @@ static ParameterError opt_string(struct OperationConfig *config,
     break;
   case C_TLS_MAX: /* --tls-max */
     err = str2tls_max(&config->ssl_version_max, nextarg);
-    if(!err && (config->ssl_version_max < config->ssl_version)) {
+    if(!err && config->ssl_version_max &&
+       (config->ssl_version_max < config->ssl_version)) {
       errorf("--tls-max set lower than minimum accepted version");
       err = PARAM_BAD_USE;
     }
