@@ -368,13 +368,15 @@ jobs:
             fi
           fi
           if [ "${MATRIX_BUILD}" = 'cmake' ]; then
+            if [[ "${MATRIX_ENV}" = 'clang'* ]]; then
+              export CC='clang --driver-mode=gcc'
+            else
+              export CC=gcc'
+            fi
             for _chkprefill in '' ${MATRIX_CHKPREFILL}; do
-              if [[ "${MATRIX_ENV}" = 'clang'* ]]; then
-                options='-DCMAKE_C_COMPILER_ID=Clang'
-                options+=' -DCMAKE_C_COMPILER=clang'
-              else
-                options='-DCMAKE_C_COMPILER=gcc'
-              fi
+              #if [[ "${MATRIX_ENV}" = 'clang'* ]]; then
+              #  options='-DCMAKE_C_COMPILER_ID=Clang'
+              #fi
               [ "${MATRIX_SYS}" = 'msys' ] && options+=' -D_CURL_PREFILL=ON'
               [ "${MATRIX_TEST}" = 'uwp' ] && options+=' -DCMAKE_SYSTEM_NAME=WindowsStore'
               [ "${TFLAGS}" = 'skiprun' ] && options+=' -D_CURL_SKIP_BUILD_CERTS=ON'
@@ -392,9 +394,6 @@ jobs:
               false
             fi
           else
-            if [[ "${MATRIX_ENV}" = 'clang'* ]]; then
-              export CC='clang --driver-mode=gcc'
-            fi
             export CFLAGS
             mkdir bld && cd bld && ../configure --prefix="$HOME"/curl-install --enable-unity --enable-warnings --enable-werror --disable-static \
               --disable-dependency-tracking --enable-option-checking=fatal \
