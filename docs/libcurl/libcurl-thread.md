@@ -40,7 +40,9 @@ interface but you must provide your own locking and set
 curl_share_setopt(3) CURLSHOPT_LOCKFUNC and CURLSHOPT_UNLOCKFUNC.
 
 Note that some items are specifically documented as not thread-safe in the
-share API (the connection pool and HSTS cache for example).
+share API (cookies and the HSTS cache for example). The connection pool can be
+shared between threads under the conditions listed for CURL_LOCK_DATA_CONNECT
+in CURLSHOPT_SHARE(3).
 
 # TLS
 

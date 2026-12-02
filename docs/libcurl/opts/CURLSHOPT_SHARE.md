@@ -69,7 +69,28 @@ multi handle share the SSL session cache by default without using this option.
 Put the connection cache in the share object and make all easy handles using
 this share object share the connection cache.
 
-It is not supported to share connections between multiple concurrent threads.
+Transfers in different threads can use the same shared connection cache when
+all of the following holds (added in 8.xx.0):
+
+- the lock and unlock callbacks are set with CURLSHOPT_LOCKFUNC(3) and
+CURLSHOPT_UNLOCKFUNC(3)
+- curl_version_info(3) reports CURL_VERSION_THREADSAFE
+- no easy or multi handle is used by more than one thread at any given time
+
+A connection is then used by the transfers of a single multi handle at a time,
+or of a single easy handle when curl_easy_perform(3) is used. The transfers of
+another handle get the connection once it is idle.
+
+The following remains not supported when connections are shared between
+multiple concurrent threads:
+
+- transfers that use CURLOPT_CONNECT_ONLY(3), with or without
+curl_easy_send(3), curl_easy_recv(3) and the WebSocket functions
+- CURLINFO_ACTIVESOCKET(3) and CURLINFO_LASTSOCKET(3). When a transfer is
+done, another thread may use or close its connection at any time.
+
+Before 8.xx.0, it was not supported to share connections between multiple
+concurrent threads.
 
 Connections that are used for HTTP/2 or HTTP/3 multiplexing only get
 additional transfers added to them if the existing connection is held by the
