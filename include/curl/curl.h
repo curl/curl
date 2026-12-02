@@ -137,6 +137,28 @@ typedef void CURLSH;
 #  define CURL_EXTERN
 #endif
 
+/*
+ * Optional bounds annotation for Clang's -fbounds-safety.
+ *
+ * CURL_COUNTED_BY_OR_NULL(n) expands to an attribute only when the compiler
+ * is building with -fbounds-safety (__has_feature(bounds_safety)) *and*
+ * CURL_ENABLE_BOUNDS_SAFETY_ANNOTATIONS is defined. Otherwise it expands to
+ * nothing, so ordinary builds and the ABI are unchanged. Applications keep
+ * the historical prototypes unless they opt in.
+ */
+#ifndef CURL_COUNTED_BY_OR_NULL
+#ifdef __has_feature
+#  if __has_feature(bounds_safety) && \
+      defined(CURL_ENABLE_BOUNDS_SAFETY_ANNOTATIONS)
+#define CURL_COUNTED_BY_OR_NULL(n) \
+  __attribute__((__counted_by_or_null__(n)))
+#  endif
+#endif
+#ifndef CURL_COUNTED_BY_OR_NULL
+#define CURL_COUNTED_BY_OR_NULL(n)
+#endif
+#endif
+
 #ifndef curl_socket_typedef
 /* socket typedef */
 #if defined(_WIN32) && !defined(__LWIP_OPT_H__) && !defined(LWIP_HDR_OPT_H)

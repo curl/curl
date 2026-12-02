@@ -169,7 +169,8 @@ CURL_EXTERN CURLMcode curl_multi_fdset(CURLM *m,
  * Returns:  CURLMcode type, general multi error code.
  */
 CURL_EXTERN CURLMcode curl_multi_wait(CURLM *m,
-                                      struct curl_waitfd extra_fds[],
+                                      struct curl_waitfd *extra_fds
+                                      CURL_COUNTED_BY_OR_NULL(extra_nfds),
                                       unsigned int extra_nfds,
                                       int timeout_ms,
                                       int *ret);
@@ -183,7 +184,8 @@ CURL_EXTERN CURLMcode curl_multi_wait(CURLM *m,
  * Returns:  CURLMcode type, general multi error code.
  */
 CURL_EXTERN CURLMcode curl_multi_poll(CURLM *m,
-                                      struct curl_waitfd extra_fds[],
+                                      struct curl_waitfd *extra_fds
+                                      CURL_COUNTED_BY_OR_NULL(extra_nfds),
                                       unsigned int extra_nfds,
                                       int timeout_ms,
                                       int *ret);
