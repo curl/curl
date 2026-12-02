@@ -40,6 +40,7 @@ static char *frzn_strs_copy_in(char *cdest,
                                struct Curl_frzn_strs *fstrs, size_t idx,
                                const char *str, size_t slen)
 {
+  DEBUGASSERT(idx < fstrs->n);
   fstrs->strs[idx].str = cdest;
   fstrs->strs[idx].len = slen;
   if(slen) {
@@ -95,22 +96,28 @@ static struct Curl_frzn_strs *frzn_strs_dup(struct Curl_frzn_strs *src,
                                             const char *opt_str)
 {
   struct Curl_frzn_strs *fstrs;
-  size_t i, n_src = Curl_frzn_strs_count(src);
-  size_t n_opt = (opt_str ? 1 : 0);
-  size_t n = n_src + n_opt;
+  size_t n = Curl_frzn_strs_count(src) + (opt_str ? 1 : 0);
   size_t all_str_lens = 0, meta_len;
+  size_t i;
   char *cdest;
 
   if(!src && !opt_str)
     return NULL;
 
-  for(i = 0; i < n_src; ++i)
-    all_str_lens += Curl_frzn_strs_get_len(src, i) + 1; /* incl. 0 */
+  for(i = 0; src && i < src->n; ++i)
+    all_str_lens += src->strs[i].len + 1; /* incl. 0 */
 
-  if(opt_str)
-    all_str_lens += strlen(opt_str) + 1; /* incl. 0 */
+  if(opt_str) {
+    size_t olen = strlen(opt_str);
+    if((SIZE_MAX - all_str_lens - 1) <= olen)
+      return NULL;
+    all_str_lens += olen + 1; /* incl. 0 */
+  }
 
   meta_len = sizeof(*fstrs) + (n ? ((n - 1) * sizeof(struct Curl_str)) : 0);
+  if((SIZE_MAX - all_str_lens) <= meta_len)
+    return NULL;
+
   fstrs = curlx_calloc(1, meta_len + all_str_lens);
   if(!fstrs)
     return NULL;
@@ -118,14 +125,12 @@ static struct Curl_frzn_strs *frzn_strs_dup(struct Curl_frzn_strs *src,
   fstrs->strs = &fstrs->s;
   fstrs->n = n;
   cdest = (char *)fstrs + meta_len;
-  for(i = 0; i < n_src; ++i) {
+  for(i = 0; src && i < src->n; ++i) {
     cdest = frzn_strs_copy_in(cdest, fstrs, i,
-                              Curl_frzn_strs_get_str(src, i),
-                              Curl_frzn_strs_get_len(src, i));
+                              src->strs[i].str, src->strs[i].len);
   }
   if(opt_str) {
-    frzn_strs_copy_in(cdest, fstrs, n_src,
-                      opt_str, strlen(opt_str));
+    frzn_strs_copy_in(cdest, fstrs, n - 1, opt_str, strlen(opt_str));
   }
 
   return fstrs;

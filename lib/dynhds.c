@@ -445,11 +445,11 @@ CURLcode Curl_dynhds_add_frzn_strs(struct dynhds *dynhds,
   CURLcode result;
   size_t i;
 
-  for(i = 0; i < Curl_frzn_strs_count(headers); ++i) {
+  for(i = 0; headers && i < headers->n; ++i) {
+    const struct Curl_str *hd = &headers->strs[i];
     struct Curl_str name, value;
-    const struct Curl_str *hd = Curl_frzn_strs_get(headers, i);
 
-    if(!hd || !dynhds_get_nv(hd, &name, &value))
+    if(!dynhds_get_nv(hd, &name, &value))
       continue;
 
     if(hd_cb) {
