@@ -29,7 +29,7 @@ http
 HTTP RFC1867-type formposting without Expect: header
 </name>
 <command>
-http://%HOSTIP:%HTTPPORT/we/want/%TESTNUMBER -F name=daniel -F tool=curl -F file=@%LOGDIR/test%TESTNUMBER.txt -H "Expect:"
+http://%HOSTIP:%HTTPPORT/we/want/%TESTNUMBER -F name=daniel -F tool=curl -F file=@%LOGDIR/test%TESTNUMBER.txt -F =blank -H "Expect:"
 </command>
 # We create this file before the command is invoked!
 <file name="%LOGDIR/test%TESTNUMBER.txt">
@@ -48,7 +48,7 @@ POST /we/want/%TESTNUMBER HTTP/1.1%CR
 Host: %HOSTIP:%HTTPPORT%CR
 User-Agent: curl/%VERSION%CR
 Accept: */*%CR
-Content-Length: 432%CR
+Content-Length: 532%CR
 Content-Type: multipart/form-data; boundary=----------------------------7c633d5c27ce%CR
 %CR
 ------------------------------7c633d5c27ce%CR
@@ -67,6 +67,10 @@ foo-
 This is a moo-
 bar
 %CR
+------------------------------7c633d5c27ce%CR
+Content-Disposition: form-data; name=""%CR
+%CR
+blank%CR
 ------------------------------7c633d5c27ce--%CR
 </protocol>
 </verify>

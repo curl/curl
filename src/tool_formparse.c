@@ -845,8 +845,7 @@ int formparse(const char *input,
   contp = strchr(contents, '=');
   if(contp) {
     int sep = '\0';
-    if(contp > contents)
-      name = contents;
+    name = contents;
     *contp++ = '\0';
 
     if(*contp == '(' && !literal_value) {
