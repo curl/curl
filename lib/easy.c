@@ -940,10 +940,14 @@ static CURLcode dupset(struct Curl_easy *dst, struct Curl_easy *src)
      but we *MUST* clear the allocated ones right after or
      any fail here will leave pointers to the old easy's data */
   dst->set = src->set;
-  /* Clear the string set */
-  Curl_u8_strset_init(&dst->set.strings);
-  /* Clear all the other allocated members */
+  /* Clear all allocated members */
   memset(&dst->set.a, 0, sizeof(dst->set.a));
+
+  /* Init the dst string set, and copy the ones from src */
+  Curl_u8_strset_init(&dst->set.a.strings);
+  result = Curl_u8_strset_copy(&dst->set.a.strings, &src->set.a.strings);
+  if(result)
+    return result;
 
   /* duplicate frozen strings */
   if(dup_frzn_strs(&dst->set.a.resolve, src->set.a.resolve) ||
@@ -970,11 +974,6 @@ static CURLcode dupset(struct Curl_easy *dst, struct Curl_easy *src)
 #endif
      dup_frzn_strs(&dst->set.a.connect_to, src->set.a.connect_to))
     return CURLE_OUT_OF_MEMORY;
-
-  /* duplicate all strings */
-  result = Curl_u8_strset_copy(&dst->set.strings, &src->set.strings);
-  if(result)
-    return result;
 
   /* duplicate all blobs */
   for(j = (enum dupblob)0; j < BLOB_LAST; j++) {

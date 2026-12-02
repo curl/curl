@@ -1644,13 +1644,15 @@ static CURLcode setopt_cptr_proxy(struct Curl_easy *data, CURLoption option,
       if(u) {
         result = Curl_urldecode(u, 0, &str, NULL, REJECT_ZERO);
         if(!result)
-          result = Curl_u8_strset_setn(&s->strings, STRING_PROXYUSERNAME, str);
+          result = Curl_u8_strset_setn(&s->a.strings,
+                                       STRING_PROXYUSERNAME, str);
       }
       if(!result && p) {
         str = NULL;
         result = Curl_urldecode(p, 0, &str, NULL, REJECT_ZERO);
         if(!result)
-          result = Curl_u8_strset_setn(&s->strings, STRING_PROXYPASSWORD, str);
+          result = Curl_u8_strset_setn(&s->a.strings,
+                                       STRING_PROXYPASSWORD, str);
       }
     }
     curlx_free(u);
