@@ -37,8 +37,6 @@
 #include "uint-spbset.h"
 
 
-#define CPOOL_IS_LOCKED(c)    ((c) && (c)->locked)
-
 #define CPOOL_LOCK(c, d)                                                \
   do {                                                                  \
     if(c) {                                                             \
@@ -389,18 +387,19 @@ static struct connectdata *cpool_get_oldest_idle(struct cpool *cpool,
   return Curl_uint32_tbl_get(&cpool->conns, oldest_id);
 }
 
+/* Close a connection. Expects the pool to be locked. */
 static void cpool_conn_close(struct cpool *cpool,
                              struct Curl_easy *data,
                              struct connectdata *conn,
                              bool aborted)
 {
   struct Curl_easy *admin;
-  bool do_lock;
 
   DEBUGASSERT(cpool);
   DEBUGASSERT(data && !data->conn);
   if(!cpool)
     return;
+  DEBUGASSERT(cpool->locked);
 
   /* If this connection is still used by transfers, we cannot close it. */
   if(CONN_INUSE(conn)) {
@@ -409,12 +408,7 @@ static void cpool_conn_close(struct cpool *cpool,
     return;
   }
 
-  /* This method may be called while we are under lock, e.g. from a
-   * user callback in find. */
   admin = Curl_get_admin(data);
-  do_lock = !CPOOL_IS_LOCKED(cpool);
-  if(do_lock)
-    CPOOL_LOCK(cpool, admin);
 
   if(conn->cpid != UINT32_MAX) {
     cpool_remove_conn(cpool, conn);
@@ -437,9 +431,6 @@ static void cpool_conn_close(struct cpool *cpool,
     infof(data, "closing connection #%" FMT_OFF_T, conn->connection_id);
     Curl_cshutdn_terminate(admin, conn, !aborted);
   }
-
-  if(do_lock)
-    CPOOL_UNLOCK(cpool, admin);
 }
 
 void Curl_conn_close(struct Curl_easy *data,
@@ -447,7 +438,28 @@ void Curl_conn_close(struct Curl_easy *data,
                      bool aborted)
 {
   struct cpool *cpool = cpool_get_instance(data);
+
+  CPOOL_LOCK(cpool, data);
   cpool_conn_close(cpool, data, conn, aborted);
+  CPOOL_UNLOCK(cpool, data);
+}
+
+void Curl_cpool_detach_close(struct Curl_easy *data, bool aborted)
+{
+  struct connectdata *conn = data->conn;
+
+  if(conn) {
+    struct cpool *cpool = cpool_get_instance(data);
+
+    /* Detach and close without unlocking in between: a connection in the
+     * pool without a transfer may be reused or closed by transfers that use
+     * the same pool via a share. */
+    CPOOL_LOCK(cpool, data);
+    Curl_detach_connection(data);
+    if(!CONN_INUSE(conn))
+      cpool_conn_close(cpool, data, conn, aborted);
+    CPOOL_UNLOCK(cpool, data);
+  }
 }
 
 /* Evict an idle connection to make room in the pool. A pool owned by
@@ -942,6 +954,20 @@ struct connectdata *Curl_cpool_get_last_conn(struct Curl_easy *data)
   return NULL;
 }
 
+void Curl_cpool_detach(struct Curl_easy *data)
+{
+  if(data->conn) {
+    struct cpool *cpool = cpool_get_instance(data);
+    if(cpool) {
+      CPOOL_LOCK(cpool, data);
+      Curl_detach_connection(data);
+      CPOOL_UNLOCK(cpool, data);
+    }
+    else
+      Curl_detach_connection(data);
+  }
+}
+
 void Curl_cpool_return(struct Curl_easy *data,
                        struct connectdata *conn,
                        Curl_cpool_return_cb *cb, void *cbdata,
@@ -978,10 +1004,10 @@ void Curl_cpool_return(struct Curl_easy *data,
     }
     break;
   case CPOOL_DO_CLOSE:
-    Curl_conn_close(data, conn, FALSE);
+    cpool_conn_close(cpool, data, conn, FALSE);
     break;
   case CPOOL_DO_TERMINATE:
-    Curl_conn_close(data, conn, TRUE);
+    cpool_conn_close(cpool, data, conn, TRUE);
     break;
   }
 

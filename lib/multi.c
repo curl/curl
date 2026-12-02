@@ -495,11 +495,7 @@ CURLMcode Curl_multi_add_handle(struct Curl_multi *multi,
 
   /* if the handle has a connection still attached (it is/was a connect-only
      handle used with curl_easy_send/recv) then disconnect now */
-  if(data->conn) {
-    struct connectdata *conn = data->conn;
-    Curl_detach_connection(data);
-    Curl_conn_close(data, conn, TRUE);
-  }
+  Curl_cpool_detach_close(data, TRUE);
 
   if(data->multi_easy) {
     /* if this easy handle was previously used for curl_easy_perform(), there
@@ -2433,13 +2429,11 @@ static CURLcode is_finished(struct Curl_multi *multi,
         if(stream_error) {
           /* Do not attempt to send data over a connection that timed out */
           bool dead_connection = result == CURLE_OPERATION_TIMEDOUT;
-          struct connectdata *conn = data->conn;
 
           /* This is where we make sure that the conn pointer is reset.
              We do not have to do this in every case block above where a
              failure is detected */
-          Curl_detach_connection(data);
-          Curl_conn_close(data, conn, dead_connection);
+          Curl_cpool_detach_close(data, dead_connection);
         }
       }
       else if(data->mstate == MSTATE_CONNECT) {

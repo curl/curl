@@ -2486,9 +2486,15 @@ out:
     /* Detach on error and close the connection if
      * - it was not reused (meaning, ok before we picked it)
      * - there are no other transfers attached to it */
-    Curl_detach_connection(data);
-    if(!conn->bits.reuse && !CONN_INUSE(conn))
-      Curl_conn_close(data, conn, TRUE);
+    if(!data->conn) {
+      /* never made it into the pool */
+      if(!conn->bits.reuse && !CONN_INUSE(conn))
+        Curl_conn_close(data, conn, TRUE);
+    }
+    else if(conn->bits.reuse)
+      Curl_cpool_detach(data);
+    else
+      Curl_cpool_detach_close(data, TRUE);
   }
 
   return result;
