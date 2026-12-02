@@ -2225,6 +2225,15 @@ static CURLcode ssh_state_sftp_readdir_init(struct Curl_easy *data,
       return CURLE_AGAIN;
 
     sftperr = libssh2_sftp_last_error(sshc->sftp_session);
+    CURL_TRC_SSH(data, "error opening path: %lu, create=%d",
+                 sftperr, (int)sshc->secondCreateDirs);
+    if(!sshc->secondCreateDirs &&
+       ((sftperr == LIBSSH2_FX_NO_SUCH_PATH) ||
+        (sftperr == LIBSSH2_FX_NO_SUCH_FILE))) {
+      sshc->secondCreateDirs = 1;
+      myssh_to(data, sshc, SSH_SFTP_CREATE_DIRS_INIT);
+      return CURLE_OK;
+    }
     failf(data, "Could not open directory for reading: %s",
           sftp_libssh2_strerror(sftperr));
     myssh_to(data, sshc, SSH_SFTP_CLOSE);
@@ -2687,7 +2696,7 @@ static CURLcode ssh_state_sftp_create_dirs_init(struct Curl_easy *data,
     myssh_to(data, sshc, SSH_SFTP_CREATE_DIRS);
   }
   else
-    myssh_to(data, sshc, SSH_SFTP_UPLOAD_INIT);
+    return ssh_state_sftp_trans_init(data, sshc, sshp);
   return CURLE_OK;
 }
 
@@ -2704,8 +2713,7 @@ static CURLcode ssh_state_sftp_create_dirs(struct Curl_easy *data,
     myssh_to(data, sshc, SSH_SFTP_CREATE_DIRS_MKDIR);
     return CURLE_OK;
   }
-  myssh_to(data, sshc, SSH_SFTP_UPLOAD_INIT);
-  return CURLE_OK;
+  return ssh_state_sftp_trans_init(data, sshc, sshp);
 }
 
 static CURLcode ssh_state_sftp_readdir(struct Curl_easy *data,
