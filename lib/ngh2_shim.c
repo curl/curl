@@ -157,17 +157,6 @@ int Curl_ngh2_session_set_local_window_size(struct curl_ngh2 *ngh2,
                                                                 window_size));
 }
 
-int Curl_ngh2_submit_window_update(struct curl_ngh2 *ngh2, uint8_t flags,
-                                   int32_t stream_id,
-                                   int32_t window_size_increment)
-{
-  if(ngh2->fatal_rv)
-    return ngh2->fatal_rv;
-  return ngh2_check(ngh2,
-                    nghttp2_submit_window_update(ngh2->s, flags, stream_id,
-                                                 window_size_increment));
-}
-
 int Curl_ngh2_submit_rst_stream(struct curl_ngh2 *ngh2, uint8_t flags,
                                 int32_t stream_id, uint32_t error_code)
 {
