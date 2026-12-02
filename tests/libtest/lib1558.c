@@ -45,6 +45,7 @@ static size_t t1558_slow_write(char *ptr, size_t size, size_t nmemb,
 
 static CURLcode test_lib1558(const char *URL)
 {
+  static const char * const ranges[] = { "2-99", "6-99" };
   CURLcode result = CURLE_OK;
   CURL *curl = NULL;
   long protocol = 0;
@@ -56,12 +57,22 @@ static CURLcode test_lib1558(const char *URL)
   easy_init(curl);
 
   easy_setopt(curl, CURLOPT_URL, URL);
-  result = curl_easy_perform(curl);
-  if(result) {
-    curl_mfprintf(stderr, "curl_easy_perform() returned %d (%s)\n",
-                  (int)result, curl_easy_strerror(result));
-    goto test_cleanup;
+  for(i = 0; i < CURL_ARRAYSIZE(ranges); i++) {
+    curl_off_t length;
+    easy_setopt(curl, CURLOPT_RANGE, ranges[i]);
+    result = curl_easy_perform(curl);
+    if(result) {
+      curl_mfprintf(stderr, "curl_easy_perform() returned %d (%s)\n",
+                    (int)result, curl_easy_strerror(result));
+      goto test_cleanup;
+    }
+    result = curl_easy_getinfo(curl, CURLINFO_CONTENT_LENGTH_DOWNLOAD_T,
+                               &length);
+    if(result)
+      goto test_cleanup;
+    curl_mprintf("Range %s: %" CURL_FORMAT_CURL_OFF_T "\n", ranges[i], length);
   }
+  easy_setopt(curl, CURLOPT_RANGE, NULL);
 
   result = curl_easy_getinfo(curl, CURLINFO_PROTOCOL, &protocol);
   if(result) {
