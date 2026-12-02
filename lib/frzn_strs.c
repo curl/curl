@@ -101,7 +101,7 @@ static struct Curl_frzn_strs *frzn_strs_dup(struct Curl_frzn_strs *src,
   size_t i;
   char *cdest;
 
-  if(!src && !opt_str)
+  if(!n || (n > UINT32_MAX))
     return NULL;
 
   for(i = 0; src && i < src->n; ++i)
