@@ -371,7 +371,7 @@ jobs:
             if [[ "${MATRIX_ENV}" = 'clang'* ]]; then
               export CC='clang --driver-mode=gcc'
             else
-              export CC=gcc'
+              export CC=gcc
             fi
             for _chkprefill in '' ${MATRIX_CHKPREFILL}; do
               #if [[ "${MATRIX_ENV}" = 'clang'* ]]; then
