@@ -140,9 +140,13 @@ ParameterError file2memory_range(char **bufp, size_t *size, FILE *file,
     curlx_dyn_init(&dyn, MAX_FILE2MEMORY);
     do {
       char buffer[4096];
+      size_t toread = sizeof(buffer);
       size_t n_add;
       char *ptr_add;
-      nread = fread(buffer, 1, sizeof(buffer), file);
+      /* Leave bytes after the inclusive end offset for the next stdin read. */
+      if(endo - offset < (curl_off_t)toread)
+        toread = (size_t)(endo - offset) + 1;
+      nread = fread(buffer, 1, toread, file);
       if(ferror(file)) {
         curlx_dyn_free(&dyn);
         *size = 0;
@@ -167,15 +171,12 @@ ParameterError file2memory_range(char **bufp, size_t *size, FILE *file,
           }
         }
         if(n_add) {
-          if((curl_off_t)(n_add + offset) > endo)
-            n_add = (size_t)(endo - offset + 1);
-
           if(curlx_dyn_addn(&dyn, ptr_add, n_add))
             return PARAM_NO_MEM;
 
-          offset += n_add;
-          if(offset > endo)
+          if((curl_off_t)n_add > endo - offset)
             break;
+          offset += n_add;
         }
       }
     } while(!feof(file));
