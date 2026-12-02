@@ -157,7 +157,7 @@ void Curl_freeset(struct Curl_easy *data)
   CURL_EASY_STR_CLEAR0(data, STRING_PROXYPASSWORD);
   CURL_EASY_STR_CLEAR0(data, STRING_KEY_PASSWD_PROXY);
 #endif
-  Curl_u8_strset_clear(&data->set.strings);
+  Curl_u8_strset_clear(&data->set.a.strings);
   curlx_safefree(data->set.a.str_copypostfields);
 
   for(j = (enum dupblob)0; j < BLOB_LAST; j++) {
@@ -344,7 +344,7 @@ void Curl_init_userdefined(struct Curl_easy *data)
   set->in_set = stdin;  /* default input from stdin */
   set->err = stderr;  /* default stderr to stderr */
 
-  Curl_u8_strset_init(&data->set.strings);
+  Curl_u8_strset_init(&set->a.strings);
 
 #if defined(__clang__) && __clang_major__ >= 16
 #pragma clang diagnostic push
@@ -504,7 +504,7 @@ CURLcode Curl_open(struct Curl_easy **curl)
   Curl_hash_init(&data->meta_hash, 23, CURL_HASH_TYPE_BYTES,
                  easy_meta_freeentry);
   DEBUGASSERT(STRING_LAST <= UINT8_MAX);
-  Curl_u8_strset_init(&data->set.strings);
+  Curl_u8_strset_init(&data->set.a.strings);
   curlx_dyn_init(&data->state.headerb, CURL_MAX_HTTP_HEADER);
   Curl_bufref_init(&data->state.url);
   Curl_bufref_init(&data->state.referer);
