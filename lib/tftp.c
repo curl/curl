@@ -879,6 +879,7 @@ static CURLcode tftp_state_machine(struct tftp_conn *state,
     if(event == TFTP_EVENT_OACK) {
       if(!state->awaiting_ack1)
         break;
+      state->rx_time = time(NULL);
       event = TFTP_EVENT_TIMEOUT;
     }
     result = tftp_tx(state, event);
