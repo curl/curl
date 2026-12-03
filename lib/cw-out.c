@@ -229,6 +229,13 @@ static CURLcode cw_out_cb_write(struct Curl_easy *data,
                  blen, cw_out_type_name(otype),
                  (unsigned int)otype, nwritten);
   if(nwritten == CURL_WRITEFUNC_PAUSE) {
+#ifndef CURL_DISABLE_RTSP
+    if((otype == CW_OUT_INTERLEAVE) && data->set.fwrite_rtp) {
+      /* CURLOPT_INTERLEAVEFUNCTION has no pause support */
+      failf(data, "Cannot pause RTP");
+      return CURLE_WRITE_ERROR;
+    }
+#endif
     if(data->conn->scheme->flags & PROTOPT_NONETWORK) {
       /* Protocols that work without network cannot be paused. This is
          actually only file:// now, and it cannot pause since the transfer is

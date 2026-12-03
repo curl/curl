@@ -69,6 +69,18 @@ Curl-Private: swsclose
 
 %hex[%24%00%02%58]hex%%repeat[600 x B]%%hex[%24%00%02%58]hex%%repeat[600 x C]%x
 </data5>
+
+<data6 crlf="headers">
+RTSP/1.0 200 OK
+Server: RTSPD/libcurl-test
+CSeq: 6
+Transport: RTP/AVP/TCP;unicast;interleaved=0-1
+Content-Length: 2
+Connection: close
+Curl-Private: swsclose
+
+%hex[%24%00%4e%20]hex%%repeat[20000 x A]%x
+</data6>
 </reply>
 
 <client>
@@ -76,7 +88,7 @@ Curl-Private: swsclose
 rtsp
 </server>
 <name>
-RTSP interleaved data write size and max filesize limits
+RTSP interleaved data write size, max filesize and pause
 </name>
 <command>
 rtsp://%HOSTIP:%RTSPPORT/%TESTNUMBER
@@ -90,6 +102,7 @@ case2: rtp_calls=1 rtp_max=20004 rtp_total=20004 body=2 delivered=20006 dl=20006
 case3: result=63 total=0
 case4: result=63 rtp_total=0 body=0
 case5: result=63 calls=1 total=604 delivered=604 dl=604
+case6: result=23 rtp_calls=1 body=0
 </stdout>
 </verify>
 </testcase>

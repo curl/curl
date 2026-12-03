@@ -31,6 +31,7 @@ struct t3235_stats {
   int check_limit;
   int verify_pkt;
   int bad_data;
+  int pause;
 };
 
 static size_t t3235_write_cb(char *ptr, size_t size, size_t nmemb,
@@ -76,6 +77,8 @@ static size_t t3235_write_cb(char *ptr, size_t size, size_t nmemb,
                   "%zu > %d\n", n, CURL_MAX_WRITE_SIZE);
     return CURL_WRITEFUNC_ERROR;
   }
+  if(st->pause)
+    return CURL_WRITEFUNC_PAUSE;
   return n;
 }
 
@@ -206,6 +209,19 @@ static CURLcode test_lib3235(const char *URL)
                CURL_FORMAT_CURL_OFF_T " dl=%" CURL_FORMAT_CURL_OFF_T "\n",
                (int)perform_res, body_st.calls, body_st.total,
                delivered, dl);
+
+  /* Case 6: CURLOPT_INTERLEAVEFUNCTION cannot pause, returning
+     CURL_WRITEFUNC_PAUSE from it fails the transfer. */
+  memset(&body_st, 0, sizeof(body_st));
+  memset(&rtp_st, 0, sizeof(rtp_st));
+  rtp_st.pause = 1;
+  easy_setopt(curl, CURLOPT_INTERLEAVEFUNCTION, t3235_write_cb);
+  easy_setopt(curl, CURLOPT_INTERLEAVEDATA, &rtp_st);
+  easy_setopt(curl, CURLOPT_MAXFILESIZE, 0L);
+
+  perform_res = t3235_do_options(curl, URL, 6);
+  curl_mprintf("case6: result=%d rtp_calls=%zu body=%zu\n",
+               (int)perform_res, rtp_st.calls, body_st.total);
 
 test_cleanup:
   curl_easy_cleanup(curl);
