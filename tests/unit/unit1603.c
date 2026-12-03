@@ -57,6 +57,7 @@ static void t1603_test_socket_type(void)
 {
   struct Curl_hash hash;
   curl_socket_t key = 1;
+  curl_socket_t unknown = (curl_socket_t)-2;
   curl_socket_t collision = (curl_socket_t)(slots + 1);
   int value = 1;
   int collision_value = 2;
@@ -76,6 +77,8 @@ static void t1603_test_socket_type(void)
               "invalid socket key deletion succeeded");
   fail_unless(Curl_hash_add(&hash, &key, sizeof(key), &value) == &value,
               "socket key insertion failed");
+  fail_unless(!Curl_hash_pick(&hash, &unknown, sizeof(unknown)),
+              "unexpected match for unknown socket");
   fail_unless(hash.table && hash.table[1],
               "socket key used the wrong hash slot");
   fail_unless(Curl_hash_add(&hash, &key, sizeof(key), &replacement_value) ==
