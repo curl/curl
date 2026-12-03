@@ -27,5 +27,8 @@ extension:
 If the argument starts with a '+' (plus), the rest of the string is provided
 as-is unencoded.
 
+When used with --get, curl appends the --url-query parts after any data that
+--get adds to the query.
+
 The query part of a URL is the one following the question mark on the right
 end.
