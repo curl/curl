@@ -34,12 +34,19 @@ log = logging.getLogger(__name__)
                     reason="needs curl built with OpenSSL")
 @pytest.mark.skipif(condition=not Env.curl_lib_version_at_least('openssl', '3.5.0'),
                     reason="needs OpenSSL 3.5+ for ML-KEM groups in curl")
-@pytest.mark.skipif(condition=not Env.have_httpd_pq_groups(),
-                    reason="needs httpd/mod_ssl offering X25519MLKEM768")
 @pytest.mark.skipif(condition=not Env.curl_is_verbose(),
                     reason="needs curl verbose strings")
 class TestPQGroups:
 
+      @pytest.fixture(autouse=True, scope='class')
+  @classmethod
+  def _class_scope(cls, env):
+        # probing httpd starts a server and generates a certificate,
+        # so it is done here, once the cheap skip checks on the class
+        # have passed, instead of while the module is collected
+        if not Env.have_httpd_pq_groups():
+              pytest.skip('needs httpd/mod_ssl offering X25519MLKEM768')
+          
     # the post-quantum hybrid group under test and a classical one
     PQ_GROUP = 'X25519MLKEM768'
     CLASSIC_GROUP = 'X25519'
