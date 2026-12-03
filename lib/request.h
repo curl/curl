@@ -115,7 +115,6 @@ struct SingleRequest {
   size_t sendbuf_hds_len; /* amount of header bytes in sendbuf */
 #ifndef CURL_DISABLE_HTTP
   const char *http_method; /* pending until the first header bytes are sent */
-  char *new_custom_method; /* owned here until the request is sent */
 #endif
   time_t timeofdoc;
   char *location;   /* This points to an allocated version of the Location:
@@ -162,6 +161,9 @@ struct SingleRequest {
   BIT(sendbuf_init); /* sendbuf is initialized */
   BIT(reader_started); /* client reads have started */
   BIT(refused_stream); /* request was refused, try again */
+#ifndef CURL_DISABLE_HTTP
+  BIT(http_method_owned); /* http_method is a new copy of a custom method */
+#endif
 };
 
 /**

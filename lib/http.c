@@ -2922,14 +2922,15 @@ CURLcode Curl_http(struct Curl_easy *data, bool *done)
     if(Curl_safecmp(method, data->info.custom_method))
       method = data->info.custom_method;
     else {
-      data->req.new_custom_method = curlx_strdup(method);
-      if(!data->req.new_custom_method) {
+      method = curlx_strdup(method);
+      if(!method) {
         result = CURLE_OUT_OF_MEMORY;
         goto out;
       }
-      method = data->req.new_custom_method;
+      data->req.http_method_owned = TRUE;
     }
   }
+  data->req.http_method = method;
 
   /* select host to send */
   result = http_set_aptr_host(data);
@@ -2956,8 +2957,6 @@ CURLcode Curl_http(struct Curl_easy *data, bool *done)
     if(result)
       goto out;
   }
-
-  data->req.http_method = method;
 
   /* setup variables for the upcoming transfer and send */
   Curl_xfer_setup_sendrecv(data, -1);

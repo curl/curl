@@ -42,8 +42,11 @@ void Curl_req_init(struct SingleRequest *req)
 #ifndef CURL_DISABLE_HTTP
 void Curl_req_clear_http_method(struct SingleRequest *req)
 {
+  if(req->http_method_owned) {
+    curlx_free(CURL_UNCONST(req->http_method));
+    req->http_method_owned = FALSE;
+  }
   req->http_method = NULL;
-  curlx_safefree(req->new_custom_method);
 }
 
 static void req_record_http_method(struct Curl_easy *data)
@@ -51,12 +54,12 @@ static void req_record_http_method(struct Curl_easy *data)
   struct SingleRequest *req = &data->req;
   if(req->http_method) {
     data->info.effective_method = req->http_method;
-    req->http_method = NULL;
-    if(req->new_custom_method) {
+    if(req->http_method_owned) {
       curlx_free(data->info.custom_method);
-      data->info.custom_method = req->new_custom_method;
-      req->new_custom_method = NULL;
+      data->info.custom_method = CURL_UNCONST(req->http_method);
+      req->http_method_owned = FALSE;
     }
+    req->http_method = NULL;
   }
 }
 #else
