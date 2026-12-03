@@ -907,11 +907,12 @@ static CURLcode set_cert_types(struct OperationConfig *config)
 }
 
 static CURLcode append2query(struct OperationConfig *config,
-                             struct per_transfer *per,
-                             const char *q)
+                             struct per_transfer *per)
 {
   CURLcode result = CURLE_OK;
-  if(q) {
+  const char *getdata = config->use_httpget ?
+    curlx_dyn_ptr(&config->postdata) : NULL;
+  if(getdata || config->query) {
     CURLU *uh = curl_url();
     if(uh) {
       CURLUcode uerr;
@@ -924,7 +925,11 @@ static CURLcode append2query(struct OperationConfig *config,
       }
       else {
         char *updated = NULL;
-        uerr = curl_url_set(uh, CURLUPART_QUERY, q, CURLU_APPENDQUERY);
+        if(getdata)
+          uerr = curl_url_set(uh, CURLUPART_QUERY, getdata, CURLU_APPENDQUERY);
+        if(!uerr && config->query)
+          uerr = curl_url_set(uh, CURLUPART_QUERY, config->query,
+                              CURLU_APPENDQUERY);
         if(!uerr)
           uerr = curl_url_get(uh, CURLUPART_URL, &updated,
                               CURLU_NO_GUESS_SCHEME);
@@ -1528,7 +1533,7 @@ static CURLcode create_single(struct OperationConfig *config,
       global->isatty = orig_isatty;
     }
 
-    result = append2query(config, per, config->httpgetfields);
+    result = append2query(config, per);
     if(result)
       return result;
 
@@ -1572,26 +1577,16 @@ static CURLcode single_transfer(struct OperationConfig *config,
 {
   CURLcode result = CURLE_OK;
   struct State *state = &global->state;
-  char *httpgetfields = config->httpgetfields;
 
   *skipped = *added = FALSE; /* not yet */
 
-  if(config->postfields) {
-    if(config->use_httpget) {
-      if(!httpgetfields) {
-        /* Use the postfields data for an HTTP get */
-        httpgetfields = config->httpgetfields = config->postfields;
-        config->postfields = NULL;
-        if(SetHTTPrequest((config->no_body ? TOOL_HTTPREQ_HEAD :
-                           TOOL_HTTPREQ_GET), &config->httpreq))
-          return CURLE_FAILED_INIT;
-      }
-    }
-    else if(SetHTTPrequest(TOOL_HTTPREQ_SIMPLEPOST, &config->httpreq))
+  if(curlx_dyn_ptr(&config->postdata)) {
+    HttpReq req = TOOL_HTTPREQ_SIMPLEPOST;
+    if(config->use_httpget)
+      req = config->no_body ? TOOL_HTTPREQ_HEAD : TOOL_HTTPREQ_GET;
+    if(SetHTTPrequest(req, &config->httpreq))
       return CURLE_FAILED_INIT;
   }
-  if(!httpgetfields)
-    config->httpgetfields = config->query;
 
   result = set_cert_types(config);
   if(result)

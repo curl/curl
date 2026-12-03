@@ -5,6 +5,7 @@
 HTTP
 HTTP GET
 -G
+--url-query
 </keywords>
 </info>
 <reply>
@@ -29,16 +30,16 @@ Funny-head: yesyes
 http
 </server>
 <name>
-HTTP with -d and -G
+HTTP GET with data and --url-query appended to an existing query
 </name>
 <command>
--d "foo=moo%AMPmoo=poo" http://%HOSTIP:%HTTPPORT/%TESTNUMBER -G
+-d "foo=moo%AMPmoo=poo" "http://%HOSTIP:%HTTPPORT/%TESTNUMBER?base=1" -G --url-query "sort=by name"
 </command>
 </client>
 
 <verify>
 <protocol crlf="headers">
-GET /%TESTNUMBER?foo=moo%AMPmoo=poo HTTP/1.1
+GET /%TESTNUMBER?base=1%AMPfoo=moo%AMPmoo=poo%AMPsort=by+name HTTP/1.1
 Host: %HOSTIP:%HTTPPORT
 User-Agent: curl/%VERSION
 Accept: */*
