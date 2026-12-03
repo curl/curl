@@ -309,6 +309,7 @@ struct OperationConfig {
   BIT(rm_partial);                /* on error, remove partially written output
                                      files */
   BIT(skip_existing);
+  BIT(split);                     /* --split: may use several connections */
 };
 
 #ifdef _WIN32
