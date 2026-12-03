@@ -42,7 +42,7 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
 endif()
 
 # Check for OpenSSL
-find_package(OpenSSL 1.1.1 REQUIRED)
+find_package(OpenSSL 3.0.0 REQUIRED)
 
 set(CSOURCES
   src/mock_sspi.c
@@ -70,8 +70,7 @@ add_library(schannelmockup::schannelmockup ALIAS schannelmockup)
 
 set_target_properties(schannelmockup PROPERTIES
   OUTPUT_NAME "schannelmockup"
-  POSITION_INDEPENDENT_CODE ON
-)
+  POSITION_INDEPENDENT_CODE ON)
 
 target_include_directories(schannelmockup
   PUBLIC
@@ -82,11 +81,7 @@ target_include_directories(schannelmockup
     ${CMAKE_CURRENT_SOURCE_DIR}/../../include
 )
 
-target_link_libraries(schannelmockup
-  PRIVATE
-    OpenSSL::SSL
-    OpenSSL::Crypto
-)
+target_link_libraries(schannelmockup PRIVATE OpenSSL::SSL OpenSSL::Crypto)
 
 # pkg-config file generation
 set(prefix "${CMAKE_INSTALL_PREFIX}")
@@ -105,9 +100,7 @@ set(PACKAGE_VERSION "${PROJECT_VERSION}")
 
 configure_file(
   "${CMAKE_CURRENT_SOURCE_DIR}/schannel-mockup.pc.in"
-  "${CMAKE_CURRENT_BINARY_DIR}/schannel-mockup.pc"
-  @ONLY
-)
+  "${CMAKE_CURRENT_BINARY_DIR}/schannel-mockup.pc" @ONLY)
 
 # Installation rules
 install(TARGETS schannelmockup
@@ -131,9 +124,7 @@ if(PERL_EXECUTABLE AND EXISTS "${_checksrc}")
   add_custom_target(checksrc
     COMMAND ${PERL_EXECUTABLE} "${_checksrc}" -D. ${CSOURCES} ${HHEADERS}
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
-    COMMENT "RUN      checksrc"
-    VERBATIM
-  )
+    VERBATIM)
 endif()
 
 # Tests
@@ -143,8 +134,6 @@ if(BUILD_TESTING)
   if(TARGET checksrc AND TARGET checksrc-tests)
     add_dependencies(checksrc checksrc-tests)
   endif()
-  add_custom_target(check
-    COMMAND ${CMAKE_CTEST_COMMAND} --output-on-failure
-    USES_TERMINAL
-  )
+  add_custom_target(check USES_TERMINAL
+    COMMAND ${CMAKE_CTEST_COMMAND} --output-on-failure)
 endif()

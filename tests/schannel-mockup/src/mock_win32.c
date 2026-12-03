@@ -168,8 +168,8 @@ BOOL WINAPI CertFreeCertificateContext(PCCERT_CONTEXT pCertContext)
   return TRUE;
 }
 
-PCCERT_CONTEXT WINAPI
-CertDuplicateCertificateContext(PCCERT_CONTEXT pCertContext)
+PCCERT_CONTEXT WINAPI CertDuplicateCertificateContext(
+  PCCERT_CONTEXT pCertContext)
 {
   mock_cert_context_t *mc;
   if(!pCertContext)

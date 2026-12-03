@@ -495,7 +495,6 @@ const struct Curl_addrinfo *Curl_resolv_get_ai(struct Curl_easy *data,
 }
 
 #ifdef USE_HTTPSRR
-
 CURLcode Curl_resolv_https(struct Curl_easy *data,
                            struct Curl_peer *peer,
                            bool for_proxy,
@@ -525,7 +524,6 @@ bool Curl_resolv_knows_https(struct Curl_easy *data, uint32_t resolv_id)
             !async->queries_ongoing);
   return TRUE; /* we know it will never come */
 }
-
 #endif /* USE_HTTPSRR */
 
 #endif /* USE_CURL_ASYNC */

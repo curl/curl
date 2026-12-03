@@ -24,10 +24,6 @@
 #include "first.h"
 
 /*
- * Regression test for PR #24664 / issue #24660:
- * OpenSSL: retry SSL_shutdown() when close_notify blocks with
- * SSL_ERROR_WANT_WRITE.
- *
  * Drives an FTPS upload over local socketpairs against an in-process OpenSSL
  * server. The server throttles reads on the data socket so the client's send
  * buffer is full when the final upload chunk completes and libcurl initiates
@@ -265,7 +261,7 @@ static CURLcode test_lib3455(const char *URL)
   easy_init(curl);
 
   easy_setopt(curl, CURLOPT_URL, URL);
-  easy_setopt(curl, CURLOPT_USE_SSL, (long)CURLUSESSL_ALL);
+  easy_setopt(curl, CURLOPT_USE_SSL, CURLUSESSL_ALL);
   easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
   easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
   easy_setopt(curl, CURLOPT_SSL_SESSIONID_CACHE, 0L);

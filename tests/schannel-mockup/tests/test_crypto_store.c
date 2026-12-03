@@ -81,9 +81,9 @@ static void generate_rsa_key(EVP_PKEY **out_pkey)
  * If ca != NULL / ca_key != NULL, signs with that CA instead of self-signing.
  */
 static X509 *make_cert(EVP_PKEY *pkey, const char *cn_name,
-                        const char *san_dns,
-                        X509 *ca, EVP_PKEY *ca_key,
-                        long serial)
+                       const char *san_dns,
+                       X509 *ca, EVP_PKEY *ca_key,
+                       long serial)
 {
   X509 *cert = X509_new();
   X509_NAME *name;

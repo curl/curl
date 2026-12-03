@@ -23,7 +23,7 @@
  ***************************************************************************/
 
 /*
- * mock_x509.c - X.509 name string and extension decoding mocks.
+ * X.509 name string and extension decoding mocks.
  *
  * Implements:
  *   CertGetNameStringA, CertGetNameStringW

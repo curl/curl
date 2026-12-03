@@ -433,8 +433,7 @@ static CURLcode get_client_cert(struct Curl_cfilter *cf,
       certsize = sslc->cert_blob->len;
     }
     else {
-      TCHAR *cert_path =
-        curlx_convert_UTF8_to_tchar(sslc->clientcert);
+      TCHAR *cert_path = curlx_convert_UTF8_to_tchar(sslc->clientcert);
       if(!cert_path)
         return CURLE_OUT_OF_MEMORY;
 

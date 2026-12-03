@@ -407,7 +407,7 @@ sub single {
                     $symbol =~ s/\.md\z//;
                     for my $e (@examples) {
                         my $ok = 0;
-                        open(E, "<$srcroot/docs/examples/$e") ||
+                        open(E, '<', "$srcroot/docs/examples/$e") ||
                             die "$srcroot/docs/examples/$e does not exist";
                         while(<E>) {
                             if($_ =~ /$symbol/) {

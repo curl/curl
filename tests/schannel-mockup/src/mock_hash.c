@@ -23,7 +23,7 @@
  ***************************************************************************/
 
 /*
- * mock_hash.c - Cryptographic provider and hash function mocks.
+ * Cryptographic provider and hash function mocks.
  *
  * Implements CryptAcquireContext, CryptReleaseContext, CryptCreateHash,
  * CryptHashData, CryptGetHashParam, and CryptDestroyHash using OpenSSL EVP.

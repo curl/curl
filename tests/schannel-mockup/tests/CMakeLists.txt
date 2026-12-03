@@ -31,11 +31,7 @@ set(TEST_PROGRAMS
 
 foreach(_test_name ${TEST_PROGRAMS})
   add_executable(${_test_name} "${_test_name}.c")
-  target_link_libraries(${_test_name} PRIVATE
-    schannelmockup
-    OpenSSL::SSL
-    OpenSSL::Crypto
-  )
+  target_link_libraries(${_test_name} PRIVATE schannelmockup OpenSSL::SSL OpenSSL::Crypto)
   add_test(NAME ${_test_name} COMMAND ${_test_name})
 endforeach()
 
@@ -48,6 +44,5 @@ if(PERL_EXECUTABLE AND EXISTS "${_checksrc}")
       test_crypto_store.c
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
     COMMENT "RUN      checksrc in tests"
-    VERBATIM
-  )
+    VERBATIM)
 endif()

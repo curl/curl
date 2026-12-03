@@ -69,8 +69,8 @@ https://docs.openssl.org/3.0/man3/OPENSSL_init_crypto/#notes
 
 ## mbedTLS
 
-mbedTLS can be used safely in a multi-threaded environment provided that mbedTLS is
-compiled with MBEDTLS_THREADING_C enabled.
+mbedTLS can be used safely in a multi-threaded environment provided that
+mbedTLS is compiled with MBEDTLS_THREADING_C enabled.
 
 https://mbed-tls.readthedocs.io/en/latest/kb/development/thread-safety-and-multi-threading
 
