@@ -522,7 +522,6 @@ static bool wssl_apply_session(
       else {
         infof(data, "SSL reusing session with ALPN '%s'",
               scs->alpn ? scs->alpn : "-");
-        success = TRUE;
         if(conn_config->earlydata &&
            !CF_CONN(cf)->bits.connect_only &&
            !strcmp("TLSv1.3", wolfSSL_get_version(wss->ssl))) {
@@ -547,6 +546,7 @@ static bool wssl_apply_session(
           DEBUGASSERT(!do_early_data);
 #endif
         }
+        success = TRUE;
       }
     }
     else {
