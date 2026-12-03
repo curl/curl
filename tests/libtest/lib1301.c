@@ -34,6 +34,7 @@
 
 static CURLcode test_lib1301(const char *URL)
 {
+  static const char three[] = { 'a', 'b', 'c' };
   int rc;
   (void)URL;
 
@@ -57,6 +58,11 @@ static CURLcode test_lib1301(const char *URL)
 
   rc = curl_strnequal("ii", "II", 3);
   t1301_fail_unless(rc != 0, "return code should be non-zero");
+
+  rc = curl_strnequal(three, "ABC", sizeof(three));
+  t1301_fail_unless(rc != 0, "bounded match needs no terminator");
+  rc = curl_strnequal(three + sizeof(three), "", 0);
+  t1301_fail_unless(rc != 0, "empty prefix should match");
 
   return CURLE_OK;
 }
