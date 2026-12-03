@@ -28,9 +28,11 @@ import logging
 import os
 import re
 import sys
+from pathlib import Path
+from typing import Union
 
 import pytest
-from testenv import CurlClient, Env, LocalClient
+from testenv import CurlClient, Env, Httpd, LocalClient
 
 log = logging.getLogger(__name__)
 
@@ -39,7 +41,7 @@ class TestDownload:
 
     @pytest.fixture(autouse=True, scope='class')
     @classmethod
-    def _class_scope(cls, env, httpd):
+    def _class_scope(cls, env: Env, httpd: Httpd):
         indir = httpd.docs_dir
         env.make_data_file(indir=indir, fname="data-0k", fsize=0)
         env.make_data_file(indir=indir, fname="data-10k", fsize=10 * 1024)
@@ -249,7 +251,7 @@ class TestDownload:
 
     @pytest.mark.skipif(condition=Env().slow_network, reason="not suitable for slow network tests")
     @pytest.mark.skipif(condition=not Env.have_h2_curl(), reason="curl without h2")
-    def test_02_20_h2_small_frames(self, env: Env, httpd, configures_httpd):
+    def test_02_20_h2_small_frames(self, env: Env, httpd: Httpd, configures_httpd):
         # Test case to reproduce content corruption as observed in
         # https://github.com/curl/curl/issues/10525
         # To reliably reproduce, we need an Apache httpd that supports
@@ -270,13 +272,13 @@ class TestDownload:
             '--parallel', '--parallel-max', '2'
         ])
         r.check_response(count=count, http_status=200)
-        srcfile = os.path.join(httpd.docs_dir, 'data-1m')
+        srcfile = httpd.docs_dir / 'data-1m'
         self.check_downloads(curl, srcfile, count)
 
     # download serial via lib client, pause/resume at different offsets
     @pytest.mark.parametrize("pause_offset", [0, 10 * 1024, 100 * 1023, 640000])
     @pytest.mark.parametrize("proto", Env.http_protos())
-    def test_02_21_lib_serial(self, env: Env, httpd, nghttpx, proto, pause_offset):
+    def test_02_21_lib_serial(self, env: Env, httpd: Httpd, nghttpx, proto, pause_offset):
         count = 2
         docname = 'data-1m'
         url = f'https://localhost:{env.https_port}/{docname}'
@@ -288,13 +290,13 @@ class TestDownload:
              '-C', env.ca.cert_file, '-V', proto, url
         ])
         r.check_exit_code(0)
-        srcfile = os.path.join(httpd.docs_dir, docname)
+        srcfile = httpd.docs_dir / docname
         self.check_downloads(client, srcfile, count)
 
     # download via lib client, several at a time, pause/resume
     @pytest.mark.parametrize("pause_offset", [100 * 1023])
     @pytest.mark.parametrize("proto", Env.http_protos())
-    def test_02_22_lib_parallel_resume(self, env: Env, httpd, nghttpx, proto, pause_offset):
+    def test_02_22_lib_parallel_resume(self, env: Env, httpd: Httpd, nghttpx, proto, pause_offset):
         count = 2
         max_parallel = 5
         docname = 'data-10m'
@@ -308,12 +310,12 @@ class TestDownload:
             '-V', proto, url
         ])
         r.check_exit_code(0)
-        srcfile = os.path.join(httpd.docs_dir, docname)
+        srcfile = httpd.docs_dir / docname
         self.check_downloads(client, srcfile, count)
 
     # download, several at a time, pause and abort paused
     @pytest.mark.parametrize("proto", Env.http_protos())
-    def test_02_23a_lib_abort_paused(self, env: Env, httpd, nghttpx, proto):
+    def test_02_23a_lib_abort_paused(self, env: Env, httpd: Httpd, nghttpx, proto):
         if proto == 'h3' and env.ci_run and env.curl_uses_lib('quiche'):
             pytest.skip("fails in CI, but works locally for unknown reasons")
         count = 10
@@ -330,13 +332,13 @@ class TestDownload:
             '-P', f'{pause_offset}', '-V', proto, url
         ])
         r.check_exit_code(0)
-        srcfile = os.path.join(httpd.docs_dir, docname)
+        srcfile = httpd.docs_dir / docname
         # downloads should be there, but not necessarily complete
         self.check_downloads(client, srcfile, count, complete=False)
 
     # download, several at a time, abort after n bytes
     @pytest.mark.parametrize("proto", Env.http_protos())
-    def test_02_23b_lib_abort_offset(self, env: Env, httpd, nghttpx, proto):
+    def test_02_23b_lib_abort_offset(self, env: Env, httpd: Httpd, nghttpx, proto):
         if proto == 'h3' and env.ci_run and env.curl_uses_lib('quiche'):
             pytest.skip("fails in CI, but works locally for unknown reasons")
         count = 10
@@ -353,13 +355,13 @@ class TestDownload:
             '-A', f'{abort_offset}', '-V', proto, url
         ])
         r.check_exit_code(42)  # CURLE_ABORTED_BY_CALLBACK
-        srcfile = os.path.join(httpd.docs_dir, docname)
+        srcfile = httpd.docs_dir / docname
         # downloads should be there, but not necessarily complete
         self.check_downloads(client, srcfile, count, complete=False)
 
     # download, several at a time, abort after n bytes
     @pytest.mark.parametrize("proto", Env.http_protos())
-    def test_02_23c_lib_fail_offset(self, env: Env, httpd, nghttpx, proto):
+    def test_02_23c_lib_fail_offset(self, env: Env, httpd: Httpd, nghttpx, proto):
         if proto == 'h3' and env.ci_run and env.curl_uses_lib('quiche'):
             pytest.skip("fails in CI, but works locally for unknown reasons")
         count = 10
@@ -376,7 +378,7 @@ class TestDownload:
             '-F', f'{fail_offset}', '-V', proto, url
         ])
         r.check_exit_code(23)  # CURLE_WRITE_ERROR
-        srcfile = os.path.join(httpd.docs_dir, docname)
+        srcfile = httpd.docs_dir / docname
         # downloads should be there, but not necessarily complete
         self.check_downloads(client, srcfile, count, complete=False)
 
@@ -457,25 +459,25 @@ class TestDownload:
         r.check_exit_code(code=0)
         r.check_response(count=count, http_status=200)
 
-    def check_downloads(self, client, srcfile: str, count: int,
+    def check_downloads(self, client: Union[CurlClient, LocalClient], srcfile: Path, count: int,
                         complete: bool = True):
         for i in range(count):
             dfile = client.download_file(i)
-            assert os.path.exists(dfile)
+            assert dfile.exists(), f'download {dfile} missing'
             if complete and not filecmp.cmp(srcfile, dfile, shallow=False):
-                with open(srcfile) as fa, open(dfile) as fb:
+                with srcfile.open() as fa, dfile.open() as fb:
                     a = fa.readlines()
                     b = fb.readlines()
                 diff = "".join(difflib.unified_diff(a=a, b=b,
-                                                    fromfile=srcfile,
-                                                    tofile=dfile,
+                                                    fromfile=str(srcfile),
+                                                    tofile=str(dfile),
                                                     n=1))
                 assert False, f'download {dfile} differs:\n{diff}'
 
     # download via lib client, 1 at a time, pause/resume at different offsets
     @pytest.mark.parametrize("pause_offset", [0, 10 * 1024, 100 * 1023, 640000])
     @pytest.mark.parametrize("proto", Env.http_protos())
-    def test_02_29_h2_lib_serial(self, env: Env, httpd, nghttpx, proto, pause_offset):
+    def test_02_29_h2_lib_serial(self, env: Env, httpd: Httpd, nghttpx, proto, pause_offset):
         count = 2
         docname = 'data-10m'
         url = f'https://localhost:{env.https_port}/{docname}'
@@ -487,7 +489,7 @@ class TestDownload:
              '-C', env.ca.cert_file, '-V', proto, url
         ])
         r.check_exit_code(0)
-        srcfile = os.path.join(httpd.docs_dir, docname)
+        srcfile = httpd.docs_dir / docname
         self.check_downloads(client, srcfile, count)
 
     # download parallel with prior knowledge
@@ -522,7 +524,7 @@ class TestDownload:
     @pytest.mark.skipif(condition=not Env.curl_is_debug(), reason="needs curl debug")
     @pytest.mark.skipif(condition=not Env.curl_is_verbose(), reason="needs curl verbose strings")
     @pytest.mark.parametrize("proto", Env.http_protos())
-    def test_02_32_earlydata(self, env: Env, httpd, nghttpx, proto):
+    def test_02_32_earlydata(self, env: Env, httpd: Httpd, nghttpx, proto):
         if not env.curl_can_early_data():
             pytest.skip('TLS earlydata not implemented')
         if proto == 'h3' and not env.curl_can_h3_early_data():
@@ -547,7 +549,7 @@ class TestDownload:
              '-V', proto, url
         ])
         r.check_exit_code(0)
-        srcfile = os.path.join(httpd.docs_dir, docname)
+        srcfile = httpd.docs_dir / docname
         self.check_downloads(client, srcfile, count)
         # check that TLS earlydata worked as expected
         earlydata = {}
@@ -574,7 +576,7 @@ class TestDownload:
     @pytest.mark.parametrize("proto", Env.http_h1_h2_protos())
     @pytest.mark.parametrize("max_host_conns", [0, 1, 5])
     @pytest.mark.parametrize("share_connect", [False, True])
-    def test_02_33_max_host_conns(self, env: Env, httpd, nghttpx, proto, max_host_conns, share_connect):
+    def test_02_33_max_host_conns(self, env: Env, httpd: Httpd, nghttpx, proto, max_host_conns, share_connect):
         if not env.curl_is_debug():
             pytest.skip('only works for curl debug builds')
         if not env.curl_is_verbose():
@@ -599,7 +601,7 @@ class TestDownload:
              '-r', f'{env.domain1}:{port}:127.0.0.1',
         ] + extra_args + ['-V', proto, url])
         r.check_exit_code(0)
-        srcfile = os.path.join(httpd.docs_dir, docname)
+        srcfile = httpd.docs_dir / docname
         self.check_downloads(client, srcfile, count)
         if max_host_conns > 0:
             matched_lines = 0
@@ -617,7 +619,7 @@ class TestDownload:
     @pytest.mark.parametrize("proto", Env.http_h1_h2_protos())
     @pytest.mark.parametrize("max_total_conns", [0, 1, 5])
     @pytest.mark.parametrize("share_connect", [False, True])
-    def test_02_34_max_total_conns(self, env: Env, httpd, nghttpx, proto, max_total_conns, share_connect):
+    def test_02_34_max_total_conns(self, env: Env, httpd: Httpd, nghttpx, proto, max_total_conns, share_connect):
         if not env.curl_is_debug():
             pytest.skip('only works for curl debug builds')
         if not env.curl_is_verbose():
@@ -642,7 +644,7 @@ class TestDownload:
              '-r', f'{env.domain1}:{port}:127.0.0.1',
         ] + extra_args + ['-V', proto, url])
         r.check_exit_code(0)
-        srcfile = os.path.join(httpd.docs_dir, docname)
+        srcfile = httpd.docs_dir / docname
         self.check_downloads(client, srcfile, count)
         if max_total_conns > 0:
             matched_lines = 0
@@ -756,7 +758,7 @@ class TestDownload:
         curl = CurlClient(env=env)
         url = f'https://{env.authority_for(env.domain1, proto)}' \
             f'/curltest/tweak/?trailers&chunks=1&chunk_size={body_size}'
-        cookiefile = os.path.join(curl.run_dir, 'cookies.txt')
+        cookiefile = curl.run_dir / 'cookies.txt'
         r = curl.http_download(urls=[url], alpn_proto=proto, with_headers=True,
                                extra_args=['-c', cookiefile])
         r.check_response(http_status=200, count=1)
@@ -765,5 +767,5 @@ class TestDownload:
         assert 'set-cookie' not in r.responses[0]['header'], f'{r.responses[0]}'
         assert 'location' not in r.responses[0]['header'], f'{r.responses[0]}'
         assert r.stats[0]['redirect_url'] is None, f'{r.stats[0]}'
-        with open(cookiefile) as fd:
+        with cookiefile.open() as fd:
             assert 'tweak-trailer' not in fd.read(), f'{r.dump_logs()}'
