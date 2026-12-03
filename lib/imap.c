@@ -146,8 +146,50 @@ struct ulbits {
   const char *flag;
 };
 
-bool is_custom_fetch_listing(struct IMAP *imap);
-bool is_custom_fetch_listing_match(const char *params);
+
+/***********************************************************************
+ *
+ * is_custom_fetch_listing()
+ *
+ * Detect IMAP listings vs. downloading a single email
+ */
+
+static bool is_custom_fetch_listing_match(const char *params)
+{
+  /* match " 1:* (FLAGS ..." or " 1,2,3 (FLAGS ..." */
+  if(*params++ != ' ')
+    return FALSE;
+
+  while(ISDIGIT(*params)) {
+    params++;
+    if(*params == 0)
+      return FALSE;
+  }
+  if(*params == ':')
+    return TRUE;
+  if(*params == ',')
+    return TRUE;
+  return FALSE;
+}
+
+static bool is_custom_fetch_listing(struct IMAP *imap)
+{
+  /* filter out "UID FETCH 1:* (FLAGS ..." queries to list emails */
+  if(!imap->custom)
+    return FALSE;
+  else if(curl_strequal(imap->custom, "FETCH") && imap->custom_params) {
+    const char *p = imap->custom_params;
+    return is_custom_fetch_listing_match(p);
+  }
+  else if(curl_strequal(imap->custom, "UID") && imap->custom_params &&
+          curl_strnequal(imap->custom_params, " FETCH ", 7)) {
+    const char *p = imap->custom_params + 6;
+    return is_custom_fetch_listing_match(p);
+  }
+  return FALSE;
+}
+
+
 
 /***********************************************************************
  *
@@ -1226,42 +1268,6 @@ static CURLcode imap_state_login_resp(struct Curl_easy *data,
     imap_state(data, imapc, IMAP_STOP);
 
   return result;
-}
-
-/* Detect IMAP listings vs. downloading a single email */
-bool is_custom_fetch_listing_match(const char *params)
-{
-  /* match " 1:* (FLAGS ..." or " 1,2,3 (FLAGS ..." */
-  if(*params++ != ' ')
-    return FALSE;
-
-  while(ISDIGIT(*params)) {
-    params++;
-    if(*params == 0)
-      return FALSE;
-  }
-  if(*params == ':')
-    return TRUE;
-  if(*params == ',')
-    return TRUE;
-  return FALSE;
-}
-
-bool is_custom_fetch_listing(struct IMAP *imap)
-{
-  /* filter out "UID FETCH 1:* (FLAGS ..." queries to list emails */
-  if(!imap->custom)
-    return FALSE;
-  else if(curl_strequal(imap->custom, "FETCH") && imap->custom_params) {
-    const char *p = imap->custom_params;
-    return is_custom_fetch_listing_match(p);
-  }
-  else if(curl_strequal(imap->custom, "UID") && imap->custom_params &&
-          curl_strnequal(imap->custom_params, " FETCH ", 7)) {
-    const char *p = imap->custom_params + 6;
-    return is_custom_fetch_listing_match(p);
-  }
-  return FALSE;
 }
 
 /* For LIST and SEARCH responses */
