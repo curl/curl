@@ -23,10 +23,9 @@
 ###########################################################################
 #
 import logging
-import os
 
 import pytest
-from testenv import CurlClient, Env
+from testenv import CurlClient, Env, Httpd
 
 log = logging.getLogger(__name__)
 
@@ -35,7 +34,7 @@ class TestInfo:
 
     @pytest.fixture(autouse=True, scope='class')
     @classmethod
-    def _class_scope(cls, env, httpd):
+    def _class_scope(cls, env: Env, httpd: Httpd):
         indir = httpd.docs_dir
         env.make_data_file(indir=indir, fname="data-10k", fsize=10 * 1024)
         env.make_data_file(indir=indir, fname="data-100k", fsize=100 * 1024)
@@ -75,7 +74,7 @@ class TestInfo:
     @pytest.mark.parametrize("proto", Env.http_protos())
     def test_16_03_info_upload(self, env: Env, httpd, nghttpx, proto):
         count = 2
-        fdata = os.path.join(env.gen_dir, 'data-100k')
+        fdata = env.gen_dir / 'data-100k'
         fsize = 100 * 1024
         curl = CurlClient(env=env)
         url = f'https://{env.authority_for(env.domain1, proto)}/curltest/echo?id=[0-{count-1}]'
