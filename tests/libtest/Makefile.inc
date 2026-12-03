@@ -303,6 +303,7 @@ TESTS_C = \
   lib1985.c \
   lib1989.c \
   lib1990.c \
+  lib1995.c \
   lib2023.c \
   lib2082.c \
   lib2095.c \
