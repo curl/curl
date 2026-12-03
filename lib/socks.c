@@ -1158,6 +1158,7 @@ process_state:
   case SOCKS5_ST_RESP1_RECV: {
     int sx_code;
     presult = socks5_recv_resp1(sx, cf, data, &sx_code, &done);
+#ifdef USE_IPV6
     if((presult == CURLPX_REPLY_ADDRESS_TYPE_NOT_SUPPORTED) &&
        sx->resolve_local && !sx->socks5_addr_retried &&
        !Curl_is_ipaddr(sx->dest->hostname) &&
@@ -1178,6 +1179,7 @@ process_state:
         return presult;
       }
     }
+#endif
     if(presult) {
       failf(data, "cannot complete SOCKS5 connection to %s. (%d)",
             sx->dest->hostname, sx_code);
