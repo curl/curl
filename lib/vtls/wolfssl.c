@@ -2180,15 +2180,18 @@ static CURLcode wssl_connect(struct Curl_cfilter *cf,
       rc = wolfSSL_ALPN_GetProtocol(wssl->ssl, &protocol, &protocol_len);
 
       if(rc == WOLFSSL_SUCCESS) {
-        Curl_alpn_set_negotiated(cf, data, connssl,
-                                 (const unsigned char *)protocol,
-                                 protocol_len);
+        result = Curl_alpn_set_negotiated(cf, data, connssl,
+                                          (const unsigned char *)protocol,
+                                          protocol_len);
       }
       else if(rc == WOLFSSL_ALPN_NOT_FOUND)
-        Curl_alpn_set_negotiated(cf, data, connssl, NULL, 0);
+        result = Curl_alpn_set_negotiated(cf, data, connssl, NULL, 0);
       else {
         failf(data, "ALPN, failure getting protocol, error %d", rc);
-        wssl->hs_result = result = CURLE_SSL_CONNECT_ERROR;
+        result = CURLE_SSL_CONNECT_ERROR;
+      }
+      if(result) {
+        wssl->hs_result = result;
         goto out;
       }
     }
