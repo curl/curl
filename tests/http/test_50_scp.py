@@ -26,6 +26,7 @@ import difflib
 import filecmp
 import logging
 import os
+from pathlib import Path
 
 import pytest
 from testenv import CurlClient, Env, MitmServer, Sshd
@@ -39,7 +40,7 @@ class TestScp:
 
     @pytest.fixture(autouse=True, scope='class')
     @classmethod
-    def _class_scope(cls, env, sshd):
+    def _class_scope(cls, env: Env, sshd: Sshd):
         env.make_data_file(indir=sshd.home_dir, fname="data-10k", fsize=10 * 1024)
         env.make_data_file(indir=sshd.home_dir, fname="data-10m", fsize=10 * 1024 * 1024)
         env.make_data_file(indir=env.gen_dir, fname="data-10k", fsize=10 * 1024)
@@ -48,7 +49,7 @@ class TestScp:
 
     @pytest.fixture(autouse=True, scope='class')
     @classmethod
-    def sshd_cutoff(cls, env, sshd):
+    def sshd_cutoff(cls, env: Env, sshd: Sshd):
         # MitmServer cuts off uploads after 256kb and drops subsequent data into the void
         mitm = MitmServer('mitm', env, sshd.port, 256 * 1024)
         mitm.startup()
@@ -57,7 +58,7 @@ class TestScp:
 
     def test_50_01_insecure(self, env: Env, sshd: Sshd):
         curl = CurlClient(env=env)
-        doc_file = os.path.join(sshd.home_dir, 'data')
+        doc_file = sshd.home_dir / 'data'
         url = f'scp://{env.domain1}:{sshd.port}/{doc_file}'
         r = curl.ssh_download(urls=[url], extra_args=[
             '--insecure',
@@ -69,7 +70,7 @@ class TestScp:
 
     def test_50_02_unknown_hosts(self, env: Env, sshd: Sshd):
         curl = CurlClient(env=env)
-        doc_file = os.path.join(sshd.home_dir, 'data')
+        doc_file = sshd.home_dir / 'data'
         url = f'scp://{env.domain1}:{sshd.port}/{doc_file}'
         r = curl.ssh_download(urls=[url], extra_args=[
             '--knownhosts', sshd.unknown_hosts,
@@ -81,7 +82,7 @@ class TestScp:
 
     def test_50_03_known_hosts(self, env: Env, sshd: Sshd):
         curl = CurlClient(env=env)
-        doc_file = os.path.join(sshd.home_dir, 'data')
+        doc_file = sshd.home_dir / 'data'
         url = f'scp://{env.domain1}:{sshd.port}/{doc_file}'
         r = curl.ssh_download(urls=[url], extra_args=[
             '--knownhosts', sshd.known_hosts,
@@ -94,7 +95,7 @@ class TestScp:
     # use key not in authorized_keys file
     def test_50_04_unauth_user(self, env: Env, sshd: Sshd):
         curl = CurlClient(env=env)
-        doc_file = os.path.join(sshd.home_dir, 'data')
+        doc_file = sshd.home_dir / 'data'
         url = f'scp://{env.domain1}:{sshd.port}/{doc_file}'
         r = curl.ssh_download(urls=[url], extra_args=[
             '--knownhosts', sshd.known_hosts,
@@ -107,7 +108,7 @@ class TestScp:
     def test_50_10_dl_single(self, env: Env, sshd: Sshd):
         count = 1
         curl = CurlClient(env=env)
-        doc_file = os.path.join(sshd.home_dir, 'data-10k')
+        doc_file = sshd.home_dir / 'data-10k'
         url = f'scp://{env.domain1}:{sshd.port}/{doc_file}?[0-{count-1}]'
         r = curl.ssh_download(urls=[url], extra_args=[
             '--knownhosts', sshd.known_hosts,
@@ -121,7 +122,7 @@ class TestScp:
     def test_50_11_dl_serial(self, env: Env, sshd: Sshd):
         count = 5
         curl = CurlClient(env=env)
-        doc_file = os.path.join(sshd.home_dir, 'data-10k')
+        doc_file = sshd.home_dir / 'data-10k'
         url = f'scp://{env.domain1}:{sshd.port}/{doc_file}?[0-{count-1}]'
         r = curl.ssh_download(urls=[url], extra_args=[
             '--knownhosts', sshd.known_hosts,
@@ -135,7 +136,7 @@ class TestScp:
     def test_50_12_dl_parallel(self, env: Env, sshd: Sshd):
         count = 5
         curl = CurlClient(env=env)
-        doc_file = os.path.join(sshd.home_dir, 'data-10k')
+        doc_file = sshd.home_dir / 'data-10k'
         url = f'scp://{env.domain1}:{sshd.port}/{doc_file}?[0-{count-1}]'
         r = curl.http_download(urls=[url], extra_args=[
             '--parallel',
@@ -148,8 +149,8 @@ class TestScp:
         self.check_downloads(curl, doc_file, count)
 
     def test_50_20_ul_single(self, env: Env, sshd: Sshd):
-        srcfile = os.path.join(env.gen_dir, 'data-10k')
-        destfile = os.path.join(sshd.home_dir, 'upload_20.data')
+        srcfile = env.gen_dir / 'data-10k'
+        destfile = sshd.home_dir / 'upload_20.data'
         curl = CurlClient(env=env)
         url = f'scp://{env.domain1}:{sshd.port}/{destfile}'
         r = curl.ssh_upload(urls=[url], fupload=srcfile, extra_args=[
@@ -163,8 +164,8 @@ class TestScp:
 
     def test_50_21_ul_serial(self, env: Env, sshd: Sshd):
         count = 5
-        srcfile = os.path.join(env.gen_dir, 'data-10k')
-        destfile = os.path.join(sshd.home_dir, 'upload_21.data')
+        srcfile = env.gen_dir / 'data-10k'
+        destfile = sshd.home_dir / 'upload_21.data'
         curl = CurlClient(env=env)
         url = f'scp://{env.domain1}:{sshd.port}/{destfile}.[0-{count-1}]'
         r = curl.ssh_upload(urls=[url], fupload=srcfile, extra_args=[
@@ -175,12 +176,12 @@ class TestScp:
         ])
         r.check_exit_code(0)
         for i in range(count):
-            self.check_upload(sshd, srcfile, f'{destfile}.{i}')
+            self.check_upload(sshd, srcfile, destfile.with_name(f'{destfile.name}.{i}'))
 
     def test_50_22_ul_parallel(self, env: Env, sshd: Sshd):
         count = 5
-        srcfile = os.path.join(env.gen_dir, 'data-10k')
-        destfile = os.path.join(sshd.home_dir, 'upload_22.data')
+        srcfile = env.gen_dir / 'data-10k'
+        destfile = sshd.home_dir / 'upload_22.data'
         curl = CurlClient(env=env)
         url = f'scp://{env.domain1}:{sshd.port}/{destfile}.[0-{count-1}]'
         r = curl.ssh_upload(urls=[url], fupload=srcfile, extra_args=[
@@ -192,14 +193,14 @@ class TestScp:
         ])
         r.check_exit_code(0)
         for i in range(count):
-            self.check_upload(sshd, srcfile, f'{destfile}.{i}')
+            self.check_upload(sshd, srcfile, destfile.with_name(f'{destfile.name}.{i}'))
 
     @pytest.mark.skipif(condition=Env.curl_uses_lib('libssh'), reason="libssh fails this")
     def test_50_23_ul_cut(self, env: Env, sshd: Sshd, sshd_cutoff):
         # upload 1mb through the Mitm server that silently drops data after 256kb
         # curl needs to notice that the upload did not reach the server
-        srcfile = os.path.join(env.gen_dir, 'data-1m')
-        destfile = os.path.join(sshd.home_dir, 'upload_23.data')
+        srcfile = env.gen_dir / 'data-1m'
+        destfile = sshd.home_dir / 'upload_23.data'
         curl = CurlClient(env=env)
         url = f'scp://{env.domain1}:{sshd_cutoff.port}/{destfile}'
         r = curl.ssh_upload(urls=[url], fupload=srcfile, extra_args=[
@@ -209,30 +210,30 @@ class TestScp:
         ])
         r.check_exit_code(79)  # CURLE_SSH
 
-    def check_downloads(self, client, srcfile: str, count: int,
+    def check_downloads(self, client: CurlClient, srcfile: Path, count: int,
                         complete: bool = True):
         for i in range(count):
             dfile = client.download_file(i)
-            assert os.path.exists(dfile)
+            assert dfile.exists(), f'download {dfile} missing'
             if complete and not filecmp.cmp(srcfile, dfile, shallow=False):
-                with open(srcfile) as fa, open(dfile) as fb:
+                with srcfile.open() as fa, dfile.open() as fb:
                     a = fa.readlines()
                     b = fb.readlines()
                 diff = "".join(difflib.unified_diff(a=a, b=b,
-                                                    fromfile=srcfile,
-                                                    tofile=dfile,
+                                                    fromfile=str(srcfile),
+                                                    tofile=str(dfile),
                                                     n=1))
                 assert False, f'download {dfile} differs:\n{diff}'
 
-    def check_upload(self, sshd: Sshd, srcfile, destfile, binary=True):
-        assert os.path.exists(srcfile)
-        assert os.path.exists(destfile)
+    def check_upload(self, sshd: Sshd, srcfile: Path, destfile: Path, binary=True):
+        assert srcfile.exists()
+        assert destfile.exists()
         if not filecmp.cmp(srcfile, destfile, shallow=False):
-            with open(srcfile) as fa, open(destfile) as fb:
+            with srcfile.open() as fa, destfile.open() as fb:
                 a = fa.readlines()
                 b = fb.readlines()
             diff = "".join(difflib.unified_diff(a=a, b=b,
-                                                fromfile=srcfile,
-                                                tofile=destfile,
+                                                fromfile=str(srcfile),
+                                                tofile=str(destfile),
                                                 n=1))
             assert not binary and len(diff) == 0, f'upload {destfile} differs:\n{diff}'
