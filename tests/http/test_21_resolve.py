@@ -26,9 +26,11 @@ import logging
 import os
 import re
 from datetime import timedelta
+from pathlib import Path
+from typing import List
 
 import pytest
-from testenv import CurlClient, Env, LocalClient
+from testenv import CurlClient, Dnsd, Env, Httpd, LocalClient
 
 log = logging.getLogger(__name__)
 
@@ -39,7 +41,7 @@ class TestResolve:
 
     @pytest.fixture(autouse=True, scope='class')
     @classmethod
-    def _class_scope(cls, env, httpd):
+    def _class_scope(cls, env: Env, httpd: Httpd):
         indir = httpd.docs_dir
         env.make_data_file(indir=indir, fname="data-0k", fsize=0)
 
@@ -97,8 +99,8 @@ class TestResolve:
             '-n', f'{count}', '-6', '-C', env.ca.cert_file, url
         ])
         r.check_exit_code(6)
-        assert not os.path.exists(dfiles[0])
-        assert os.path.exists(dfiles[1])
+        assert not dfiles[0].exists(), f'{dfiles[0]} should not exist'
+        assert dfiles[1].exists(), f'{dfiles[1]} should exist'
 
     # use .invalid hostname, parallel, single resolve thread
     @pytest.mark.skipif(condition=not Env.curl_resolv_threaded(), reason="no threaded resolver")
@@ -117,7 +119,7 @@ class TestResolve:
         r.check_stats(count=count, http_status=0, exitcode=6)
         assert r.duration > timedelta(milliseconds=count * delay_ms), f'{r}'
 
-    def dns_settings(self, dns_method, dnsd, path="/"):
+    def dns_settings(self, dns_method, dnsd: Dnsd, path="/"):
         xargs = []
         run_env = os.environ.copy()
         run_env['CURL_DEBUG'] = 'all'
@@ -134,7 +136,7 @@ class TestResolve:
 
     # dnsd with no answers
     @pytest.mark.parametrize("dns_method", ["DNS", "DoH"])
-    def test_21_06_dnsd_empty(self, env: Env, httpd, dnsd, dns_method):
+    def test_21_06_dnsd_empty(self, env: Env, httpd, dnsd: Dnsd, dns_method):
         dnsd.set_answers()
         run_env, xargs = self.dns_settings(dns_method, dnsd)
         curl = CurlClient(env=env, run_env=run_env, force_resolv=False)
@@ -145,7 +147,7 @@ class TestResolve:
 
     # dnsd with one answer for A
     @pytest.mark.parametrize("dns_method", ["DNS", "DoH"])
-    def test_21_07_dnsd_a(self, env: Env, httpd, dnsd, dns_method):
+    def test_21_07_dnsd_a(self, env: Env, httpd, dnsd: Dnsd, dns_method):
         dnsd.set_answers(addr_a=['127.0.0.1'])
         run_env, xargs = self.dns_settings(dns_method, dnsd)
         curl = CurlClient(env=env, run_env=run_env, force_resolv=False)
@@ -158,7 +160,7 @@ class TestResolve:
     # dnsd with one answer for AAAA
     @pytest.mark.skipif(condition=not Env.curl_has_feature('IPv6'), reason="no IPv6")
     @pytest.mark.parametrize("dns_method", ["DNS", "DoH"])
-    def test_21_08_dnsd_aaaa(self, env: Env, httpd, dnsd, dns_method):
+    def test_21_08_dnsd_aaaa(self, env: Env, httpd, dnsd: Dnsd, dns_method):
         dnsd.set_answers(addr_aaaa=['[::1]'])
         run_env, xargs = self.dns_settings(dns_method, dnsd)
         curl = CurlClient(env=env, run_env=run_env, force_resolv=False)
@@ -170,7 +172,7 @@ class TestResolve:
 
     # dnsd with one answer for A, delayed one for AAAA
     @pytest.mark.parametrize("dns_method", ["DNS", "DoH"])
-    def test_21_09_dnsd_a_delay(self, env: Env, httpd, dnsd, dns_method):
+    def test_21_09_dnsd_a_delay(self, env: Env, httpd, dnsd: Dnsd, dns_method):
         dnsd.set_answers(addr_a=['127.0.0.1'], addr_aaaa=['[::1]'],
                          delay_aaaa_ms=env.test_timeout * 1000)
         run_env, xargs = self.dns_settings(dns_method, dnsd)
@@ -184,7 +186,7 @@ class TestResolve:
     # dnsd with one answer for AAAA, delayed one for A
     @pytest.mark.skipif(condition=not Env.curl_has_feature('IPv6'), reason="no IPv6")
     @pytest.mark.parametrize("dns_method", ["DNS", "DoH"])
-    def test_21_10_dnsd_aaaa_delay(self, env: Env, httpd, dnsd, dns_method):
+    def test_21_10_dnsd_aaaa_delay(self, env: Env, httpd, dnsd: Dnsd, dns_method):
         dnsd.set_answers(addr_a=['127.0.0.1'], addr_aaaa=['[::1]'],
                          delay_a_ms=env.test_timeout * 1000)
         run_env, xargs = self.dns_settings(dns_method, dnsd)
@@ -235,7 +237,7 @@ class TestResolve:
     # dnsd giving NXDOMAIN for all families: the negative answer is
     # cached and a second lookup of the same name uses the cache
     @pytest.mark.parametrize("dns_method", ["DNS", "DoH"])
-    def test_21_13_dnsd_nxdomain_cached(self, env: Env, httpd, dnsd, dns_method):
+    def test_21_13_dnsd_nxdomain_cached(self, env: Env, httpd, dnsd: Dnsd, dns_method):
         count = 2
         dnsd.set_answers(rcode_a=3, rcode_aaaa=3)
         run_env, xargs = self.dns_settings(dns_method, dnsd)
@@ -250,7 +252,7 @@ class TestResolve:
     # dnsd failing one family with SERVFAIL: not an authoritative
     # negative answer, a second lookup of the same name tries again
     @pytest.mark.parametrize("dns_method", ["DNS", "DoH"])
-    def test_21_14_dnsd_servfail_uncached(self, env: Env, httpd, dnsd, dns_method):
+    def test_21_14_dnsd_servfail_uncached(self, env: Env, httpd, dnsd: Dnsd, dns_method):
         count = 2
         dnsd.set_answers(rcode_a=2, rcode_aaaa=3)
         run_env, xargs = self.dns_settings(dns_method, dnsd)
@@ -284,7 +286,7 @@ class TestResolve:
     @pytest.mark.skipif(condition=not Env.curl_override_dns(), reason="no DNS override")
     @pytest.mark.skipif(condition=not Env.curl_has_feature('IPv6'), reason="no IPv6")
     @pytest.mark.skipif(condition=not Env.curl_resolv_threaded(), reason="no threaded resolver")
-    def test_21_16_dnsd_link_local(self, env: Env, httpd, dnsd):
+    def test_21_16_dnsd_link_local(self, env: Env, httpd, dnsd: Dnsd):
         dnsd.set_answers(addr_aaaa=['[fe80::1]'])
         run_env = os.environ.copy()
         run_env['CURL_DNS_SERVER'] = f'127.0.0.1:{dnsd.port}'
@@ -307,7 +309,7 @@ class TestResolve:
         assert len(aaaa_resolves) == 1, f'{r.dump_logs()}'
 
     # dnsd+DoH, handling HTTP response failure
-    def test_21_17_dnsd_http_fails(self, env: Env, httpd, dnsd):
+    def test_21_17_dnsd_http_fails(self, env: Env, httpd, dnsd: Dnsd):
         count = 2
         dnsd.set_answers(rcode_a=2, rcode_aaaa=3)
         run_env, xargs = self.dns_settings('DoH', dnsd, path='/notfound')
@@ -319,7 +321,6 @@ class TestResolve:
         if env.curl_is_verbose():
             assert not [t for t in r.trace_lines if 'Negative DNS entry' in t], f'{r}'
 
-    def _clean_files(self, files):
+    def _clean_files(self, files: List[Path]):
         for file in files:
-            if os.path.exists(file):
-                os.remove(file)
+            file.unlink(missing_ok=True)
