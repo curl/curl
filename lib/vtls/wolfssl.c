@@ -278,20 +278,10 @@ static int wssl_bio_cf_out_write(WOLFSSL_BIO *bio, const char *buf, int blen)
   struct ssl_connect_data *connssl = cf->ctx;
   struct wssl_ctx *wssl = (struct wssl_ctx *)connssl->backend;
   struct Curl_easy *data = CF_DATA_CURRENT(cf);
-  size_t nwritten, skiplen = 0;
+  size_t nwritten;
   CURLcode result = CURLE_OK;
 
   DEBUGASSERT(data);
-  if(wssl->shutting_down && wssl->io_send_blocked_len &&
-     (wssl->io_send_blocked_len < blen)) {
-    /* bug in wolfSSL: <https://github.com/wolfSSL/wolfssl/issues/7784>
-     * It adds the close notify message again every time we retry
-     * sending during shutdown. */
-    CURL_TRC_CF(data, cf, "bio_write, shutdown restrict send of %d"
-                " to %d bytes", blen, wssl->io_send_blocked_len);
-    skiplen = (size_t)(blen - wssl->io_send_blocked_len);
-    blen = wssl->io_send_blocked_len;
-  }
   result = Curl_conn_cf_send(cf->next, data,
                              (const uint8_t *)buf, blen, FALSE, &nwritten);
   wssl->io_result = result;
@@ -302,11 +292,7 @@ static int wssl_bio_cf_out_write(WOLFSSL_BIO *bio, const char *buf, int blen)
 #endif
   if(result == CURLE_AGAIN) {
     wolfSSL_BIO_set_retry_write(bio);
-    if(wssl->shutting_down && !wssl->io_send_blocked_len)
-      wssl->io_send_blocked_len = blen;
   }
-  else if(!result && skiplen)
-    nwritten += skiplen;
   return result ? -1 : (int)nwritten;
 }
 
