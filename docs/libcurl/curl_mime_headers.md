@@ -40,9 +40,9 @@ to remove a previously attached custom header list.
 it no longer needs it; in this case the list must not be
 freed explicitly when the call was successful.
 
-From libcurl 8.24.0 on, the passed list *is always* copied. *take_ownership*,
-when non-zero, causes libcurl to discard it in all outcomes. With
-*take_ownership* as zero, the caller may discard it right after the call.
+From libcurl 8.24.0 on, the passed list is copied. *take_ownership*,
+when non-zero, causes libcurl to discard it on success. On failure,
+the list is not touched and remains the caller's responsibility.
 
 Setting a part's custom headers list multiple times is valid: only the value
 set by the last call is retained.
