@@ -2236,15 +2236,16 @@ static CURLcode wssl_random(struct Curl_easy *data,
 {
   WC_RNG rng;
   (void)data;
-  if(wc_InitRng(&rng))
+  if((length <= UINT_MAX) && !wc_InitRng(&rng)) {
+    CURLcode result = CURLE_OK;
+    if(wc_RNG_GenerateBlock(&rng, entropy, (unsigned)length))
+      result = CURLE_FAILED_INIT;
+    if(wc_FreeRng(&rng))
+      result = CURLE_FAILED_INIT;
+    return result;
+  }
+  else
     return CURLE_FAILED_INIT;
-  if(length > UINT_MAX)
-    return CURLE_FAILED_INIT;
-  if(wc_RNG_GenerateBlock(&rng, entropy, (unsigned)length))
-    return CURLE_FAILED_INIT;
-  if(wc_FreeRng(&rng))
-    return CURLE_FAILED_INIT;
-  return CURLE_OK;
 }
 
 static void *wssl_get_internals(struct ssl_connect_data *connssl,
