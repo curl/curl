@@ -38,15 +38,15 @@ log = logging.getLogger(__name__)
                     reason="needs curl verbose strings")
 class TestPQGroups:
 
-      @pytest.fixture(autouse=True, scope='class')
-  @classmethod
-  def _class_scope(cls, env):
+    @pytest.fixture(autouse=True, scope='class')
+    @classmethod
+    def _class_scope(cls, env):
         # probing httpd starts a server and generates a certificate,
         # so it is done here, once the cheap skip checks on the class
         # have passed, instead of while the module is collected
         if not Env.have_httpd_pq_groups():
-              pytest.skip('needs httpd/mod_ssl offering X25519MLKEM768')
-          
+            pytest.skip('needs httpd/mod_ssl offering X25519MLKEM768')
+
     # the post-quantum hybrid group under test and a classical one
     PQ_GROUP = 'X25519MLKEM768'
     CLASSIC_GROUP = 'X25519'
