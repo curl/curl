@@ -5,8 +5,8 @@ Long: time-cond
 Short: z
 Arg: <time>
 Help: Transfer based on a time condition
-Protocols: HTTP FTP
-Category: http ftp
+Protocols: HTTP FTP FILE
+Category: http ftp file
 Added: 5.8
 Multi: single
 See-also:
