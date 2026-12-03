@@ -23,10 +23,9 @@
 ###########################################################################
 #
 import logging
-import os
 
 import pytest
-from testenv import CurlClient, Env, LocalClient
+from testenv import CurlClient, Env, Httpd, LocalClient
 
 log = logging.getLogger(__name__)
 
@@ -35,15 +34,14 @@ class TestPush:
 
     @pytest.fixture(autouse=True, scope='class')
     @classmethod
-    def _class_scope(cls, env, httpd):
-        push_dir = os.path.join(httpd.docs_dir, 'push')
-        if not os.path.exists(push_dir):
-            os.makedirs(push_dir)
+    def _class_scope(cls, env: Env, httpd: Httpd):
+        push_dir = httpd.docs_dir / 'push'
+        push_dir.mkdir(exist_ok=True)
         env.make_data_file(indir=push_dir, fname="data1", fsize=1 * 1024)
         env.make_data_file(indir=push_dir, fname="data2", fsize=1 * 1024)
         env.make_data_file(indir=push_dir, fname="data3", fsize=1 * 1024)
 
-    def httpd_configure(self, env, httpd):
+    def httpd_configure(self, env: Env, httpd: Httpd):
         httpd.set_extra_config(env.domain1, [
             'H2EarlyHints on',
             '<Location /push/data1>',
@@ -82,7 +80,7 @@ class TestPush:
             pytest.skip(f'example client not built: {client.name}')
         r = client.run(args=[url])
         r.check_exit_code(0)
-        assert os.path.exists(client.download_file(0))
-        assert os.path.exists(os.path.join(client.run_dir, 'push0')), r.dump_logs()
+        assert client.download_file(0).exists()
+        assert (client.run_dir / 'push0').exists(), r.dump_logs()
         redirect_url = f'https://localhost:{env.https_port}/push/data3'
         assert f'**** push redirect URL: {redirect_url}' in r.stderr
