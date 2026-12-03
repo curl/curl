@@ -23,10 +23,9 @@
 ###########################################################################
 #
 import logging
-import os
 
 import pytest
-from testenv import CurlClient, Dante, Env
+from testenv import CurlClient, Dante, Env, Httpd
 
 log = logging.getLogger(__name__)
 
@@ -36,7 +35,7 @@ class TestSocks:
 
     @pytest.fixture(autouse=True, scope='class')
     @classmethod
-    def _class_scope(cls, env, httpd):
+    def _class_scope(cls, env: Env, httpd: Httpd):
         indir = httpd.docs_dir
         env.make_data_file(indir=indir, fname="data-10m", fsize=10 * 1024 * 1024)
         env.make_data_file(indir=env.gen_dir, fname="data-10m", fsize=10 * 1024 * 1024)
@@ -95,7 +94,7 @@ class TestSocks:
     @pytest.mark.parametrize("sproto", ['socks4', 'socks5'])
     @pytest.mark.parametrize("proto", Env.http_h1_h2_protos())
     def test_40_04_ul_serial(self, env: Env, httpd, danted, proto, sproto):
-        fdata = os.path.join(env.gen_dir, 'data-10m')
+        fdata = env.gen_dir / 'data-10m'
         count = 2
         curl = CurlClient(env=env, socks_args=[
             f'--{sproto}', f'127.0.0.1:{danted.port}'
@@ -103,9 +102,9 @@ class TestSocks:
         url = f'https://{env.authority_for(env.domain1, proto)}/curltest/echo?id=[0-{count-1}]'
         r = curl.http_upload(urls=[url], data=f'@{fdata}', alpn_proto=proto)
         r.check_stats(count=count, http_status=200, exitcode=0)
-        with open(fdata) as fi:
+        with fdata.open() as fi:
             indata = fi.readlines()
         for i in range(count):
-            with open(curl.response_file(i)) as fr:
+            with curl.response_file(i).open() as fr:
                 respdata = fr.readlines()
             assert respdata == indata
