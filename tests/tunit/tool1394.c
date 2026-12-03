@@ -107,6 +107,8 @@ static CURLcode test_tool1394(const char *arg)
     {"1:/foo:bar",             "1",                  "/foo:bar"},
     {"\\\\srv\\share\\cert.pem", "\\\\srv\\share\\cert.pem", NULL},
     {"\\\\srv\\share\\cert.pem:pass", "\\\\srv\\share\\cert.pem", "pass"},
+    {"\\\\\\srv\\share\\cert.pem", "\\\\srv\\share\\cert.pem", NULL},
+    {"\\\\\\\\srv\\share\\cert.pem", "\\\\srv\\share\\cert.pem", NULL},
     {"\\\\?\\c:\\foo\\cert.pem", "\\\\?\\c:\\foo\\cert.pem", NULL},
     {"\\\\?\\c:\\foo\\cert.pem:pass", "\\\\?\\c:\\foo\\cert.pem", "pass"},
 #else

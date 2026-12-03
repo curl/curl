@@ -434,9 +434,11 @@ UNITTEST ParameterError parse_cert_parameter(const char *cert_parameter,
       break;
     case '\\':
 #ifdef _WIN32
-      /* On Windows, leading double backslashes indicate a UNC path,
-         not an escaped backslash */
-      if((param_place == cert_parameter) && (param_place[1] == '\\')) {
+      /* On Windows, exactly two leading backslashes indicate a UNC path,
+         not an escaped backslash. More than two fall through to normal
+         unescaping so escaped prefixes like \\\\server\share still work. */
+      if((param_place == cert_parameter) && (param_place[1] == '\\') &&
+         (param_place[2] != '\\')) {
         *certname_place++ = '\\';
         *certname_place++ = '\\';
         param_place += 2;
