@@ -368,6 +368,14 @@ enum retryreason {
   RETRY_FTP
 };
 
+/* Is the retry window closed by the time this delay elapses? */
+static bool retry_time_expired(struct per_transfer *per, uint32_t delay)
+{
+  timediff_t limit = per->config->retry_maxtime_ms;
+  return limit && curlx_timediff_us(curlx_now(), per->retrystart) / 1000 >=
+    limit - (timediff_t)delay;
+}
+
 /* figure out how long to wait until retry */
 static uint32_t retry_sleep(struct OperationConfig *config,
                             struct per_transfer *per,
@@ -383,8 +391,8 @@ static uint32_t retry_sleep(struct OperationConfig *config,
   };
   CURL *curl = per->curl;
   uint32_t sleeptime = 0;
+  curl_off_t retry_after = 0;
   if(RETRY_HTTP == retry) {
-    curl_off_t retry_after = 0;
     curl_easy_getinfo(curl, CURLINFO_RETRY_AFTER, &retry_after);
     if(retry_after) {
       /* make sure it does not overflow */
@@ -392,22 +400,6 @@ static uint32_t retry_sleep(struct OperationConfig *config,
         sleeptime = UINT32_MAX;
       else
         sleeptime = (uint32_t)retry_after * 1000U; /* milliseconds */
-
-      /* if adding retry_after seconds to the process would exceed the
-         maximum time allowed for retrying, then exit the retries right
-         away */
-      if(config->retry_maxtime_ms) {
-        timediff_t ms = curlx_timediff_ms(curlx_now(), per->retrystart);
-
-        if((CURL_OFF_T_MAX - sleeptime < ms) ||
-           (ms + sleeptime > config->retry_maxtime_ms)) {
-          warnf("The Retry-After: time would "
-                "make this command line exceed the maximum allowed time "
-                "for retries.");
-          *retryp = FALSE;
-          return 0; /* no retry */
-        }
-      }
     }
   }
   if(!sleeptime && !config->retry_delay_ms) {
@@ -420,6 +412,15 @@ static uint32_t retry_sleep(struct OperationConfig *config,
   }
   if(!sleeptime)
     sleeptime = per->retry_sleep;
+
+  if(retry_time_expired(per, sleeptime)) {
+    if(retry_after)
+      warnf("The Retry-After: time would "
+            "make this command line exceed the maximum allowed time "
+            "for retries.");
+    *retryp = FALSE;
+    return 0;
+  }
 
   warnf("Problem %s. Retrying in %u%s%.*u second%s. "
         "%ld retr%s left.",
@@ -818,10 +819,7 @@ static CURLcode post_per_transfer(struct per_transfer *per,
 
     /* if retry-max-time is non-zero, make sure we have not exceeded the
        time */
-    if(per->retry_remaining &&
-       (!config->retry_maxtime_ms ||
-        (curlx_timediff_ms(curlx_now(), per->retrystart) <
-         config->retry_maxtime_ms))) {
+    if(per->retry_remaining && !retry_time_expired(per, 0)) {
       result = retrycheck(config, per, result, retryp, delay);
       if(!result && *retryp) {
         curlx_safefree(per->etag);

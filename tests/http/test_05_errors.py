@@ -30,6 +30,7 @@ import threading
 import time
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from typing import Dict, Generator, List, Tuple
 
 import pytest
@@ -406,7 +407,9 @@ class TestErrors:
             url = f'http://127.0.0.1:{server.port}/{{flaky,ready}}'
             r = curl.http_download(urls=[url], no_save=True, extra_args=[
                 '--parallel', '--parallel-max', '1',
-                '--retry', '2', '--retry-delay', f'{delay}'
+                '--retry', '2', '--retry-delay', f'{delay}',
+                # a limit this test cannot reach, so every retry still fits
+                '--retry-max-time', '60'
             ])
             r.check_exit_code(0)
         log = server.log()
@@ -449,3 +452,24 @@ class TestErrors:
         retried = [e[2] for e in log if e[0] == '/limited'][1]
         # while /slow was still sending its body
         assert slow[2] < retried < slow[3], f'{log}'
+
+    @pytest.mark.parametrize('parallel', [False, True], ids=['serial', 'parallel'])
+    @pytest.mark.parametrize('delay', [None, '1.5'], ids=['backoff', 'retry-delay'])
+    def test_05_14_retry_delay_exceeds_max_time(self, env: Env, parallel, delay):
+        with TimedReplies({
+            '/limited0': [(503, {}, 0), (200, {}, 0)],
+        }) as server:
+            curl = CurlClient(env=env)
+            url = f'http://127.0.0.1:{server.port}/limited[0-0]'
+            args = ['--retry', '1', '--retry-max-time', '0.8']
+            if delay is not None:
+                args.extend(['--retry-delay', delay])
+            if parallel:
+                args.append('--parallel')
+            r = curl.http_download(urls=[url], extra_args=args)
+        r.check_exit_code(0)
+        r.check_stats(count=1, http_status=503, exitcode=0)
+        assert r.stats[0]['num_retries'] == 0, f'{r}'
+        assert Path(curl.download_file(0)).read_bytes() == b'0123456789'
+        log = server.log()
+        assert [(path, code) for path, code, _, _ in log] == [('/limited0', 503)], f'{log}'
