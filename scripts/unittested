@@ -48,7 +48,7 @@ sub check {
     my $level = 0;
     my $line = 0;
 
-    open(D, "<$file");
+    open(D, '<', $file);
     while(<D>) {
         $line++;
 
