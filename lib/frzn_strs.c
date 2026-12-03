@@ -114,7 +114,7 @@ static struct Curl_frzn_strs *frzn_strs_dup(struct Curl_frzn_strs *src,
     all_str_lens += olen + 1; /* incl. 0 */
   }
 
-  meta_len = sizeof(*fstrs) + (n ? ((n - 1) * sizeof(struct Curl_str)) : 0);
+  meta_len = sizeof(*fstrs) + ((n - 1) * sizeof(struct Curl_str));
   if((SIZE_MAX - all_str_lens) <= meta_len)
     return NULL;
 
