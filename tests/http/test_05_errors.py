@@ -28,26 +28,15 @@ import os
 import socket
 import threading
 import time
-from datetime import datetime, timedelta, timezone
-from typing import Dict, Generator
+from collections.abc import Generator
+from datetime import UTC, datetime, timedelta
+from typing import Dict, Optional
 
 import pytest
 from testenv import CurlClient, Env
 from testenv.ports import alloc_ports_and_do
 
 log = logging.getLogger(__name__)
-
-
-def pr_process(self):
-    log.info("pr accepting")
-    try:
-        while self._socket and not self._done:
-            conn, _ = self._socket.accept()
-            with conn:
-                conn.sendall(HttpPureResp.RESPONSE)
-                log.info("response sent")
-    except ConnectionAbortedError:
-        return
 
 
 class HttpPureResp:
@@ -58,14 +47,25 @@ class HttpPureResp:
                 b'\r\n'
                 b'ok\n')
 
-    def __init__(self, env):
+    def __init__(self, env: Env):
         self.name = 'httppureresp'
         self.env = env
-        self.run_dir = os.path.join(env.gen_dir, self.name)
+        self.run_dir = env.gen_dir / self.name
         self._thread = None
-        self._socket = None
+        self._socket: Optional[socket.socket] = None
         self._done = False
         self.port = 0
+
+    def pr_process(self):
+        log.info("pr accepting")
+        try:
+            while self._socket and not self._done:
+                conn, _ = self._socket.accept()
+                with conn:
+                    conn.sendall(HttpPureResp.RESPONSE)
+                    log.info("response sent")
+        except ConnectionAbortedError:
+            return
 
     def start(self):
         log.info("pr start")
@@ -75,7 +75,7 @@ class HttpPureResp:
             log.info(f"pr port={self.port}")
             self._socket = socket.create_server(('127.0.0.1', self.port))
             log.info("pr socket open")
-            self._thread = threading.Thread(target=pr_process, daemon=True, args=[self])
+            self._thread = threading.Thread(target=self.pr_process, daemon=True, args=[self])
             self._thread.start()
             self.env.update_ports(ports)
             return True
@@ -98,8 +98,8 @@ class HttpPureResp:
     def wait_live(self, timeout: timedelta):
         curl = CurlClient(env=self.env, run_dir=self.run_dir,
                           timeout=timeout.total_seconds())
-        try_until = datetime.now(timezone.utc) + timeout
-        while datetime.now(timezone.utc) < try_until:
+        try_until = datetime.now(UTC) + timeout
+        while datetime.now(UTC) < try_until:
             r = curl.http_get(url=f'http://{self.env.domain1}:{self.port}/')
             if r.exit_code == 0:
                 return True
