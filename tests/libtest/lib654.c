@@ -103,7 +103,7 @@ static CURLcode test_lib654(const char *URL)
   curl_mime_type(part, "application/X-Greeting");
   curl_mime_encoder(part, "base64");
   hdrs = curl_slist_append(hdrs, "X-Test-Number: 654");
-  curl_mime_headers(part, hdrs, TRUE);
+  curl_mime_headers(part, hdrs, FALSE);
   part = curl_mime_addpart(mime);
   curl_mime_filedata(part, libtest_arg2);
   part = curl_mime_addpart(mime);
@@ -155,6 +155,7 @@ static CURLcode test_lib654(const char *URL)
   }
 
 test_cleanup:
+  curl_slist_free_all(hdrs);
   curl_easy_cleanup(curl);
   curl_easy_cleanup(curl2);
   curl_mime_free(mime);
