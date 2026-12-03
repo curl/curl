@@ -60,6 +60,16 @@ static CURLcode test_lib1571(const char *URL)
   }
 
   result = curl_easy_perform(curl);
+  if(!result && (testnum == 1572)) {
+    char *method = NULL;
+    /* Changing CUSTOMREQUEST for the next transfer must not change getinfo. */
+    easy_setopt(curl, CURLOPT_CUSTOMREQUEST, "NEXT");
+    result = curl_easy_getinfo(curl, CURLINFO_EFFECTIVE_METHOD, &method);
+    if(!result && (!method || strcmp(method, "IGLOO"))) {
+      curl_mfprintf(stderr, "Expected IGLOO, got %s\n", method ? method : "");
+      result = TEST_ERR_FAILURE;
+    }
+  }
 
 test_cleanup:
 

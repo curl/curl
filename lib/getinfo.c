@@ -65,6 +65,12 @@ void Curl_initinfo(struct Curl_easy *data)
   curlx_safefree(info->contenttype);
   curlx_safefree(info->wouldredirect);
   curlx_safefree(info->effective_url);
+#ifndef CURL_DISABLE_HTTP
+  Curl_req_clear_http_method(&data->req);
+  info->effective_method = NULL;
+  if(info->custom_method && !CURL_EASY_STR(data, STRING_CUSTOMREQUEST))
+    curlx_safefree(info->custom_method);
+#endif
 
   memset(&info->primary, 0, sizeof(info->primary));
   info->retry_after = 0;
@@ -127,7 +133,14 @@ static CURLcode getinfo_char(struct Curl_easy *data, CURLINFO info,
   case CURLINFO_EFFECTIVE_URL:
     return effective_url(data, param_charp);
   case CURLINFO_EFFECTIVE_METHOD: {
-    const char *m = CURL_EASY_STR(data, STRING_CUSTOMREQUEST);
+    const char *m;
+#ifndef CURL_DISABLE_HTTP
+    if(data->info.effective_method) {
+      *param_charp = data->info.effective_method;
+      break;
+    }
+#endif
+    m = CURL_EASY_STR(data, STRING_CUSTOMREQUEST);
     if(!m) {
       if(data->set.opt_no_body)
         m = "HEAD";

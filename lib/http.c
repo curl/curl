@@ -2917,6 +2917,19 @@ CURLcode Curl_http(struct Curl_easy *data, bool *done)
 
   /* what kind of request do we need to send? */
   Curl_http_method(data, &method, &httpreq);
+  if(method == CURL_EASY_STR(data, STRING_CUSTOMREQUEST)) {
+    /* Keep the last sent method alive while preparing its replacement. */
+    if(Curl_safecmp(method, data->info.custom_method))
+      method = data->info.custom_method;
+    else {
+      data->req.new_custom_method = curlx_strdup(method);
+      if(!data->req.new_custom_method) {
+        result = CURLE_OUT_OF_MEMORY;
+        goto out;
+      }
+      method = data->req.new_custom_method;
+    }
+  }
 
   /* select host to send */
   result = http_set_aptr_host(data);
@@ -2943,6 +2956,8 @@ CURLcode Curl_http(struct Curl_easy *data, bool *done)
     if(result)
       goto out;
   }
+
+  data->req.http_method = method;
 
   /* setup variables for the upcoming transfer and send */
   Curl_xfer_setup_sendrecv(data, -1);

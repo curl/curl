@@ -2026,6 +2026,8 @@ TESTCASES = \
   test2885 \
   test2918 \
   test2924 \
+  test2927 \
+  test2928 \
   test2952 \
   test2967 \
   test2968 \

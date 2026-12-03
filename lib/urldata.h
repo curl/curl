@@ -383,6 +383,10 @@ struct PureInfo {
   char *contenttype; /* the content type of the object */
   char *wouldredirect; /* URL this would have been redirected to if asked to */
   char *effective_url; /* when needed */
+#ifndef CURL_DISABLE_HTTP
+  const char *effective_method; /* last HTTP method sent */
+  char *custom_method; /* owned copy of the custom method */
+#endif
   curl_off_t retry_after; /* info from Retry-After: header */
   const char *conn_scheme;
   int httpcode;  /* Recent HTTP, FTP, RTSP or SMTP response code */

@@ -113,6 +113,10 @@ struct SingleRequest {
   } reader;
   struct bufq sendbuf; /* data which needs to be send to the server */
   size_t sendbuf_hds_len; /* amount of header bytes in sendbuf */
+#ifndef CURL_DISABLE_HTTP
+  const char *http_method; /* pending until the first header bytes are sent */
+  char *new_custom_method; /* owned here until the request is sent */
+#endif
   time_t timeofdoc;
   char *location;   /* This points to an allocated version of the Location:
                        header data */
@@ -164,6 +168,12 @@ struct SingleRequest {
  * Initialize the state of the request for first use.
  */
 void Curl_req_init(struct SingleRequest *req);
+
+#ifndef CURL_DISABLE_HTTP
+void Curl_req_clear_http_method(struct SingleRequest *req);
+#else
+#define Curl_req_clear_http_method(req) Curl_nop_stmt
+#endif
 
 /**
  * The request is about to start. Record time and do a soft reset.
