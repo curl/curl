@@ -274,6 +274,7 @@ DPAGES = \
   socks5.md \
   speed-limit.md \
   speed-time.md \
+  split.md \
   ssl-allow-beast.md \
   ssl-auto-client-cert.md \
   ssl-no-revoke.md \
