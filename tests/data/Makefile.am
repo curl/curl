@@ -1981,6 +1981,38 @@ TESTCASES = \
   test2504 \
   test2505 \
   test2506 \
+  test2510 \
+  test2511 \
+  test2512 \
+  test2513 \
+  test2514 \
+  test2515 \
+  test2516 \
+  test2517 \
+  test2518 \
+  test2519 \
+  test2520 \
+  test2521 \
+  test2522 \
+  test2523 \
+  test2524 \
+  test2525 \
+  test2526 \
+  test2527 \
+  test2528 \
+  test2529 \
+  test2530 \
+  test2531 \
+  test2532 \
+  test2533 \
+  test2534 \
+  test2535 \
+  test2536 \
+  test2537 \
+  test2538 \
+  test2539 \
+  test2540 \
+  test2541 \
   test2582 \
   test2600 \
   test2601 \

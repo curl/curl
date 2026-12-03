@@ -108,6 +108,7 @@ CURL_CFILES = \
   tool_parsecfg.c \
   tool_progress.c \
   tool_setopt.c \
+  tool_split.c \
   tool_ssls.c \
   tool_stderr.c \
   tool_urlglob.c \
@@ -153,6 +154,7 @@ CURL_HFILES = \
   tool_sdecls.h \
   tool_setopt.h \
   tool_setup.h \
+  tool_split.h \
   tool_ssls.h \
   tool_stderr.h \
   tool_urlglob.h \

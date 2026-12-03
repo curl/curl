@@ -52,7 +52,11 @@ static int writeTime(FILE *stream, const struct writeoutvar *wovar,
   (void)per_result;
   DEBUGASSERT(wovar->writefunc == writeTime);
 
-  if(wovar->ci) {
+  if(per->split_stats && (wovar->id == VAR_TOTAL_TIME)) {
+    us = per->split_us;
+    valid = TRUE;
+  }
+  else if(wovar->ci) {
     if(!curl_easy_getinfo(per->curl, wovar->ci, &us))
       valid = TRUE;
   }
@@ -329,6 +333,8 @@ static int writeLong(FILE *stream, const struct writeoutvar *wovar,
   if(wovar->ci) {
     if(!curl_easy_getinfo(per->curl, wovar->ci, &longinfo))
       valid = TRUE;
+    if(valid && per->split_stats && (wovar->id == VAR_NUM_CONNECTS))
+      longinfo += per->split_connects; /* a split download's other ones */
   }
   else {
     switch(wovar->id) {
@@ -384,7 +390,18 @@ static int writeOffset(FILE *stream, const struct writeoutvar *wovar,
   (void)per_result;
   DEBUGASSERT(wovar->writefunc == writeOffset);
 
-  if(wovar->ci) {
+  if(per->split_stats && (wovar->id == VAR_SIZE_DOWNLOAD)) {
+    /* a split download: the whole of it */
+    offinfo = per->split_size;
+    valid = TRUE;
+  }
+  else if(per->split_stats && (wovar->id == VAR_SPEED_DOWNLOAD)) {
+    offinfo = per->split_us ?
+      (curl_off_t)((double)per->split_size * 1000000.0 /
+                   (double)per->split_us) : 0;
+    valid = TRUE;
+  }
+  else if(wovar->ci) {
     if(!curl_easy_getinfo(per->curl, wovar->ci, &offinfo))
       valid = TRUE;
   }

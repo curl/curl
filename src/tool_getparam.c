@@ -319,6 +319,7 @@ static const struct LongShort aliases[] = {
   {"socks5-hostname",            ARG_STRG, ' ', C_SOCKS5_HOSTNAME},
   {"speed-limit",                ARG_UNUM, 'Y', C_SPEED_LIMIT},
   {"speed-time",                 ARG_UNUM, 'y', C_SPEED_TIME},
+  {"split",                      ARG_BOOL, ' ', C_SPLIT},
   {"ssl",                        ARG_BOOL|ARG_TLS, ' ', C_SSL},
   {"ssl-allow-beast",            ARG_BOOL|ARG_TLS, ' ', C_SSL_ALLOW_BEAST},
   {"ssl-auto-client-cert",       ARG_BOOL|ARG_TLS, ' ',
@@ -2206,6 +2207,9 @@ static ParameterError opt_bool(struct OperationConfig *config,
     break;
   case C_SKIP_EXISTING: /* --skip-existing */
     config->skip_existing = toggle;
+    break;
+  case C_SPLIT: /* --split */
+    config->split = toggle;
     break;
   case C_SHOW_ERROR: /* --show-error */
     global->showerror = toggle;
