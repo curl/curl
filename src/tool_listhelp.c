@@ -172,7 +172,8 @@ const struct helptxt helptext[] = {
     CURLHELP_HTTP | CURLHELP_PROXY | CURLHELP_TLS },
   { "-D, --dump-header <filename>",
     "Write the received headers to <filename>",
-    CURLHELP_HTTP | CURLHELP_FTP | CURLHELP_FILE },
+    CURLHELP_HTTP | CURLHELP_FTP | CURLHELP_FILE | CURLHELP_IMAP |
+    CURLHELP_POP3 | CURLHELP_SMTP },
   { "    --ech <config>",
     "Configure ECH",
     CURLHELP_TLS },
