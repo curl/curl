@@ -341,8 +341,8 @@ struct rtsp_blocks {
   const char *hd_auth;
   char *referrer;
   char *accept_encoding;
-  char *transport;
-  BIT(transport_alloc); /* if 'transport' is allocated */
+  const char *transport;
+  char *transport_allocated;
 };
 
 static CURLcode rtsp_setup_request(struct Curl_easy *data,
@@ -367,12 +367,13 @@ static CURLcode rtsp_setup_request(struct Curl_easy *data,
   if(rtspreq == RTSPREQ_SETUP && !b->transport) {
     /* New Transport: setting? */
     if(CURL_EASY_STR(data, STRING_RTSP_TRANSPORT)) {
+      curlx_safefree(b->transport_allocated);
       result = rtsp_header_alloc(
         "Transport", CURL_EASY_STR(data, STRING_RTSP_TRANSPORT),
-        &b->transport);
+        &b->transport_allocated);
       if(result)
         return result;
-      b->transport_alloc = TRUE;
+      b->transport = b->transport_allocated;
     }
     else {
       failf(data,
@@ -582,8 +583,7 @@ static CURLcode rtsp_do(struct Curl_easy *data, bool *done)
     result = Curl_pgrsUpdate(data);
   }
 out:
-  if(block.transport_alloc)
-    curlx_free(block.transport);
+  curlx_safefree(block.transport_allocated);
   curlx_free(block.accept_encoding);
   curlx_free(block.referrer);
   curlx_dyn_free(&req_buffer);

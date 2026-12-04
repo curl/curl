@@ -26,6 +26,10 @@ install:
 test:
 
 # this list is in numerical order
+#
+# Word of advice: pick a random number when you create a new test, to reduce
+# the collision risk. `./scripts/testnum` makes this easy.
+
 TESTCASES = \
   test1 \
   test2 \
@@ -219,6 +223,7 @@ TESTCASES = \
   test206 \
   test207 \
   test208 \
+  test209 \
   test210 \
   test211 \
   test212 \
@@ -587,6 +592,7 @@ TESTCASES = \
   test587 \
   test588 \
   test589 \
+  test590 \
   test591 \
   test592 \
   test593 \
@@ -1585,6 +1591,7 @@ TESTCASES = \
   test1607 \
   test1608 \
   test1609 \
+  test1610 \
   \
   test1613 \
   test1614 \
@@ -1712,6 +1719,7 @@ TESTCASES = \
   test1801 \
   test1802 \
   test1816 \
+  test1817 \
   test1827 \
   test1847 \
   test1848 \
@@ -1744,6 +1752,8 @@ TESTCASES = \
   test1921 \
   test1922 \
   test1923 \
+  test1924 \
+  test1925 \
   \
   test1933 \
   test1934 \
@@ -1904,6 +1914,7 @@ TESTCASES = \
   \
   test2173 \
   \
+  test2194 \
   test2200 \
   test2201 \
   test2202 \
@@ -1917,7 +1928,7 @@ TESTCASES = \
   test2210 \
   test2211 \
   test2212 \
-  \
+  test2267 \
   test2270 \
   test2271 \
   test2272 \
@@ -1935,8 +1946,10 @@ TESTCASES = \
   test2310 \
   test2311 \
   test2312 \
+  test2313 \
   test2318 \
   test2330 \
+  test2343 \
   test2349 \
   test2380 \
   test2397 \
@@ -2007,6 +2020,7 @@ TESTCASES = \
   test2723 \
   test2724 \
   test2785 \
+  test2786 \
   test2805 \
   test2824 \
   test2885 \
@@ -2014,6 +2028,7 @@ TESTCASES = \
   test2924 \
   test2952 \
   test2967 \
+  test2968 \
   test3000 \
   test3001 \
   test3002 \
@@ -2057,6 +2072,7 @@ TESTCASES = \
   test3040 \
   test3041 \
   test3042 \
+  test3059 \
   \
   test3100 \
   test3101 \
@@ -2067,7 +2083,11 @@ TESTCASES = \
   test3106 \
   test3107 \
   test3109 \
+  test3110 \
+  test3111 \
+  test3112 \
   test3150 \
+  test3173 \
   test3200 \
   test3201 \
   test3202 \
@@ -2103,6 +2123,7 @@ TESTCASES = \
   test3232 \
   test3233 \
   test3234 \
+  test3240 \
   test3271 \
   test3300 \
   test3301 \
@@ -2122,6 +2143,9 @@ TESTCASES = \
   test3598 \
   test3611 \
   test3612 \
+  test3772 \
+  test3773 \
+  test3774 \
   test3903 \
   test3980 \
   test3990 \
@@ -2135,6 +2159,7 @@ TESTCASES = \
   test4273 \
   test4274 \
   test4644 \
+  test4645 \
   test4656 \
   test4657 \
   test4658 \

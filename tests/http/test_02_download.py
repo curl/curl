@@ -690,7 +690,7 @@ class TestDownload:
             pytest.skip("quiche fails from 16k onwards")
         curl = CurlClient(env=env)
         # 'url' is longer than 'url_len'
-        url = f'https://{env.authority_for(env.domain1, proto)}/data.json?{"x"*(url_junk)}'
+        url = f'https://{env.authority_for(env.domain1, proto)}/data.json?{"x"*url_junk}'
         r = curl.http_download(urls=[url], alpn_proto=proto)
         if url_junk <= 1024:
             r.check_exit_code(0)
@@ -769,3 +769,36 @@ class TestDownload:
         assert r.stats[0]['redirect_url'] is None, f'{r.stats[0]}'
         with cookiefile.open() as fd:
             assert 'tweak-trailer' not in fd.read(), f'{r.dump_logs()}'
+
+    @pytest.mark.skipif(condition=not Env.have_h2_curl(), reason="curl without h2")
+    @pytest.mark.skipif(condition=not Env.curl_is_verbose(), reason="needs curl verbose strings")
+    def test_02_39_h2_window_update(self, env: Env, httpd):
+        if not env.curl_uses_lib('nghttp2'):
+            pytest.skip('only for nghttp2')
+        curl = CurlClient(env=env)
+        url = f'https://{env.authority_for(env.domain1, "h2")}/data-1m?[0-0]'
+        r = curl.http_download(urls=[url], alpn_proto='h2', extra_args=[
+            '--trace-config', 'http/2'
+        ])
+        r.check_response(http_status=200)
+        self.check_downloads(curl, os.path.join(httpd.docs_dir, 'data-1m'), 1)
+        # Growing the window to 10 MiB must not send the increment twice.
+        updates = re.findall(r'\[HTTP/2\] \[1\] -> FRAME\[WINDOW_UPDATE, incr=(\d+)\]',
+                             r.stderr)
+        assert len(updates) == 1, f'{updates}'
+        # The initial 64 KiB setting may not have been acknowledged yet.
+        assert int(updates[0]) in (10 * 1024 * 1024 - 65535,
+                                   10 * 1024 * 1024 - 65536), f'{updates}'
+
+    @pytest.mark.skipif(condition=not Env.have_h2_curl(), reason="curl without h2")
+    def test_02_40_h2_small_window(self, env: Env, httpd):
+        if not env.curl_uses_lib('nghttp2'):
+            pytest.skip('only for nghttp2')
+        curl = CurlClient(env=env)
+        url = f'https://{env.authority_for(env.domain1, "h2")}/data-100k?[0-0]'
+        r = curl.http_download(urls=[url], alpn_proto='h2', extra_args=[
+            '--limit-rate', '32k', '--max-time', '10'
+        ])
+        r.check_exit_code(0)
+        r.check_response(http_status=200)
+        self.check_downloads(curl, os.path.join(httpd.docs_dir, 'data-100k'), 1)

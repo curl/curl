@@ -152,8 +152,7 @@ jobs:
       - name: 'curl_config.h'
         run: |
           PATH=/usr/bin
-          echo '::group::raw'; cat bld/lib/curl_config.h || true; echo '::endgroup::'
-          grep -F '#define' bld/lib/curl_config.h | sort || true
+          echo '::group::raw'; cat bld/lib/curl_config.h || true; echo '::endgroup::'; grep -F '#define' bld/lib/curl_config.h | sort || true
 
       - name: 'libcurl.pc, curl-config'
         run: |
@@ -297,11 +296,16 @@ jobs:
               config: '-DENABLE_DEBUG=ON  -DBUILD_SHARED_LIBS=ON  -DCURL_USE_SCHANNEL=ON -DCURL_USE_WOLFSSL=ON -DENABLE_UNICODE=ON -DCURL_DISABLE_HTTPSIG=OFF' }
       fail-fast: false
     steps:
+      - name: 'filesystems'
+        if: ${{ matrix.sys != 'msys' }}
+        shell: pwsh
+        run: 'Get-Volume | ? DriveLetter -in C,D | % { "$($_.DriveLetter): $($_.FileSystem)" }'
+
       - name: 'preinstalled tools'
         shell: bash
         run: echo '::group::MSYS2 packages'; /c/msys64/usr/bin/pacman.exe -Q || true; echo '::endgroup::'
 
-      - uses: msys2/setup-msys2@ec48f7c5447b3140e2b088413ae3a55687bccb6e # v2.33.0
+      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
         if: ${{ matrix.sys == 'msys' }}
         with:
           msystem: ${{ matrix.sys }}
@@ -314,7 +318,7 @@ jobs:
             zlib-devel brotli-devel libzstd-devel libpsl-devel libnghttp2-devel
             openssl-devel libssh2-devel
 
-      - uses: msys2/setup-msys2@ec48f7c5447b3140e2b088413ae3a55687bccb6e # v2.33.0
+      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
         if: ${{ matrix.sys != 'msys' }}
         with:
           msystem: ${{ matrix.sys }}
@@ -363,13 +367,13 @@ jobs:
               CFLAGS_CMAKE="-specs=$(cygpath -w "${specs}")"
             fi
           fi
+          if [[ "${MATRIX_ENV}" = 'clang'* ]]; then
+            export CC='clang --driver-mode=gcc'  # make it work on case-sensitive ReFS volumes
+          else
+            export CC=gcc
+          fi
           if [ "${MATRIX_BUILD}" = 'cmake' ]; then
             for _chkprefill in '' ${MATRIX_CHKPREFILL}; do
-              if [[ "${MATRIX_ENV}" = 'clang'* ]]; then
-                options='-DCMAKE_C_COMPILER=clang'
-              else
-                options='-DCMAKE_C_COMPILER=gcc'
-              fi
               [ "${MATRIX_SYS}" = 'msys' ] && options+=' -D_CURL_PREFILL=ON'
               [ "${MATRIX_TEST}" = 'uwp' ] && options+=' -DCMAKE_SYSTEM_NAME=WindowsStore'
               [ "${TFLAGS}" = 'skiprun' ] && options+=' -D_CURL_SKIP_BUILD_CERTS=ON'
@@ -399,9 +403,7 @@ jobs:
         run: cat bld/config.log bld/CMakeFiles/CMake*.yaml 2>/dev/null || true
 
       - name: 'curl_config.h'
-        run: |
-          echo '::group::raw'; cat bld/lib/curl_config.h || true; echo '::endgroup::'
-          grep -F '#define' bld/lib/curl_config.h | sort || true
+        run: echo '::group::raw'; cat bld/lib/curl_config.h || true; echo '::endgroup::'; grep -F '#define' bld/lib/curl_config.h | sort || true
 
       - name: 'libcurl.pc, curl-config, cmake_install.cmake'
         run: |
@@ -625,7 +627,7 @@ jobs:
         shell: bash
         run: echo '::group::MSYS2 packages'; /c/msys64/usr/bin/pacman.exe -Q || true; echo '::endgroup::'
 
-      - uses: msys2/setup-msys2@ec48f7c5447b3140e2b088413ae3a55687bccb6e # v2.33.0
+      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
         with:
           msystem: ${{ matrix.sys }}
           suppress-deprecation-warnings: 'msystem-mingw64 msystem-mingw32'
@@ -696,9 +698,7 @@ jobs:
         run: cat bld/CMakeFiles/CMake*.yaml 2>/dev/null || true
 
       - name: 'curl_config.h'
-        run: |
-          echo '::group::raw'; cat bld/lib/curl_config.h || true; echo '::endgroup::'
-          grep -F '#define' bld/lib/curl_config.h | sort || true
+        run: echo '::group::raw'; cat bld/lib/curl_config.h || true; echo '::endgroup::'; grep -F '#define' bld/lib/curl_config.h | sort || true
 
       - name: 'libcurl.pc, curl-config'
         run: |
@@ -829,9 +829,7 @@ jobs:
         run: cat bld/config.log bld/CMakeFiles/CMake*.yaml 2>/dev/null || true
 
       - name: 'curl_config.h'
-        run: |
-          echo '::group::raw'; cat bld/lib/curl_config.h || true; echo '::endgroup::'
-          grep -F '#define' bld/lib/curl_config.h | sort || true
+        run: echo '::group::raw'; cat bld/lib/curl_config.h || true; echo '::endgroup::'; grep -F '#define' bld/lib/curl_config.h | sort || true
 
       - name: 'libcurl.pc, curl-config'
         run: |
@@ -972,7 +970,7 @@ jobs:
         shell: bash
         run: echo '::group::MSYS2 packages'; /c/msys64/usr/bin/pacman.exe -Q || true; echo '::endgroup::'
 
-      - uses: msys2/setup-msys2@ec48f7c5447b3140e2b088413ae3a55687bccb6e # v2.33.0
+      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
         with:
           msystem: ${{ matrix.arch == 'arm64' && 'clangarm64' || 'ucrt64' }}
           release: false
@@ -1052,7 +1050,7 @@ jobs:
               MSDK_LIBW="$MSDK_ROOTW/lib/$MSDK_VER"
               MSDK_INCW="$MSDK_ROOTW/include/$MSDK_VER"
               MSDK_BINU="$MSDK_ROOTU/bin/$MSDK_VER/$MSVC_HOST"
-              cflags+=" -external:W0"
+              cflags+=' -external:W0'
               cflags+=" -external:I$MSVC_ROOTW/include"
               cflags+=" -external:I$MSDK_INCW/shared"
               cflags+=" -external:I$MSDK_INCW/ucrt"
@@ -1102,9 +1100,7 @@ jobs:
         run: cat bld/CMakeFiles/CMake*.yaml 2>/dev/null || true
 
       - name: 'curl_config.h'
-        run: |
-          echo '::group::raw'; cat bld/lib/curl_config.h || true; echo '::endgroup::'
-          grep -F '#define' bld/lib/curl_config.h | sort || true
+        run: echo '::group::raw'; cat bld/lib/curl_config.h || true; echo '::endgroup::'; grep -F '#define' bld/lib/curl_config.h | sort || true
 
       - name: 'libcurl.pc, curl-config'
         run: |

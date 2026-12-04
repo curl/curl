@@ -836,6 +836,8 @@ static void dnscache_entry_dtor(void *entry)
 
 /*
  * Curl_dnscache_init() inits a new DNS cache.
+ *
+ * @unittest 1305
  */
 void Curl_dnscache_init(struct Curl_dnscache *dns, size_t size)
 {
@@ -843,11 +845,16 @@ void Curl_dnscache_init(struct Curl_dnscache *dns, size_t size)
                  dnscache_entry_dtor);
 }
 
+/* @unittest 1305 */
 void Curl_dnscache_destroy(struct Curl_dnscache *dns)
 {
   Curl_hash_destroy(&dns->entries);
 }
 
+/*
+ * @unittest 1607
+ * @unittest 3271
+ */
 CURLcode Curl_loadhostpairs(struct Curl_easy *data)
 {
   struct Curl_dnscache *dnscache = dnscache_get(data);
@@ -865,10 +872,10 @@ CURLcode Curl_loadhostpairs(struct Curl_easy *data)
   /* Default is no wildcard found */
   data->state.wildcard_resolve = FALSE;
 
-  for(idx = 0; idx < Curl_frzn_strs_count(data->set.resolve); ++idx) {
+  for(idx = 0; idx < Curl_frzn_strs_count(data->set.a.resolve); ++idx) {
     struct Curl_str source;
 
-    host = entry = Curl_frzn_strs_get_str(data->set.resolve, idx);
+    host = entry = Curl_frzn_strs_get_str(data->set.a.resolve, idx);
     if(!host)
       continue;
     if(*host == '-') {

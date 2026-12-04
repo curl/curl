@@ -22,7 +22,7 @@ Example:
 
 For the HTTP protocol family, emulate a filled-in form in which a user has
 pressed the submit button. This makes curl POST data using the Content-Type
-multipart/form-data according to RFC 2388.
+multipart/form-data.
 
 For SMTP and IMAP protocols, this composes a multipart mail message to
 transmit.

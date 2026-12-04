@@ -9,6 +9,9 @@ See-also:
   - CURLOPT_TIMEVALUE_LARGE (3)
 Protocol:
   - HTTP
+  - FILE
+  - FTP
+  - RTSP
 Added-in: 7.1
 ---
 

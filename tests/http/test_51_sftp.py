@@ -219,6 +219,69 @@ class TestSftp:
         for i in range(count):
             self.check_upload(sshd, srcfile, destfile.with_name(f'{destfile.name}.{i}'))
 
+    def test_51_23_ul_no_dir(self, env: Env, sshd: Sshd):
+        srcfile = env.gen_dir / 'data-10k'
+        destdir = sshd.home_dir / 'new-dir-23'
+        self._rmrf(destdir)
+        destfile = destdir / 'upload_23.data'
+        curl = CurlClient(env=env)
+        url = f'sftp://{env.domain1}:{sshd.port}/{destfile}'
+        r = curl.ssh_upload(urls=[url], fupload=srcfile, extra_args=[
+            '--knownhosts', sshd.known_hosts,
+            '--pubkey', sshd.user1_pubkey_file,
+            '--key', sshd.user1_privkey_file,
+            '--user', f'{os.environ["USER"]}:',
+        ])
+        r.check_exit_code(78)  # CURLE_REMOTE_FILE_NOT_FOUND
+
+    def test_51_24_ul_mkdir(self, env: Env, sshd: Sshd):
+        srcfile = env.gen_dir / 'data-10k'
+        destdir = sshd.home_dir / 'new-dir-24'
+        self._rmrf(destdir)
+        destfile = destdir / 'upload_24.data'
+        curl = CurlClient(env=env)
+        url = f'sftp://{env.domain1}:{sshd.port}/{destfile}'
+        r = curl.ssh_upload(urls=[url], fupload=srcfile, extra_args=[
+            '--knownhosts', sshd.known_hosts,
+            '--pubkey', sshd.user1_pubkey_file,
+            '--key', sshd.user1_privkey_file,
+            '--user', f'{os.environ["USER"]}:',
+            '--ftp-create-dirs'
+        ])
+        r.check_exit_code(0)
+        self.check_upload(sshd, srcfile, destfile)
+
+    def test_51_25_ls(self, env: Env, sshd: Sshd):
+        count = 1
+        destdir = sshd.home_dir
+        curl = CurlClient(env=env)
+        url = f'sftp://{env.domain1}:{sshd.port}/{destdir}/?[0-{count-1}]'
+        r = curl.ssh_download(urls=[url], extra_args=[
+            '--knownhosts', sshd.known_hosts,
+            '--pubkey', sshd.user1_pubkey_file,
+            '--key', sshd.user1_privkey_file,
+            '--user', f'{os.environ["USER"]}:',
+            '--ftp-create-dirs'
+        ])
+        r.check_exit_code(0)
+        assert curl.download_file(0).exists()
+
+    def test_51_26_ls_mkdir(self, env: Env, sshd: Sshd):
+        count = 1
+        destdir = sshd.home_dir / 'new-dir-26'
+        self._rmrf(destdir)
+        curl = CurlClient(env=env)
+        url = f'sftp://{env.domain1}:{sshd.port}/{destdir}/?[0-{count-1}]'
+        r = curl.ssh_download(urls=[url], extra_args=[
+            '--knownhosts', sshd.known_hosts,
+            '--pubkey', sshd.user1_pubkey_file,
+            '--key', sshd.user1_privkey_file,
+            '--user', f'{os.environ["USER"]}:',
+            '--ftp-create-dirs'
+        ])
+        r.check_exit_code(0)
+        assert curl.download_file(0).exists()
+
     def check_downloads(self, client: CurlClient, srcfile: Path, count: int,
                         complete: bool = True):
         for i in range(count):
@@ -246,3 +309,7 @@ class TestSftp:
                                                 tofile=str(destfile),
                                                 n=1))
             assert not binary and len(diff) == 0, f'upload {destfile} differs:\n{diff}'
+
+    def _rmrf(self, path):
+        if os.path.exists(path):
+            shutil.rmtree(path)

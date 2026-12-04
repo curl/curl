@@ -42,7 +42,7 @@
 #define CERT_STORE_PROV_SYSTEM_W  ((LPCSTR)(size_t)10)
 #endif
 
-/* Offered by mingw-w64 v8+, MS SDK 10.0.17763.0/VS2017 15.8+ */
+/* Offered by mingw-w64 8+, MS SDK 10.0.17763.0/VS2017 15.8+ */
 #ifndef SCH_CREDENTIALS_VERSION
 #define SCH_CREDENTIALS_VERSION  0x00000005
 
@@ -143,7 +143,7 @@ struct schannel_ssl_backend_data {
 };
 
 struct schannel_cert_share {
-  uint8_t CAinfo_blob_digest[CURL_SHA256_DIGEST_LENGTH];
+  uint8_t CAinfo_blob_digest[CURL_SHA256_DIGEST_LEN];
   size_t CAinfo_blob_size;           /* CA info blob size */
   char *CAfile;                      /* CAfile path used to generate
                                         certificate store */
@@ -167,6 +167,15 @@ HCERTSTORE Curl_schannel_get_cached_cert_store(struct Curl_cfilter *cf,
 bool Curl_schannel_set_cached_cert_store(struct Curl_cfilter *cf,
                                          struct Curl_easy *data,
                                          HCERTSTORE cert_store);
+
+#define SUPPORTS_TLS13          1
+#define SUPPORTS_PRIVATE_KEY    2
+#define SUPPORTS_CA_BUNDLE      3
+#define SUPPORTS_ALPN           4
+#define SUPPORTS_IP_SAN         5
+#define SUPPORTS_PARTIAL_CHAINS 6
+
+bool Curl_platform_supports(const int what);
 
 #endif /* USE_SCHANNEL */
 #endif /* HEADER_CURL_SCHANNEL_INT_H */

@@ -453,6 +453,14 @@ static int myssh_in_SFTP_READDIR_INIT(struct Curl_easy *data,
   sshc->sftp_dir = sftp_opendir(sshc->sftp_session,
                                 sshp->path);
   if(!sshc->sftp_dir) {
+    CURL_TRC_SSH(data, "error opening path create=%d",
+                 (int)sshc->secondCreateDirs);
+    if(data->set.ftp_create_missing_dirs && /* we should create missing dirs */
+       !sshc->secondCreateDirs) {           /* we have not already tried */
+      sshc->secondCreateDirs = 1;
+      myssh_to(data, sshc, SSH_SFTP_CREATE_DIRS_INIT);
+      return CURLE_OK;
+    }
     failf(data, "Could not open directory for reading: %s",
           ssh_get_error(sshc->ssh_session));
     return myssh_to_SFTP_CLOSE(data, sshc);
@@ -1335,13 +1343,21 @@ static int myssh_in_SFTP_CLOSE(struct Curl_easy *data,
                                struct ssh_conn *sshc,
                                struct SSHPROTO *sshp)
 {
+  int rc = SSH_OK;
   if(!sshp)
     return myssh_to_ERROR(data, sshc, CURLE_FAILED_INIT);
   if(sshc->sftp_file) {
-    sftp_close(sshc->sftp_file);
+    rc = sftp_close(sshc->sftp_file);
     sshc->sftp_file = NULL;
   }
   curlx_safefree(sshp->path);
+
+  if(rc != SSH_OK) {
+    failf(data, "Failed to close SFTP file: %s",
+          ssh_get_error(sshc->ssh_session));
+    return myssh_to_ERROR(data, sshc,
+                          sshc->actualcode ? sshc->actualcode : CURLE_SSH);
+  }
 
   CURL_TRC_SSH(data, "SFTP DONE done");
 
@@ -1446,9 +1462,13 @@ static int myssh_in_SFTP_QUOTE_INIT(struct Curl_easy *data,
     sshc->actualcode = result;
     myssh_to(data, sshc, SSH_STOP);
   }
-  else if(data->set.quote) {
+  else if(data->set.a.quote) {
     infof(data, "Sending quote commands");
-    sshc->quote_item = data->set.quote;
+    Curl_frzn_strs_safefree(&sshc->quote_items);
+    sshc->quote_idx = 0;
+    sshc->quote_items = Curl_frzn_strs_dup(data->set.a.quote);
+    if(!sshc->quote_items)
+      return myssh_to_ERROR(data, sshc, CURLE_OUT_OF_MEMORY);
     myssh_to(data, sshc, SSH_SFTP_QUOTE);
   }
   else
@@ -1459,9 +1479,13 @@ static int myssh_in_SFTP_QUOTE_INIT(struct Curl_easy *data,
 static int myssh_in_SFTP_POSTQUOTE_INIT(struct Curl_easy *data,
                                         struct ssh_conn *sshc)
 {
-  if(data->set.postquote) {
+  if(data->set.a.postquote) {
     infof(data, "Sending quote commands");
-    sshc->quote_item = data->set.postquote;
+    Curl_frzn_strs_safefree(&sshc->quote_items);
+    sshc->quote_idx = 0;
+    sshc->quote_items = Curl_frzn_strs_dup(data->set.a.postquote);
+    if(!sshc->quote_items)
+      return myssh_to_ERROR(data, sshc, CURLE_OUT_OF_MEMORY);
     myssh_to(data, sshc, SSH_SFTP_QUOTE);
   }
   else {
@@ -1486,16 +1510,16 @@ static int myssh_in_SFTP_QUOTE(struct Curl_easy *data,
                                struct ssh_conn *sshc,
                                struct SSHPROTO *sshp)
 {
+  const char *cmd = Curl_frzn_strs_get_str(sshc->quote_items, sshc->quote_idx);
   const char *cp;
   CURLcode result;
 
   /*
    * Support some of the "FTP" commands
    */
-  const char *cmd = sshc->quote_item->data;
   sshc->acceptfail = FALSE;
 
-  if(!sshp)
+  if(!sshp|| !cmd)
     return myssh_to_ERROR(data, sshc, CURLE_FAILED_INIT);
 
   /* if a command starts with an asterisk, which a legal SFTP command never
@@ -1686,9 +1710,9 @@ static int myssh_in_SFTP_NEXT_QUOTE(struct Curl_easy *data,
   curlx_safefree(sshc->quote_path1);
   curlx_safefree(sshc->quote_path2);
 
-  sshc->quote_item = sshc->quote_item->next;
+  sshc->quote_idx++;
 
-  if(sshc->quote_item) {
+  if(sshc->quote_idx < Curl_frzn_strs_count(sshc->quote_items)) {
     myssh_to(data, sshc, SSH_SFTP_QUOTE);
   }
   else {
@@ -1706,14 +1730,16 @@ static int myssh_in_SFTP_NEXT_QUOTE(struct Curl_easy *data,
 static int myssh_in_SFTP_QUOTE_STAT(struct Curl_easy *data,
                                     struct ssh_conn *sshc)
 {
-  const char *cmd = sshc->quote_item->data;
+  const char *cmd = Curl_frzn_strs_get_str(sshc->quote_items, sshc->quote_idx);
   sshc->acceptfail = FALSE;
+
+  if(!cmd)
+    return myssh_to_ERROR(data, sshc, CURLE_FAILED_INIT);
 
   /* if a command starts with an asterisk, which a legal SFTP command never
      can, the command is allowed to fail without it causing any
      aborts or cancels etc. It causes libcurl to act as if the command
      is successful, whatever the server responds. */
-
   if(cmd[0] == '*') {
     cmd++;
     sshc->acceptfail = TRUE;
@@ -1961,6 +1987,7 @@ static void sshc_cleanup(struct ssh_conn *sshc)
       sshc->pubkey = NULL;
     }
 
+    Curl_frzn_strs_safefree(&sshc->quote_items);
     curlx_safefree(sshc->passphrase);
     curlx_safefree(sshc->pub_key);
     curlx_safefree(sshc->priv_key);
@@ -2120,9 +2147,8 @@ static int myssh_in_SFTP_CREATE_DIRS_INIT(struct Curl_easy *data,
     sshc->slash_pos = sshp->path + 1; /* ignore the leading '/' */
     myssh_to(data, sshc, SSH_SFTP_CREATE_DIRS);
   }
-  else {
-    myssh_to(data, sshc, SSH_SFTP_UPLOAD_INIT);
-  }
+  else
+    return myssh_in_SFTP_TRANS_INIT(data, sshc, sshp);
   return SSH_NO_ERROR;
 }
 
@@ -2141,8 +2167,7 @@ static int myssh_in_SFTP_CREATE_DIRS(struct Curl_easy *data,
     myssh_to(data, sshc, SSH_SFTP_CREATE_DIRS_MKDIR);
     return SSH_NO_ERROR;
   }
-  myssh_to(data, sshc, SSH_SFTP_UPLOAD_INIT);
-  return SSH_NO_ERROR;
+  return myssh_in_SFTP_TRANS_INIT(data, sshc, sshp);
 }
 
 static int myssh_in_SFTP_CREATE_DIRS_MKDIR(struct Curl_easy *data,
@@ -3024,7 +3049,7 @@ static CURLcode sftp_done(struct Curl_easy *data, CURLcode status,
     /* Post quote commands are executed after the SFTP_CLOSE state to avoid
        errors that could happen due to open file handles during POSTQUOTE
        operation */
-    if(!premature && data->set.postquote && !conn->bits.retry)
+    if(!premature && data->set.a.postquote && !conn->bits.retry)
       sshc->nextstate = SSH_SFTP_POSTQUOTE_INIT;
     myssh_to(data, sshc, SSH_SFTP_CLOSE);
   }
@@ -3040,7 +3065,6 @@ static CURLcode sftp_send(struct Curl_easy *data,
   struct ssh_conn *sshc = Curl_conn_meta_get(conn, CURL_META_SSH_CONN);
   ssize_t nwrite;
 
-  (void)eos;
   *pnwritten = 0;
 
   if(!sshc)
@@ -3049,6 +3073,9 @@ static CURLcode sftp_send(struct Curl_easy *data,
 #if LIBSSH_VERSION_INT > SSH_VERSION_INT(0, 11, 0)
   switch(sshc->sftp_send_state) {
   case 0:
+    /* libssh's async write API rejects empty writes. */
+    if(eos && !len)
+      return CURLE_OK;
     sftp_file_set_nonblocking(sshc->sftp_file);
     if(sftp_aio_begin_write(sshc->sftp_file, mem, len,
                             &sshc->sftp_send_aio) == SSH_ERROR) {
@@ -3078,6 +3105,7 @@ static CURLcode sftp_send(struct Curl_easy *data,
     return CURLE_SEND_ERROR;
   }
 #else
+  (void)eos;
   /*
    * limit the writes to the maximum specified in Section 3 of
    * https://datatracker.ietf.org/doc/html/draft-ietf-secsh-filexfer-02

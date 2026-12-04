@@ -279,7 +279,7 @@ number and instead returns `<data1>`. If `<data1>` contains keyword
 auth tests and similar.
 
 `sendzero=yes` means that the (FTP) server "sends" the data even if the size
-is zero bytes. Used to verify curl's behavior on zero bytes transfers.
+is zero bytes. Used to verify curl's behavior on zero-length transfers.
 
 `nonewline=yes` means that the last byte (the trailing newline character)
 should be cut off from the data before sending or comparing it.
@@ -416,6 +416,9 @@ issue.
 
 `oacktsize: [num]` send an `OACK` with this `tsize` value before the data
 
+`repeatoack: [tsize]` negotiate 8-byte blocks for an upload and return the
+given transfer size. Repeat the `OACK` before sending ACK 1 and ACK 2.
+
 ### `<dns>`
 
 Commands for the test DNS server.
@@ -509,6 +512,7 @@ Features testable here are:
 - `large-size` - size_t is larger than 32-bit
 - `libssh2`
 - `libssh`
+- `libssh-aio` - a libssh version with asynch I/O support
 - `badlibssh` - libssh configuration incompatible with the test suite
 - `libz`
 - `local-http` - the HTTP server runs on 127.0.0.1

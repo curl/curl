@@ -59,3 +59,15 @@ if(NOT _CURL_TESTS_CONCAT)
     add_dependencies("${BUNDLE}-clang-tidy" curlu-unitprotos)
   endif()
 endif()
+
+if(CMAKE_HOST_UNIX)
+  add_custom_target(unittested
+    COMMAND ${PERL_EXECUTABLE} "${PROJECT_SOURCE_DIR}/scripts/unittested" "${PROJECT_SOURCE_DIR}" "${PROJECT_BINARY_DIR}"
+    DEPENDS "${PROJECT_SOURCE_DIR}/scripts/unittested"
+    COMMENT "Running unittested"
+    VERBATIM USES_TERMINAL)
+  add_dependencies(unittested curlu-unitprotos)
+  if("$ENV{CURL_CI}" STREQUAL "" OR CURL_LINT)
+    add_dependencies(${BUNDLE} unittested)
+  endif()
+endif()

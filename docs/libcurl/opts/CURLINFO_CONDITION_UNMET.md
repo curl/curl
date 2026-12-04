@@ -11,12 +11,15 @@ See-also:
   - curl_easy_setopt (3)
 Protocol:
   - HTTP
+  - FILE
+  - FTP
+  - RTSP
 Added-in: 7.19.4
 ---
 
 # NAME
 
-CURLINFO_CONDITION_UNMET - unmet time conditional or 304 HTTP response
+CURLINFO_CONDITION_UNMET - unmet time condition or 304 response
 
 # SYNOPSIS
 
@@ -29,13 +32,12 @@ CURLcode curl_easy_getinfo(CURL *handle, CURLINFO_CONDITION_UNMET,
 
 # DESCRIPTION
 
-Pass a pointer to a long to receive the number 1 if the condition provided in
-the previous request did not match (see CURLOPT_TIMECONDITION(3)). Alas,
-if this returns a 1 you know that the reason you did not get data in return is
-because it did not fulfill the condition. The long this argument points to
-gets a zero stored if the condition instead was met. This can also return 1 if
-the server responded with a 304 HTTP status code, for example after sending a
-custom "If-Match-*" header.
+Pass a pointer to a long. libcurl stores 1 if a condition set with
+CURLOPT_TIMECONDITION(3) prevented the transfer, or if an HTTP or RTSP server
+returned status 304. Otherwise, libcurl stores 0.
+
+For example, an HTTP server can return 304 in response to a custom
+`If-None-Match` header.
 
 # %PROTOCOLS%
 

@@ -60,6 +60,7 @@ wchar_t *curlx_wcsdup(const wchar_t *src)
  *
  * Returns the new pointer or NULL on failure.
  *
+ * @unittest 1397
  ***************************************************************************/
 void *curlx_memdup(const void *src, size_t length)
 {

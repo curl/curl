@@ -523,8 +523,11 @@ static CURLcode libcurl_generate_mime_part(CURL *curl,
     result = libcurl_generate_slist(part->headers, &slistno);
     if(!result) {
       result = easysrc_addf(&easysrc_code,
-                            "curl_mime_headers(part%d, slist%d, 1);",
+                            "curl_mime_headers(part%d, slist%d, 0);",
                             mimeno, slistno);
+      if(!result)
+        result = easysrc_addf(&easysrc_code,
+                              "curl_slist_free_all(slist%d);", slistno);
       if(!result)
         result = easysrc_addf(&easysrc_code, "slist%d = NULL;", slistno);
     }

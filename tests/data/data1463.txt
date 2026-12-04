@@ -5,3 +5,4 @@ file: FILE protocol
  -l, --list-only                List only mode
  -r, --range <range>            Retrieve only the bytes within RANGE
  -i, --show-headers             Show response headers in output
+ -z, --time-cond <time>         Transfer based on a time condition

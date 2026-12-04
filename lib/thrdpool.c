@@ -299,6 +299,7 @@ CURLcode Curl_thrdpool_set_props(struct curl_thrdpool *tpool,
   return result;
 }
 
+/* @unittest 3300 */
 CURLcode Curl_thrdpool_create(struct curl_thrdpool **ptpool,
                               const char *name,
                               uint32_t min_threads,
@@ -353,6 +354,7 @@ out:
   return result;
 }
 
+/* @unittest 3300 */
 void Curl_thrdpool_destroy(struct curl_thrdpool *tpool, bool join)
 {
   Curl_mutex_acquire(&tpool->lock);
@@ -383,6 +385,7 @@ void Curl_thrdpool_destroy(struct curl_thrdpool *tpool, bool join)
   }
 }
 
+/* @unittest 3300 */
 CURLcode Curl_thrdpool_signal(struct curl_thrdpool *tpool, uint32_t nthreads)
 {
   CURLcode result;
@@ -404,6 +407,7 @@ static bool thrdpool_all_idle(struct curl_thrdpool *tpool)
   return TRUE;
 }
 
+/* @unittest 3300 */
 CURLcode Curl_thrdpool_await_idle(struct curl_thrdpool *tpool,
                                   uint32_t timeout_ms)
 {

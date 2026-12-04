@@ -797,7 +797,7 @@ const struct helptxt helptext[] = {
     CURLHELP_TFTP },
   { "-z, --time-cond <time>",
     "Transfer based on a time condition",
-    CURLHELP_HTTP | CURLHELP_FTP },
+    CURLHELP_HTTP | CURLHELP_FTP | CURLHELP_FILE },
   { "    --tls-earlydata",
     "Allow use of TLSv1.3 early data (0RTT)",
     CURLHELP_TLS },

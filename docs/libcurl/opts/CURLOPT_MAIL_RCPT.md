@@ -32,8 +32,11 @@ SMTP mail request. The linked list should be a fully valid list of
 **struct curl_slist** structs properly filled in. Use curl_slist_append(3) to
 create the list and curl_slist_free_all(3) to clean up an entire list.
 
-libcurl does not copy the list, it needs to be kept around until after the
-transfer has completed.
+Before libcurl 8.24.0, the list was not copied and needed to be kept around
+until after the transfer has completed. From libcurl 8.24.0 on, the passed
+list *is* copied and the application can discard it immediately.
+As a consequence the call may now fail and modifications to the slist after
+the call no longer have any effect.
 
 When performing a mail transfer, each recipient should be specified within a
 pair of angled brackets (\<\>). Should you not use an angled bracket as the

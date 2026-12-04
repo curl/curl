@@ -377,7 +377,7 @@ static int loop(const unsigned char *pattern, const unsigned char *string)
 }
 
 /*
- * @unittest: 1307
+ * @unittest 1307
  */
 int Curl_fnmatch(void *ptr, const char *pattern, const char *string)
 {
@@ -393,7 +393,7 @@ int Curl_fnmatch(void *ptr, const char *pattern, const char *string)
 
 #include <fnmatch.h>
 /*
- * @unittest: 1307
+ * @unittest 1307
  */
 int Curl_fnmatch(void *ptr, const char *pattern, const char *string)
 {

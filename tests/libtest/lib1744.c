@@ -49,7 +49,7 @@ static CURLcode test_lib1744(const char *URL)
 
   easy_setopt(curl, CURLOPT_URL, URL);
   easy_setopt(curl, CURLOPT_PROXY, libtest_arg2);
-  easy_setopt(curl, CURLOPT_PROXYTYPE, (long)CURLPROXY_SOCKS5);
+  easy_setopt(curl, CURLOPT_PROXYTYPE, CURLPROXY_SOCKS5);
   easy_setopt(curl, CURLOPT_PROXYUSERPWD, "silly:person");
   easy_setopt(curl, CURLOPT_VERBOSE, 1L);
 
@@ -59,8 +59,7 @@ static CURLcode test_lib1744(const char *URL)
     goto test_cleanup;
 
   /* that connection must not be reused now that auth is required */
-  easy_setopt(curl, CURLOPT_SOCKS5_AUTH,
-              (long)(CURLAUTH_BASIC | CURLAUTH_ONLY));
+  easy_setopt(curl, CURLOPT_SOCKS5_AUTH, CURLAUTH_BASIC | CURLAUTH_ONLY);
   result = curl_easy_perform(curl);
 
 test_cleanup:

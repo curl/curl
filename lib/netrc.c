@@ -571,7 +571,7 @@ static NETRCcode netrc_scan_file(struct Curl_easy *data,
 }
 
 /*
- * @unittest: 1304
+ * @unittest 1304
  *
  * *loginp and *passwordp MUST be allocated if they are not NULL when passed
  * in.
@@ -665,12 +665,15 @@ out:
   return retcode;
 }
 
+/* @unittest 1304 */
 void Curl_netrc_init(struct store_netrc *store)
 {
   curlx_dyn_init(&store->filebuf, MAX_NETRC_FILE);
   store->loaded = FALSE;
   store->filename = NULL;
 }
+
+/* @unittest 1304 */
 void Curl_netrc_cleanup(struct store_netrc *store)
 {
   curlx_dyn_free(&store->filebuf);

@@ -81,7 +81,7 @@ class MitmServer:
 
                 while not (swallowed and time.time() - client_last_heard > 1) and not self.abort:
                     readable, _, errors = select.select([client, server], [], [client, server], 0.2)
-                    if len(errors):
+                    if errors:
                         break
                     if client in readable:
                         data = client.recv(65536)

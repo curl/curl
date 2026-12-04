@@ -33,8 +33,8 @@ command fails, prefix the command with an asterisk (*). Otherwise, if the
 server returns failure for one of the commands, the entire operation is
 aborted.
 
-You must send syntactically correct FTP commands as RFC 959 defines to FTP
-servers, or one of the commands listed below to SFTP servers.
+You must send syntactically correct FTP commands to FTP servers, or one of the
+commands listed below to SFTP servers.
 
 SFTP is a binary protocol. Unlike for FTP, curl interprets SFTP quote commands
 itself before sending them to the server. Filenames must be provided within

@@ -105,7 +105,7 @@ static CURLcode test_unit1656(const char *arg)
     if(!do_test(&test_specs[i], i, &dbuf))
       all_ok = FALSE;
   }
-  fail_unless(all_ok, "some tests of Curl_x509_GTime2str() fails");
+  fail_unless(all_ok, "some tests of GTime2str() fails");
 
   curlx_dyn_free(&dbuf);
   curl_global_cleanup();
@@ -118,7 +118,7 @@ static CURLcode test_unit1656(const char *arg)
 static CURLcode test_unit1656(const char *arg)
 {
   UNITTEST_BEGIN_SIMPLE
-  puts("not tested since Curl_x509_GTime2str() is not built in");
+  puts("not tested since GTime2str() is not built in");
   UNITTEST_END_SIMPLE
 }
 

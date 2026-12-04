@@ -29,6 +29,7 @@ void curlx_str_init(struct Curl_str *out)
   out->len = 0;
 }
 
+/* @unittest 3271 */
 void curlx_str_assign(struct Curl_str *out, const char *str, size_t len)
 {
   out->str = str;
@@ -45,7 +46,8 @@ void curlx_str_trim(struct Curl_str *out, size_t len)
 }
 
 /* Get a word until the first DELIM or end of string. At least one byte long.
-   return non-zero on error. If 'max' is zero, it will always return error. */
+   return non-zero on error. If 'max' is zero, it will always return error.
+   @unittest 1664 */
 int curlx_str_until(const char **linep, struct Curl_str *out,
                     const size_t max, char delim)
 {
@@ -73,7 +75,8 @@ int curlx_str_until(const char **linep, struct Curl_str *out,
 }
 
 /* Get a word until the first space or end of string. At least one byte long.
-   return non-zero on error */
+   return non-zero on error
+   @unittest 1664 */
 int curlx_str_word(const char **linep, struct Curl_str *out, const size_t max)
 {
   return curlx_str_until(linep, out, max, ' ');
@@ -103,7 +106,8 @@ int curlx_str_untilnl(const char **linep, struct Curl_str *out,
 }
 
 /* Get a "quoted" word. Escaped quotes are supported.
-   return non-zero on error */
+   return non-zero on error
+   @unittest 1664 */
 int curlx_str_quotedword(const char **linep, struct Curl_str *out,
                          const size_t max)
 {
@@ -134,7 +138,8 @@ int curlx_str_quotedword(const char **linep, struct Curl_str *out,
 }
 
 /* Advance over a single character.
-   return non-zero on error */
+   return non-zero on error
+   @unittest 1664 */
 int curlx_str_single(const char **linep, char byte)
 {
   DEBUGASSERT(linep && *linep);
@@ -145,7 +150,8 @@ int curlx_str_single(const char **linep, char byte)
 }
 
 /* Advance over a single space.
-   return non-zero on error */
+   return non-zero on error
+   @unittest 1664 */
 int curlx_str_singlespace(const char **linep)
 {
   return curlx_str_single(linep, ' ');
@@ -209,21 +215,24 @@ static int str_num_base(const char **linep, curl_off_t *nump, curl_off_t max,
 }
 
 /* Get an unsigned decimal number with no leading space or minus. Leading
-   zeroes are accepted. return non-zero on error */
+   zeroes are accepted. return non-zero on error
+   @unittest 1664 */
 int curlx_str_number(const char **linep, curl_off_t *nump, curl_off_t max)
 {
   return str_num_base(linep, nump, max, 10);
 }
 
 /* Get an unsigned hexadecimal number with no leading space or minus and no
-   "0x" support. Leading zeroes are accepted. return non-zero on error */
+   "0x" support. Leading zeroes are accepted. return non-zero on error
+   @unittest 1664 */
 int curlx_str_hex(const char **linep, curl_off_t *nump, curl_off_t max)
 {
   return str_num_base(linep, nump, max, 16);
 }
 
 /* Get an unsigned octal number with no leading space or minus and no "0"
-   prefix support. Leading zeroes are accepted. return non-zero on error */
+   prefix support. Leading zeroes are accepted. return non-zero on error
+   @unittest 1664 */
 int curlx_str_octal(const char **linep, curl_off_t *nump, curl_off_t max)
 {
   return str_num_base(linep, nump, max, 8);
@@ -240,7 +249,8 @@ int curlx_str_numblanks(const char **str, curl_off_t *num)
 }
 
 /* CR or LF
-   return non-zero on error */
+   return non-zero on error
+   @unittest 1664 */
 int curlx_str_newline(const char **linep)
 {
   DEBUGASSERT(linep && *linep);

@@ -772,6 +772,8 @@ error:
  * ASN.1 parse an X509 certificate into structure subfields.
  * Syntax is assumed to have already been checked by the SSL backend.
  * See RFC 5280.
+ *
+ * @unittest 1657
  */
 int Curl_parseX509(struct Curl_X509certificate *cert,
                    const uint8_t *beg, const uint8_t *end)
@@ -1088,6 +1090,10 @@ static CURLcode DNtostr(struct dynbuf *store, struct Curl_asn1Element *dn)
   return encodeDN(store, dn);
 }
 
+/*
+ * @unittest 1651
+ * @unittest 1676
+ */
 CURLcode Curl_extract_certinfo(struct Curl_easy *data,
                                int certnum,
                                const uint8_t *beg,

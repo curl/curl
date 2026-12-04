@@ -185,6 +185,8 @@ static CURLcode inet_ntop6(const unsigned char *src, char *dst, size_t size)
  * Convert a network format address to presentation format.
  *
  * Copies result to 'buf' and returns CURLcode.
+ *
+ * @unittest 1961
  */
 CURLcode curlx_inet_ntop(int af, const void *src, char *buf, size_t size)
 {
