@@ -272,15 +272,13 @@ class Httpd:
         self._mkpath(self._docs_dir)
         self._mkpath(self._logs_dir)
         self._mkpath(self._tmp_dir)
-        data_json = self._docs_dir / 'data.json'
-        two_data_json = self._docs_dir / 'two' / 'data.json'
-        self._mkpath(two_data_json.parent)
-        with data_json.open('w') as fd:
+        self._mkpath(self._docs_dir / 'two')
+        with (self._docs_dir / 'data.json').open('w') as fd:
             data = {
                 'server': f'{domain1}',
             }
             fd.write(JSONEncoder().encode(data))
-        with two_data_json.open('w') as fd:
+        with (self._docs_dir / 'two' / 'data.json').open('w') as fd:
             data = {
                 'server': f'{domain2}',
             }
@@ -291,10 +289,8 @@ class Httpd:
         if self._auth_digest:
             with self._digest_passwords.open('w') as fd:
                 fd.write('test:restricted area:57123e269fd73d71ae0656594e938e2f\n')
-            restricted_json = self.docs_dir / 'restricted' / 'digest' / 'data.json'
-            self._mkpath(restricted_json.parent)
-
-            with restricted_json.open('w') as fd:
+            self._mkpath(self.docs_dir / 'restricted' / 'digest')
+            with (self.docs_dir / 'restricted' / 'digest' / 'data.json').open('w') as fd:
                 fd.write('{"area":"digest"}\n')
         with self._conf_file.open('w') as fd:
             for m in self.MODULES:
