@@ -834,6 +834,8 @@ void ourWriteOut(struct OperationConfig *config, struct per_transfer *per,
               FILE *stream2;
               memcpy(fname, ptr, flen);
               fname[flen] = 0;
+              /* Flush before fopen can truncate the current output file. */
+              fflush(stream);
               stream2 = curlx_fopen(fname, append ? FOPEN_APPENDTEXT :
                                     FOPEN_WRITETEXT);
               if(stream2) {
