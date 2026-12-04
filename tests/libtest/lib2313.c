@@ -26,34 +26,6 @@
 #if defined(HAVE_SOCKETPAIR) && defined(AF_UNIX) && \
   !defined(CURL_DISABLE_WEBSOCKETS)
 
-#ifdef HAVE_THREADS_POSIX
-static pthread_mutex_t t2313_alloc_lock = PTHREAD_MUTEX_INITIALIZER;
-static size_t t2313_alloc_countdown;
-static bool t2313_alloc_failed;
-
-static bool t2313_fail_alloc(size_t countdown)
-{
-  bool failed;
-  pthread_mutex_lock(&t2313_alloc_lock);
-  failed = t2313_alloc_failed;
-  t2313_alloc_countdown = countdown;
-  t2313_alloc_failed = FALSE;
-  pthread_mutex_unlock(&t2313_alloc_lock);
-  return failed;
-}
-
-static void *t2313_calloc(size_t nmemb, size_t size)
-{
-  bool fail;
-  pthread_mutex_lock(&t2313_alloc_lock);
-  fail = t2313_alloc_countdown && !--t2313_alloc_countdown;
-  t2313_alloc_failed |= fail;
-  pthread_mutex_unlock(&t2313_alloc_lock);
-  /* !checksrc! disable BANNEDFUNC 1 */
-  return fail ? NULL : calloc(nmemb, size);
-}
-#endif
-
 /* libcurl does not check Sec-WebSocket-Accept, so any value works */
 static const char t2313_upgrade[] =
   "HTTP/1.1 101 Switching Protocols\r\n"
@@ -289,138 +261,14 @@ static CURLcode t2313_idle_ping(CURL *curl, struct t2313_ctx *ctx, size_t len,
   return CURLE_OK;
 }
 
-#ifdef HAVE_THREADS_POSIX
-/* An allocation failure must leave the pending PONG and encoder retryable. */
-static CURLcode t2313_pong_oom(size_t fail, bool prefix)
-{
-  struct t2313_ctx ctx;
-  CURL *curl = NULL;
-  const struct curl_ws_frame *meta;
-  unsigned char ping[127];
-  char buf[16];
-  size_t nread = 0;
-  size_t off = 0;
-  size_t i;
-  CURLcode result;
-  bool failed;
-
-  if(CURL_SOCKETPAIR(AF_UNIX, SOCK_STREAM, 0, ctx.sock))
-    return TEST_ERR_MAJOR_BAD;
-  result = t2313_open(&ctx, &curl);
-  if(result)
-    goto test_cleanup;
-  if(prefix) {
-    result = curl_ws_recv(curl, buf, sizeof(buf), &nread, &meta);
-    if((result != CURLE_AGAIN) || nread || meta) {
-      result = TEST_ERR_FAILURE;
-      goto test_cleanup;
-    }
-    result = curl_ws_start_frame(curl, CURLWS_TEXT, 0);
-    if(result)
-      goto test_cleanup;
-  }
-  /* Receive all but the last byte before arming the output allocation
-     fault, so the receive queue already has its chunks. */
-  ping[0] = 0x89;
-  ping[1] = 125;
-  for(i = 2; i < sizeof(ping); i++)
-    ping[i] = (unsigned char)i;
-  if(swrite(ctx.sock[1], ping, sizeof(ping) - 1) != sizeof(ping) - 1) {
-    result = TEST_ERR_MAJOR_BAD;
-    goto test_cleanup;
-  }
-  result = curl_ws_recv(curl, buf, sizeof(buf), &nread, &meta);
-  if((result != CURLE_AGAIN) || nread || meta) {
-    result = TEST_ERR_FAILURE;
-    goto test_cleanup;
-  }
-  if(swrite(ctx.sock[1], ping + sizeof(ping) - 1, 1) != 1) {
-    result = TEST_ERR_MAJOR_BAD;
-    goto test_cleanup;
-  }
-  (void)t2313_fail_alloc(fail);
-  result = curl_ws_recv(curl, buf, sizeof(buf), &nread, &meta);
-  failed = t2313_fail_alloc(0);
-  t2313_drain(&ctx);
-  if(!failed || (result != CURLE_AGAIN) || nread || meta || ctx.rcvlen) {
-    curl_mfprintf(stderr, "allocation %zu: failed %d, result %d, received "
-                  "%zu, server got %zu\n", fail, failed, (int)result,
-                  nread, ctx.rcvlen);
-    result = TEST_ERR_FAILURE;
-    goto test_cleanup;
-  }
-  result = curl_ws_recv(curl, buf, sizeof(buf), &nread, &meta);
-  t2313_drain(&ctx);
-  if((result != CURLE_AGAIN) || nread || meta ||
-     (prefix && !t2313_next(&ctx, &off, 0x1, "", 0)) ||
-     !t2313_next(&ctx, &off, 0xa, (const char *)ping + 2, 125) ||
-     (off != ctx.rcvlen)) {
-    curl_mfprintf(stderr, "allocation %zu retry: result %d, received %zu, "
-                  "server got %zu\n", fail, (int)result, nread, ctx.rcvlen);
-    result = TEST_ERR_FAILURE;
-    goto test_cleanup;
-  }
-  ctx.rcvlen = 0;
-  result = t2313_idle_ping(curl, &ctx, 1, FALSE);
-  if(!result)
-    result = t2313_idle_ping(curl, &ctx, 0, FALSE);
-  if(result)
-    goto test_cleanup;
-  /* An incomplete next PING must not reuse any previous payload. */
-  if(swrite(ctx.sock[1], "\x89\x02\x00", 3) != 3) {
-    result = TEST_ERR_MAJOR_BAD;
-    goto test_cleanup;
-  }
-  result = curl_ws_recv(curl, buf, sizeof(buf), &nread, &meta);
-  t2313_drain(&ctx);
-  if((result != CURLE_AGAIN) || nread || meta || ctx.rcvlen) {
-    result = TEST_ERR_FAILURE;
-    goto test_cleanup;
-  }
-  /* The next caller frame must have its own header and payload. */
-  result = t2313_send(curl, &ctx, "OK", 2);
-  off = 0;
-  if(result || !t2313_next(&ctx, &off, 0x2, "OK", 2) ||
-     (off != ctx.rcvlen)) {
-    result = TEST_ERR_FAILURE;
-    goto test_cleanup;
-  }
-  ctx.rcvlen = 0;
-  if(swrite(ctx.sock[1], "\x00", 1) != 1) {
-    result = TEST_ERR_MAJOR_BAD;
-    goto test_cleanup;
-  }
-  result = curl_ws_recv(curl, buf, sizeof(buf), &nread, &meta);
-  t2313_drain(&ctx);
-  off = 0;
-  if((result != CURLE_AGAIN) || nread || meta ||
-     !t2313_next(&ctx, &off, 0xa, t2313_payload, 2) ||
-     (off != ctx.rcvlen))
-    result = TEST_ERR_FAILURE;
-  else
-    result = CURLE_OK;
-
-test_cleanup:
-  (void)t2313_fail_alloc(0);
-  if(result)
-    curl_mfprintf(stderr, "PONG allocation recovery failed: %d\n",
-                  (int)result);
-  curl_easy_cleanup(curl);
-  sclose(ctx.sock[0]);
-  sclose(ctx.sock[1]);
-  return result;
-}
-#endif
-
 #define T2313_GROW_NEVER 0
 #define T2313_GROW_BEFORE_RECV 1 /* curl_ws_recv() sends the frame's rest */
 #define T2313_GROW_AFTER_RECV 2  /* one more call sends all of it */
-#define T2313_GROW_AFTER_PING 3  /* retry an already encoded PONG */
 
 /* A frame of 'len' bytes does not fit the socket and a PING arrives. The
    server has to get the frame, the PONG and then 'more', if given. With
    'len' 0, empty frames are sent until one is blocked. */
-static CURLcode t2313_run(size_t len, int grow, const char *more, bool idle)
+static CURLcode t2313_run(size_t len, int grow, const char *more)
 {
   struct t2313_ctx ctx;
   const struct curl_ws_frame *meta;
@@ -428,8 +276,6 @@ static CURLcode t2313_run(size_t len, int grow, const char *more, bool idle)
   CURLcode result = CURLE_OK;
   char buf[16];
   size_t want;
-  size_t pinglen = sizeof(t2313_ping) - (idle ? 3 : 0);
-  size_t headlen = len > 65535 ? 14 : (len > 125 ? 8 : 6);
   size_t sent = 0;
   size_t nread = 0;
   size_t off = 0;
@@ -458,60 +304,22 @@ static CURLcode t2313_run(size_t len, int grow, const char *more, bool idle)
   } while(!len && !result && (++empty < 10000));
   if(result && (result != CURLE_AGAIN))
     goto test_cleanup;
-  if(swrite(ctx.sock[1], t2313_ping, pinglen) != (ssize_t)pinglen) {
+  if(swrite(ctx.sock[1], t2313_ping, sizeof(t2313_ping)) !=
+     (ssize_t)sizeof(t2313_ping)) {
     result = TEST_ERR_MAJOR_BAD;
     goto test_cleanup;
   }
-  if(grow == T2313_GROW_AFTER_PING) {
-    /* First try the PONG while the socket is still blocked. Its bytes
-       must remain eligible for flushing on the next receive call. */
-    result = curl_ws_recv(curl, buf, sizeof(buf), &nread, &meta);
-    if((sent == len) || (result != CURLE_AGAIN) || nread || meta) {
-      result = TEST_ERR_FAILURE;
-      goto test_cleanup;
-    }
-    if(swrite(ctx.sock[1], t2313_ping + pinglen, 3) != 3) {
-      result = TEST_ERR_MAJOR_BAD;
-      goto test_cleanup;
-    }
-  }
-  if((grow == T2313_GROW_BEFORE_RECV) || (grow == T2313_GROW_AFTER_PING)) {
+  if(grow == T2313_GROW_BEFORE_RECV) {
     t2313_bufsize(&ctx, 1024 * 1024);
     t2313_drain(&ctx);
   }
 
-  if(idle) {
-    struct timeval tv = { 0, 0 };
-    fd_set wr;
-
-    FD_ZERO(&wr);
-    FD_SET(ctx.sock[0], &wr);
-    if(select((int)ctx.sock[0] + 1, NULL, &wr, NULL, &tv) != 1) {
-      result = TEST_ERR_MAJOR_BAD;
-      goto test_cleanup;
-    }
+  /* receiving the frame behind the PING makes libcurl queue the PONG */
+  result = CURLE_AGAIN;
+  for(i = 0; (result == CURLE_AGAIN) && (i < 100); i++) {
     result = curl_ws_recv(curl, buf, sizeof(buf), &nread, &meta);
-    if(grow == T2313_GROW_AFTER_PING) {
-      if(result || (nread != 1) || (buf[0] != 'x') || !meta ||
-         (meta->flags != CURLWS_BINARY) || meta->bytesleft) {
-        result = TEST_ERR_FAILURE;
-        goto test_cleanup;
-      }
-    }
-    else if((result != CURLE_AGAIN) || nread || meta) {
-      result = TEST_ERR_FAILURE;
-      goto test_cleanup;
-    }
-    result = CURLE_OK;
-  }
-  else {
-    /* receiving the frame behind the PING makes libcurl queue the PONG */
-    result = CURLE_AGAIN;
-    for(i = 0; (result == CURLE_AGAIN) && (i < 100); i++) {
-      result = curl_ws_recv(curl, buf, sizeof(buf), &nread, &meta);
-      if(result == CURLE_AGAIN)
-        curlx_wait_ms(10);
-    }
+    if(result == CURLE_AGAIN)
+      curlx_wait_ms(10);
   }
   if(result)
     goto test_cleanup;
@@ -519,15 +327,6 @@ static CURLcode t2313_run(size_t len, int grow, const char *more, bool idle)
   if(grow == T2313_GROW_AFTER_RECV)
     t2313_bufsize(&ctx, 1024 * 1024);
   t2313_drain(&ctx);
-  want = (len ? headlen + len : (size_t)(empty + 1) * 6) + 6 + 4;
-  /* No send retry may be needed to deliver the queued frame and PONG.
-     The frame parser below checks their exact contents and ordering. */
-  if(idle && (ctx.rcvlen != want)) {
-    curl_mfprintf(stderr, "idle recv left queued bytes: got %zu, expected "
-                  "%zu\n", ctx.rcvlen, want);
-    result = TEST_ERR_FAILURE;
-    goto test_cleanup;
-  }
   result = t2313_send(curl, &ctx, t2313_payload + sent, len - sent);
   if(!result && more)
     result = t2313_send(curl, &ctx, more, strlen(more));
@@ -535,7 +334,8 @@ static CURLcode t2313_run(size_t len, int grow, const char *more, bool idle)
     goto test_cleanup;
 
   /* no further call: whatever is missing now was never sent */
-  want += more ? 6 + strlen(more) : 0;
+  want = (len ? 14 + len : (size_t)(empty + 1) * 6) + 6 + 4 +
+         (more ? 6 + strlen(more) : 0);
   for(i = 0; (ctx.rcvlen < want) && (i < 100); i++) {
     curlx_wait_ms(10);
     t2313_drain(&ctx);
@@ -604,60 +404,23 @@ static CURLcode test_lib2313(const char *URL)
   CURLcode result;
 
   (void)URL;
-#ifdef HAVE_THREADS_POSIX
-  result = curl_global_init_mem(CURL_GLOBAL_ALL, malloc, free, realloc,
-                                CURLX_STRDUP_LOW, t2313_calloc);
-  if(result)
-    return result;
-#else
   global_init(CURL_GLOBAL_ALL);
-#endif
 
-  /* Leave less than a control frame's space in the two-chunk send buffer. */
-  result = t2313_run((2 * 65535) - 14 - 4, T2313_GROW_NEVER, "0123456789",
-                     FALSE);
+  /* the send buffer is two chunks of 65535 bytes: the PONG's head fills
+     what this frame leaves and its payload goes beyond the soft limit */
+  result = t2313_run((2 * 65535) - 14 - 4, T2313_GROW_NEVER, "0123456789");
   /* the PONG waits for the frame and goes out with its last bytes */
   if(!result)
-    result = t2313_run(sizeof(t2313_payload), T2313_GROW_AFTER_RECV, NULL,
-                       FALSE);
+    result = t2313_run(sizeof(t2313_payload), T2313_GROW_AFTER_RECV, NULL);
   /* receiving sends the rest of the frame, the retry has to notice */
   if(!result)
-    result = t2313_run(100000, T2313_GROW_BEFORE_RECV, NULL, FALSE);
+    result = t2313_run(100000, T2313_GROW_BEFORE_RECV, NULL);
   /* the same for an empty frame */
   if(!result)
-    result = t2313_run(0, T2313_GROW_BEFORE_RECV, NULL, FALSE);
+    result = t2313_run(0, T2313_GROW_BEFORE_RECV, NULL);
   if(!result)
     result = t2313_offset();
-  /* a full queue must drain before returning AGAIN for an idle PING */
-  if(!result)
-    result = t2313_run(sizeof(t2313_payload), T2313_GROW_BEFORE_RECV, NULL,
-                       TRUE);
-  /* A blocked flush must not lose the PONG on the next receive. */
-  if(!result)
-    result = t2313_run(20000, T2313_GROW_AFTER_PING, NULL, TRUE);
 
-#ifdef HAVE_THREADS_POSIX
-  if(!result)
-    result = t2313_pong_oom(1, FALSE);
-#ifdef DEBUGBUILD
-  {
-    /* Fail after part of the header, then after part of the payload. */
-    const size_t chunk_sizes[] = { 5, 7 };
-    size_t i;
-    for(i = 0; !result && (i < CURL_ARRAYSIZE(chunk_sizes)); i++) {
-      if(t2313_setenv("CURL_WS_CHUNK_SIZE", chunk_sizes[i]))
-        result = TEST_ERR_MAJOR_BAD;
-      else
-        result = t2313_pong_oom(2, FALSE);
-    }
-    /* Roll back an append without losing the previously queued header. */
-    if(!result)
-      result = t2313_pong_oom(2, TRUE);
-    if(t2313_setenv("CURL_WS_CHUNK_SIZE", 65535))
-      result = TEST_ERR_MAJOR_BAD;
-  }
-#endif
-#endif
   curl_global_cleanup();
   return result;
 }

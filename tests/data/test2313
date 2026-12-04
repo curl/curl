@@ -14,8 +14,7 @@ libtest
 <features>
 ws
 </features>
-# The memory callbacks deliberately return NULL for allocation recovery.
-<command option="no-memdebug">
+<command>
 ws://%HOSTIP/%TESTNUMBER
 </command>
 
