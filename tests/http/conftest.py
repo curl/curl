@@ -72,7 +72,7 @@ def pytest_report_header(config):
         report.extend([f"  sshd: {env.sshd_version()}"])
     if env.has_vsftpd():
         report.extend([f"  VsFTPD: {env.vsftpd_version()}"])
-    buildinfo_fn = Path(env.build_dir) / "buildinfo.txt"
+    buildinfo_fn = env.build_dir / "buildinfo.txt"
     if buildinfo_fn.exists():
         with buildinfo_fn.open("r") as file_in:
             for line in file_in:
@@ -235,3 +235,4 @@ def h2o_proxy(env: Env) -> Generator[Union[H2oProxy, bool], None, None]:
         h2o.kill()
     else:
         yield False
+
