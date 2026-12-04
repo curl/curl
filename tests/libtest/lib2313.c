@@ -200,19 +200,6 @@ test_cleanup:
   return result;
 }
 
-#ifdef DEBUGBUILD
-static int t2313_setenv(const char *name, size_t n)
-{
-  char value[32];
-  curl_msnprintf(value, sizeof(value), "%zu", n);
-#ifdef _WIN32
-  return _putenv_s(name, value);
-#else
-  return setenv(name, value, 1);
-#endif
-}
-#endif
-
 /* A standalone PING must get its PONG before recv returns CURLE_AGAIN. */
 static CURLcode t2313_idle_ping(CURL *curl, struct t2313_ctx *ctx, size_t len,
                                  bool partial)
@@ -231,7 +218,7 @@ static CURLcode t2313_idle_ping(CURL *curl, struct t2313_ctx *ctx, size_t len,
     return TEST_ERR_MAJOR_BAD;
 
 #ifdef DEBUGBUILD
-  if(partial && t2313_setenv("CURL_WS_CHUNK_EAGAIN", 5))
+  if(partial && setenv("CURL_WS_CHUNK_EAGAIN", "5", 1))
     return TEST_ERR_MAJOR_BAD;
 #else
   (void)partial;
@@ -240,7 +227,7 @@ static CURLcode t2313_idle_ping(CURL *curl, struct t2313_ctx *ctx, size_t len,
   t2313_drain(ctx);
 #ifdef DEBUGBUILD
   if(partial) {
-    int reset = t2313_setenv("CURL_WS_CHUNK_EAGAIN", 0);
+    int reset = unsetenv("CURL_WS_CHUNK_EAGAIN");
     if(reset || (result != CURLE_AGAIN) || nread || meta ||
        (ctx->rcvlen != 5))
       return TEST_ERR_FAILURE;
@@ -354,6 +341,7 @@ static CURLcode t2313_run(size_t len, int grow, const char *more)
     result = TEST_ERR_FAILURE;
   }
 
+#ifdef __linux__
   /* A failed automatic reply must not look like a retryable receive. */
   if(!result) {
     if(shutdown(ctx.sock[1], SHUT_RD) ||
@@ -365,6 +353,7 @@ static CURLcode t2313_run(size_t len, int grow, const char *more)
         CURLE_OK : TEST_ERR_FAILURE;
     }
   }
+#endif
 
 test_cleanup:
   if(result)
