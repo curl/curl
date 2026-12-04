@@ -288,6 +288,8 @@ static CURLcode t2313_run(size_t len, int grow, const char *more)
   if(result)
     goto test_cleanup;
 
+  /* Allow for kernels charging socket buffer space per write. */
+  t2313_bufsize(&ctx, 1024 * 1024);
   result = t2313_idle_ping(curl, &ctx, 0, FALSE);
   if(!result)
     result = t2313_idle_ping(curl, &ctx, 125, FALSE);
@@ -298,6 +300,7 @@ static CURLcode t2313_run(size_t len, int grow, const char *more)
   if(result)
     goto test_cleanup;
 
+  t2313_bufsize(&ctx, 4096);
   /* most of the frame stays in the send buffer */
   do {
     result = curl_ws_send(curl, t2313_payload, len, &sent, 0, CURLWS_BINARY);
