@@ -281,6 +281,7 @@ versioned_copy()
 get_make_vars()
 
 {
+        # shellcheck disable=SC2016
         eval "$(sed -e ': begin'                                        \
                 -e '/\\$/{'                                             \
                 -e 'N'                                                  \
