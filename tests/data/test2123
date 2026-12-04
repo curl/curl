@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+MQTT
+MQTT SUBSCRIBE
+CURLPAUSE_RECV
+libtest
+</keywords>
+</info>
+<reply>
+<data nocheck="yes" nonewline="yes">
+%repeat[5000 x A]%
+</data>
+</reply>
+<client>
+<features>
+mqtt
+</features>
+<server>
+mqtt
+</server>
+<tool>
+lib2122
+</tool>
+<name>
+MQTT unpause from the progress callback delivers refused data first
+</name>
+<command>
+mqtt://%HOSTIP:%MQTTPORT/%TESTNUMBER
+</command>
+</client>
+<verify>
+<stdout nonewline="yes">
+%hex[%00%04]hex%%TESTNUMBER%repeat[5000 x A]%
+</stdout>
+</verify>
+</testcase>

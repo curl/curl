@@ -195,9 +195,16 @@ struct Curl_cwriter *Curl_cwriter_get_by_name(struct Curl_easy *data,
 #define Curl_cwriter_is_paused(d)     ((bool)(d)->req.writer.paused)
 
 /**
- * Unpause client writer and flush any buffered date to the client.
+ * Unpause client writer. With `flush`, deliver any buffered data to the
+ * client right away. Without, leave that to Curl_cwriter_flush_pending().
  */
 CURLcode Curl_cwriter_unpause(struct Curl_easy *data, bool flush);
+
+/**
+ * Deliver data buffered while the client writer was paused, when it was
+ * unpaused without flushing (from within a callback).
+ */
+CURLcode Curl_cwriter_flush_pending(struct Curl_easy *data);
 
 /**
  * Default implementations for do_init, do_write, do_close that

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP GET
+CURLPAUSE_RECV
+libtest
+</keywords>
+</info>
+<reply>
+<data nonewline="yes">
+HTTP/1.1 200 OK%CR
+Content-Length: 1%CR
+%CR
+x
+</data>
+<datacheck nonewline="yes">
+x
+</datacheck>
+</reply>
+<client>
+<server>
+http
+</server>
+<tool>
+lib2122
+</tool>
+<name>
+unpause from the progress callback, pause again on a one byte body
+</name>
+<command>
+http://%HOSTIP:%HTTPPORT/%TESTNUMBER
+</command>
+</client>
+<verify>
+<protocol crlf="headers">
+GET /%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+Accept: */*
+
+</protocol>
+</verify>
+</testcase>

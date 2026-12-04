@@ -105,6 +105,7 @@ struct SingleRequest {
   struct {
     struct Curl_cwriter *stack;
     BIT(paused);
+    BIT(flush_pending); /* unpaused without flushing buffered output */
   } writer;
   /* Client Reader stack, handles transfer- and content-encodings, protocol
    * checks, pausing by client callbacks. */
