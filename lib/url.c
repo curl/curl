@@ -304,7 +304,7 @@ CURLcode Curl_close(struct Curl_easy **datap)
   Curl_hash_destroy(&data->meta_hash);
   Curl_creds_unlink(&data->state.creds);
 #ifndef CURL_DISABLE_HTTP
-  curlx_safefree(data->info.custom_method);
+  Curl_info_clear_method(data);
   curlx_safefree(data->state.rangeline);
   curlx_safefree(data->state.http_host);
 #endif

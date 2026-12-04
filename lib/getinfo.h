@@ -26,4 +26,10 @@
 CURLcode Curl_getinfo(struct Curl_easy *data, CURLINFO info, ...);
 void Curl_initinfo(struct Curl_easy *data);
 
+#ifndef CURL_DISABLE_HTTP
+void Curl_info_clear_method(struct Curl_easy *data);
+#else
+#define Curl_info_clear_method(data) Curl_nop_stmt
+#endif
+
 #endif /* HEADER_CURL_GETINFO_H */

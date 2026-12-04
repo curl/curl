@@ -26,6 +26,7 @@
 #include "urldata.h"
 #include "cfilters.h"
 #include "curlx/dynbuf.h"
+#include "getinfo.h"
 #include "progress.h"
 #include "request.h"
 #include "sendf.h"
@@ -53,13 +54,12 @@ static void req_record_http_method(struct Curl_easy *data)
 {
   struct SingleRequest *req = &data->req;
   if(req->http_method) {
+    /* the info struct takes over the method and its ownership */
+    Curl_info_clear_method(data);
     data->info.effective_method = req->http_method;
-    if(req->http_method_owned) {
-      curlx_free(data->info.custom_method);
-      data->info.custom_method = CURL_UNCONST(req->http_method);
-      req->http_method_owned = FALSE;
-    }
+    data->info.effective_method_owned = req->http_method_owned;
     req->http_method = NULL;
+    req->http_method_owned = FALSE;
   }
 }
 #else

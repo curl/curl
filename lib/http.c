@@ -2918,17 +2918,14 @@ CURLcode Curl_http(struct Curl_easy *data, bool *done)
   /* what kind of request do we need to send? */
   Curl_http_method(data, &method, &httpreq);
   if(method == CURL_EASY_STR(data, STRING_CUSTOMREQUEST)) {
-    /* Keep the last sent method alive while preparing its replacement. */
-    if(Curl_safecmp(method, data->info.custom_method))
-      method = data->info.custom_method;
-    else {
-      method = curlx_strdup(method);
-      if(!method) {
-        result = CURLE_OUT_OF_MEMORY;
-        goto out;
-      }
-      data->req.http_method_owned = TRUE;
+    /* Use a copy, as the application may change the option before the
+       request is sent or before it asks for CURLINFO_EFFECTIVE_METHOD. */
+    method = curlx_strdup(method);
+    if(!method) {
+      result = CURLE_OUT_OF_MEMORY;
+      goto out;
     }
+    data->req.http_method_owned = TRUE;
   }
   data->req.http_method = method;
 

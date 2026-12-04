@@ -32,6 +32,18 @@
 #include "url.h" /* Curl_uc_to_curlcode() */
 #include "curlx/strparse.h"
 
+#ifndef CURL_DISABLE_HTTP
+void Curl_info_clear_method(struct Curl_easy *data)
+{
+  struct PureInfo *info = &data->info;
+  if(info->effective_method_owned) {
+    curlx_free(CURL_UNCONST(info->effective_method));
+    info->effective_method_owned = FALSE;
+  }
+  info->effective_method = NULL;
+}
+#endif
+
 /*
  * Initialize statistical and informational data.
  *
@@ -67,9 +79,7 @@ void Curl_initinfo(struct Curl_easy *data)
   curlx_safefree(info->effective_url);
 #ifndef CURL_DISABLE_HTTP
   Curl_req_clear_http_method(&data->req);
-  info->effective_method = NULL;
-  if(info->custom_method && !CURL_EASY_STR(data, STRING_CUSTOMREQUEST))
-    curlx_safefree(info->custom_method);
+  Curl_info_clear_method(data);
 #endif
 
   memset(&info->primary, 0, sizeof(info->primary));
