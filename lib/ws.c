@@ -1859,8 +1859,11 @@ flush:
      * We do not know when the application will call curl_ws_send() again. */
     if(!data->set.ws_raw_mode && !ws->using_reader &&
        !ws->enc.payload_remain &&
-       (ws->pending.type || ws->control_end > ws->sendbuf_out))
-      (void)ws_flush(data, ws, Curl_api_is_in_callback(data));
+       (ws->pending.type || ws->control_end > ws->sendbuf_out)) {
+      CURLcode r2 = ws_flush(data, ws, Curl_api_is_in_callback(data));
+      if((result == CURLE_AGAIN) && r2)
+        result = r2;
+    }
   }
 out:
   CURL_EAPI_LEAVE(&guard);

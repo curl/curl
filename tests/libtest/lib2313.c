@@ -354,6 +354,18 @@ static CURLcode t2313_run(size_t len, int grow, const char *more)
     result = TEST_ERR_FAILURE;
   }
 
+  /* A failed automatic reply must not look like a retryable receive. */
+  if(!result) {
+    if(shutdown(ctx.sock[1], SHUT_RD) ||
+       (swrite(ctx.sock[1], "\x89\x00", 2) != 2))
+      result = TEST_ERR_MAJOR_BAD;
+    else {
+      result = curl_ws_recv(curl, buf, sizeof(buf), &nread, &meta);
+      result = ((result == CURLE_SEND_ERROR) && !nread && !meta) ?
+        CURLE_OK : TEST_ERR_FAILURE;
+    }
+  }
+
 test_cleanup:
   if(result)
     curl_mfprintf(stderr, "frame of %zu bytes failed: %d\n", len,
