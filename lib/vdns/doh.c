@@ -29,6 +29,7 @@
 #include "curl_addrinfo.h"
 #include "curl_trc.h"
 #include "multiif.h"
+#include "slist.h"
 #include "url.h"
 #include "connect.h"
 #include "vdns/doh.h"
@@ -216,7 +217,7 @@ static void doh_probe_dtor(const void *key, size_t klen, void *e)
   (void)klen;
   if(e) {
     struct doh_request *doh_req = e;
-    curl_slist_free_all(doh_req->req_hds);
+    Curl_slist_safefree(&doh_req->req_hds);
     curlx_dyn_free(&doh_req->resp_body);
     curlx_free(e);
   }
@@ -269,9 +270,9 @@ static CURLcode doh_probe_run(struct Curl_easy *data,
     goto error;
   }
 
-  doh_req->req_hds =
-    curl_slist_append(NULL, "Content-Type: application/dns-message");
-  if(!doh_req->req_hds) {
+  if(Curl_slist_add(&doh_req->req_hds, "Accept: application/dns-message") ||
+     Curl_slist_add(&doh_req->req_hds,
+                    "Content-Type: application/dns-message")) {
     result = CURLE_OUT_OF_MEMORY;
     goto error;
   }

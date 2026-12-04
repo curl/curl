@@ -1104,7 +1104,7 @@ void Curl_mime_cleanpart(curl_mimepart *part)
 {
   if(part) {
     cleanup_part_content(part);
-    curl_slist_free_all(part->curlheaders);
+    Curl_slist_safefree(&part->curlheaders);
     Curl_frzn_strs_safefree(&part->userheaders);
     curlx_safefree(part->mimetype);
     curlx_safefree(part->name);
@@ -1482,7 +1482,7 @@ CURLcode curl_mime_headers(curl_mimepart *part,
     if(!part->userheaders)
       return CURLE_OUT_OF_MEMORY;
     if(take_ownership)
-      curl_slist_free_all(headers);
+      Curl_slist_safefree(&headers);
   }
   return CURLE_OK;
 }
@@ -1699,7 +1699,6 @@ static curl_off_t mime_size(curl_mimepart *part)
 /* VARARGS2 */
 CURLcode Curl_mime_add_header(struct curl_slist **slp, const char *fmt, ...)
 {
-  struct curl_slist *hdr = NULL;
   char *s = NULL;
   va_list ap;
 
@@ -1707,15 +1706,11 @@ CURLcode Curl_mime_add_header(struct curl_slist **slp, const char *fmt, ...)
   s = curl_mvaprintf(fmt, ap);
   va_end(ap);
 
-  if(s) {
-    hdr = Curl_slist_append_nodup(*slp, s);
-    if(hdr)
-      *slp = hdr;
-    else
-      curlx_free(s);
+  if(!s || Curl_slist_add_nodup(slp, s)) {
+    curlx_free(s);
+    return CURLE_OUT_OF_MEMORY;
   }
-
-  return hdr ? CURLE_OK : CURLE_OUT_OF_MEMORY;
+  return CURLE_OK;
 }
 
 /* Add a content type header. */
@@ -1856,8 +1851,7 @@ static CURLcode mime_prepare_headers(struct Curl_easy *data,
     return CURLE_TOO_LARGE;
 
   /* Get rid of previously prepared headers. */
-  curl_slist_free_all(part->curlheaders);
-  part->curlheaders = NULL;
+  Curl_slist_safefree(&part->curlheaders);
 
   /* Be sure we will not access old headers later. */
   if(part->state.state == MIMESTATE_CURLHEADERS)

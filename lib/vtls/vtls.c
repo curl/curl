@@ -283,8 +283,7 @@ void Curl_ssl_free_certinfo(struct Curl_easy *data)
     /* free all individual lists used */
     int i;
     for(i = 0; i < ci->num_of_certs; i++) {
-      curl_slist_free_all(ci->certinfo[i]);
-      ci->certinfo[i] = NULL;
+      Curl_slist_safefree(&ci->certinfo[i]);
     }
 
     curlx_safefree(ci->certinfo); /* free the actual array too */
@@ -324,7 +323,6 @@ CURLcode Curl_ssl_push_certinfo_len(struct Curl_easy *data,
                                     size_t valuelen)
 {
   struct curl_certinfo *ci = &data->info.certs;
-  struct curl_slist *nl;
   CURLcode result = CURLE_OK;
   struct dynbuf build;
 
@@ -337,14 +335,12 @@ CURLcode Curl_ssl_push_certinfo_len(struct Curl_easy *data,
      curlx_dyn_addn(&build, value, valuelen))
     return CURLE_OUT_OF_MEMORY;
 
-  nl = Curl_slist_append_nodup(ci->certinfo[certnum], curlx_dyn_ptr(&build));
-  if(!nl) {
+  if(Curl_slist_add_nodup(&ci->certinfo[certnum], curlx_dyn_ptr(&build))) {
     curlx_dyn_free(&build);
-    curl_slist_free_all(ci->certinfo[certnum]);
+    Curl_slist_safefree(&ci->certinfo[certnum]);
     result = CURLE_OUT_OF_MEMORY;
   }
 
-  ci->certinfo[certnum] = nl;
   return result;
 }
 
