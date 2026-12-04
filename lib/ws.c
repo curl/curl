@@ -130,6 +130,7 @@ struct websocket {
   curl_off_t sendbuf_out; /* bytes taken out of sendbuf so far */
   curl_off_t data_end;    /* sendbuf_out once the data frame bytes
                              queued so far have been taken out */
+  curl_off_t control_end; /* end of last queued automatic control frame */
   BIT(using_reader);      /* sending WS data is handled via a client reader */
   BIT(send_unreported);   /* curl_ws_send() started a frame and has not
                              returned CURLE_OK for it yet */
@@ -1157,6 +1158,9 @@ static CURLcode ws_enc_write_payload(struct ws_encoder *enc,
 static CURLcode ws_enc_add_pending(struct Curl_easy *data,
                                    struct websocket *ws)
 {
+  struct ws_encoder saved_enc;
+  struct buf_chunk *tail;
+  size_t tail_len;
   CURLcode result;
   size_t n;
 
@@ -1167,6 +1171,11 @@ static CURLcode ws_enc_add_pending(struct Curl_easy *data,
   if(Curl_bufq_is_full(&ws->sendbuf)) /* needs flushing first */
     return CURLE_AGAIN;
 
+  /* An allocation failure may leave a partial header or payload appended.
+   * Keep the encoder and the old tail so the entire attempt can be undone. */
+  saved_enc = ws->enc;
+  tail = ws->sendbuf.tail;
+  tail_len = tail ? tail->w_offset : 0;
   result = ws_enc_add_frame(data, &ws->enc, ws->pending.type,
                             (curl_off_t)ws->pending.payload_len,
                             &ws->sendbuf);
@@ -1195,9 +1204,26 @@ static CURLcode ws_enc_add_pending(struct Curl_easy *data,
   }
   /* the frame should be complete now */
   DEBUGASSERT(!ws->enc.payload_remain);
+  ws->control_end = ws->sendbuf_out + (curl_off_t)Curl_bufq_len(&ws->sendbuf);
   memset(&ws->pending, 0, sizeof(ws->pending));
 
 out:
+  if(result) {
+    struct bufq added = ws->sendbuf;
+    ws->enc = saved_enc;
+    if(tail) {
+      added.head = tail->next;
+      tail->next = NULL;
+      tail->w_offset = tail_len;
+    }
+    else
+      ws->sendbuf.head = NULL;
+    ws->sendbuf.tail = tail;
+    /* Return only the appended chunks to the current spare list. The attempt
+     * may have used old spares, so keep the current chunk count and spares. */
+    Curl_bufq_reset(&added);
+    ws->sendbuf.spare = added.spare;
+  }
   return result;
 }
 
@@ -1807,7 +1833,9 @@ CURLcode curl_ws_recv(CURL *curl, void *buffer,
       if(Curl_bufq_is_empty(&ws->recvbuf)) {
         size_t n;
         result = Curl_bufq_slurp(&ws->recvbuf, nw_in_recv, data, &n);
-        if(result)
+        if(result == CURLE_AGAIN)
+          goto flush;
+        else if(result)
           goto out;
         else if(n == 0) {
           /* connection closed */
@@ -1848,14 +1876,15 @@ CURLcode curl_ws_recv(CURL *curl, void *buffer,
                 FMT_OFF_T ", %" FMT_OFF_T " left)",
                 buflen, *recv, ws->recvframe.offset,
                 ws->recvframe.bytesleft);
-    /* all's well, try to send any pending control. we do not know
-     * when the application will call `curl_ws_send()` again. */
-    if(!data->set.ws_raw_mode && !ws->using_reader && ws->pending.type) {
-      CURLcode r2 = ws_enc_add_pending(data, ws);
-      if(!r2)
-        (void)ws_flush(data, ws, Curl_api_is_in_callback(data));
-    }
     result = CURLE_OK;
+flush:
+    /* Also flush when only control frames arrived and recv would block.
+     * An encoded control remains outstanding until its bytes are sent.
+     * We do not know when the application will call curl_ws_send() again. */
+    if(!data->set.ws_raw_mode && !ws->using_reader &&
+       !ws->enc.payload_remain &&
+       (ws->pending.type || ws->control_end > ws->sendbuf_out))
+      (void)ws_flush(data, ws, Curl_api_is_in_callback(data));
   }
 out:
   CURL_EAPI_LEAVE(&guard);
