@@ -29,6 +29,7 @@
 #include "curl_trc.h"
 #include "http.h"    /* for Curl_verify_header */
 #include "sendf.h"   /* for the client write stuff */
+#include "slist.h"
 #include "curlx/dynbuf.h"
 #include "multiif.h"
 #include "curlx/strparse.h"
@@ -557,7 +558,7 @@ static CURLcode add_last_chunk(struct Curl_easy *data,
   result = Curl_bufq_cwrite(&ctx->chunkbuf, STRCONST("\r\n"), &n);
 
 out:
-  curl_slist_free_all(trailers);
+  Curl_slist_safefree(&trailers);
   CURL_TRC_READ(data, "http_chunk, added last chunk with trailers "
                 "from client -> %d", (int)result);
   return result;
