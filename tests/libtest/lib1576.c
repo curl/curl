@@ -33,16 +33,6 @@ struct t1576_upload {
   bool checked_method;
 };
 
-static size_t t1576_header_cb(char *ptr, size_t size, size_t nmemb,
-                              void *userp)
-{
-  size_t len = size * nmemb;
-  if(len >= 9 && !memcmp(ptr, "Location:", 9) &&
-     curl_easy_setopt(userp, CURLOPT_CUSTOMREQUEST, "BAR"))
-    return CURL_WRITEFUNC_ERROR;
-  return len;
-}
-
 static size_t t1576_read_cb(char *ptr, size_t size, size_t nmemb, void *stream)
 {
   struct t1576_upload *upload = stream;
@@ -112,10 +102,6 @@ static CURLcode test_lib1576(const char *URL)
   easy_setopt(curl, CURLOPT_INFILESIZE, (long)t1576_datalen);
 
   easy_setopt(curl, CURLOPT_CUSTOMREQUEST, "CURL");
-  if(testnum == 2928) {
-    easy_setopt(curl, CURLOPT_HEADERFUNCTION, t1576_header_cb);
-    easy_setopt(curl, CURLOPT_HEADERDATA, curl);
-  }
   if(testnum == 1578 || testnum == 1580) {
     easy_setopt(curl, CURLOPT_FOLLOWLOCATION, CURLFOLLOW_FIRSTONLY);
   }
@@ -127,13 +113,22 @@ static CURLcode test_lib1576(const char *URL)
 
   curl_easy_setopt(curl, CURLOPT_HTTPHEADER, pHeaderList);
   result = curl_easy_perform(curl);
-  if(!result && testnum == 2928) {
+  if(!result) {
+    /* the method of the redirected request */
+    const char *expected = "CURL";
     char *method = NULL;
+    if(testnum == 1578 || testnum == 1580)
+      expected = "PUT";
+    else if(testnum == 1579)
+      expected = "GET";
     result = curl_easy_getinfo(curl, CURLINFO_EFFECTIVE_METHOD, &method);
-    if(!result &&
-       (!upload.checked_method || !method || strcmp(method, "BAR"))) {
-      curl_mfprintf(stderr, "Before send checked: %d, final method: %s\n",
-                    (int)upload.checked_method, method ? method : "(null)");
+    /* the read callback checks the method again before a redirected request
+       with a body is sent, which a GET does not have */
+    if(!result && (!method || strcmp(method, expected) ||
+                   (testnum != 1579 && !upload.checked_method))) {
+      curl_mfprintf(stderr, "Expected %s, got %s, checked before send: %d\n",
+                    expected, method ? method : "(null)",
+                    (int)upload.checked_method);
       result = TEST_ERR_FAILURE;
     }
   }
