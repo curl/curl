@@ -121,18 +121,18 @@ class PerfProfile:
         self._rc = 0
         self._fileraw = self._run_dir / 'curl.perf.data'
         self._file = self._run_dir / 'curl.perf_stacks'
-        self._cout = self._run_dir 'curl.perf.stdout'
-        self._cerr = self._run_dir 'curl.perf.stderr'
+        self._cout = self._run_dir / 'curl.perf.stdout'
+        self._cerr = self._run_dir / 'curl.perf.stderr'
 
     def start(self):
         self._file.unlink(missing_ok=True)
         args = [
             'sudo', 'perf', 'script', 'record',
-            '-o', f'{self._fileraw}',
+            '-o', self._fileraw,
             '-p', str(self._pid),
             '-F', '99', '-a', '-g',
         ]
-        with open(self._cout, 'w') as cout, open(self._cerr, 'w') as cerr:
+        with self._cout.open('w') as cout, self._cerr.open('w') as cerr:
             cerr.write(f'args={args}\n')
             self._proc = subprocess.Popen(args, text=True, cwd=self._run_dir,
                 shell=False, stderr=cerr, stdout=cout)
@@ -669,7 +669,7 @@ class CurlClient:
         self._with_flame = with_flame
         self._fg_dir = None
         if self._with_flame:
-            self._fg_dir = Path(self.env.project_dir).parent / "FlameGraph"
+            self._fg_dir = self.env.project_dir.parent / 'FlameGraph'
             if 'FLAMEGRAPH' in os.environ:
                 self._fg_dir = Path(os.environ['FLAMEGRAPH'])
             if not self._fg_dir.exists():
@@ -1035,7 +1035,8 @@ class CurlClient:
         return self._run_dir / f'download_{idx}.data'
 
     def run_direct(self, args, with_stats: bool = False, with_profile: bool = False):
-        my_args: Union[List[str], List[Union[str, Path]]] = [self._curl]
+        my_args: Union[List[str], List[Union[str, Path]]]
+        my_args = [self._curl]
         if with_stats:
             my_args.extend([
                 '-w', '%{json}\\n'
@@ -1156,7 +1157,8 @@ class CurlClient:
         else:
             force_resolve = self._force_resolv
 
-        args: Union[List[str], List[Union[str, Path]]] = [self._curl, "--disable", "-s", "--path-as-is"]
+        args: Union[List[str], List[Union[str, Path]]]
+        args = [self._curl, "--disable", "-s", "--path-as-is"]
         if 'CURL_TEST_EVENT' in os.environ:
             args.append('--test-event')
 
@@ -1276,7 +1278,7 @@ class CurlClient:
         fg_collapse = self._fg_dir / 'stackcollapse-perf.pl'
         if not fg_collapse.exists():
             raise EnvError(f'FlameGraph script not found: {fg_collapse}')
-        stacks_collapsed = perf.file.with_stem(f'{perf.file.stem}.collapsed')
+        stacks_collapsed = perf.file.with_name(f'{perf.file.name}.collapsed')
         log.info(f'collapsing stacks into {stacks_collapsed}')
         with stacks_collapsed.open('w') as cout, file_err.open('w') as cerr:
             subprocess.run([fg_collapse, perf.file],
@@ -1291,7 +1293,7 @@ class CurlClient:
         fg_collapse = self._fg_dir / 'stackcollapse.pl'
         if not fg_collapse.exists():
             raise EnvError(f'FlameGraph script not found: {fg_collapse}')
-        stacks_collapsed = dtrace.file.with_stem(f'{dtrace.file.stem}.collapsed')
+        stacks_collapsed = dtrace.file.with_name(f'{dtrace.file.name}.collapsed')
         log.info(f'collapsing stacks into {stacks_collapsed}')
         with stacks_collapsed.open('w') as cout, file_err.open('a') as cerr:
             subprocess.run([fg_collapse, dtrace.file],
