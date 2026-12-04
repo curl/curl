@@ -74,7 +74,10 @@ class Dante:
         self._rmf(self._dante_log)
 
     def exists(self):
-        return Path(self._cmd).exists()
+        if self._cmd is not None:
+            return Path(self._cmd).exists()
+        else:
+            return False
 
     def is_running(self):
         if self._process:
