@@ -31,8 +31,8 @@ from pathlib import Path
 from threading import Thread
 from typing import Dict, Optional
 
-from env import Env
-from ports import alloc_ports_and_do
+from .env import Env
+from .ports import alloc_ports_and_do
 
 log = logging.getLogger(__name__)
 
