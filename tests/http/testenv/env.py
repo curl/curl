@@ -56,8 +56,8 @@ def init_config_from(conf_path: Union[str, Path]):
     return None
 
 
-TESTS_HTTPD_PATH = Path(__file__).resolve().parents[1]
-PROJ_PATH = TESTS_HTTPD_PATH.parents[1]
+TESTS_HTTPD_PATH = Path(__file__).resolve().parent.parent
+PROJ_PATH = TESTS_HTTPD_PATH.parent.parent
 TOP_PATH = Path.cwd().parent
 INI_FILE = Path("tests/http/config.ini")
 CONFIG_PATH = TOP_PATH / INI_FILE
@@ -126,7 +126,7 @@ class EnvConfig:
         self.gen_root = self.gen_dir = self.tests_dir / "gen"
         if self.worker_id != "master":
             self.gen_dir = self.gen_dir / self.worker_id
-        self.project_dir = self.tests_dir.parents[1]
+        self.project_dir = self.tests_dir.parent.parent
         self.build_dir = TOP_PATH
         self.config = DEF_CONFIG
         # check cur and its features
@@ -354,11 +354,11 @@ class EnvConfig:
             else:
                 raise EnvError(f"Unable to determine VsFTPD version from: {p.stderr}")
 
-        self.danted = Path(self.config["danted"]["danted"]) if self.config is not None else None
-        if self.danted == Path("."):
+        self.danted = self.config["danted"]["danted"]
+        if self.danted == "":
             self.danted = None
-        elif self.danted is not None and self.danted.parent == Path(".") and self.danted.suffix == "":
-            self.danted = str(self.danted)
+        elif Path(self.danted).is_file():
+            self.danted = Path(self.danted)
         self._danted_version = None
         if self.danted is not None:
             p = subprocess.run(args=[self.danted, "-v"], capture_output=True, text=True, check=False)
