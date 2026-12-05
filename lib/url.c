@@ -695,11 +695,10 @@ static bool url_match_fully_connected(struct connectdata *conn,
 static bool url_match_multi(struct connectdata *conn,
                             struct url_conn_match *m)
 {
-  if(CONN_INUSE(conn)) {
-    DEBUGASSERT(conn->attached_multi);
-    if(conn->attached_multi != m->data->multi)
-      return FALSE;
-  }
+  /* A connection in use without `attached_multi` is a connect-only one that
+   * its easy handle uses with curl_easy_send() or curl_easy_recv(). */
+  if(CONN_INUSE(conn) && (conn->attached_multi != m->data->multi))
+    return FALSE;
   return TRUE;
 }
 
@@ -992,6 +991,13 @@ static cpool_match_result url_match_conn(struct connectdata *conn,
 {
   struct url_conn_match *m = userdata;
   bool wait_pipe = FALSE;
+
+  /* A connection in use by a transfer of another multi handle can never be
+   * used. Check this before looking at anything else: with the connection
+   * pool of a share, that multi handle may run in another thread, which
+   * changes the connection without holding the lock of the pool. */
+  if(!url_match_multi(conn, m))
+    return CPOOL_MATCH_CONT;
 
   /* general connect config setting match? */
   if(!url_match_connect_config(conn, m))
@@ -2285,7 +2291,8 @@ static CURLcode url_find_or_create_conn(struct Curl_easy *data,
 
     /* Setup a "faked" transfer that will do nothing */
     result = Curl_cpool_add(data, needle, 0, 0, pnow);
-    Curl_attach_connection(data, needle, TRUE);
+    if(result) /* not added and not attached, attach for the cleanup below */
+      Curl_attach_connection(data, needle, TRUE);
     needle = NULL;
     if(!result) {
       /* Setup whatever necessary for a resumed transfer */
@@ -2368,8 +2375,7 @@ static CURLcode url_find_or_create_conn(struct Curl_easy *data,
     if(result)
       goto out;
 
-    /* All fine, attach it and forget needle */
-    Curl_attach_connection(data, needle, TRUE);
+    /* All fine, the transfer is attached to it now. Forget needle */
     needle = NULL;
 
     /* Clone the SSL filter configs into the new connection. */
@@ -2480,9 +2486,15 @@ out:
     /* Detach on error and close the connection if
      * - it was not reused (meaning, ok before we picked it)
      * - there are no other transfers attached to it */
-    Curl_detach_connection(data);
-    if(!conn->bits.reuse && !CONN_INUSE(conn))
-      Curl_conn_close(data, conn, TRUE);
+    if(!data->conn) {
+      /* never made it into the pool */
+      if(!conn->bits.reuse && !CONN_INUSE(conn))
+        Curl_conn_close(data, conn, TRUE);
+    }
+    else if(conn->bits.reuse)
+      Curl_cpool_detach(data);
+    else
+      Curl_cpool_detach_close(data, TRUE);
   }
 
   return result;

@@ -790,12 +790,7 @@ static CURLcode easy_perform(struct Curl_easy *data, bool events)
 
   /* if the handle has a connection still attached (it is/was a connect-only
      handle) then disconnect before performing */
-  if(data->conn) {
-    struct connectdata *conn = data->conn;
-    Curl_detach_connection(data);
-    Curl_conn_close(data, conn, TRUE);
-    DEBUGASSERT(!data->conn);
-  }
+  Curl_cpool_detach_close(data, TRUE);
 
   if(data->multi_easy)
     multi = data->multi_easy;
