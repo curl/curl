@@ -27,7 +27,7 @@ import os
 import re
 
 import pytest
-from testenv import CurlClient, Env, ExecResult
+from testenv import CurlClient, Env, ExecResult, Httpd
 
 log = logging.getLogger(__name__)
 
@@ -36,7 +36,7 @@ log = logging.getLogger(__name__)
                     reason=f"missing: {Env.incomplete_reason()}")
 class TestProxyAuth:
 
-    def httpd_configure(self, env, httpd):
+    def httpd_configure(self, env, httpd: Httpd):
         httpd.set_proxy_auth(True)
         httpd.reload_if_config_changed()
 

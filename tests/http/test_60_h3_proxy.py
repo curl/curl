@@ -22,9 +22,9 @@
 #
 ###########################################################################
 #
-import os
 import subprocess
 import time
+from pathlib import Path
 
 import pytest
 from testenv import CurlClient, Env
@@ -63,22 +63,22 @@ def _require_available(**items):
         pytest.skip(f"{' or '.join(missing)} not available")
 
 
-def _download_path(curl: CurlClient) -> str:
-    return os.path.join(curl.run_dir, "download_#1.data")
+def _download_path(curl: CurlClient) -> Path:
+    return curl.run_dir / "download_#1.data"
 
 
 def _check_download_message(curl: CurlClient, expected: str):
     dpath = _download_path(curl)
-    assert os.path.exists(dpath), f"Download file not found: {dpath}"
-    with open(dpath, "r") as fd:
+    assert dpath.exists(), f"Download file not found: {dpath}"
+    with dpath.open() as fd:
         content = fd.read()
     assert expected in content, f"Unexpected response content: {content}"
 
 
 def _check_download_size(curl: CurlClient, expected_size: int):
     dpath = _download_path(curl)
-    assert os.path.exists(dpath), f"Download file not found: {dpath}"
-    actual = os.path.getsize(dpath)
+    assert dpath.exists(), f"Download file not found: {dpath}"
+    actual = dpath.stat().st_size
     assert actual == expected_size, f"expected {expected_size}B download, got {actual}B"
 
 
@@ -351,9 +351,8 @@ class TestH3Proxy:
         env.make_data_file(indir=h2o_server.docs_dir, fname="proxy-drop-20m", fsize=20 * 1024 * 1024)
         proxy_port = h2o_proxy.port
         url = f"https://localhost:{h2o_server.port}/proxy-drop-20m"
-        out_path = os.path.join(env.gen_dir, "proxy-drop.out")
-        if os.path.exists(out_path):
-            os.remove(out_path)
+        out_path = env.gen_dir / "proxy-drop.out"
+        out_path.unlink(missing_ok=True)
         args = [
             env.curl,
             "--http1.1",
@@ -375,7 +374,7 @@ class TestH3Proxy:
             proc = subprocess.Popen(
                 args=args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
             )
-            while not os.path.exists(out_path):
+            while not out_path.exists():
                 time.sleep(0.1)
             assert h2o_proxy.kill(), "failed to stop h2o proxy"
             _, stderr = proc.communicate(timeout=30)
@@ -410,7 +409,7 @@ class TestH3Proxy:
     def test_60_08_large_upload(self, env: Env, httpd, h2o_server, h2o_proxy):
         _require_available(h2o_proxy=h2o_proxy)
         env.make_data_file(indir=env.gen_dir, fname="upload-2m", fsize=2 * 1024 * 1024)
-        fdata = os.path.join(env.gen_dir, "upload-2m")
+        fdata = env.gen_dir / "upload-2m"
         curl = CurlClient(env=env)
         url = f"https://localhost:{httpd.ports['https']}/curltest/echo?id=[0-0]"
         proxy_args = _h2o_proxy_args(env, h2o_proxy, "h3", tunnel=True)
@@ -479,9 +478,8 @@ class TestH3Proxy:
         curl = CurlClient(env=env)
         url = f"https://localhost:{h2o_server.port}/data.json"
         xargs = _h2o_proxy_args(env, h2o_proxy, "h3", tunnel=True)
-        session_file = os.path.join(env.gen_dir, 'test_60_12.sessions')
-        if os.path.exists(session_file):
-            os.remove(session_file)
+        session_file = env.gen_dir / 'test_60_12.sessions'
+        session_file.unlink(missing_ok=True)
         xargs.extend(['--ssl-sessions', session_file])
         # First request establishes QUIC session
         r1 = curl.http_download(

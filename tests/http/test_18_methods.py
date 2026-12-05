@@ -25,7 +25,7 @@
 import logging
 
 import pytest
-from testenv import CurlClient, Env
+from testenv import CurlClient, Env, Httpd
 
 log = logging.getLogger(__name__)
 
@@ -34,7 +34,7 @@ class TestMethods:
 
     @pytest.fixture(autouse=True, scope='class')
     @classmethod
-    def _class_scope(cls, env, httpd, nghttpx):
+    def _class_scope(cls, env: Env, httpd: Httpd, nghttpx):
         indir = httpd.docs_dir
         env.make_data_file(indir=indir, fname="data-10k", fsize=10 * 1024)
         env.make_data_file(indir=indir, fname="data-100k", fsize=100 * 1024)

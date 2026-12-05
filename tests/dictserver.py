@@ -29,6 +29,7 @@ import argparse
 import logging
 import os
 import sys
+from pathlib import Path
 
 from util import ClosingFileHandler
 
@@ -46,14 +47,14 @@ VERIFIED_REQ = b"verifiedserver"
 VERIFIED_RSP = "WE ROOLZ: {pid}"
 
 
-def dictserver(options):
+def dictserver(options: argparse.Namespace):
     """Start up a TCP server with a DICT handler and serve DICT requests forever."""
     if options.pidfile:
         pid = os.getpid()
         # see tests/server/util.c function write_pidfile
         if os.name == "nt":
             pid += 4194304
-        with open(options.pidfile, "w") as f:
+        with Path(options.pidfile).open("w") as f:
             f.write(str(pid))
 
     local_bind = (options.host, options.port)
@@ -123,7 +124,7 @@ def get_options():
     return parser.parse_args()
 
 
-def setup_logging(options):
+def setup_logging(options: argparse.Namespace):
     """Set up logging from the command line options."""
     root_logger = logging.getLogger()
     add_stdout = False
@@ -176,8 +177,8 @@ if __name__ == '__main__':
         log.exception('Error running server')
         rc = ScriptRC.EXCEPTION
 
-    if options.pidfile and os.path.isfile(options.pidfile):
-        os.unlink(options.pidfile)
+    if options.pidfile:
+        Path(options.pidfile).unlink(missing_ok=True)
 
     log.info("[DICT] Returning %d", rc)
     sys.exit(rc)

@@ -23,15 +23,16 @@
 ###########################################################################
 #
 import logging
-import os
 import platform
 import sys
-from typing import Generator, Union
+from collections.abc import Generator
+from pathlib import Path
+from typing import Union
 
 import pytest
 from testenv.env import EnvConfig
 
-sys.path.append(os.path.join(os.path.dirname(__file__), "."))
+sys.path.append(str(Path(__file__).resolve().parent))
 
 from testenv import (
     Dante,
@@ -71,9 +72,9 @@ def pytest_report_header(config):
         report.extend([f"  sshd: {env.sshd_version()}"])
     if env.has_vsftpd():
         report.extend([f"  VsFTPD: {env.vsftpd_version()}"])
-    buildinfo_fn = os.path.join(env.build_dir, "buildinfo.txt")
-    if os.path.exists(buildinfo_fn):
-        with open(buildinfo_fn, "r") as file_in:
+    buildinfo_fn = env.build_dir / "buildinfo.txt"
+    if buildinfo_fn.exists():
+        with buildinfo_fn.open("r") as file_in:
             for line in file_in:
                 line = line.strip()
                 if line and not line.startswith("#"):
@@ -105,7 +106,7 @@ def env(pytestconfig, env_config) -> Env:
 
 
 @pytest.fixture(scope='session')
-def danted(env, httpd) -> Generator[Union[Dante, bool], None, None]:
+def danted(env: Env, httpd) -> Generator[Union[Dante, bool], None, None]:
     if Env.has_danted():
         danted = Dante(env=env)
         assert danted.initial_start()
@@ -124,7 +125,7 @@ def dnsd(env) -> Generator[Dnsd, None, None]:
 
 
 @pytest.fixture(scope="session")
-def httpd(env) -> Generator[Httpd, None, None]:
+def httpd(env: Env) -> Generator[Httpd, None, None]:
     httpd = Httpd(env=env)
     if not httpd.exists():
         pytest.skip(f"httpd not found: {env.httpd}")
@@ -135,7 +136,7 @@ def httpd(env) -> Generator[Httpd, None, None]:
 
 
 @pytest.fixture(scope="session")
-def nghttpx(env, httpd) -> Generator[Union[Nghttpx, bool], None, None]:
+def nghttpx(env: Env, httpd) -> Generator[Union[Nghttpx, bool], None, None]:
     nghttpx = NghttpxQuic(env=env)
     if nghttpx.exists() and nghttpx.supports_h3():
         nghttpx.clear_logs()
@@ -147,7 +148,7 @@ def nghttpx(env, httpd) -> Generator[Union[Nghttpx, bool], None, None]:
 
 
 @pytest.fixture(scope="session")
-def nghttpx_tcp(env, httpd) -> Generator[Union[Nghttpx, bool], None, None]:
+def nghttpx_tcp(env: Env, httpd) -> Generator[Union[Nghttpx, bool], None, None]:
     nghttpx = NghttpxTcp(env=env)
     if nghttpx.exists():
         nghttpx.clear_logs()
@@ -159,7 +160,7 @@ def nghttpx_tcp(env, httpd) -> Generator[Union[Nghttpx, bool], None, None]:
 
 
 @pytest.fixture(scope="session")
-def nghttpx_fwd(env, httpd) -> Generator[Union[Nghttpx, bool], None, None]:
+def nghttpx_fwd(env: Env, httpd) -> Generator[Union[Nghttpx, bool], None, None]:
     nghttpx = NghttpxFwd(env=env)
     if nghttpx.exists():
         nghttpx.clear_logs()
@@ -194,7 +195,7 @@ def configures_nghttpx(env, httpd) -> Generator[bool, None, None]:
 
 
 @pytest.fixture(autouse=True, scope="function")
-def server_reset(request, env, httpd, nghttpx):
+def server_reset(request: pytest.FixtureRequest, env: Env, httpd: Httpd, nghttpx: Nghttpx):
     # make sure httpd is in default configuration when a test starts
     if "configures_httpd" not in request.node._fixtureinfo.argnames:
         httpd.reset_config()
@@ -209,7 +210,7 @@ def server_reset(request, env, httpd, nghttpx):
 
 
 @pytest.fixture(scope="session")
-def h2o_server(env) -> Generator[Union[H2oServer, bool], None, None]:
+def h2o_server(env: Env) -> Generator[Union[H2oServer, bool], None, None]:
     h2o = H2oServer(env=env)
     if env.have_h2o():
         h2o.clear_logs()
@@ -223,7 +224,7 @@ def h2o_server(env) -> Generator[Union[H2oServer, bool], None, None]:
 
 
 @pytest.fixture(scope="session")
-def h2o_proxy(env) -> Generator[Union[H2oProxy, bool], None, None]:
+def h2o_proxy(env: Env) -> Generator[Union[H2oProxy, bool], None, None]:
     h2o = H2oProxy(env=env)
     if env.have_h2o():
         h2o.clear_logs()
@@ -234,3 +235,4 @@ def h2o_proxy(env) -> Generator[Union[H2oProxy, bool], None, None]:
         h2o.kill()
     else:
         yield False
+

@@ -25,9 +25,9 @@
 import difflib
 import filecmp
 import logging
-import os
 import re
 import string
+from pathlib import Path
 
 import pytest
 from testenv import Caddy, CurlClient, Env, LocalClient
@@ -48,11 +48,11 @@ class TestCaddy:
         caddy.stop()
 
     @classmethod
-    def _make_docs_file(cls, docs_dir: str, fname: str, fsize: int):
-        fpath = os.path.join(docs_dir, fname)
+    def _make_docs_file(cls, docs_dir: Path, fname: str, fsize: int):
+        fpath = docs_dir / fname
         data1k = 1024*'x'
         flen = 0
-        with open(fpath, 'w') as fd:
+        with fpath.open('w') as fd:
             while flen < fsize:
                 fd.write(data1k)
                 flen += len(data1k)
@@ -60,7 +60,7 @@ class TestCaddy:
 
     @pytest.fixture(autouse=True, scope='class')
     @classmethod
-    def _class_scope(cls, env, caddy):
+    def _class_scope(cls, env: Env, caddy: Caddy):
         cls._make_docs_file(docs_dir=caddy.docs_dir, fname='data10k.data', fsize=10 * 1024)
         cls._make_docs_file(docs_dir=caddy.docs_dir, fname='data1.data', fsize=1024 * 1024)
         cls._make_docs_file(docs_dir=caddy.docs_dir, fname='data5.data', fsize=5 * 1024 * 1024)
@@ -153,7 +153,7 @@ class TestCaddy:
                              extra_args=['--parallel'])
         r.check_stats(count=count, http_status=200, exitcode=0)
         for i in range(count):
-            with open(curl.response_file(i)) as fr:
+            with curl.response_file(i).open() as fr:
                 respdata = fr.readlines()
             assert respdata == [data]
 
@@ -162,19 +162,19 @@ class TestCaddy:
     def test_08_07_put_large(self, env: Env, httpd, caddy, proto):
         # limit since we use a separate connection in h1<
         count = 1
-        fdata = os.path.join(env.gen_dir, 'data-10m')
+        fdata = env.gen_dir / 'data-10m'
         curl = CurlClient(env=env)
         url = f'https://{env.domain2}:{caddy.port}/curltest/put?id=[0-{count-1}]'
-        r = curl.http_put(urls=[url], fdata=fdata, alpn_proto=proto)
-        exp_data = [f'{os.path.getsize(fdata)}']
+        r = curl.http_put(urls=[url], fdata=f'@{fdata}', alpn_proto=proto)
+        exp_data = [f'{fdata.stat().st_size}']
         r.check_response(count=count, http_status=200)
         for i in range(count):
-            with open(curl.response_file(i)) as fr:
+            with curl.response_file(i).open() as fr:
                 respdata = fr.readlines()
             assert respdata == exp_data
 
     @pytest.mark.parametrize("proto", Env.http_protos())
-    def test_08_08_earlydata(self, env: Env, httpd, caddy, proto):
+    def test_08_08_earlydata(self, env: Env, httpd, caddy: Caddy, proto):
         if not env.curl_can_early_data():
             pytest.skip('TLS earlydata not implemented')
         if proto == 'h3' and not env.curl_can_h3_early_data():
@@ -194,7 +194,7 @@ class TestCaddy:
              '-V', proto, url
         ])
         r.check_exit_code(0)
-        srcfile = os.path.join(caddy.docs_dir, docname)
+        srcfile = caddy.docs_dir / docname
         self.check_downloads(client, srcfile, count)
         earlydata = {}
         for line in r.trace_lines:
@@ -208,17 +208,17 @@ class TestCaddy:
             # Caddy does not support early data on TCP
             assert earlydata[1] == 0, f'{earlydata}'
 
-    def check_downloads(self, client, srcfile: str, count: int,
+    def check_downloads(self, client: LocalClient, srcfile: Path, count: int,
                         complete: bool = True):
         for i in range(count):
             dfile = client.download_file(i)
-            assert os.path.exists(dfile)
+            assert dfile.exists(), f'download {dfile} missing'
             if complete and not filecmp.cmp(srcfile, dfile, shallow=False):
-                with open(srcfile) as fa, open(dfile) as fb:
+                with srcfile.open() as fa, dfile.open() as fb:
                     a = fa.readlines()
                     b = fb.readlines()
                 diff = "".join(difflib.unified_diff(a=a, b=b,
-                                                    fromfile=srcfile,
-                                                    tofile=dfile,
+                                                    fromfile=str(srcfile),
+                                                    tofile=str(dfile),
                                                     n=1))
                 assert False, f'download {dfile} differs:\n{diff}'

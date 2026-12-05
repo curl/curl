@@ -29,10 +29,10 @@ import socket
 import socketserver
 import ssl
 import threading
-from typing import Generator
+from collections.abc import Generator
 
 import pytest
-from testenv import CurlClient, Dnsd, Env
+from testenv import CurlClient, Dnsd, Env, Httpd
 
 log = logging.getLogger(__name__)
 
@@ -49,7 +49,7 @@ class TestHTTPSRR:
         yield dnsd
         dnsd.stop()
 
-    def dns_settings(self, dns_method, dnsd):
+    def dns_settings(self, dns_method, dnsd: Dnsd):
         run_env = os.environ.copy()
         run_env['CURL_QUICK_EXIT'] = '1'
         run_env['CURL_DEBUG'] = 'dns,https-connect'
@@ -67,7 +67,7 @@ class TestHTTPSRR:
 
     # dnsd a HTTPS-RR that prefers HTTP/1.1.
     @pytest.mark.parametrize("dns_method", ["DNS", "DoH"])
-    def test_22_01_httpsrr_h1(self, env: Env, httpd, dnsd, dns_method):
+    def test_22_01_httpsrr_h1(self, env: Env, httpd, dnsd: Dnsd, dns_method):
         dnsd.set_answers(addr_a=['127.0.0.1'],
                          https=['10 . alpn=http/1.1'])
         run_env, xargs = self.dns_settings(dns_method, dnsd)
@@ -81,7 +81,7 @@ class TestHTTPSRR:
     # dnsd a HTTPS-RR that prefers HTTP/2, this overrides the --http3 option.
     @pytest.mark.skipif(condition=not Env.have_h3(), reason="missing HTTP/3 support")
     @pytest.mark.parametrize("dns_method", ["DNS", "DoH"])
-    def test_22_02_httpsrr_h3(self, env: Env, httpd, dnsd, nghttpx, dns_method):
+    def test_22_02_httpsrr_h3(self, env: Env, httpd, dnsd: Dnsd, nghttpx, dns_method):
         dnsd.set_answers(addr_a=['127.0.0.1'],
                          https=['10 . alpn=h2'])
         run_env, xargs = self.dns_settings(dns_method, dnsd)
@@ -96,7 +96,7 @@ class TestHTTPSRR:
     # dnsd a HTTPS-RR that prefers HTTP/3.
     @pytest.mark.skipif(condition=not Env.have_h3(), reason="missing HTTP/3 support")
     @pytest.mark.parametrize("dns_method", ["DNS", "DoH"])
-    def test_22_03_httpsrr_h3(self, env: Env, httpd, dnsd, nghttpx, dns_method):
+    def test_22_03_httpsrr_h3(self, env: Env, httpd, dnsd: Dnsd, nghttpx, dns_method):
         dnsd.set_answers(addr_a=['127.0.0.1'],
                          https=['10 . alpn=h3,h2'])
         run_env, xargs = self.dns_settings(dns_method, dnsd)
@@ -109,7 +109,7 @@ class TestHTTPSRR:
 
     # dnsd a HTTPS-RR that prefers HTTP/1.1 for another target, so ignored.
     @pytest.mark.parametrize("dns_method", ["DNS", "DoH"])
-    def test_22_04_httpsrr_wrong_target(self, env: Env, httpd, dnsd, dns_method):
+    def test_22_04_httpsrr_wrong_target(self, env: Env, httpd, dnsd: Dnsd, dns_method):
         dnsd.set_answers(addr_a=['127.0.0.1'],
                          https=['10 another alpn=http/1.1'])
         run_env, xargs = self.dns_settings(dns_method, dnsd)
@@ -122,7 +122,7 @@ class TestHTTPSRR:
 
     # dnsd a HTTPS-RR with no-default-alpn, ignored by curl for now
     @pytest.mark.parametrize("dns_method", ["DNS", "DoH"])
-    def test_22_05_httpsrr_no_default_alpn(self, env: Env, httpd, dnsd, dns_method):
+    def test_22_05_httpsrr_no_default_alpn(self, env: Env, httpd, dnsd: Dnsd, dns_method):
         dnsd.set_answers(addr_a=['127.0.0.1'],
                          https=['10 . no-default-alpn alpn=http/1.1'])
         run_env, xargs = self.dns_settings(dns_method, dnsd)
@@ -138,7 +138,7 @@ class TestHTTPSRR:
                         reason='curl lacks HTTPS-proxy support')
     @pytest.mark.skipif(condition=not Env.have_nghttpx(), reason="no nghttpx available")
     @pytest.mark.parametrize("dns_method", ["DNS", "DoH"])
-    def test_22_06_httpsrr_proxy(self, env: Env, httpd, nghttpx_fwd, dnsd, dns_method):
+    def test_22_06_httpsrr_proxy(self, env: Env, httpd, nghttpx_fwd, dnsd: Dnsd, dns_method):
         dnsd.set_answers(addr_a=['127.0.0.1'],
                          https=['10 . alpn=http/1.1'])
         run_env, xargs = self.dns_settings(dns_method, dnsd)
@@ -152,7 +152,7 @@ class TestHTTPSRR:
 
     @pytest.mark.parametrize("dns_method", ["DNS", "DoH"])
     @pytest.mark.parametrize("http_version", ["--http1.1", "--http2-prior-knowledge"])
-    def test_22_07_httpsrr_cert_error(self, env: Env, httpd, dnsd,
+    def test_22_07_httpsrr_cert_error(self, env: Env, httpd, dnsd: Dnsd,
                                       dns_method, http_version):
         if http_version == '--http2-prior-knowledge' and not env.have_h2_curl():
             pytest.skip("curl without h2")
@@ -173,7 +173,7 @@ class TestHTTPSRR:
 
     @pytest.mark.parametrize("dns_method", ["DNS", "DoH"])
     @pytest.mark.parametrize("http_version", ["--http1.1", "--http2-prior-knowledge"])
-    def test_22_08_httpsrr_tls_error(self, env: Env, httpd, dnsd,
+    def test_22_08_httpsrr_tls_error(self, env: Env, httpd: Httpd, dnsd: Dnsd,
                                      configures_httpd, dns_method, http_version):
         if http_version == '--http2-prior-knowledge' and not env.have_h2_curl():
             pytest.skip("curl without h2")
@@ -191,7 +191,7 @@ class TestHTTPSRR:
 
     @pytest.mark.skipif(condition=not Env.have_h2_curl(), reason="curl without h2")
     @pytest.mark.skipif(condition=not ssl.HAS_ALPN, reason="Python TLS without ALPN")
-    def test_22_09_httpsrr_h2_to_h1(self, env: Env, dnsd):
+    def test_22_09_httpsrr_h2_to_h1(self, env: Env, dnsd: Dnsd):
         # The first peer offers h2 but has a certificate for another host.
         # A delayed HTTPS-RR can still select h1 for a second, valid attempt.
         contexts = []
@@ -199,7 +199,7 @@ class TestHTTPSRR:
             credentials = env.get_credentials(name)
             assert credentials is not None, f'missing credentials for {name}'
             context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-            context.load_cert_chain(credentials.cert_file, credentials.pkey_file)
+            context.load_cert_chain(str(credentials.cert_file), str(credentials.pkey_file))
             context.set_alpn_protocols([alpn])
             contexts.append(context)
         attempts, requests = [], []

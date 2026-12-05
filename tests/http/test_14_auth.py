@@ -23,7 +23,6 @@
 ###########################################################################
 #
 import logging
-import os
 import string
 
 import pytest
@@ -36,7 +35,7 @@ class TestAuth:
 
     @pytest.fixture(autouse=True, scope='class')
     @classmethod
-    def _class_scope(cls, env, httpd, nghttpx):
+    def _class_scope(cls, env: Env, httpd, nghttpx):
         env.make_data_file(indir=env.gen_dir, fname="data-10m", fsize=10 * 1024 * 1024)
 
     # download 1 file, not authenticated
@@ -97,7 +96,7 @@ class TestAuth:
             pytest.skip("quiche has problems with large requests")
         # large enough that nghttp2 will submit
         password = 'x' * (47 * 1024)
-        fdata = os.path.join(env.gen_dir, 'data-10m')
+        fdata = env.gen_dir / 'data-10m'
         curl = CurlClient(env=env)
         url = f'https://{env.authority_for(env.domain1, proto)}/restricted/digest/data.json'
         r = curl.http_upload(urls=[url], data=f'@{fdata}', alpn_proto=proto, extra_args=[
@@ -119,7 +118,7 @@ class TestAuth:
             # See <https://github.com/cloudflare/quiche/issues/1573>
             pytest.skip("quiche has problems with large requests")
         password = 'x' * (64 * 1024)
-        fdata = os.path.join(env.gen_dir, 'data-10m')
+        fdata = env.gen_dir / 'data-10m'
         curl = CurlClient(env=env)
         url = f'https://{env.authority_for(env.domain1, proto)}/restricted/digest/data.json'
         r = curl.http_upload(urls=[url], data=f'@{fdata}', alpn_proto=proto, extra_args=[

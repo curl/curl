@@ -30,7 +30,7 @@ from dataclasses import dataclass
 from typing import ClassVar, Dict, List
 
 import pytest
-from testenv import CurlClient, Env, LocalClient
+from testenv import CurlClient, Env, Httpd, LocalClient, Nghttpx
 
 log = logging.getLogger(__name__)
 
@@ -65,10 +65,10 @@ class TestSSLUse:
 
     @pytest.fixture(autouse=True, scope='class')
     @classmethod
-    def _class_scope(cls, env, httpd, nghttpx):
+    def _class_scope(cls, env: Env, httpd: Httpd, nghttpx):
         env.make_data_file(indir=httpd.docs_dir, fname="data-10k", fsize=10 * 1024)
 
-    def test_17_01_sslinfo_plain(self, env: Env, httpd):
+    def test_17_01_sslinfo_plain(self, env: Env, httpd: Httpd):
         proto = 'http/1.1'
         curl = CurlClient(env=env)
         url = f'https://{env.authority_for(env.domain1, proto)}/curltest/sslinfo'
@@ -113,8 +113,8 @@ class TestSSLUse:
         assert r.total_connects == count, r.dump_logs()
         for i in range(count):
             dfile = curl.download_file(i)
-            assert os.path.exists(dfile)
-            with open(dfile) as f:
+            assert dfile.exists(), f'{i}: {dfile} does not exist'
+            with dfile.open() as f:
                 djson = json.load(f)
             assert djson['HTTPS'] == 'on', f'{i}: {djson}'
             if i == 0:
@@ -171,8 +171,8 @@ class TestSSLUse:
     # use IP address that is not in cert
     @pytest.mark.parametrize("proto", Env.http_protos())
     def test_17_05_bad_ip_addr(self, env: Env, proto,
-                               httpd, configures_httpd,
-                               nghttpx, configures_nghttpx):
+                               httpd: Httpd, configures_httpd,
+                               nghttpx: Nghttpx, configures_nghttpx):
         httpd.set_domain1_cred_name('domain1-no-ip')
         httpd.reload_if_config_changed()
         if proto == 'h3':
@@ -186,8 +186,8 @@ class TestSSLUse:
     # use IP address that is in cert as DNS name (not really legal)
     @pytest.mark.parametrize("proto", Env.http_protos())
     def test_17_05_very_bad_ip_addr(self, env: Env, proto,
-                                    httpd, configures_httpd,
-                                    nghttpx, configures_nghttpx):
+                                    httpd: Httpd, configures_httpd,
+                                    nghttpx: Nghttpx, configures_nghttpx):
         if env.curl_uses_lib('mbedtls'):
             pytest.skip("mbedtls falsely verifies a DNS: altname as IP address")
         if env.curl_uses_lib('wolfssl') and \
@@ -246,7 +246,7 @@ class TestSSLUse:
     @pytest.mark.parametrize(
         "tls_proto, ciphers13, ciphers12, succeed13, succeed12",
         gen_test_17_07_list())
-    def test_17_07_ssl_ciphers(self, env: Env, httpd, configures_httpd,
+    def test_17_07_ssl_ciphers(self, env: Env, httpd: Httpd, configures_httpd,
                                tls_proto, ciphers13, ciphers12,
                                succeed13, succeed12):
         # to test setting cipher suites, the AES 256 ciphers are disabled in the test server
@@ -318,7 +318,7 @@ class TestSSLUse:
         ]
 
     @pytest.mark.parametrize("server_tls, min_arg, max_arg", gen_test_17_09_list())
-    def test_17_09_ssl_min_max(self, env: Env, httpd, configures_httpd, server_tls, min_arg, max_arg):
+    def test_17_09_ssl_min_max(self, env: Env, httpd: Httpd, configures_httpd, server_tls, min_arg, max_arg):
         # We test if curl using min/max versions arguments (and defaults) can connect
         # to a server using 'server_tls' version only
         httpd.set_extra_config('base', [
@@ -364,11 +364,11 @@ class TestSSLUse:
             # we need to override any default system configuration since
             # we want to test all protocol versions. Ubuntu (or the GH image)
             # disable TSL1.0 and TLS1.1 system wide. We do not want.
-            our_config = os.path.join(env.gen_dir, 'gnutls_config')
-            if not os.path.exists(our_config):
-                with open(our_config, 'w') as fd:
+            our_config = env.gen_dir / 'gnutls_config'
+            if not our_config.exists():
+                with our_config.open('w') as fd:
                     fd.write('# empty\n')
-            run_env['GNUTLS_SYSTEM_PRIORITY_FILE'] = our_config
+            run_env['GNUTLS_SYSTEM_PRIORITY_FILE'] = str(our_config)
         curl = CurlClient(env=env, run_env=run_env)
         url = f'https://{env.authority_for(env.domain1, proto)}/curltest/sslinfo'
         r = curl.http_get(url=url, alpn_proto=proto, extra_args=extra_args)
@@ -470,9 +470,8 @@ class TestSSLUse:
         run_env = os.environ.copy()
         run_env['CURL_DEBUG'] = 'ssl,ssls'
         # clean session file first, then reuse
-        session_file = os.path.join(env.gen_dir, 'test_17_15.sessions')
-        if os.path.exists(session_file):
-            os.remove(session_file)
+        session_file = env.gen_dir / 'test_17_15.sessions'
+        session_file.unlink(missing_ok=True)
         xargs = ['--tls-max', '1.3', '--tlsv1.3', '--ssl-sessions', session_file]
         curl = CurlClient(env=env, run_env=run_env)
         # tell the server to close the connection after each request
@@ -482,7 +481,7 @@ class TestSSLUse:
         assert r.json['HTTPS'] == 'on', f'{r.json}'
         assert r.json['SSL_SESSION_RESUMED'] == 'Initial', f'{r.json}\n{r.dump_logs()}'
         # ok, run again, sessions should be imported
-        run_dir2 = os.path.join(env.gen_dir, 'curl2')
+        run_dir2 = env.gen_dir / 'curl2'
         curl = CurlClient(env=env, run_env=run_env, run_dir=run_dir2)
         r = curl.http_get(url=url, alpn_proto=proto, extra_args=xargs)
         assert r.exit_code == 0, f'{r}'
@@ -531,7 +530,7 @@ class TestSSLUse:
         pytest.param("-GROUP-ALL:+GROUP-X25519", "TLSv1.3", ['TLS_CHACHA20_POLY1305_SHA256'], True, id='TLSv1.3-group-only-X25519'),
         pytest.param("-GROUP-ALL:+GROUP-SECP192R1", "", [], False, id='group-only-SECP192R1'),
     ])
-    def test_17_18_gnutls_priority(self, env: Env, httpd, configures_httpd, priority, tls_proto, ciphers, success):
+    def test_17_18_gnutls_priority(self, env: Env, httpd: Httpd, configures_httpd, priority, tls_proto, ciphers, success):
         # to test setting cipher suites, the AES 256 ciphers are disabled in the test server
         httpd.set_extra_config('base', [
             'SSLCipherSuite SSL' +
@@ -604,13 +603,13 @@ class TestSSLUse:
         curl = CurlClient(env=env)
         url = f'https://{env.authority_for(env.domain1, proto)}/curltest/sslinfo'
         r = curl.http_get(url=url, alpn_proto=proto, extra_args=[
-            '--capath', os.path.join(env.gen_dir, 'ca/invalid')
+            '--capath', env.gen_dir / 'ca' / 'invalid'
         ])
         # CURLE_PEER_FAILED_VERIFICATION or CURLE_SSL_CACERT_BADFILE
         assert r.exit_code in [60, 77], f'{r.dump_logs()}'
 
     @pytest.mark.parametrize("proto", Env.http_protos())
-    def test_17_23_embedded_zero(self, env: Env, proto, httpd, nghttpx):
+    def test_17_23_embedded_zero(self, env: Env, proto, httpd: Httpd, nghttpx: Nghttpx):
         httpd.set_domain1_cred_name('embedded-zero')
         httpd.reload_if_config_changed()
         if proto == 'h3':
@@ -623,7 +622,7 @@ class TestSSLUse:
         assert r.exit_code in [35, 60], f'{r.dump_logs()}'
 
     @pytest.mark.parametrize("proto", Env.http_protos())
-    def test_17_24_embedded_zero_wildcard(self, env: Env, proto, httpd, nghttpx):
+    def test_17_24_embedded_zero_wildcard(self, env: Env, proto, httpd: Httpd, nghttpx: Nghttpx):
         httpd.set_domain1_cred_name('embedded-zero-wildcard')
         httpd.reload_if_config_changed()
         if proto == 'h3':
@@ -636,7 +635,7 @@ class TestSSLUse:
         assert r.exit_code in [35, 60], f'{r.dump_logs()}'
 
     @pytest.mark.parametrize("proto", Env.http_protos())
-    def test_17_25_no_common_name_fallback(self, env: Env, proto, httpd, nghttpx):
+    def test_17_25_no_common_name_fallback(self, env: Env, proto, httpd: Httpd, nghttpx: Nghttpx):
         if env.curl_uses_lib('mbedtls') or \
            env.curl_uses_lib('gnutls') or \
            env.curl_uses_lib('schannel') or \

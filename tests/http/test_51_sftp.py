@@ -26,7 +26,7 @@ import difflib
 import filecmp
 import logging
 import os
-import shutil
+from pathlib import Path
 
 import pytest
 from testenv import CurlClient, Env, Sshd
@@ -40,7 +40,7 @@ class TestSftp:
 
     @pytest.fixture(autouse=True, scope='class')
     @classmethod
-    def _class_scope(cls, env, sshd):
+    def _class_scope(cls, env: Env, sshd: Sshd):
         env.make_data_file(indir=sshd.home_dir, fname="data-10k", fsize=10 * 1024)
         env.make_data_file(indir=sshd.home_dir, fname="data-10m", fsize=10 * 1024 * 1024)
         env.make_data_file(indir=env.gen_dir, fname="data-10k", fsize=10 * 1024)
@@ -48,7 +48,7 @@ class TestSftp:
 
     def test_51_01_insecure(self, env: Env, sshd: Sshd):
         curl = CurlClient(env=env)
-        doc_file = os.path.join(sshd.home_dir, 'data')
+        doc_file = sshd.home_dir / 'data'
         url = f'sftp://{env.domain1}:{sshd.port}/{doc_file}'
         r = curl.ssh_download(urls=[url], extra_args=[
             '--insecure',
@@ -60,7 +60,7 @@ class TestSftp:
 
     def test_51_02_unknown_hosts(self, env: Env, sshd: Sshd):
         curl = CurlClient(env=env)
-        doc_file = os.path.join(sshd.home_dir, 'data')
+        doc_file = sshd.home_dir / 'data'
         url = f'sftp://{env.domain1}:{sshd.port}/{doc_file}'
         r = curl.ssh_download(urls=[url], extra_args=[
             '--knownhosts', sshd.unknown_hosts,
@@ -72,7 +72,7 @@ class TestSftp:
 
     def test_51_03_known_hosts(self, env: Env, sshd: Sshd):
         curl = CurlClient(env=env)
-        doc_file = os.path.join(sshd.home_dir, 'data')
+        doc_file = sshd.home_dir / 'data'
         url = f'sftp://{env.domain1}:{sshd.port}/{doc_file}'
         r = curl.ssh_download(urls=[url], extra_args=[
             '--knownhosts', sshd.known_hosts,
@@ -85,7 +85,7 @@ class TestSftp:
     # use key not in authorized_keys file
     def test_51_04_unauth_user(self, env: Env, sshd: Sshd):
         curl = CurlClient(env=env)
-        doc_file = os.path.join(sshd.home_dir, 'data')
+        doc_file = sshd.home_dir / 'data'
         url = f'sftp://{env.domain1}:{sshd.port}/{doc_file}'
         r = curl.ssh_download(urls=[url], extra_args=[
             '--knownhosts', sshd.known_hosts,
@@ -98,7 +98,7 @@ class TestSftp:
     def test_51_10_dl_single(self, env: Env, sshd: Sshd):
         count = 1
         curl = CurlClient(env=env)
-        doc_file = os.path.join(sshd.home_dir, 'data-10k')
+        doc_file = sshd.home_dir / 'data-10k'
         url = f'sftp://{env.domain1}:{sshd.port}/{doc_file}?[0-{count-1}]'
         r = curl.ssh_download(urls=[url], extra_args=[
             '--knownhosts', sshd.known_hosts,
@@ -112,7 +112,7 @@ class TestSftp:
     def test_51_11_dl_serial(self, env: Env, sshd: Sshd):
         count = 5
         curl = CurlClient(env=env)
-        doc_file = os.path.join(sshd.home_dir, 'data-10k')
+        doc_file = sshd.home_dir / 'data-10k'
         url = f'sftp://{env.domain1}:{sshd.port}/{doc_file}?[0-{count-1}]'
         r = curl.ssh_download(urls=[url], extra_args=[
             '--knownhosts', sshd.known_hosts,
@@ -126,7 +126,7 @@ class TestSftp:
     def test_51_12_dl_parallel(self, env: Env, sshd: Sshd):
         count = 5
         curl = CurlClient(env=env)
-        doc_file = os.path.join(sshd.home_dir, 'data-10k')
+        doc_file = sshd.home_dir / 'data-10k'
         url = f'sftp://{env.domain1}:{sshd.port}/{doc_file}?[0-{count-1}]'
         r = curl.http_download(urls=[url], extra_args=[
             '--parallel',
@@ -141,7 +141,7 @@ class TestSftp:
     def test_51_13_dl_reuse(self, env: Env, sshd: Sshd):
         count = 3
         curl = CurlClient(env=env)
-        doc_file = os.path.join(sshd.home_dir, 'data-10k')
+        doc_file = sshd.home_dir / 'data-10k'
         url = f'sftp://{env.domain1}:{sshd.port}/{doc_file}?[0-{count-1}]'
         r = curl.ssh_download(urls=[url], extra_args=[
             '--knownhosts', sshd.known_hosts,
@@ -160,7 +160,7 @@ class TestSftp:
         run_env = os.environ.copy()
         run_env['CURL_FORBID_REUSE'] = '1'
         curl = CurlClient(env=env, run_env=run_env)
-        doc_file = os.path.join(sshd.home_dir, 'data-10k')
+        doc_file = sshd.home_dir / 'data-10k'
         url = f'sftp://{env.domain1}:{sshd.port}/{doc_file}?[0-{count-1}]'
         r = curl.ssh_download(urls=[url], extra_args=[
             '--knownhosts', sshd.known_hosts,
@@ -173,8 +173,8 @@ class TestSftp:
         assert r.total_connects == count, r.dump_logs()
 
     def test_51_20_ul_single(self, env: Env, sshd: Sshd):
-        srcfile = os.path.join(env.gen_dir, 'data-10k')
-        destfile = os.path.join(sshd.home_dir, 'upload_20.data')
+        srcfile = env.gen_dir / 'data-10k'
+        destfile = sshd.home_dir / 'upload_20.data'
         curl = CurlClient(env=env)
         url = f'sftp://{env.domain1}:{sshd.port}/{destfile}'
         r = curl.ssh_upload(urls=[url], fupload=srcfile, extra_args=[
@@ -188,8 +188,8 @@ class TestSftp:
 
     def test_51_21_ul_serial(self, env: Env, sshd: Sshd):
         count = 5
-        srcfile = os.path.join(env.gen_dir, 'data-10k')
-        destfile = os.path.join(sshd.home_dir, 'upload_21.data')
+        srcfile = env.gen_dir / 'data-10k'
+        destfile = sshd.home_dir / 'upload_21.data'
         curl = CurlClient(env=env)
         url = f'sftp://{env.domain1}:{sshd.port}/{destfile}.[0-{count-1}]'
         r = curl.ssh_upload(urls=[url], fupload=srcfile, extra_args=[
@@ -200,12 +200,12 @@ class TestSftp:
         ])
         r.check_exit_code(0)
         for i in range(count):
-            self.check_upload(sshd, srcfile, f'{destfile}.{i}')
+            self.check_upload(sshd, srcfile, destfile.with_name(f'{destfile.name}.{i}'))
 
     def test_51_22_ul_parallel(self, env: Env, sshd: Sshd):
         count = 5
-        srcfile = os.path.join(env.gen_dir, 'data-10k')
-        destfile = os.path.join(sshd.home_dir, 'upload_22.data')
+        srcfile = env.gen_dir / 'data-10k'
+        destfile = sshd.home_dir / 'upload_22.data'
         curl = CurlClient(env=env)
         url = f'sftp://{env.domain1}:{sshd.port}/{destfile}.[0-{count-1}]'
         r = curl.ssh_upload(urls=[url], fupload=srcfile, extra_args=[
@@ -217,13 +217,13 @@ class TestSftp:
         ])
         r.check_exit_code(0)
         for i in range(count):
-            self.check_upload(sshd, srcfile, f'{destfile}.{i}')
+            self.check_upload(sshd, srcfile, destfile.with_name(f'{destfile.name}.{i}'))
 
     def test_51_23_ul_no_dir(self, env: Env, sshd: Sshd):
-        srcfile = os.path.join(env.gen_dir, 'data-10k')
-        destdir = os.path.join(sshd.home_dir, 'new-dir-23')
+        srcfile = env.gen_dir / 'data-10k'
+        destdir = sshd.home_dir / 'new-dir-23'
         self._rmrf(destdir)
-        destfile = os.path.join(destdir, 'upload_23.data')
+        destfile = destdir / 'upload_23.data'
         curl = CurlClient(env=env)
         url = f'sftp://{env.domain1}:{sshd.port}/{destfile}'
         r = curl.ssh_upload(urls=[url], fupload=srcfile, extra_args=[
@@ -235,10 +235,10 @@ class TestSftp:
         r.check_exit_code(78)  # CURLE_REMOTE_FILE_NOT_FOUND
 
     def test_51_24_ul_mkdir(self, env: Env, sshd: Sshd):
-        srcfile = os.path.join(env.gen_dir, 'data-10k')
-        destdir = os.path.join(sshd.home_dir, 'new-dir-24')
+        srcfile = env.gen_dir / 'data-10k'
+        destdir = sshd.home_dir / 'new-dir-24'
         self._rmrf(destdir)
-        destfile = os.path.join(destdir, 'upload_24.data')
+        destfile = destdir / 'upload_24.data'
         curl = CurlClient(env=env)
         url = f'sftp://{env.domain1}:{sshd.port}/{destfile}'
         r = curl.ssh_upload(urls=[url], fupload=srcfile, extra_args=[
@@ -253,7 +253,7 @@ class TestSftp:
 
     def test_51_25_ls(self, env: Env, sshd: Sshd):
         count = 1
-        destdir = os.path.join(sshd.home_dir, '')
+        destdir = sshd.home_dir
         curl = CurlClient(env=env)
         url = f'sftp://{env.domain1}:{sshd.port}/{destdir}/?[0-{count-1}]'
         r = curl.ssh_download(urls=[url], extra_args=[
@@ -264,11 +264,11 @@ class TestSftp:
             '--ftp-create-dirs'
         ])
         r.check_exit_code(0)
-        assert os.path.exists(curl.download_file(0))
+        assert curl.download_file(0).exists()
 
     def test_51_26_ls_mkdir(self, env: Env, sshd: Sshd):
         count = 1
-        destdir = os.path.join(sshd.home_dir, 'new-dir-26')
+        destdir = sshd.home_dir / 'new-dir-26'
         self._rmrf(destdir)
         curl = CurlClient(env=env)
         url = f'sftp://{env.domain1}:{sshd.port}/{destdir}/?[0-{count-1}]'
@@ -280,33 +280,33 @@ class TestSftp:
             '--ftp-create-dirs'
         ])
         r.check_exit_code(0)
-        assert os.path.exists(curl.download_file(0))
+        assert curl.download_file(0).exists()
 
-    def check_downloads(self, client, srcfile: str, count: int,
+    def check_downloads(self, client: CurlClient, srcfile: Path, count: int,
                         complete: bool = True):
         for i in range(count):
-            dfile = client.download_file(i)
-            assert os.path.exists(dfile)
-            if complete and not filecmp.cmp(srcfile, dfile, shallow=False):
-                with open(srcfile) as fa, open(dfile) as fb:
+            destfile = client.download_file(i)
+            assert destfile.exists(), f'download {destfile} missing'
+            if complete and not filecmp.cmp(srcfile, destfile, shallow=False):
+                with srcfile.open() as fa, destfile.open() as fb:
                     a = fa.readlines()
                     b = fb.readlines()
                 diff = "".join(difflib.unified_diff(a=a, b=b,
-                                                    fromfile=srcfile,
-                                                    tofile=dfile,
+                                                    fromfile=str(srcfile),
+                                                    tofile=str(destfile),
                                                     n=1))
-                assert False, f'download {dfile} differs:\n{diff}'
+                assert False, f'download {destfile} differs:\n{diff}'
 
-    def check_upload(self, sshd: Sshd, srcfile, destfile, binary=True):
-        assert os.path.exists(srcfile)
-        assert os.path.exists(destfile)
+    def check_upload(self, sshd: Sshd, srcfile: Path, destfile: Path, binary=True):
+        assert srcfile.exists()
+        assert destfile.exists()
         if not filecmp.cmp(srcfile, destfile, shallow=False):
-            with open(srcfile) as fa, open(destfile) as fb:
+            with srcfile.open() as fa, destfile.open() as fb:
                 a = fa.readlines()
                 b = fb.readlines()
             diff = "".join(difflib.unified_diff(a=a, b=b,
-                                                fromfile=srcfile,
-                                                tofile=destfile,
+                                                fromfile=str(srcfile),
+                                                tofile=str(destfile),
                                                 n=1))
             assert not binary and len(diff) == 0, f'upload {destfile} differs:\n{diff}'
 

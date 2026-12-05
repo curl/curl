@@ -25,8 +25,8 @@
 import difflib
 import filecmp
 import logging
-import os
 import shutil
+from pathlib import Path
 
 import pytest
 from testenv import CurlClient, Env, LocalClient, VsFTPD
@@ -57,11 +57,11 @@ class TestFtpsVsFTPD:
         vsftpds.stop()
 
     @classmethod
-    def _make_docs_file(cls, docs_dir: str, fname: str, fsize: int):
-        fpath = os.path.join(docs_dir, fname)
+    def _make_docs_file(cls, docs_dir: Path, fname: str, fsize: int):
+        fpath = docs_dir / fname
         data1k = 1024*'x'
         flen = 0
-        with open(fpath, 'w') as fd:
+        with fpath.open('w') as fd:
             while flen < fsize:
                 fd.write(data1k)
                 flen += len(data1k)
@@ -69,11 +69,10 @@ class TestFtpsVsFTPD:
 
     @pytest.fixture(autouse=True, scope='class')
     @classmethod
-    def _class_scope(cls, env, vsftpds):
-        if os.path.exists(vsftpds.docs_dir):
+    def _class_scope(cls, env: Env, vsftpds: VsFTPD):
+        if vsftpds.docs_dir.exists():
             shutil.rmtree(vsftpds.docs_dir)
-        if not os.path.exists(vsftpds.docs_dir):
-            os.makedirs(vsftpds.docs_dir)
+        vsftpds.docs_dir.mkdir(parents=True, exist_ok=True)
         cls._make_docs_file(docs_dir=vsftpds.docs_dir, fname='data-1k', fsize=1024)
         cls._make_docs_file(docs_dir=vsftpds.docs_dir, fname='data-10k', fsize=10 * 1024)
         cls._make_docs_file(docs_dir=vsftpds.docs_dir, fname='data-1m', fsize=1024 * 1024)
@@ -87,7 +86,7 @@ class TestFtpsVsFTPD:
         url = f'ftps://{env.ftp_domain}:{vsftpds.port}/'
         r = curl.ftp_get(urls=[url], with_stats=True)
         r.check_stats(count=1, http_status=226)
-        with open(os.path.join(curl.run_dir, 'download_#1.data')) as fd:
+        with (curl.run_dir / 'download_#1.data').open() as fd:
             lines = fd.readlines()
         assert len(lines) == 4, f'list: {lines}'
         r.check_stats_timelines()
@@ -96,9 +95,9 @@ class TestFtpsVsFTPD:
     @pytest.mark.parametrize("docname", [
         'data-1k', 'data-1m', 'data-10m'
     ])
-    def test_32_02_download_1(self, env: Env, vsftpds: VsFTPD, docname):
+    def test_32_02_download_1(self, env: Env, vsftpds: VsFTPD, docname: str):
         curl = CurlClient(env=env)
-        srcfile = os.path.join(vsftpds.docs_dir, f'{docname}')
+        srcfile = vsftpds.docs_dir  / docname
         count = 1
         url = f'ftps://{env.ftp_domain}:{vsftpds.port}/{docname}?[0-{count-1}]'
         r = curl.ftp_get(urls=[url], with_stats=True)
@@ -114,7 +113,7 @@ class TestFtpsVsFTPD:
     ])
     def test_32_03_download_10_serial(self, env: Env, vsftpds: VsFTPD, docname, count, secure):
         curl = CurlClient(env=env)
-        srcfile = os.path.join(vsftpds.docs_dir, f'{docname}')
+        srcfile = vsftpds.docs_dir  / docname
         url = f'ftps://{env.ftp_domain}:{vsftpds.port}/{docname}?[0-{count-1}]'
         xargs = []
         if not secure:
@@ -141,9 +140,9 @@ class TestFtpsVsFTPD:
     @pytest.mark.parametrize("docname", [
         'data-1k', 'data-1m', 'data-10m'
     ])
-    def test_32_04_download_10_parallel(self, env: Env, vsftpds: VsFTPD, docname):
+    def test_32_04_download_10_parallel(self, env: Env, vsftpds: VsFTPD, docname: str):
         curl = CurlClient(env=env)
-        srcfile = os.path.join(vsftpds.docs_dir, f'{docname}')
+        srcfile = vsftpds.docs_dir  / docname
         count = 10
         url = f'ftps://{env.ftp_domain}:{vsftpds.port}/{docname}?[0-{count-1}]'
         r = curl.ftp_get(urls=[url], with_stats=True, extra_args=[
@@ -157,10 +156,10 @@ class TestFtpsVsFTPD:
     @pytest.mark.parametrize("docname", [
         'upload-1k', 'upload-100k', 'upload-1m'
     ])
-    def test_32_05_upload_1(self, env: Env, vsftpds: VsFTPD, docname):
+    def test_32_05_upload_1(self, env: Env, vsftpds: VsFTPD, docname: str):
         curl = CurlClient(env=env)
-        srcfile = os.path.join(env.gen_dir, docname)
-        dstfile = os.path.join(vsftpds.docs_dir, docname)
+        srcfile = env.gen_dir / docname
+        dstfile = vsftpds.docs_dir / docname
         self._rmf(dstfile)
         count = 1
         url = f'ftps://{env.ftp_domain}:{vsftpds.port}/'
@@ -169,9 +168,8 @@ class TestFtpsVsFTPD:
         self.check_upload(env, vsftpds, docname=docname)
         r.check_stats_timelines()
 
-    def _rmf(self, path):
-        if os.path.exists(path):
-            os.remove(path)
+    def _rmf(self, path: Path):
+        path.unlink(missing_ok=True)
 
     # check with `tcpdump` if curl causes any TCP RST packets
     @pytest.mark.skipif(condition=not Env.tcpdump(), reason="tcpdump not available")
@@ -197,8 +195,8 @@ class TestFtpsVsFTPD:
     def test_32_07_shutdown_upload(self, env: Env, vsftpds: VsFTPD):
         docname = 'upload-1k'
         curl = CurlClient(env=env)
-        srcfile = os.path.join(env.gen_dir, docname)
-        dstfile = os.path.join(vsftpds.docs_dir, docname)
+        srcfile = env.gen_dir / docname
+        dstfile = vsftpds.docs_dir / docname
         self._rmf(dstfile)
         count = 1
         url = f'ftps://{env.ftp_domain}:{vsftpds.port}/'
@@ -213,11 +211,11 @@ class TestFtpsVsFTPD:
     def test_32_08_upload_ascii(self, env: Env, vsftpds: VsFTPD):
         docname = 'upload-ascii'
         line_length = 21
-        srcfile = os.path.join(env.gen_dir, docname)
-        dstfile = os.path.join(vsftpds.docs_dir, docname)
+        srcfile = env.gen_dir / docname
+        dstfile = vsftpds.docs_dir / docname
         env.make_data_file(indir=env.gen_dir, fname=docname, fsize=100 * 1024,
                            line_length=line_length)
-        srcsize = os.path.getsize(srcfile)
+        srcsize = srcfile.stat().st_size
         self._rmf(dstfile)
         count = 1
         curl = CurlClient(env=env)
@@ -226,8 +224,8 @@ class TestFtpsVsFTPD:
                             extra_args=['--use-ascii'])
         r.check_stats(count=count, http_status=226)
         # expect the uploaded file to be number of converted newlines larger
-        dstsize = os.path.getsize(dstfile)
-        with open(srcfile) as fd:
+        dstsize = dstfile.stat().st_size
+        with srcfile.open() as fd:
             newlines = len(fd.readlines())
         assert (srcsize + newlines) == dstsize, \
             f'expected source with {newlines} lines to be that much larger, '\
@@ -236,7 +234,7 @@ class TestFtpsVsFTPD:
     def test_32_08_active_download(self, env: Env, vsftpds: VsFTPD):
         docname = 'data-10k'
         curl = CurlClient(env=env)
-        srcfile = os.path.join(vsftpds.docs_dir, f'{docname}')
+        srcfile = vsftpds.docs_dir / docname
         count = 1
         url = f'ftps://{env.ftp_domain}:{vsftpds.port}/{docname}?[0-{count-1}]'
         r = curl.ftp_get(urls=[url], with_stats=True, extra_args=[
@@ -248,8 +246,8 @@ class TestFtpsVsFTPD:
     def test_32_09_active_upload(self, env: Env, vsftpds: VsFTPD):
         docname = 'upload-1k'
         curl = CurlClient(env=env)
-        srcfile = os.path.join(env.gen_dir, docname)
-        dstfile = os.path.join(vsftpds.docs_dir, docname)
+        srcfile = env.gen_dir / docname
+        dstfile = vsftpds.docs_dir / docname
         self._rmf(dstfile)
         count = 1
         url = f'ftps://{env.ftp_domain}:{vsftpds.port}/'
@@ -266,14 +264,14 @@ class TestFtpsVsFTPD:
     def test_32_10_upload_stdin(self, env: Env, vsftpds: VsFTPD, indata):
         curl = CurlClient(env=env)
         docname = "upload_31_10"
-        dstfile = os.path.join(vsftpds.docs_dir, docname)
+        dstfile = vsftpds.docs_dir / docname
         self._rmf(dstfile)
         count = 1
         url = f'ftps://{env.ftp_domain}:{vsftpds.port}/{docname}'
         r = curl.ftp_upload(urls=[url], updata=indata, with_stats=True)
         r.check_stats(count=count, http_status=226)
-        assert os.path.exists(dstfile)
-        with open(dstfile) as fd:
+        assert dstfile.exists()
+        with dstfile.open() as fd:
             destdata = fd.readlines()
         expdata = [indata] if indata else []
         assert expdata == destdata, f'expected: {expdata}, got: {destdata}'
@@ -287,7 +285,7 @@ class TestFtpsVsFTPD:
 
     def test_32_12_upload_eprt(self, env: Env, vsftpds: VsFTPD):
         docname = 'test_32_12'
-        dstfile = os.path.join(vsftpds.docs_dir, docname)
+        dstfile = vsftpds.docs_dir / docname
         self._rmf(dstfile)
         client = LocalClient(name='cli_ftp_upload', env=env)
         if not client.exists():
@@ -295,34 +293,34 @@ class TestFtpsVsFTPD:
         url = f'ftps://{env.ftp_domain}:{vsftpds.port}/{docname}'
         r = client.run(args=['-r', f'{env.ftp_domain}:{vsftpds.port}:127.0.0.1', url])
         r.check_exit_code(0)
-        assert os.path.exists(dstfile), f'{r.dump_logs()}'
+        assert dstfile.exists(), f'{r.dump_logs()}'
 
-    def check_downloads(self, client, srcfile: str, count: int,
+    def check_downloads(self, client: CurlClient, srcfile: Path, count: int,
                         complete: bool = True):
         for i in range(count):
             dfile = client.download_file(i)
-            assert os.path.exists(dfile)
+            assert dfile.exists(), f'download {dfile} missing'
             if complete and not filecmp.cmp(srcfile, dfile, shallow=False):
-                with open(srcfile) as fa, open(dfile) as fb:
+                with srcfile.open() as fa, dfile.open() as fb:
                     a = fa.readlines()
                     b = fb.readlines()
                 diff = "".join(difflib.unified_diff(a=a, b=b,
-                                                    fromfile=srcfile,
-                                                    tofile=dfile,
+                                                    fromfile=str(srcfile),
+                                                    tofile=str(dfile),
                                                     n=1))
                 assert False, f'download {dfile} differs:\n{diff}'
 
-    def check_upload(self, env, vsftpd: VsFTPD, docname):
-        srcfile = os.path.join(env.gen_dir, docname)
-        dstfile = os.path.join(vsftpd.docs_dir, docname)
-        assert os.path.exists(srcfile)
-        assert os.path.exists(dstfile)
+    def check_upload(self, env: Env, vsftpd: VsFTPD, docname: str):
+        srcfile = env.gen_dir / docname
+        dstfile = vsftpd.docs_dir / docname
+        assert srcfile.exists()
+        assert dstfile.exists()
         if not filecmp.cmp(srcfile, dstfile, shallow=False):
-            with open(srcfile) as fa, open(dstfile) as fb:
+            with srcfile.open() as fa, dstfile.open() as fb:
                 a = fa.readlines()
                 b = fb.readlines()
             diff = "".join(difflib.unified_diff(a=a, b=b,
-                                                fromfile=srcfile,
-                                                tofile=dstfile,
+                                                fromfile=str(srcfile),
+                                                tofile=str(dstfile),
                                                 n=1))
             assert False, f'upload {dstfile} differs:\n{diff}'

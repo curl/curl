@@ -27,8 +27,9 @@ import os
 import socket
 import subprocess
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from json import JSONEncoder
+from pathlib import Path
 from typing import ClassVar, Dict
 
 from .curl import CurlClient
@@ -47,12 +48,12 @@ class Caddy:
 
     def __init__(self, env: Env):
         self.env = env
-        self._caddy = os.environ.get('CADDY', env.caddy)
-        self._caddy_dir = os.path.join(env.gen_dir, 'caddy')
-        self._docs_dir = os.path.join(self._caddy_dir, 'docs')
-        self._conf_file = os.path.join(self._caddy_dir, 'Caddyfile')
-        self._error_log = os.path.join(self._caddy_dir, 'caddy.log')
-        self._tmp_dir = os.path.join(self._caddy_dir, 'tmp')
+        self._caddy = Path(os.environ.get('CADDY', env.caddy))
+        self._caddy_dir = Path(env.gen_dir) / 'caddy'
+        self._docs_dir = self._caddy_dir / 'docs'
+        self._conf_file = self._caddy_dir / 'Caddyfile'
+        self._error_log = self._caddy_dir / 'caddy.log'
+        self._tmp_dir = self._caddy_dir / 'tmp'
         self._error_fd = None
         self._process = None
         self._http_port = 0
@@ -111,7 +112,7 @@ class Caddy:
         args = [
             self._caddy, 'run'
         ]
-        self._error_fd = open(self._error_log, 'a')  # noqa: SIM115
+        self._error_fd = self._error_log.open('a')  # noqa: SIM115
         self._process = subprocess.Popen(args=args, cwd=self._caddy_dir, stderr=self._error_fd)
         if self._process.returncode is not None:
             return False
@@ -137,8 +138,8 @@ class Caddy:
 
     def wait_dead(self, timeout: timedelta):
         curl = CurlClient(env=self.env, run_dir=self._tmp_dir)
-        try_until = datetime.now(timezone.utc) + timeout
-        while datetime.now(timezone.utc) < try_until:
+        try_until = datetime.now(UTC) + timeout
+        while datetime.now(UTC) < try_until:
             check_url = f'https://{self.env.domain1}:{self.port}/'
             r = curl.http_get(url=check_url)
             if r.exit_code != 0:
@@ -150,8 +151,8 @@ class Caddy:
 
     def wait_live(self, timeout: timedelta):
         curl = CurlClient(env=self.env, run_dir=self._tmp_dir)
-        try_until = datetime.now(timezone.utc) + timeout
-        while datetime.now(timezone.utc) < try_until:
+        try_until = datetime.now(UTC) + timeout
+        while datetime.now(UTC) < try_until:
             check_url = f'https://{self.env.domain1}:{self.port}/'
             r = curl.http_get(url=check_url)
             if r.exit_code == 0:
@@ -160,13 +161,11 @@ class Caddy:
         log.error(f"Caddy still not responding after {timeout}")
         return False
 
-    def _rmf(self, path):
-        if os.path.exists(path):
-            os.remove(path)
+    def _rmf(self, path: Path):
+        path.unlink(missing_ok=True)
 
-    def _mkpath(self, path):
-        if not os.path.exists(path):
-            os.makedirs(path)
+    def _mkpath(self, path: Path):
+        path.mkdir(parents=True, exist_ok=True)
 
     def _write_config(self):
         domain1 = self.env.domain1
@@ -177,12 +176,12 @@ class Caddy:
         assert creds2  # convince pytype this is not None
         self._mkpath(self._docs_dir)
         self._mkpath(self._tmp_dir)
-        with open(os.path.join(self._docs_dir, 'data.json'), 'w') as fd:
+        with (self._docs_dir / 'data.json').open('w') as fd:
             data = {
                 'server': f'{domain1}',
             }
             fd.write(JSONEncoder().encode(data))
-        with open(self._conf_file, 'w') as fd:
+        with self._conf_file.open('w') as fd:
             conf = [   # base server config
                 '{',
                 f'  http_port {self._http_port}',

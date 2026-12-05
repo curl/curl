@@ -24,12 +24,11 @@
 #
 import filecmp
 import logging
-import os
 import re
 import sys
 
 import pytest
-from testenv import CurlClient, Env, ExecResult
+from testenv import CurlClient, Env, ExecResult, Httpd, Nghttpx
 
 log = logging.getLogger(__name__)
 
@@ -38,10 +37,9 @@ class TestProxy:
 
     @pytest.fixture(autouse=True, scope='class')
     @classmethod
-    def _class_scope(cls, env, httpd, nghttpx_fwd):
-        push_dir = os.path.join(httpd.docs_dir, 'push')
-        if not os.path.exists(push_dir):
-            os.makedirs(push_dir)
+    def _class_scope(cls, env: Env, httpd: Httpd, nghttpx_fwd: Nghttpx):
+        push_dir = httpd.docs_dir / 'push'
+        push_dir.mkdir(exist_ok=True)
         if env.have_nghttpx():
             nghttpx_fwd.start_if_needed()
         env.make_data_file(indir=env.gen_dir, fname="data-100k", fsize=100 * 1024)
@@ -91,12 +89,12 @@ class TestProxy:
     ])
     @pytest.mark.skipif(condition=not Env.have_nghttpx(),
                         reason="no nghttpx available")
-    def test_10_02_proxys_up(self, env: Env, httpd, nghttpx, proto,
-                             fname, fcount, with_alpn):
+    def test_10_02_proxys_up(self, env: Env, httpd: Httpd, nghttpx, proto,
+                             fname: str, fcount, with_alpn):
         if proto == 'h2' and not env.curl_uses_lib('nghttp2'):
             pytest.skip('only supported with nghttp2')
         count = fcount
-        srcfile = os.path.join(httpd.docs_dir, fname)
+        srcfile = httpd.docs_dir / fname
         curl = CurlClient(env=env)
         url = f'http://localhost:{env.http_port}/curltest/echo?id=[0-{count-1}]'
         xargs = curl.get_proxy_args(proto=proto)
@@ -106,10 +104,10 @@ class TestProxy:
                              extra_args=xargs)
         r.check_response(count=count, http_status=200,
                          protocol='HTTP/2' if proto == 'h2' else 'HTTP/1.1')
-        with open(srcfile) as fi:
+        with srcfile.open() as fi:
             indata = fi.readlines()
         for i in range(count):
-            with open(curl.response_file(i)) as fr:
+            with curl.response_file(i).open() as fr:
                 respdata = fr.readlines()
             assert respdata == indata
 
@@ -154,7 +152,7 @@ class TestProxy:
     @pytest.mark.skipif(condition=not Env.have_nghttpx(), reason="no nghttpx available")
     @pytest.mark.skipif(condition=not Env.curl_is_debug(), reason="needs curl debug")
     @pytest.mark.skipif(condition=not Env.curl_is_verbose(), reason="needs curl verbose strings")
-    def test_10_06_proxytunnel_https(self, env: Env, httpd, nghttpx_fwd, proto, tunnel):
+    def test_10_06_proxytunnel_https(self, env: Env, httpd: Httpd, nghttpx_fwd, proto, tunnel):
         if tunnel == 'h2' and not env.curl_uses_lib('nghttp2'):
             pytest.skip('only supported with nghttp2')
         curl = CurlClient(env=env)
@@ -165,7 +163,7 @@ class TestProxy:
         r.check_response(count=1, http_status=200,
                          protocol='HTTP/2' if proto == 'h2' else 'HTTP/1.1')
         assert self.get_tunnel_proto_used(r) == tunnel
-        srcfile = os.path.join(httpd.docs_dir, 'data.json')
+        srcfile = httpd.docs_dir / 'data.json'
         dfile = curl.download_file(0)
         assert filecmp.cmp(srcfile, dfile, shallow=False)
 
@@ -181,7 +179,7 @@ class TestProxy:
         ['data-1m', 5]
     ])
     @pytest.mark.skipif(condition=not Env.have_nghttpx(), reason="no nghttpx available")
-    def test_10_07_pts_down_small(self, env: Env, httpd, nghttpx_fwd, proto,
+    def test_10_07_pts_down_small(self, env: Env, httpd: Httpd, nghttpx_fwd, proto,
                                   tunnel, fname, fcount):
         if tunnel == 'h2' and not env.curl_uses_lib('nghttp2'):
             pytest.skip('only supported with nghttp2')
@@ -197,7 +195,7 @@ class TestProxy:
         r.check_response(count=count, http_status=200,
                          protocol='HTTP/2' if proto == 'h2' else 'HTTP/1.1')
         assert self.get_tunnel_proto_used(r) == tunnel
-        srcfile = os.path.join(httpd.docs_dir, fname)
+        srcfile = httpd.docs_dir / fname
         for i in range(count):
             dfile = curl.download_file(i)
             assert filecmp.cmp(srcfile, dfile, shallow=False)
@@ -215,15 +213,15 @@ class TestProxy:
     @pytest.mark.skipif(condition=not Env.curl_is_debug(), reason="needs curl debug")
     @pytest.mark.skipif(condition=not Env.curl_is_verbose(), reason="needs curl verbose strings")
     @pytest.mark.skipif(condition=not Env.have_nghttpx(), reason="no nghttpx available")
-    def test_10_08_upload_seq_large(self, env: Env, httpd, nghttpx, proto,
-                                    tunnel, fname, fcount):
+    def test_10_08_upload_seq_large(self, env: Env, httpd: Httpd, nghttpx, proto,
+                                    tunnel, fname: str, fcount):
         if tunnel == 'h2' and not env.curl_uses_lib('nghttp2'):
             pytest.skip('only supported with nghttp2')
         if env.curl_uses_lib('mbedtls') and \
            sys.platform.startswith('darwin') and env.ci_run:
             pytest.skip('mbedtls 3.6.3 fails this test on macOS CI runners')
         count = fcount
-        srcfile = os.path.join(httpd.docs_dir, fname)
+        srcfile = httpd.docs_dir / fname
         curl = CurlClient(env=env)
         url = f'https://localhost:{env.https_port}/curltest/echo?id=[0-{count-1}]'
         xargs = curl.get_proxy_args(tunnel=True, proto=tunnel)
@@ -232,10 +230,10 @@ class TestProxy:
         assert self.get_tunnel_proto_used(r) == tunnel
         r.check_response(count=count, http_status=200)
         assert r.total_connects == 1, r.dump_logs()
-        with open(srcfile) as fi:
+        with srcfile.open() as fi:
             indata = fi.readlines()
         for i in range(count):
-            with open(curl.response_file(i)) as fr:
+            with curl.response_file(i).open() as fr:
                 respdata = fr.readlines()
             assert respdata == indata, f'response {i} differs'
 

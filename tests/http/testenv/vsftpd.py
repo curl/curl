@@ -23,13 +23,13 @@
 ###########################################################################
 #
 import logging
-import os
 import re
 import shutil
 import socket
 import subprocess
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Dict, List, Tuple
 
 from .curl import CurlClient, ExecResult
@@ -60,13 +60,13 @@ class VsFTPD:
             self._port_specs = {
                 'ftp': socket.SOCK_STREAM,
             }
-        self._vsftpd_dir = os.path.join(env.gen_dir, self.name)
-        self._run_dir = os.path.join(self._vsftpd_dir, 'run')
-        self._docs_dir = os.path.join(self._vsftpd_dir, 'docs')
-        self._tmp_dir = os.path.join(self._vsftpd_dir, 'tmp')
-        self._conf_file = os.path.join(self._vsftpd_dir, 'test.conf')
-        self._pid_file = os.path.join(self._vsftpd_dir, 'vsftpd.pid')
-        self._error_log = os.path.join(self._vsftpd_dir, 'vsftpd.log')
+        self._vsftpd_dir = env.gen_dir / self.name
+        self._run_dir = self._vsftpd_dir / 'run'
+        self._docs_dir = self._vsftpd_dir / 'docs'
+        self._tmp_dir = self._vsftpd_dir / 'tmp'
+        self._conf_file = self._vsftpd_dir / 'test.conf'
+        self._pid_file = self._vsftpd_dir / 'vsftpd.pid'
+        self._error_log = self._vsftpd_dir / 'vsftpd.log'
         self._error_fd = None
         self._process = None
 
@@ -93,7 +93,7 @@ class VsFTPD:
         self._rmf(self._error_log)
 
     def exists(self):
-        return os.path.exists(self._cmd)
+        return self._cmd.exists() if self._cmd is not None else False
 
     def is_running(self):
         if self._process:
@@ -145,7 +145,7 @@ class VsFTPD:
             self._cmd,
             f'{self._conf_file}',
         ]
-        self._error_fd = open(self._error_log, 'a')  # noqa: SIM115
+        self._error_fd = self._error_log.open('a')  # noqa: SIM115
         self._process = subprocess.Popen(args=args, stderr=self._error_fd)
         if self._process.returncode is not None:
             return False
@@ -153,8 +153,8 @@ class VsFTPD:
 
     def wait_dead(self, timeout: timedelta):
         curl = CurlClient(env=self.env, run_dir=self._tmp_dir)
-        try_until = datetime.now(timezone.utc) + timeout
-        while datetime.now(timezone.utc) < try_until:
+        try_until = datetime.now(UTC) + timeout
+        while datetime.now(UTC) < try_until:
             check_url = f'{self._scheme}://{self.domain}:{self.port}/'
             r = curl.ftp_get(urls=[check_url], extra_args=['-v'])
             if r.exit_code != 0:
@@ -166,8 +166,8 @@ class VsFTPD:
 
     def wait_live(self, timeout: timedelta):
         curl = CurlClient(env=self.env, run_dir=self._tmp_dir)
-        try_until = datetime.now(timezone.utc) + timeout
-        while datetime.now(timezone.utc) < try_until:
+        try_until = datetime.now(UTC) + timeout
+        while datetime.now(UTC) < try_until:
             check_url = f'{self._scheme}://{self.domain}:{self.port}/'
             r = curl.ftp_get(urls=[check_url], extra_args=[
                 '--trace', 'curl-start.trace', '--trace-time'
@@ -182,17 +182,15 @@ class VsFTPD:
         self._rmrf(self.docs_dir)
         self._mkpath(self.docs_dir)
 
-    def _rmf(self, path):
-        if os.path.exists(path):
-            os.remove(path)
+    def _rmf(self, path: Path):
+        path.unlink(missing_ok=True)
 
-    def _rmrf(self, path):
-        if os.path.exists(path):
+    def _rmrf(self, path: Path):
+        if path.exists():
             shutil.rmtree(path)
 
-    def _mkpath(self, path):
-        if not os.path.exists(path):
-            os.makedirs(path)
+    def _mkpath(self, path: Path):
+        path.mkdir(parents=True, exist_ok=True)
 
     def _write_config(self):
         self._mkpath(self._docs_dir)
@@ -230,7 +228,7 @@ class VsFTPD:
                 conf.extend([
                      'implicit_ssl=YES',
                 ])
-        with open(self._conf_file, 'w') as fd:
+        with self._conf_file.open('w') as fd:
             fd.write("\n".join(conf))
 
     def get_data_ports(self, r: ExecResult) -> List[Tuple[int, int]]:
