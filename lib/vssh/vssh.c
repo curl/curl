@@ -201,6 +201,7 @@ CURLcode Curl_getworkingpath(struct Curl_easy *data,
 
 #define MAX_PATHLENGTH 65535 /* arbitrary long */
 
+/* @unittest 2604 */
 CURLcode Curl_get_pathname(const char **cpp, char **path, const char *homedir)
 {
   const char *cp = *cpp;
@@ -288,6 +289,7 @@ fail:
   return CURLE_QUOTE_ERROR;
 }
 
+/* @unittest 2605 */
 CURLcode Curl_ssh_range(struct Curl_easy *data,
                         const char *range, curl_off_t filesize,
                         curl_off_t *startp, curl_off_t *sizep)

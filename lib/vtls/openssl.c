@@ -102,7 +102,7 @@
 #define OPENSSL_HAS_PROVIDERS
 #endif
 
-/* AWS-LC fixed a bug with large buffers in v1.61.0 which also introduced
+/* AWS-LC fixed a bug with large buffers in 1.61.0 which also introduced
  * X509_V_ERR_EC_KEY_EXPLICIT_PARAMS. */
 #if !defined(LIBRESSL_VERSION_NUMBER) && !defined(OPENSSL_IS_BORINGSSL) && \
   (!defined(OPENSSL_IS_AWSLC) || defined(X509_V_ERR_EC_KEY_EXPLICIT_PARAMS))
@@ -1441,7 +1441,7 @@ static CURLcode client_cert(struct Curl_easy *data,
      (file_type == SSL_FILETYPE_PROVIDER)) {
     SSL *ssl;
     X509 *x509;
-    bool pcks12_done = FALSE;
+    bool pkcs12_done = FALSE;
     int cert_use_result;
 
     if(key_passwd) {
@@ -1502,7 +1502,7 @@ static CURLcode client_cert(struct Curl_easy *data,
     case SSL_FILETYPE_PKCS12:
       if(!pkcs12load(data, ctx, cert_blob, cert_file, key_passwd))
         return CURLE_SSL_CERTPROBLEM;
-      pcks12_done = TRUE;
+      pkcs12_done = TRUE;
       break;
 
     default:
@@ -1541,7 +1541,7 @@ static CURLcode client_cert(struct Curl_easy *data,
       break;
 
     case SSL_FILETYPE_PKCS12:
-      if(!pcks12_done) {
+      if(!pkcs12_done) {
         failf(data, "file type P12 for private key not supported");
         return CURLE_SSL_CERTPROBLEM;
       }
@@ -2758,7 +2758,14 @@ static CURLcode ossl_win_load_store(struct Curl_easy *data,
 
   *padded = FALSE;
 
-  hStore = CertOpenSystemStoreA(0, win_store);
+  /* Open the store read-only: enumerating trusted CAs needs no write
+     access, and a restricted process (no write access to HKCU) gets
+     ERROR_ACCESS_DENIED from the default read/write open. */
+  hStore = CertOpenStore(CERT_STORE_PROV_SYSTEM_A, 0, 0,
+                         CERT_SYSTEM_STORE_CURRENT_USER |
+                         CERT_STORE_READONLY_FLAG |
+                         CERT_STORE_OPEN_EXISTING_FLAG,
+                         win_store);
   if(hStore) {
     PCCERT_CONTEXT pContext = NULL;
     /* The array of enhanced key usage OIDs varies per certificate and
@@ -2868,7 +2875,7 @@ static CURLcode ossl_win_load_store(struct Curl_easy *data,
         continue;
 
       {
-        /* Blacklisted roots and intermediates.
+        /* Blocklisted roots and intermediates.
          * https://emudhra.we-have-a-problem.com/
          *
          * Microsoft blocked the bad eMudhra intermediate certificates in
@@ -2876,10 +2883,10 @@ static CURLcode ossl_win_load_store(struct Curl_easy *data,
          * trust the issuer root certificates which other vendors have removed.
          *
          * Regardless we skip importing these certificates. OpenSSL does not
-         * check Microsoft's blacklist and assuming the user did not provide a
+         * check Microsoft's blocklist and assuming the user did not provide a
          * CRL file it would otherwise be possible for verification to succeed.
          */
-        static const char * const blacklist[] = {
+        static const char * const blocklist[] = {
           "emSign Root TLS CA - G3",
           "emSign Root CS CA - G3",
           "AAA Certificate Services",
@@ -2899,7 +2906,7 @@ static CURLcode ossl_win_load_store(struct Curl_easy *data,
                               CURL_UNCONST(szOID_COMMON_NAME),
                               cert_name, sizeof(cert_name)) > 1) {
           const char * const *b;
-          for(b = blacklist; *b && strcmp(cert_name, *b); ++b)
+          for(b = blocklist; *b && strcmp(cert_name, *b); ++b)
             ;
           if(*b)
             continue;
@@ -3310,7 +3317,7 @@ static void ossl_set_cached_x509_store(struct Curl_cfilter *cf,
 #ifdef OPENSSL_HAS_PROVIDERS
 /* CApath certificates loaded under a provider libctx can outlive that libctx
    when the store is shared with the multi handle. */
-#define USING_PROVIDER(octx) octx->p.libctx
+#define USING_PROVIDER(octx) (octx)->p.libctx
 #else
 #define USING_PROVIDER(x) 0
 #endif
@@ -4087,7 +4094,7 @@ static CURLcode ossl_connect_step1(struct Curl_cfilter *cf,
 
   BIO_set_data(bio, cf);
 #ifdef HAVE_SSL_SET0_WBIO
-  /* with OpenSSL v1.1.1 we get an alternative to SSL_set_bio() that works
+  /* with OpenSSL 1.1.1 we get an alternative to SSL_set_bio() that works
    * without backward compat quirks. Every call takes one reference, so we
    * up it and pass. SSL* then owns and frees it.
    * We check on the function in configure, since LibreSSL and friends
@@ -4279,7 +4286,7 @@ static CURLcode ossl_connect_step2(struct Curl_cfilter *cf,
       }
 #ifdef SSL_R_TLSV13_ALERT_CERTIFICATE_REQUIRED
       /* SSL_R_TLSV13_ALERT_CERTIFICATE_REQUIRED is only available on
-         OpenSSL version above v1.1.1, not AWS-LC, BoringSSL, or LibreSSL */
+         OpenSSL version above 1.1.1, not AWS-LC, BoringSSL, or LibreSSL */
       else if((lib == ERR_LIB_SSL) &&
               (reason == SSL_R_TLSV13_ALERT_CERTIFICATE_REQUIRED)) {
         /* If client certificate is required, communicate the
@@ -5202,7 +5209,7 @@ static CURLcode ossl_recv(struct Curl_cfilter *cf,
                           size_t *pnread)
 {
   char error_buffer[256];
-  unsigned long sslerror;
+  sslerr_t sslerror;
   int buffsize;
   struct ssl_connect_data *connssl = cf->ctx;
   struct ossl_ctx *octx = (struct ossl_ctx *)connssl->backend;
@@ -5248,6 +5255,17 @@ static CURLcode ossl_recv(struct Curl_cfilter *cf,
         goto out;
       }
       sslerror = ERR_get_error();
+#ifdef SSL_R_UNEXPECTED_EOF_WHILE_READING
+      if((err == SSL_ERROR_SSL) && (ERR_GET_LIB(sslerror) == ERR_LIB_SSL) &&
+         (ERR_GET_REASON(sslerror) == SSL_R_UNEXPECTED_EOF_WHILE_READING)) {
+        ossl_strerror(sslerror, error_buffer, sizeof(error_buffer));
+        infof(data, OSSL_PACKAGE " SSL_read: %s", error_buffer);
+        failf(data, "Unexpected TLS EOF (missing close_notify)");
+        result = CURLE_RECV_ERROR;
+        goto out;
+      }
+#endif
+
       if((nread < 0) || sslerror) {
         /* If the return code was negative or there actually is an error in the
            queue */

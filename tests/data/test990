@@ -30,10 +30,10 @@ Funny-head: yesyes
 http
 </server>
 <name>
-use -w %output{}
+reopen the same file with -w %output{}
 </name>
 <command>
-http://%HOSTIP:%HTTPPORT/%TESTNUMBER -w '%output{%LOGDIR/output}%{http_code}\n'
+http://%HOSTIP:%HTTPPORT/%TESTNUMBER -w '%output{%LOGDIR/output}first result%output{%LOGDIR/output}%{http_code}\n'
 </command>
 </client>
 

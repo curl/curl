@@ -52,11 +52,13 @@ struct per_transfer {
   struct OutStruct outs;
   struct OutStruct heads;
   struct OutStruct etag_save;
+  char *etag;
   struct HdrCbData hdrcbdata;
   long num_headers;
-  time_t startat; /* when doing parallel transfers, this is a retry transfer
-                     that has been set to sleep until this time before it
-                     should get started (again) */
+  struct curltime retry_start; /* when doing parallel transfers, a retry
+                                  transfer waits 'retry_delay_ms' from this
+                                  time before it gets started (again) */
+  timediff_t retry_delay_ms;
   /* for parallel progress bar */
   curl_off_t dltotal;
   curl_off_t dlnow;
@@ -68,6 +70,7 @@ struct per_transfer {
   uint32_t retry_sleep_default;
   uint32_t retry_sleep;
   BIT(infdopen); /* TRUE if infd needs closing */
+  BIT(readtimedout); /* input wait reached --max-time */
   BIT(noprogress);
   BIT(was_last_header_empty);
 

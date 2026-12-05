@@ -863,16 +863,16 @@ static CURLcode imap_perform_append(struct Curl_easy *data,
 #ifndef CURL_DISABLE_MIME
   /* Prepare the mime data if some. */
   if(IS_MIME_POST(data)) {
-    curl_mimepart *postp = data->set.mimepostp;
+    curl_mimepart *postp = data->set.a.mimepostp;
 
     /* Use the whole structure as data. */
     postp->flags &= ~(unsigned int)MIME_BODY_ONLY;
 
     /* Add external headers and mime version. */
-    curl_mime_headers(postp, data->set.headers, 0);
-    result = Curl_mime_prepare_headers(data, postp, NULL,
-                                       NULL, MIMESTRATEGY_MAIL);
-
+    result = Curl_mime_frzn_headers(postp, data->set.a.headers);
+    if(!result)
+      result = Curl_mime_prepare_headers(data, postp, NULL,
+                                         NULL, MIMESTRATEGY_MAIL);
     if(!result && !Curl_checkheaders(data, STRCONST("Mime-Version")))
       result = Curl_mime_add_header(&postp->curlheaders, "Mime-Version: 1.0");
     if(!result)

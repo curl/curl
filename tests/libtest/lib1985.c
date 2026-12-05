@@ -55,8 +55,7 @@ static CURLcode test_lib1985(const char *URL)
     curl_easy_setopt(curl, CURLOPT_USERPWD,
                      "alice:correct-horse-battery-staple");
     curl_easy_setopt(curl, CURLOPT_XOAUTH2_BEARER, "unused-token");
-    curl_easy_setopt(curl, CURLOPT_HTTPAUTH,
-                     (long)(CURLAUTH_BASIC | CURLAUTH_BEARER));
+    curl_easy_setopt(curl, CURLOPT_HTTPAUTH, CURLAUTH_BASIC | CURLAUTH_BEARER);
     curl_easy_setopt(curl, CURLOPT_URL, URL);
     curl_easy_setopt(curl, CURLOPT_VERBOSE, 1L);
     r1 = curl_easy_perform(curl);
@@ -64,7 +63,7 @@ static CURLcode test_lib1985(const char *URL)
 
     /* Step 2: reuse handle for HostB with Digest stale state leaks */
     curl_easy_setopt(curl, CURLOPT_URL, libtest_arg2);
-    curl_easy_setopt(curl, CURLOPT_HTTPAUTH, (long)CURLAUTH_DIGEST);
+    curl_easy_setopt(curl, CURLOPT_HTTPAUTH, CURLAUTH_DIGEST);
     r2 = curl_easy_perform(curl);
     curl_mprintf("STEP2_CODE=%d\n", (int)r2);
   }

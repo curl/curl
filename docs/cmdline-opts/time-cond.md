@@ -5,8 +5,8 @@ Long: time-cond
 Short: z
 Arg: <time>
 Help: Transfer based on a time condition
-Protocols: HTTP FTP
-Category: http ftp
+Protocols: HTTP FTP FILE
+Category: http ftp file
 Added: 5.8
 Multi: single
 See-also:
@@ -20,15 +20,14 @@ Example:
 
 # `--time-cond`
 
-Request a file that has been modified later than the given time and date, or
-one that has been modified before that time. The date expression can be all
-sorts of date strings or if it does not match any internal ones, it is treated
-as a filename and curl tries to get the modification date (mtime) from that
-file instead. See the *curl_getdate(3)* man page for date expression details.
+Request a file based on its last modification time. If curl cannot parse the
+date expression as a date, it treats it as a filename and tries to use that
+file's modification time (mtime). See the *curl_getdate(3)* man page for date
+expression details.
 
-Start the date expression with a dash (-) to make it request for a document
-that is older than the given date/time, default is a document that is newer
-than the specified date/time.
+By default, curl requests a document modified after the specified time.
+Start the date expression with a dash (-) to request a document last modified
+at or before that time.
 
 If provided a non-existing file, curl outputs a warning about that fact and
 proceeds to do the transfer without a time condition.

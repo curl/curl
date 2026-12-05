@@ -144,7 +144,8 @@ static int urlpart(struct per_transfer *per, writeoutid vid,
       }
     }
     if(!rc && curl_url_set(uh, CURLUPART_URL, url,
-                           CURLU_GUESS_SCHEME | CURLU_NON_SUPPORT_SCHEME))
+                           CURLU_GUESS_SCHEME | CURLU_NON_SUPPORT_SCHEME |
+                           (per->config->path_as_is ? CURLU_PATH_AS_IS : 0)))
       rc = 2;
 
     if(!rc && curl_url_get(uh, cpart, &part, CURLU_DEFAULT_PORT))
@@ -599,7 +600,7 @@ static const char *outtime(const char *ptr, /* %time{ ... */
     if(!result) {
       struct tm utc;
       result = curlx_gmtime(secs, &utc);
-#ifdef CURL_HAVE_DIAG /* includes llvm/clang, but not affected as of v22.1.0 */
+#ifdef CURL_HAVE_DIAG /* includes llvm/clang, but not affected as of 22.1.0 */
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wformat-nonliteral"
 #endif
@@ -689,23 +690,21 @@ static void output_header(struct per_transfer *per,
         size_t indno = 0;
         bool output = FALSE;
         do {
-          if(CURLHE_OK == curl_easy_header(per->curl, hname, indno,
-                                           CURLH_HEADER, reqno,
-                                           &header)) {
+          CURLHcode hcode = curl_easy_header(per->curl, hname, indno,
+                                             CURLH_HEADER, reqno, &header);
+          if(hcode == CURLHE_OK) {
             if(output)
               /* output separator */
               separator(sep, seplen, stream);
             fputs(header->value, stream);
             output = TRUE;
+            if(++indno < header->amount)
+              continue;
           }
-          else
+          else if(hcode != CURLHE_MISSING)
             break;
-          if((header->index + 1) < header->amount)
-            indno++;
-          else {
-            ++reqno;
-            indno = 0;
-          }
+          ++reqno;
+          indno = 0;
         } while(1);
       }
       else {
@@ -835,6 +834,8 @@ void ourWriteOut(struct OperationConfig *config, struct per_transfer *per,
               FILE *stream2;
               memcpy(fname, ptr, flen);
               fname[flen] = 0;
+              /* Flush before fopen can truncate the current output file. */
+              fflush(stream);
               stream2 = curlx_fopen(fname, append ? FOPEN_APPENDTEXT :
                                     FOPEN_WRITETEXT);
               if(stream2) {

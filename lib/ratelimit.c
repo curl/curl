@@ -194,6 +194,7 @@ bool Curl_rlimit_is_blocked(struct Curl_rlimit *r)
   return (bool)r->blocked;
 }
 
+/* @unittest 3216 */
 int64_t Curl_rlimit_avail(struct Curl_rlimit *r,
                           const struct curltime *pts)
 {
@@ -213,6 +214,7 @@ int64_t Curl_rlimit_avail(struct Curl_rlimit *r,
     return INT64_MAX;
 }
 
+/* @unittest 3216 */
 void Curl_rlimit_drain(struct Curl_rlimit *r, size_t tokens,
                        const struct curltime *pts)
 {
@@ -241,6 +243,7 @@ void Curl_rlimit_drain(struct Curl_rlimit *r, size_t tokens,
   }
 }
 
+/* @unittest 3216 */
 timediff_t Curl_rlimit_wait_ms(struct Curl_rlimit *r,
                                const struct curltime *pts)
 {
@@ -283,6 +286,7 @@ timediff_t Curl_rlimit_next_step_ms(struct Curl_rlimit *r,
   return 0;
 }
 
+/* @unittest 3216 */
 void Curl_rlimit_block(struct Curl_rlimit *r,
                        bool activate,
                        const struct curltime *pts)

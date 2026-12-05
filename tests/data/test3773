@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+FILE
+stdin
+upload
+timeout
+</keywords>
+</info>
+
+<client>
+<server>
+file
+</server>
+<name>
+--max-time with upload data ready on stdin
+</name>
+<command option="no-include">
+--max-time 10 -T - file://localhost%FILE_PWD/%LOGDIR/result%TESTNUMBER.txt
+</command>
+<stdin>
+data on stdin
+</stdin>
+</client>
+
+<verify>
+<file name="%LOGDIR/result%TESTNUMBER.txt">
+data on stdin
+</file>
+</verify>
+</testcase>

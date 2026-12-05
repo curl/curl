@@ -345,10 +345,11 @@ static CURLcode cf_h2_update_local_win(struct Curl_cfilter *cf,
               "%s(%d)", stream->id, dwsize, nghttp2_strerror(rv), rv);
         return CURLE_HTTP2;
       }
-      rv = Curl_ngh2_submit_window_update(
-        &ctx->ngh2, NGHTTP2_FLAG_NONE, stream->id, dwsize - wsize);
+      /* A previous decrease may have left consumed bytes unacknowledged.
+       * With automatic updates disabled, reconsider them at the new size. */
+      rv = Curl_ngh2_session_consume(&ctx->ngh2, stream->id, 0);
       if(rv) {
-        failf(data, "[%d] nghttp2_submit_window_update() failed: "
+        failf(data, "[%d] nghttp2_session_consume() failed: "
               "%s(%d)", stream->id, nghttp2_strerror(rv), rv);
         return CURLE_HTTP2;
       }
@@ -497,7 +498,7 @@ static int h2_client_new(struct Curl_cfilter *cf,
 }
 
 /*
- * Returns nonzero if current HTTP/2 session should be closed.
+ * Returns non-zero if current HTTP/2 session should be closed.
  */
 static int should_close_session(struct cf_h2_ctx *ctx)
 {
@@ -2910,6 +2911,7 @@ CURLcode Curl_http2_switch_at(struct Curl_easy *data, struct Curl_cfilter *cf)
   return http2_cfilter_insert_after(cf, data, FALSE);
 }
 
+/* @unittest 2642 */
 CURLcode Curl_http2_upgrade(struct Curl_easy *data,
                             const char *mem, size_t nread)
 {

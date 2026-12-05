@@ -52,6 +52,7 @@
 #endif
 
 #include "progress.h"
+#include "connect.h"
 #include "sendf.h"
 #include "curl_trc.h"
 #include "escape.h"
@@ -400,6 +401,10 @@ static CURLcode file_upload(struct Curl_easy *data,
     Curl_pgrs_upload_inc(data, nwritten);
 
     result = Curl_pgrsCheck(data);
+    if(!result && Curl_timeleft_ms(data) < 0) {
+      failf(data, "File transfer timed out");
+      result = CURLE_OPERATION_TIMEDOUT;
+    }
   }
   if(!result)
     result = Curl_pgrsUpdate(data);
@@ -610,6 +615,10 @@ static CURLcode file_read(struct Curl_easy *data, int fd,
       break;
 
     result = Curl_pgrsCheck(data);
+    if(!result && Curl_timeleft_ms(data) < 0) {
+      failf(data, "File transfer timed out");
+      result = CURLE_OPERATION_TIMEDOUT;
+    }
   }
 
   Curl_multi_xfer_buf_release(data, xfer_buf);
@@ -690,6 +699,8 @@ static CURLcode file_do(struct Curl_easy *data, bool *done)
     data->state.resume_from += (curl_off_t)statbuf.st_size;
   }
 
+  /* A zero stat size can also mean a virtual file with readable data. */
+  size_known = expected_size > 0;
   if(data->state.resume_from > 0) {
     /* We check explicitly if we have a start offset, because
      * expected_size may be -1 if we do not know how large the file is,
@@ -702,14 +713,12 @@ static CURLcode file_do(struct Curl_easy *data, bool *done)
     }
   }
 
-  /* A high water mark has been specified so we obey... */
-  if(data->req.maxdownload > 0)
+  /* A range can reduce the remaining size, but cannot extend the file. */
+  if((data->req.maxdownload > 0) &&
+     (!size_known || (data->req.maxdownload < expected_size))) {
     expected_size = data->req.maxdownload;
-
-  if(!fstated || (expected_size <= 0))
-    size_known = FALSE;
-  else
-    size_known = TRUE;
+    size_known = fstated;
+  }
 
   /* The following is a shortcut implementation of file reading
      this is both more efficient than the former call to download() and

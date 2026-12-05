@@ -293,16 +293,17 @@ static CURLcode resolve_component(const char *name,
   else {
     /* RFC 9421 Section 2.1: walk all user-supplied headers and combine
        duplicate field values with ", " per HTTP field combination rules. */
-    struct curl_slist *head;
     size_t namelen = strlen(name);
     bool found = FALSE;
+    size_t i;
 
     curlx_dyn_reset(valbuf);
 
-    for(head = data->set.headers; head; head = head->next) {
-      if(curl_strnequal(head->data, name, namelen) &&
-         Curl_headersep(head->data[namelen])) {
-        const char *p = strchr(head->data, ':');
+    for(i = 0; i < Curl_frzn_strs_count(data->set.a.headers); ++i) {
+      const char *hd = Curl_frzn_strs_get_str(data->set.a.headers, i);
+      if(hd && curl_strnequal(hd, name, namelen) &&
+         Curl_headersep(hd[namelen])) {
+        const char *p = strchr(hd, ':');
         if(p) {
           CURLcode result;
           struct Curl_str content;
@@ -509,7 +510,7 @@ static CURLcode httpsig_sign_base(struct Curl_easy *data,
                          curlx_dyn_ptr(sig_base), curlx_dyn_len(sig_base),
                          raw_sig);
     if(!result)
-      *raw_sig_len = CURL_SHA256_DIGEST_LENGTH;
+      *raw_sig_len = CURL_SHA256_DIGEST_LEN;
     break;
   default:
     result = CURLE_BAD_FUNCTION_ARGUMENT;

@@ -918,6 +918,8 @@ bool Curl_multiplex_wanted(const struct Curl_multi *multi)
  *
  * This is the only function that should clear data->conn. This will
  * occasionally be called with the data->conn pointer already cleared.
+ *
+ * @unittest 2642
  */
 void Curl_detach_connection(struct Curl_easy *data)
 {
@@ -940,6 +942,8 @@ void Curl_detach_connection(struct Curl_easy *data)
  * This is the only function that should assign data->conn.
  * `matched == TRUE` means the transfer's properties match this
  * connection and it is not a temporary attach for maintenance.
+ *
+ * @unittest 2642
  */
 void Curl_attach_connection(struct Curl_easy *data,
                             struct connectdata *conn,
@@ -1847,11 +1851,13 @@ static CURLcode multi_do_more(struct Curl_easy *data, domore *complete)
 static bool multi_handle_timeout(struct Curl_easy *data,
                                  const struct curltime *pnow,
                                  bool *stream_error,
-                                 CURLcode *result)
+                                 CURLcode *result,
+                                 bool connect_timeout)
 {
   timediff_t timeout_ms;
 
-  timeout_ms = Curl_timeleft_now_ms(data, pnow);
+  timeout_ms = connect_timeout ? Curl_timeleft_now_ms(data, pnow) :
+               Curl_timeleft_total_now_ms(data, pnow);
   if(timeout_ms < 0) {
     /* Handle timed out */
     timerid base_timer = Curl_is_connecting(data) ?
@@ -2821,10 +2827,23 @@ static CURLMcode multi_runsingle(struct Curl_multi *multi,
     }
 
     /* Wait for the connect state as only then is the start time stored, but
-       we must not check already completed handles */
+       we must not check already completed handles.
+
+       Check the overall timeout here but defer the connect timeout to after
+       the state machine ran (below): the connection may have completed in
+       the window since the application last called us, and the state
+       machine must get to see the connected socket before we declare the
+       connect timed out. Otherwise an application that is slow to call
+       curl_multi_perform() gets CURLE_OPERATION_TIMEDOUT on a connection
+       that is already up.
+
+       In MSTATE_CONNECT no connect is underway yet, so the connect timeout
+       is still checked here: a transfer queued by a connection limit past
+       its connect timeout must fail instead of going back to PENDING. */
     if((data->mstate >= MSTATE_CONNECT) && (data->mstate < MSTATE_COMPLETED)) {
       pnow = Curl_pgrs_now(data);
-      if(multi_handle_timeout(data, pnow, &stream_error, &result))
+      if(multi_handle_timeout(data, pnow, &stream_error, &result,
+                              data->mstate == MSTATE_CONNECT))
         /* Skip the statemachine and go directly to error handling section. */
         goto statemachine_end;
       pnow = NULL;
@@ -2907,7 +2926,9 @@ static CURLMcode multi_runsingle(struct Curl_multi *multi,
     }
 
     if(data->mstate >= MSTATE_CONNECT &&
-       data->mstate < MSTATE_DO &&
+       data->mstate < MSTATE_COMPLETED &&
+       (Curl_is_connecting(data) ||
+        (data->conn && data->conn->connect_start_ms >= 0)) &&
        mresult != CURLM_CALL_MULTI_PERFORM &&
        !multi_ischanged(multi, FALSE)) {
       /* We now handle stream timeouts if and only if this will be the last
@@ -2915,9 +2936,12 @@ static CURLMcode multi_runsingle(struct Curl_multi *multi,
        * that if we know we have additional work to do immediately
        * (i.e. CURLM_CALL_MULTI_PERFORM == TRUE) then we should do that before
        * declaring the connection timed out as we may almost have a completed
-       * connection. */
+       * connection. This covers the connect of the transfer's connection,
+       * a handshake still connecting in a later state (WebSocket Upgrade)
+       * and a connect of a secondary connection (`connect_start_ms` set),
+       * like the FTP data connection. */
       pnow = Curl_pgrs_now(data);
-      multi_handle_timeout(data, pnow, &stream_error, &result);
+      multi_handle_timeout(data, pnow, &stream_error, &result, TRUE);
     }
 
 statemachine_end:
@@ -2998,7 +3022,7 @@ static CURLMcode multi_perform(struct Curl_multi *multi,
       bool stream_unused;
       CURLcode result_unused;
       if(multi_handle_timeout(data, Curl_pgrs_now(data),
-                              &stream_unused, &result_unused)) {
+                              &stream_unused, &result_unused, TRUE)) {
         infof(data, "PENDING handle timeout");
         move_pending_to_connect(multi, data);
       }
@@ -3630,6 +3654,8 @@ CURLMcode curl_multi_timeout(CURLM *m,
 /*
  * Tell the application it should update its timers, if it subscribes to the
  * update timer callback.
+ *
+ * @unittest 3230
  */
 CURLMcode Curl_update_timer(struct Curl_multi *multi)
 {
@@ -3794,6 +3820,7 @@ static CURLMcode multi_set_timeout(struct Curl_easy *data,
  * time that is later than the current head of queue.
  *
  * Expire replaces a former timeout using the same id if already set.
+ * @unittest 3230
  */
 void Curl_expire_set(struct Curl_easy *data,
                      expire_id eid, timediff_t ms,
@@ -3871,6 +3898,8 @@ void Curl_expire_latest(struct Curl_easy *data,
   Curl_expire_set(data, eid, ms, pnow);
 }
 
+/* @unittest 2600
+*/
 void Curl_expire(struct Curl_easy *data,
                  timediff_t milli, expire_id eid)
 {
@@ -3889,6 +3918,7 @@ void Curl_expire_clear(struct Curl_easy *data, expire_id eid)
 
 /*
  * Clear ALL timeout values for this handle.
+ * @unittest 3230
  */
 void Curl_expire_clear_all(struct Curl_easy *data)
 {
@@ -4276,12 +4306,14 @@ uint32_t Curl_multi_xfers_attached(struct Curl_multi *multi)
   return Curl_uint32_tbl_count(&multi->xfers) - 1;
 }
 
+/* @unittest 3230 */
 void Curl_multi_mark_dirty(struct Curl_easy *data)
 {
   if(data->multi && data->mid != UINT32_MAX)
     Curl_uint32_bset_add(&data->multi->dirty, data->mid);
 }
 
+/* @unittest 3230 */
 void Curl_multi_clear_dirty(struct Curl_easy *data)
 {
   if(data->multi && data->mid != UINT32_MAX)

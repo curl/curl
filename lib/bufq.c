@@ -143,6 +143,7 @@ static void chunk_list_free(struct buf_chunk **anchor)
   }
 }
 
+/* @unittest 2601 */
 void Curl_bufcp_init(struct bufc_pool *pool,
                      size_t chunk_size, size_t spare_max)
 {
@@ -197,6 +198,7 @@ static void bufcp_put(struct bufc_pool *pool,
   }
 }
 
+/* @unittest 2601 */
 void Curl_bufcp_free(struct bufc_pool *pool)
 {
   chunk_list_free(&pool->spare);
@@ -215,23 +217,27 @@ static void bufq_init(struct bufq *q, struct bufc_pool *pool,
   q->opts = opts;
 }
 
+/* @unittest 2601 */
 void Curl_bufq_init2(struct bufq *q, size_t chunk_size, size_t max_chunks,
                      int opts)
 {
   bufq_init(q, NULL, chunk_size, max_chunks, opts);
 }
 
+/* @unittest 2601 */
 void Curl_bufq_init(struct bufq *q, size_t chunk_size, size_t max_chunks)
 {
   bufq_init(q, NULL, chunk_size, max_chunks, BUFQ_OPT_NONE);
 }
 
+/* @unittest 2601 */
 void Curl_bufq_initp(struct bufq *q, struct bufc_pool *pool,
                      size_t max_chunks, int opts)
 {
   bufq_init(q, pool, pool->chunk_size, max_chunks, opts);
 }
 
+/* @unittest 2601 */
 void Curl_bufq_free(struct bufq *q)
 {
   chunk_list_free(&q->head);
@@ -240,6 +246,7 @@ void Curl_bufq_free(struct bufq *q)
   q->chunk_count = 0;
 }
 
+/* @unittest 2601 */
 void Curl_bufq_reset(struct bufq *q)
 {
   struct buf_chunk *chunk;
@@ -252,6 +259,7 @@ void Curl_bufq_reset(struct bufq *q)
   q->tail = NULL;
 }
 
+/* @unittest 2601 */
 size_t Curl_bufq_len(const struct bufq *q)
 {
   const struct buf_chunk *chunk = q->head;
@@ -263,11 +271,13 @@ size_t Curl_bufq_len(const struct bufq *q)
   return len;
 }
 
+/* @unittest 2601 */
 bool Curl_bufq_is_empty(const struct bufq *q)
 {
   return !q->head || chunk_is_empty(q->head);
 }
 
+/* @unittest 2601 */
 bool Curl_bufq_is_full(const struct bufq *q)
 {
   if(!q->tail || q->spare)
@@ -364,6 +374,7 @@ static struct buf_chunk *get_non_full_tail(struct bufq *q)
   return chunk;
 }
 
+/* @unittest 2601 */
 CURLcode Curl_bufq_write(struct bufq *q,
                          const uint8_t *buf, size_t len,
                          size_t *pnwritten)
@@ -398,6 +409,7 @@ CURLcode Curl_bufq_cwrite(struct bufq *q,
   return Curl_bufq_write(q, (const uint8_t *)buf, len, pnwritten);
 }
 
+/* @unittest 2601 */
 CURLcode Curl_bufq_read(struct bufq *q, uint8_t *buf, size_t len,
                         size_t *pnread)
 {

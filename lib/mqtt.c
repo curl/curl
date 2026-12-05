@@ -857,6 +857,8 @@ static CURLcode mqtt_ping(struct Curl_easy *data)
   return result;
 }
 
+/*
+ */
 static CURLcode mqtt_doing(struct Curl_easy *data, bool *done)
 {
   struct MQTT *mq = Curl_meta_get(data, CURL_META_MQTT_EASY);

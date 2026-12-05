@@ -73,7 +73,7 @@ class TestSSLUse:
         curl = CurlClient(env=env)
         url = f'https://{env.authority_for(env.domain1, proto)}/curltest/sslinfo'
         r = curl.http_get(url=url, alpn_proto=proto)
-        assert r.json['HTTPS'] == 'on', f'{r.json}'
+        assert r.json and r.json['HTTPS'] == 'on', f'{r.json}'
         # LibreSSL does not support ClientHello extension "psk_key_exchange_mode".
         # Without that TLSv1.3 session resumption via pre-shared keys is not allowed.
         # OpenSSL 4.1 reacts to that in creating to SSL Session object on the server.
@@ -459,12 +459,12 @@ class TestSSLUse:
     def test_17_15_session_export(self, env: Env, httpd):
         proto = 'http/1.1'
         if env.curl_uses_lib('libressl'):
-            pytest.skip('Libressl resumption does not work in TLSv1.3')
+            pytest.skip('LibreSSL resumption does not work in TLSv1.3')
         if env.curl_uses_lib('rustls-ffi'):
-            pytest.skip('rustsls does not expose sessions')
+            pytest.skip('Rustls does not expose sessions')
         if env.curl_uses_lib('mbedtls') and \
            not env.curl_lib_version_at_least('mbedtls', '3.6.0'):
-            pytest.skip('mbedtls TLSv1.3 session resume not working before 3.6.0')
+            pytest.skip('mbedTLS TLSv1.3 session resume not working before 3.6.0')
         if not env.curl_has_sha256():
             pytest.skip(reason="curl built without SHA-256")
         run_env = os.environ.copy()

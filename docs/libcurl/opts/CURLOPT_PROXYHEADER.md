@@ -42,8 +42,11 @@ of headers causes your request to send an invalid header.
 Using this option multiple times makes the last set list override the previous
 ones. Set it to NULL to disable its use again.
 
-libcurl does not copy the list, it needs to be kept around until after the
-transfer has completed.
+Before libcurl 8.24.0, the list was not copied and needed to be kept around
+until after the transfer has completed. From libcurl 8.24.0 on, the passed
+list *is* copied and the application can discard it immediately.
+As a consequence the call fails when running out of memory and modifications
+to the slist after the call no longer have any effect.
 
 # DEFAULT
 
@@ -68,11 +71,12 @@ int main(void)
     list = curl_slist_append(NULL, "Shoesize: 10");
     list = curl_slist_append(list, "Accept:");
 
-    curl_easy_setopt(curl, CURLOPT_PROXYHEADER, list);
-
-    result = curl_easy_perform(curl);
-
+    result = curl_easy_setopt(curl, CURLOPT_PROXYHEADER, list);
     curl_slist_free_all(list); /* free the list again */
+
+    if(!result)
+      result = curl_easy_perform(curl);
+
     curl_easy_cleanup(curl);
   }
 }

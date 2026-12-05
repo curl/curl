@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+SFTP
+SFTP put
+libtest
+unknown upload size
+</keywords>
+</info>
+<reply>
+</reply>
+<client>
+<server>
+sftp
+</server>
+<features>
+libssh-aio
+</features>
+<name>
+SFTP unknown-size upload reports EOF after WRITE acknowledgment
+</name>
+<command>
+sftp://%HOSTIP:%SSHPORT%SFTP_PWD/%LOGDIR/upload.%TESTNUMBER %USER %LOGDIR/server/curl_client_key %LOGDIR/server/curl_client_key.pub
+</command>
+</client>
+<verify>
+<errorcode>
+0
+</errorcode>
+</verify>
+</testcase>

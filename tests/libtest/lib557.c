@@ -1350,7 +1350,7 @@ static int var557(int expected_len, const char *format, ...)
 
   va_end(arg);
   va_start(arg, format);
-  /* this unfortunately writes to stdout but we can't prevent it */
+  /* this unfortunately writes to stdout but we cannot prevent it */
   len = curl_mvprintf(format, arg);
   if(len != expected_len) {
     curl_mfprintf(stderr, "curl_mvprintf: expected length %d but got %d\n",
@@ -1401,7 +1401,7 @@ error:
 static int test_vversions(void)
 {
   int rc = var557(51, "testing %s and %d is %s and %ld\n",
-                  "a string", -443, "super fun", (long)9876543);
+                  "a string", -443, "super fun", 9876543L);
   return rc;
 }
 

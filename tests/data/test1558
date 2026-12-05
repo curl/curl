@@ -5,6 +5,7 @@
 FILE
 curl_easy_getinfo
 CURLINFO_PROTOCOL
+CURLINFO_CONTENT_LENGTH_DOWNLOAD_T
 libtest
 </keywords>
 </info>
@@ -18,7 +19,7 @@ file
 </features>
 
 <name>
-CURLINFO_PROTOCOL and premature EOF for file:// transfers
+file:// protocol info, range length, timeout and premature EOF
 </name>
 <command>
 file://%FILE_PWD/%LOGDIR/data%TESTNUMBER %LOGDIR/data%TESTNUMBER
@@ -34,7 +35,9 @@ hello
 0
 </errorcode>
 <stdout>
-hello
+llo
+Range 2-99: 4
+Range 6-99: 0
 Protocol: 400
 </stdout>
 </verify>

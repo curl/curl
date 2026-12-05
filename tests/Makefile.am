@@ -50,6 +50,7 @@ TESTSCRIPTS = \
   test1707.pl \
   test1792.pl \
   test3500.pl \
+  test3772.pl \
   test3990.pl
 
 EXTRA_DIST =         \

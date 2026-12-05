@@ -243,6 +243,7 @@ static CURLcode peer_parse_host(struct Curl_easy *data,
   return CURLE_OK;
 }
 
+/* @unittest 2413 */
 CURLcode Curl_peer_create(struct Curl_easy *data,
                           const struct Curl_scheme *scheme,
                           const char *hostname,
@@ -296,6 +297,7 @@ CURLcode Curl_peer_uds_create(const struct Curl_scheme *scheme,
 }
 #endif /* USE_UNIX_SOCKETS */
 
+/* @unittest 3303 */
 void Curl_peer_link(struct Curl_peer **pdest, struct Curl_peer *src)
 {
   if(*pdest != src) {
@@ -309,6 +311,7 @@ void Curl_peer_link(struct Curl_peer **pdest, struct Curl_peer *src)
   }
 }
 
+/* @unittest 2413 */
 void Curl_peer_unlink(struct Curl_peer **ppeer)
 {
   if(*ppeer) {
@@ -325,6 +328,7 @@ void Curl_peer_unlink(struct Curl_peer **ppeer)
   }
 }
 
+/* @unittest 2413 */
 bool Curl_peer_equal(struct Curl_peer *p1, struct Curl_peer *p2)
 {
   return (p1 == p2) ||
@@ -354,6 +358,7 @@ static bool peer_same_zoneid(const char *z1, const char *z2)
          (z1 && z2 && !strcmp(z1, z2));
 }
 
+/* @unittest 2413 */
 bool Curl_peer_same_destination(struct Curl_peer *p1, struct Curl_peer *p2)
 {
   return (p1 == p2) ||
@@ -593,6 +598,7 @@ CURLcode Curl_scheme_to_proxytype(struct Curl_easy *data,
   return CURLE_OK;
 }
 
+/* @unittest 2413 */
 CURLcode Curl_peer_from_proxy_url(CURLU *uh,
                                   struct Curl_easy *data,
                                   const char *url,

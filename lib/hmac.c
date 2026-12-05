@@ -162,6 +162,8 @@ CURLcode Curl_HMAC_final(struct HMAC_context *ctxt, uint8_t *mac)
  * mac        [out] - The output buffer.
  *
  * Returns CURLE_OK on success.
+ *
+ * @unittest 1601
  */
 CURLcode Curl_hmacit(const struct HMAC_params *hashparams,
                      const void *key, const size_t key_len,

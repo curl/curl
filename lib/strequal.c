@@ -50,7 +50,7 @@ static int casecompare(const char *first, const char *second)
 
 static int ncasecompare(const char *first, const char *second, size_t max)
 {
-  while(*first && max) {
+  while(max && *first) {
     if(Curl_raw_toupper(*first) != Curl_raw_toupper(*second))
       return 0;
     max--;

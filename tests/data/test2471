@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+cmdline
+--rate
+</keywords>
+</info>
+
+<client>
+<name>
+Reject a fractional transfer count in --rate
+</name>
+<command>
+--rate 2.5/s --version
+</command>
+</client>
+
+<verify>
+<errorcode>
+2
+</errorcode>
+</verify>
+</testcase>

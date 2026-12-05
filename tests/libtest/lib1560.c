@@ -193,6 +193,9 @@ static const struct testcase get_parts_list[] = {
   {"https://[::FFFF:7f00:0001]:1234",
    "https | [11] | [12] | [13] | [::ffff:127.0.0.1] | 1234 "
    "| / | [16] | [17]", CURLU_DEFAULT_SCHEME, 0, CURLUE_OK},
+  {"https://[::ffff:7f00:1]:1234",
+   "https | [11] | [12] | [13] | [::ffff:127.0.0.1] | 1234 "
+   "| / | [16] | [17]", 0, 0, CURLUE_OK},
   {"https://[%3A%3A13%2e1%2e68%2e3%25eth0]:1234",
    "https | [11] | [12] | [13] | [::13.1.68.3] eth0 | 1234 "
    "| / | [16] | [17]", CURLU_DEFAULT_SCHEME, 0, CURLUE_OK},
@@ -987,6 +990,9 @@ static const struct urltestcase get_url_list[] = {
   {"https://[fe80::20c:29ff:fe9c:409b%eth0]:1234",
    "https://[fe80::20c:29ff:fe9c:409b%25eth0]:1234/",
    0, 0, CURLUE_OK},
+  {"https://[FE80::20C:29FF:FE9C:409B%eth0]:1234",
+   "https://[fe80::20c:29ff:fe9c:409b%25eth0]:1234/",
+   0, 0, CURLUE_OK},
   {"https://[::%25fakeit]/moo",
    "https://[::%25fakeit]/moo",
    0, 0, CURLUE_OK},
@@ -1240,6 +1246,10 @@ static const struct setcase set_parts_list[] = {
    "path=one\rtwo,",
    "https://example.com/one%0Dtwo",
    0, CURLU_URLENCODE, CURLUE_OK, CURLUE_OK},
+  {"https://example.com/",
+   "host=[%3A%3Aa:b%25eth0],",
+   "https://[::0.10.0.11%25eth0]/",
+   0, 0, CURLUE_OK, CURLUE_OK},
   {"https://example.com/",
    "host=%43url.se,",
    "https://%43url.se/",

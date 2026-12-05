@@ -216,7 +216,7 @@ make_module()
         DEFINES="${3} 'qadrt_use_inline'"
 
         if [ "${WITH_ZLIB}" != "0" ]
-        then    DEFINES="${DEFINES} HAVE_LIBZ"
+        then    DEFINES="${DEFINES} CURL_HAVE_ZLIB"
         fi
 
         if [ "${WITH_LIBSSH2}" != "0" ]
@@ -281,6 +281,7 @@ versioned_copy()
 get_make_vars()
 
 {
+        # shellcheck disable=SC2016
         eval "$(sed -e ': begin'                                        \
                 -e '/\\$/{'                                             \
                 -e 'N'                                                  \

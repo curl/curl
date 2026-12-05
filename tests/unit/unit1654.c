@@ -212,6 +212,13 @@ static CURLcode test_unit1654(const char *arg)
 
   Curl_altsvc_save(curl, asi, outname);
 
+#if defined(HAVE_UNISTD_H) && !defined(_WIN32)
+  if(!access("/dev/full", W_OK)) {
+    result = Curl_altsvc_save(curl, asi, "/dev/full");
+    fail_unless(result == CURLE_WRITE_ERROR, "alt-svc write error ignored");
+  }
+#endif
+
   /* RFC 7838 section 3: the protocol-id is a token where octets not
      allowed in a token are percent-encoded, so "http%2F1.1" is the
      conforming spelling of "http/1.1". See issue #23654. */
