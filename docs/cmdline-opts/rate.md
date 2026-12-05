@@ -29,7 +29,7 @@ rate. This option has no effect when --parallel is used.
 
 The request rate is provided as "N/U" where N is a positive integer and U is a
 time unit. Supported units are 's' (second), 'm' (minute), 'h' (hour) and 'd'
-(day, 24 hours). Without "/U", the rate is in transfers per hour.
+(day, 24 hours). Without a provided time unit, the rate is in transfers per hour.
 
 If curl is told to allow 10 requests per minute, it does not start the next
 request until 6 seconds have elapsed since the previous transfer was started.
