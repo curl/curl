@@ -200,6 +200,54 @@ test_cleanup:
   return result;
 }
 
+/* A standalone PING must get its PONG before recv returns CURLE_AGAIN. */
+static CURLcode t2313_idle_ping(CURL *curl, struct t2313_ctx *ctx, size_t len,
+                                 bool partial)
+{
+  unsigned char frame[127];
+  char buf[16];
+  size_t nread = 0;
+  size_t off = 0;
+  const struct curl_ws_frame *meta = NULL;
+  CURLcode result;
+
+  frame[0] = 0x89;
+  frame[1] = (unsigned char)len;
+  memcpy(frame + 2, t2313_payload, len);
+  if(swrite(ctx->sock[1], frame, len + 2) != (ssize_t)(len + 2))
+    return TEST_ERR_MAJOR_BAD;
+
+#ifdef DEBUGBUILD
+  if(partial && setenv("CURL_WS_CHUNK_EAGAIN", "5", 1))
+    return TEST_ERR_MAJOR_BAD;
+#else
+  (void)partial;
+#endif
+  result = curl_ws_recv(curl, buf, sizeof(buf), &nread, &meta);
+  t2313_drain(ctx);
+#ifdef DEBUGBUILD
+  if(partial) {
+    int reset = unsetenv("CURL_WS_CHUNK_EAGAIN");
+    if(reset || (result != CURLE_AGAIN) || nread || meta ||
+       (ctx->rcvlen != 5))
+      return TEST_ERR_FAILURE;
+    /* No new input is needed to finish an already encoded reply. */
+    result = curl_ws_recv(curl, buf, sizeof(buf), &nread, &meta);
+    t2313_drain(ctx);
+  }
+#endif
+  if((result != CURLE_AGAIN) || nread || meta ||
+     !t2313_next(ctx, &off, 0xa, t2313_payload, len) ||
+     (off != ctx->rcvlen)) {
+    curl_mfprintf(stderr, "standalone PING of %zu bytes: result %d, "
+                  "received %zu, server got %zu\n", len, (int)result,
+                  nread, ctx->rcvlen);
+    return TEST_ERR_FAILURE;
+  }
+  ctx->rcvlen = 0;
+  return CURLE_OK;
+}
+
 #define T2313_GROW_NEVER 0
 #define T2313_GROW_BEFORE_RECV 1 /* curl_ws_recv() sends the frame's rest */
 #define T2313_GROW_AFTER_RECV 2  /* one more call sends all of it */
@@ -227,6 +275,19 @@ static CURLcode t2313_run(size_t len, int grow, const char *more)
   if(result)
     goto test_cleanup;
 
+  /* Allow for kernels charging socket buffer space per write. */
+  t2313_bufsize(&ctx, 1024 * 1024);
+  result = t2313_idle_ping(curl, &ctx, 0, FALSE);
+  if(!result)
+    result = t2313_idle_ping(curl, &ctx, 125, FALSE);
+#ifdef DEBUGBUILD
+  if(!result)
+    result = t2313_idle_ping(curl, &ctx, 4, TRUE);
+#endif
+  if(result)
+    goto test_cleanup;
+
+  t2313_bufsize(&ctx, 4096);
   /* most of the frame stays in the send buffer */
   do {
     result = curl_ws_send(curl, t2313_payload, len, &sent, 0, CURLWS_BINARY);
@@ -279,6 +340,20 @@ static CURLcode t2313_run(size_t len, int grow, const char *more)
                   ctx.rcvlen, off);
     result = TEST_ERR_FAILURE;
   }
+
+#ifdef __linux__
+  /* A failed automatic reply must not look like a retryable receive. */
+  if(!result) {
+    if(shutdown(ctx.sock[1], SHUT_RD) ||
+       (swrite(ctx.sock[1], "\x89\x00", 2) != 2))
+      result = TEST_ERR_MAJOR_BAD;
+    else {
+      result = curl_ws_recv(curl, buf, sizeof(buf), &nread, &meta);
+      result = ((result == CURLE_SEND_ERROR) && !nread && !meta) ?
+        CURLE_OK : TEST_ERR_FAILURE;
+    }
+  }
+#endif
 
 test_cleanup:
   if(result)
