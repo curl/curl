@@ -2376,8 +2376,9 @@ static CURLcode setopt_cptr_misc(struct Curl_easy *data, CURLoption option,
       result = CURL_EASY_STR_SETN(data, STRING_PASSWORD, p);
       p = NULL;
     }
-    curlx_free(u);
-    curlx_free(p);
+    /* CURL_EASY_STR_SETN() takes ownership of the string also when it
+       fails (frees it on the grow failure path), so there is nothing
+       left to free here. */
     return result;
   }
 
