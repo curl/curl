@@ -999,7 +999,6 @@ static ParameterError set_data(cmdline_t cmd,
 
   curlx_safefree(postdata);
 
-  config->postfields = curlx_dyn_ptr(&config->postdata);
   return err;
 }
 
