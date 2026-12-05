@@ -336,6 +336,13 @@ communication.
 
 See [curl issue 19825](https://github.com/curl/curl/issues/19825)
 
+## IPV6_DONTFRAG is never set on Apple OS
+
+On Apple operating systems, QUIC connections might fail on networks with small
+MTU settings.
+
+See https://github.com/curl/curl/issues/23705
+
 # Internals
 
 ## GSSAPI library name + version is missing in `curl_version_info()`
