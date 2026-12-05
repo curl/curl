@@ -38,4 +38,12 @@ struct curl_slist *Curl_slist_duplicate(struct curl_slist *inlist);
 struct curl_slist *Curl_slist_append_nodup(struct curl_slist *list,
                                            const char *data);
 
+/* Free the complete list and NULL the list pointer */
+void Curl_slist_safefree(struct curl_slist **plist);
+
+/* Add just another way without need to temp slists */
+CURLcode Curl_slist_add(struct curl_slist **plist, const char *str);
+CURLcode Curl_slist_add_nodup(struct curl_slist **plist,
+                              const char *str);
+
 #endif /* HEADER_CURL_SLIST_H */

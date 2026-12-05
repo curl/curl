@@ -92,6 +92,7 @@
 #include "multihandle.h"
 #include "curlx/strdup.h"
 #include "setopt.h"
+#include "slist.h"
 #include "altsvc.h"
 #include "curlx/dynbuf.h"
 #include "headers.h"
@@ -197,8 +198,7 @@ void Curl_freeset(struct Curl_easy *data)
 #endif
 
 #ifndef CURL_DISABLE_COOKIES
-  curl_slist_free_all(data->state.cookielist);
-  data->state.cookielist = NULL;
+  Curl_slist_safefree(&data->state.cookielist);
 #endif
 }
 

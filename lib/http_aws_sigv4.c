@@ -430,7 +430,6 @@ static CURLcode make_headers(struct Curl_easy *data,
   char date_hdr_key[DATE_HDR_KEY_LEN];
   char date_full_hdr[DATE_FULL_HDR_LEN];
   struct curl_slist *head = NULL;
-  struct curl_slist *tmp_head = NULL;
   CURLcode result = CURLE_OUT_OF_MEMORY;
   struct curl_slist *l;
   const char *hd;
@@ -452,19 +451,15 @@ static CURLcode make_headers(struct Curl_easy *data,
     /* Host: [host]:[port] */
     char *fullhost = curlx_strdup(data->state.http_host);
 
-    if(fullhost)
-      head = Curl_slist_append_nodup(NULL, fullhost);
-    if(!head) {
+    if(fullhost && Curl_slist_add_nodup(&head, fullhost)) {
       curlx_free(fullhost);
       goto fail;
     }
   }
 
   if(*content_sha256_header) {
-    tmp_head = curl_slist_append(head, content_sha256_header);
-    if(!tmp_head)
+    if(Curl_slist_add(&head, content_sha256_header))
       goto fail;
-    head = tmp_head;
   }
 
   /* copy user headers to our header list. the logic is based on how http.c
@@ -502,12 +497,10 @@ static CURLcode make_headers(struct Curl_easy *data,
     if(!dupdata)
       goto fail;
     dupdata[sep - hd] = ':';
-    tmp_head = Curl_slist_append_nodup(head, dupdata);
-    if(!tmp_head) {
+    if(Curl_slist_add_nodup(&head, dupdata)) {
       curlx_free(dupdata);
       goto fail;
     }
-    head = tmp_head;
   }
 
   trim_headers(head);
@@ -515,10 +508,8 @@ static CURLcode make_headers(struct Curl_easy *data,
   *date_header = NULL;
   hd = find_date_hdr(data, date_hdr_key);
   if(!hd) {
-    tmp_head = curl_slist_append(head, date_full_hdr);
-    if(!tmp_head)
+    if(Curl_slist_add(&head, date_full_hdr))
       goto fail;
-    head = tmp_head;
     *date_header = curl_maprintf("%s: %s\r\n", date_hdr_key, timestamp);
     if(!*date_header)
       goto fail;
@@ -570,7 +561,7 @@ static CURLcode make_headers(struct Curl_easy *data,
 
   result = CURLE_OK;
 fail:
-  curl_slist_free_all(head);
+  Curl_slist_safefree(&head);
 
   return result;
 }
