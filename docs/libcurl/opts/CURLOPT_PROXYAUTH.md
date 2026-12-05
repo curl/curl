@@ -42,7 +42,12 @@ CURLOPT_HTTPAUTH(3) man page.
 
 Custom `Proxy-Authorization:` headers set with CURLOPT_PROXYHEADER(3) may
 interfere with and cause unintended side-effects if combined with
-authentication set with CURLOPT_PROXYAUTH(3).
+authentication set with CURLOPT_PROXYAUTH(3). Those headers are also not
+compared when libcurl decides whether a proxy tunnel can be reused, so a
+transfer can reuse a tunnel that was created with a different
+`Proxy-Authorization:` header. Credentials set with CURLOPT_PROXYUSERPWD(3),
+CURLOPT_PROXYUSERNAME(3) or CURLOPT_PROXYPASSWORD(3), or given in the proxy
+URL, are part of that check.
 
 # DEFAULT
 
