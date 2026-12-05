@@ -2119,6 +2119,12 @@ static CURLMcode multistate_performing(struct Curl_easy *data,
   }
 #endif
 
+  /* The progress callback may have unpaused just now. Offer the held data
+     before going DONE: if the client pauses again, the transfer needs to
+     stay here, as DONE discards what a paused client did not take. */
+  if(!result && data->req.done)
+    result = Curl_cwriter_flush_pending(data);
+
   if(result) {
     /*
      * The transfer phase returned error, we mark the connection to get closed
@@ -2847,6 +2853,20 @@ static CURLMcode multi_runsingle(struct Curl_multi *multi,
         /* Skip the statemachine and go directly to error handling section. */
         goto statemachine_end;
       pnow = NULL;
+    }
+
+    if((data->mstate >= MSTATE_DO) && (data->mstate < MSTATE_DONE)) {
+      /* deliver data held back by a pause that was lifted from within a
+         callback, in any of these states. Not for TELNET, which runs its
+         whole transfer inside its DO function. */
+      result = Curl_cwriter_flush_pending(data);
+      if(result) {
+        if(!(data->conn->scheme->flags & PROTOPT_DUAL))
+          streamclose(data->conn);
+        multi_posttransfer(data);
+        multi_done(data, result, TRUE);
+        goto statemachine_end;
+      }
     }
 
     switch(data->mstate) {
