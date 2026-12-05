@@ -2309,10 +2309,10 @@ static CURLcode url_find_or_create_conn(struct Curl_easy *data,
    * Reuse of existing connection is not allowed when
    * - connect_only is set or
    * - reuse_fresh is set and this is not a follow-up request
-   *   (like with HTTP followlocation)
+   *   (like with HTTP followlocation or authentication)
    *************************************************************/
-  if((!data->set.reuse_fresh || data->state.followlocation) &&
-     !data->set.connect_only) {
+  if((!data->set.reuse_fresh || data->state.followlocation ||
+      data->state.rerequests) && !data->set.connect_only) {
     /* Ok, try to find and attach an existing one */
     if(url_attach_existing(data, needle, &match, pnow)) {
       /* We attached an existing connection for this transfer. Copy

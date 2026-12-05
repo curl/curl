@@ -1278,6 +1278,12 @@ static bool follow_switch_get(struct Curl_easy *data)
   return FALSE;
 }
 
+/* The most times the same URL is requested again since the last redirect, to
+   authenticate or to resend without Expect: after a 417 response. Some
+   authentication methods need a few round trips, but a server must not be
+   able to make us go on forever. */
+#define MAX_REREQUESTS 10
+
 CURLcode Curl_http_follow(struct Curl_easy *data, const char *newurl,
                           followtype type)
 {
@@ -1294,15 +1300,25 @@ CURLcode Curl_http_follow(struct Curl_easy *data, const char *newurl,
   if(type != FOLLOW_FAKE)
     data->state.requests++; /* count all real follows */
   if(type == FOLLOW_REDIR) {
-    if((data->set.maxredirs != -1) &&
-       (data->state.followlocation >= data->set.maxredirs)) {
+    if(data->req.httpcode / 100 != 3) {
+      /* Not a redirect but the same URL again, to authenticate or after a
+         417 response. It does not count as a redirect. */
+      if(data->state.rerequests >= MAX_REREQUESTS) {
+        failf(data, "Too many requests for the same URL, %d is max",
+              MAX_REREQUESTS);
+        return CURLE_LOGIN_DENIED;
+      }
+      data->state.rerequests++;
+    }
+    else if((data->set.maxredirs != -1) &&
+            (data->state.followlocation >= data->set.maxredirs)) {
       reachedmax = TRUE;
       type = FOLLOW_FAKE; /* switch to fake to store the would-be-redirected
                              to URL */
     }
     else {
-      data->state.followlocation++; /* count redirect-followings, including
-                                       auth reloads */
+      data->state.followlocation++; /* count redirect-followings */
+      data->state.rerequests = 0;
 
       if(data->set.http_auto_referer) {
         result = set_auto_referer(data);
