@@ -1024,8 +1024,11 @@ static ParameterError set_rate(const char *nextarg)
   if(denominator < 1)
     return PARAM_BAD_USE;
 
-  if(!curlx_str_single(&p, '/')) {
+  if(*p) {
     curl_off_t numunits;
+
+    if(curlx_str_single(&p, '/'))
+      return PARAM_BAD_NUMERIC;
 
     if(curlx_str_number(&p, &numunits, CURL_OFF_T_MAX))
       numunits = 1;
