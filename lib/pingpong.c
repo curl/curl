@@ -295,7 +295,7 @@ CURLcode Curl_pp_readresp(struct Curl_easy *data,
       if(result)
         return result;
 
-      data->req.headerbytecount += (unsigned int)gotbytes;
+      data->req.resp_all_hds_len += (unsigned int)gotbytes;
 
       pp->nread_resp += gotbytes;
     }

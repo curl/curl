@@ -169,7 +169,7 @@ static CURLcode cw_download_init(struct Curl_easy *data,
                                  struct Curl_cwriter *writer)
 {
   struct cw_download_ctx *ctx = writer->ctx;
-  ctx->limit_hds = data->conn &&
+  ctx->limit_hds = data->conn && data->conn->scheme &&
     (data->conn->scheme->protocol & (PROTO_FAMILY_HTTP|CURLPROTO_RTSP));
   return CURLE_OK;
 }
@@ -188,12 +188,18 @@ static CURLcode cw_download_limit_hds(struct Curl_easy *data,
   }
 
   data->info.header_size += (unsigned int)add_len;
-  data->req.allheadercount += (unsigned int)add_len;
-  if(!connect_only)
-    data->req.headerbytecount += (unsigned int)add_len;
-  if(data->req.allheadercount > max) {
+  if(connect_only)
+    data->req.connect_hds_len += (unsigned int)add_len;
+  else {
+    data->req.resp_all_hds_len += (unsigned int)add_len;
+    /* Track header lengths from 1xx responses, so we can
+     * see if headers for a "real" response arrived */
+    if(type & CLIENTWRITE_1XX)
+      data->req.resp_1xx_hds_len += (unsigned int)add_len;
+  }
+  if((data->req.connect_hds_len + data->req.resp_all_hds_len) > max) {
     failf(data, "Too large response headers: %u > %u",
-          data->req.allheadercount, max);
+          data->req.connect_hds_len, max);
     return CURLE_RECV_ERROR;
   }
   else if(data->info.header_size > (max * 20)) {
@@ -201,11 +207,6 @@ static CURLcode cw_download_limit_hds(struct Curl_easy *data,
           data->info.header_size, max * 20);
     return CURLE_RECV_ERROR;
   }
-
-  /* Interim response headers do not really count when we need
-   * to decide if the server send us a response */
-  data->req.deductheadercount = (type & CLIENTWRITE_1XX) ?
-                                data->req.headerbytecount : 0;
   return CURLE_OK;
 }
 #endif

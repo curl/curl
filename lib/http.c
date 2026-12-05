@@ -1628,8 +1628,8 @@ CURLcode Curl_http_done(struct Curl_easy *data,
      !conn->bits.retry &&
      !data->set.connect_only &&
      (data->req.bytecount +
-      data->req.headerbytecount -
-      data->req.deductheadercount) <= 0) {
+      data->req.resp_all_hds_len -
+      data->req.resp_1xx_hds_len) <= 0) {
     /* If this connection is not closed to be retried, AND nothing was
        read from the HTTP server (that counts), this cannot be right so we
        return an error here */
