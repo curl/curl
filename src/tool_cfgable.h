@@ -195,6 +195,7 @@ struct OperationConfig {
   long expect100timeout_ms;
   long happy_eyeballs_timeout_ms; /* happy eyeballs timeout in milliseconds.
                                      0 is valid. default: CURL_HET_DEFAULT. */
+  long happy_eyeballs_res_delay_ms; /* 0 disables the resolution wait */
   unsigned long timecond;
   long followlocation;      /* follow http redirects mode */
   HttpReq httpreq;

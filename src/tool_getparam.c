@@ -154,6 +154,8 @@ static const struct LongShort aliases[] = {
   {"ftp-ssl-reqd",               ARG_BOOL|ARG_TLS, ' ', C_FTP_SSL_REQD},
   {"get",                        ARG_BOOL, 'G', C_GET},
   {"globoff",                    ARG_BOOL, 'g', C_GLOBOFF},
+  {"happy-eyeballs-res-delay-ms", ARG_UNUM, ' ',
+   C_HAPPY_EYEBALLS_RES_DELAY_MS},
   {"happy-eyeballs-timeout-ms",  ARG_UNUM, ' ', C_HAPPY_EYEBALLS_TIMEOUT_MS},
   {"haproxy-clientip",           ARG_STRG, ' ', C_HAPROXY_CLIENTIP},
   {"haproxy-protocol",           ARG_BOOL, ' ', C_HAPROXY_PROTOCOL},
@@ -2401,6 +2403,9 @@ static ParameterError opt_unum(struct OperationConfig *config,
     config->happy_eyeballs_timeout_ms = val;
     /* 0 is a valid value for this timeout */
     break;
+  case C_HAPPY_EYEBALLS_RES_DELAY_MS:
+    config->happy_eyeballs_res_delay_ms = val;
+    break;
   case C_SPEED_TIME: /* --speed-time */
     /* low speed time */
     config->low_speed_time = val;
@@ -2921,7 +2926,7 @@ static bool has_leading_unicode(const unsigned char *arg)
 }
 
 /* the longest command line option, excluding the leading -- */
-#define MAX_OPTION_LEN 26
+#define MAX_OPTION_LEN 27
 
 ParameterError getparameter(const char *flag, /* f or -long-flag */
                             const char *nextarg,    /* NULL if unset */

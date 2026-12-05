@@ -119,6 +119,8 @@ const struct curl_easyoption Curl_easyopts[] = {
   { "FTP_USE_EPSV", CURLOPT_FTP_USE_EPSV, CURLOT_LONG, 0 },
   { "FTP_USE_PRET", CURLOPT_FTP_USE_PRET, CURLOT_LONG, 0 },
   { "GSSAPI_DELEGATION", CURLOPT_GSSAPI_DELEGATION, CURLOT_VALUES, 0 },
+  { "HAPPY_EYEBALLS_RES_DELAY_MS", CURLOPT_HAPPY_EYEBALLS_RES_DELAY_MS,
+    CURLOT_LONG, 0 },
   { "HAPPY_EYEBALLS_TIMEOUT_MS", CURLOPT_HAPPY_EYEBALLS_TIMEOUT_MS,
     CURLOT_LONG, 0 },
   { "HAPROXYPROTOCOL", CURLOPT_HAPROXYPROTOCOL, CURLOT_LONG, 0 },
@@ -389,6 +391,6 @@ const struct curl_easyoption Curl_easyopts[] = {
  */
 int Curl_easyopts_check(void)
 {
-  return (CURLOPT_LASTENTRY % 10000) != (332 + 1);
+  return (CURLOPT_LASTENTRY % 10000) != (333 + 1);
 }
 #endif

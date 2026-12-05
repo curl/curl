@@ -978,6 +978,11 @@ typedef enum {
    this value, keep them in sync. */
 #define CURL_HET_DEFAULT 200L
 
+/* The default resolution delay in milliseconds for happy eyeballs.
+   CURLOPT_HAPPY_EYEBALLS_RES_DELAY_MS.3 and happy-eyeballs-res-delay-ms.d
+   document this value, keep them in sync. */
+#define CURL_HET_RES_DEFAULT 25L
+
 /* The default connection upkeep interval in milliseconds. */
 #define CURL_UPKEEP_INTERVAL_DEFAULT 60000L
 
@@ -2287,6 +2292,9 @@ typedef enum {
 
   /* Space-separated list of components to sign for HTTP Message Signatures */
   CURLOPT(CURLOPT_HTTPSIG_HEADERS, CURLOPTTYPE_STRINGPOINT, 332),
+
+  /* Time to wait for preferred DNS results in happy eyeballs */
+  CURLOPT(CURLOPT_HAPPY_EYEBALLS_RES_DELAY_MS, CURLOPTTYPE_LONG, 333),
 
   CURLOPT_LASTENTRY /* the last unused */
 } CURLoption;

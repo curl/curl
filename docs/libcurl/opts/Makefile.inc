@@ -204,6 +204,7 @@ man_MANS =                                      \
   CURLOPT_FTPPORT.3                             \
   CURLOPT_FTPSSLAUTH.3                          \
   CURLOPT_GSSAPI_DELEGATION.3                   \
+  CURLOPT_HAPPY_EYEBALLS_RES_DELAY_MS.3         \
   CURLOPT_HAPPY_EYEBALLS_TIMEOUT_MS.3           \
   CURLOPT_HAPROXYPROTOCOL.3                     \
   CURLOPT_HAPROXY_CLIENT_IP.3                   \

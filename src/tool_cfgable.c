@@ -50,6 +50,7 @@ struct OperationConfig *config_alloc(void)
   config->proto_default = NULL;
   config->tcp_nodelay = TRUE; /* enabled by default */
   config->happy_eyeballs_timeout_ms = CURL_HET_DEFAULT;
+  config->happy_eyeballs_res_delay_ms = CURL_HET_RES_DEFAULT;
   config->http09_allowed = FALSE;
   config->ftp_skip_ip = TRUE;
   config->file_clobber_mode = CLOBBER_DEFAULT;

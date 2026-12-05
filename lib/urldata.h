@@ -934,6 +934,7 @@ struct UserDefined {
   timediff_t timeout;   /* ms, 0 means no timeout */
   timediff_t connecttimeout; /* ms, 0 means default timeout */
   timediff_t happy_eyeballs_timeout; /* ms, 0 is a valid value */
+  timediff_t happy_eyeballs_res_delay; /* ms, 0 disables the wait */
   timediff_t server_response_timeout; /* ms, 0 means no timeout */
   timediff_t shutdowntimeout; /* ms, 0 means default timeout */
   curl_resolver_start_callback resolver_start; /* optional callback called
