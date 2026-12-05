@@ -349,7 +349,7 @@ static bool cd_trailer_would_clobber(struct per_transfer *per,
 }
 
 /*
-* Store the received etag for writing once the transfer succeeds.
+ * Store the received etag for writing once the transfer succeeds.
  */
 static size_t save_etag(const char *etag_h, const char *endp,
                         struct per_transfer *per)
