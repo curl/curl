@@ -570,6 +570,14 @@ static const struct testcase get_parts_list[] = {
   {"imap://user:pass;option@server/path",
    "imap | user | pass | option | server | [15] | /path | [16] | [17]",
    0, 0, CURLUE_OK},
+  /* with the options first, the password can have a semicolon */
+  {"imap://user;option:pa;ss@server/path",
+   "imap | user | pa;ss | option | server | [15] | /path | [16] | [17]",
+   0, 0, CURLUE_OK},
+  /* the URL that curl_url_get() returns for that has the same parts */
+  {"imap://user:pa%3Bss;option@server/path",
+   "imap | user | pa;ss | option | server | [15] | /path | [16] | [17]",
+   0, CURLU_URLDECODE, CURLUE_OK},
   {"http://user:pass;option@server/path",
    "http | user | pass;option | [13] | server | [15] | /path | [16] | [17]",
    0, 0, CURLUE_OK},
@@ -1083,6 +1091,16 @@ static const struct urltestcase get_url_list[] = {
   /* here the password has the semicolon */
   {"http://user:pass;word@host/file",
    "http://user:pass;word@host/file", 0, 0, CURLUE_OK},
+  /* options first: the password has the semicolon, encoded so that it does
+     not start the options */
+  {"imap://user;opt:pass;word@host/file",
+   "imap://user:pass%3Bword;opt@host/file", 0, 0, CURLUE_OK},
+  /* the scheme is guessed after the login is parsed without options */
+  {"user:pass;word@imap.example.com/",
+   "imap://user:pass%3Bword@imap.example.com/",
+   CURLU_GUESS_SCHEME, 0, CURLUE_OK},
+  /* after a password, a colon in the options needs no encoding */
+  {"pop3://:;:x@host/", "pop3://:;:x@host/", 0, 0, CURLUE_OK},
   {"file:///file.txt#moo", "file:///file.txt#moo", 0, 0, CURLUE_OK},
   {"file:////file.txt", "file:////file.txt", 0, 0, CURLUE_OK},
   {"file:///file.txt", "file:///file.txt", 0, 0, CURLUE_OK},
@@ -1425,6 +1443,18 @@ static const struct setcase set_parts_list[] = {
    "scheme=https,",
    "https://user:secret@host/",
    0, 0, CURLUE_NO_HOST, CURLUE_OK},
+  /* without a password, as in CURLINFO_EFFECTIVE_URL, a colon in the options
+     is encoded so that it does not start one */
+  {"pop3://:;:x@host/",
+   "user=NULL,password=NULL,",
+   "pop3://;%3Ax@host/",
+   0, 0, CURLUE_OK, CURLUE_OK},
+  /* semicolons in the user and password are encoded for imap, where they
+     would start the options */
+  {"http://us;er:pa;ss@host/",
+   "scheme=imap,",
+   "imap://us%3Ber:pa%3Bss@host/",
+   0, 0, CURLUE_OK, CURLUE_OK},
   {"file:///file#anchor",
    "scheme=https,host=example,",
    "https://example/file#anchor",
