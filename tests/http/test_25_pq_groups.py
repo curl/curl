@@ -132,14 +132,14 @@ class TestPQGroups:
         self._assert_group(r, self.PQ_GROUP)
 
     # a server offering the PQ hybrid group and a classical one,
-    # but preferring the classical one (the first '/'-separated
-    # tuple in the group list wins the server's preference): a
+    # but preferring the classical one (the first entry in the
+    # group list wins the server's preference): a
     # default curl negotiates the classical group, and so does a
     # curl that lists the hybrid group first, while a curl
     # restricted to the hybrid group still gets it
     def test_25_05_server_prefers_classical(self, env: Env, httpd, configures_httpd):
         self._set_server_groups(httpd,
-                                f'{self.CLASSIC_GROUP}/{self.PQ_GROUP}')
+                                f'{self.CLASSIC_GROUP}:{self.PQ_GROUP}')
         proto = 'http/1.1'
         curl = CurlClient(env=env)
         url = f'https://{env.authority_for(env.domain1, proto)}/curltest/sslinfo'
