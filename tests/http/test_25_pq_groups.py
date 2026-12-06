@@ -132,12 +132,12 @@ class TestPQGroups:
         self._assert_group(r, self.PQ_GROUP)
 
     # a server offering the PQ hybrid group and a classical one,
-    # but preferring the classical one (the first entry in the
-    # group list wins the server's preference): a
-    # default curl negotiates the classical group, and so does a
-    # curl that lists the hybrid group first, while a curl
-    # restricted to the hybrid group still gets it
-    def test_25_05_server_prefers_classical(self, env: Env, httpd, configures_httpd):
+    # with the classical group first in its list: the order of
+    # the server's group list is not a preference. A default curl
+    # negotiates the hybrid group that heads its own key share
+    # offer, and a curl restricted to one of the two groups
+    # negotiates that group
+    def test_25_05_server_order_not_preference(self, env: Env, httpd, configures_httpd):
         self._set_server_groups(httpd,
                                 f'{self.CLASSIC_GROUP}:{self.PQ_GROUP}')
         proto = 'http/1.1'
@@ -147,9 +147,9 @@ class TestPQGroups:
         assert r.exit_code == 0, r.dump_logs()
         assert r.json['HTTPS'] == 'on', r.dump_logs()
         assert r.json['SSL_PROTOCOL'] == 'TLSv1.3', r.dump_logs()
-        self._assert_group(r, self.CLASSIC_GROUP)
+        self._assert_group(r, self.PQ_GROUP)
         r = curl.http_get(url=url, alpn_proto=proto, extra_args=[
-            '--curves', f'{self.PQ_GROUP}:{self.CLASSIC_GROUP}'
+            '--curves', self.CLASSIC_GROUP
         ])
         assert r.exit_code == 0, r.dump_logs()
         assert r.json['HTTPS'] == 'on', r.dump_logs()
