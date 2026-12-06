@@ -25,7 +25,9 @@ existing destination contents
 </client>
 
 <verify>
-<errorcode>26</errorcode>
+<errorcode>
+26
+</errorcode>
 <file name="%LOGDIR/result%TESTNUMBER.txt">
 existing destination contents
 </file>
