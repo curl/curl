@@ -78,6 +78,32 @@ static int writeTime(FILE *stream, const struct writeoutvar *wovar,
   return 1; /* return 1 if anything was written */
 }
 
+static CURLUcode set_writeout_url(CURLU *uh, const char *url,
+                                  unsigned int flags, const char *proto)
+{
+  CURLUcode uc = curl_url_set(uh, CURLUPART_URL, url, flags);
+  if(proto && url) {
+    char *full;
+    if(!uc) {
+      char *scheme = NULL;
+      uc = curl_url_get(uh, CURLUPART_SCHEME, &scheme, CURLU_NO_GUESS_SCHEME);
+      curl_free(scheme);
+      if(uc != CURLUE_NO_SCHEME)
+        return uc;
+    }
+    else if(uc == CURLUE_OUT_OF_MEMORY || !curl_strequal(proto, "file"))
+      return uc;
+
+    /* A file path may only parse once it has the file:// prefix. */
+    full = curl_maprintf("%s://%s", proto, url);
+    if(!full)
+      return CURLUE_OUT_OF_MEMORY;
+    uc = curl_url_set(uh, CURLUPART_URL, full, flags);
+    curl_free(full);
+  }
+  return uc;
+}
+
 static int urlpart(struct per_transfer *per, writeoutid vid,
                    const char **contentp)
 {
@@ -85,15 +111,20 @@ static int urlpart(struct per_transfer *per, writeoutid vid,
   int rc = 0;
   if(uh) {
     CURLUPart cpart = CURLUPART_HOST;
+    unsigned int flags = CURLU_GUESS_SCHEME | CURLU_NON_SUPPORT_SCHEME |
+      (per->config->path_as_is ? CURLU_PATH_AS_IS : 0);
     char *part = NULL;
     char *url = NULL;
+    const char *proto = NULL;
 
     if(vid >= VAR_INPUT_URLESCHEME) {
       if(curl_easy_getinfo(per->curl, CURLINFO_EFFECTIVE_URL, &url))
         rc = 5;
     }
-    else
+    else {
       url = per->url;
+      proto = per->config->proto_default;
+    }
 
     if(!rc) {
       switch(vid) {
@@ -143,9 +174,7 @@ static int urlpart(struct per_transfer *per, writeoutid vid,
         break;
       }
     }
-    if(!rc && curl_url_set(uh, CURLUPART_URL, url,
-                           CURLU_GUESS_SCHEME | CURLU_NON_SUPPORT_SCHEME |
-                           (per->config->path_as_is ? CURLU_PATH_AS_IS : 0)))
+    if(!rc && set_writeout_url(uh, url, flags, proto))
       rc = 2;
 
     if(!rc && curl_url_get(uh, cpart, &part, CURLU_DEFAULT_PORT))
