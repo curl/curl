@@ -294,6 +294,12 @@ static CURLcode pre_transfer(struct per_transfer *per)
       }
       return CURLE_READ_ERROR;
     }
+    if(S_ISDIR(fileinfo.st_mode)) {
+      helpf("cannot upload directory '%s'", per->uploadfile);
+      curlx_close(per->infd);
+      per->infd = STDIN_FILENO;
+      return CURLE_READ_ERROR;
+    }
     per->infdopen = TRUE;
 
     /* we ignore file size for char/block devices, sockets, etc. */
