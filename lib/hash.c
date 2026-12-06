@@ -446,6 +446,7 @@ void *Curl_hash_pick(struct Curl_hash *h, const void *key, size_t key_len)
  * @unittest 1602
  * @unittest 1603
  * @unittest 4998
+ * @unittest 4999
  */
 void Curl_hash_destroy(struct Curl_hash *h)
 {

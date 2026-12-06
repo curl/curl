@@ -115,4 +115,5 @@ TESTS_C = \
   unit4781.c \
   unit4782.c \
   unit4997.c \
-  unit4998.c
+  unit4998.c \
+  unit4999.c
