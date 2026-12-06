@@ -710,7 +710,7 @@ static DWORD WINAPI win_stdin_thread_func(void *thread_data)
   for(;;) {
     DWORD n;
     ssize_t nwritten;
-    // read in larger chunks for improved performance
+    /* read/write in 64k chunks for improved performance */
     char buffer[64 * 1024];
 
     /* If stdin is a pipe then end-of-data signaling may differ depending on
