@@ -1841,6 +1841,19 @@ static CURLcode wssl_shutdown(struct Curl_cfilter *cf,
     nread = wolfSSL_read(wctx->ssl, buf, (int)sizeof(buf));
     err = wolfSSL_get_error(wctx->ssl, nread);
     CURL_TRC_CF(data, cf, "wolfSSL_read, nread=%d, err=%d", nread, err);
+    if(err != WOLFSSL_ERROR_NONE && err != WOLFSSL_ERROR_WANT_READ &&
+       err != WOLFSSL_ERROR_WANT_WRITE &&
+       err != WOLFSSL_ERROR_ZERO_RETURN) {
+      /* A fatal result is terminal: wolfSSL forbids further I/O on the
+       * connection, so do not send our close notify on it. A peer close
+       * notify is WOLFSSL_ERROR_ZERO_RETURN and stays on the path below. */
+      CURL_TRC_CF(data, cf, "SSL shutdown, fatal recv before send: '%s'(%d)",
+                  wssl_strerror((unsigned long)err, error_buffer,
+                                sizeof(error_buffer)),
+                  err);
+      *done = TRUE;
+      goto out;
+    }
     if(!nread && err == WOLFSSL_ERROR_ZERO_RETURN) {
       bool input_pending;
       /* Yes, it did. */
@@ -1874,6 +1887,23 @@ static CURLcode wssl_shutdown(struct Curl_cfilter *cf,
     if(wolfSSL_get_error(wctx->ssl, nread) == WOLFSSL_ERROR_WANT_WRITE) {
       CURL_TRC_CF(data, cf, "SSL shutdown still wants to send");
       connssl->io_need = CURL_SSL_IO_NEED_SEND;
+      goto out;
+    }
+    err = wolfSSL_get_error(wctx->ssl, nread);
+    if(err == WOLFSSL_ERROR_ZERO_RETURN) {
+      /* The peer already sent its close notify. */
+      CURL_TRC_CF(data, cf, "SSL shutdown received");
+      *done = TRUE;
+      goto out;
+    }
+    if(err != WOLFSSL_ERROR_WANT_READ && err != WOLFSSL_ERROR_NONE) {
+      /* A fatal result is terminal: wolfSSL forbids further I/O on the
+       * connection, so do not read for the peer close notify. */
+      CURL_TRC_CF(data, cf, "SSL shutdown, ignore send error: '%s'(%d)",
+                  wssl_strerror((unsigned long)err, error_buffer,
+                                sizeof(error_buffer)),
+                  err);
+      result = CURLE_RECV_ERROR;
       goto out;
     }
     /* Having sent the close notify, we use wolfSSL_read() to get the
