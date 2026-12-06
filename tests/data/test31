@@ -63,6 +63,8 @@ Set-Cookie: novalue; domain=reallysilly%CR
 Set-Cookie: test=yes; domain=foo.com; expires=Sat Feb 2 11:56:27 GMT 2030%CR
 Set-Cookie: test2=yes; domain=se; expires=Sat Feb 2 11:56:27 GMT 2030%CR
 %endif
+Set-Cookie: lastexp=yes; expires=Thu, 01 Jan 1970 00:00:10 GMT; expires=Fri Feb 13 11:56:27 GMT 2037; expires=bad%CR
+Set-Cookie: maxagewins=yes; max-age=99999999; expires=Thu, 01 Jan 1970 00:00:10 GMT%CR
 Set-Cookie: magic=yessir; path=/silly/; HttpOnly%CR
 Set-Cookie: blexp=yesyes; domain=test31.curl; domain=test31.curl; expiry=totally bad;%CR
 Set-Cookie: partialip=nono; domain=.0.0.1;%CR
@@ -118,6 +120,8 @@ test31.curl	FALSE	/we/want	FALSE	0	withspaces2	before equals
 test31.curl	FALSE	/we/want	FALSE	0	withspaces	yes  within and around
 .test31.curl	TRUE	/we/want	FALSE	0	blexp	yesyes
 #HttpOnly_test31.curl	FALSE	/silly	FALSE	0	magic	yessir
+test31.curl	FALSE	/we/want	FALSE	%days[400]	maxagewins	yes
+test31.curl	FALSE	/we/want	FALSE	%days[400]	lastexp	yes
 test31.curl	FALSE	/we/want	FALSE	%days[400]	nodomain	value
 .test31.curl	TRUE	/	FALSE	0	partmatch	present
 #HttpOnly_.test31.curl	TRUE	/p4	FALSE	0	httponly	myvalue1
