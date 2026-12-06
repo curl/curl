@@ -472,6 +472,19 @@ static CURLcode rtsp_do(struct Curl_easy *data, bool *done)
     Curl_xfer_setup_recv(data, -1);
     goto out;
   }
+  else {
+    /* A new RTSP control request expects an RTSP response; discard any
+       incomplete interleaved RTP frame state left on this connection. */
+    struct rtsp_conn *rtspc =
+      Curl_conn_meta_get(data->conn, CURL_META_RTSP_CONN);
+    if(rtspc) {
+      curlx_dyn_reset(&rtspc->buf);
+      rtspc->rtp_channel = -1;
+      rtspc->rtp_len = 0;
+      rtspc->state = RTP_PARSE_SKIP;
+      rtspc->in_header = FALSE;
+    }
+  }
 
   result = rtsp_setup_request(data, &block,  rtspreq);
   if(result)
