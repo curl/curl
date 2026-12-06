@@ -286,9 +286,6 @@ ParameterError str2unummax(long *val, const char *str, long max)
  * milliseconds that corresponds in the given address. Return PARAM_OK on
  * success, otherwise a parameter error enum. ONLY ACCEPTS POSITIVE NUMBERS!
  *
- * The 'max' argument is the maximum value allowed, as the numbers are often
- * multiplied when later used.
- *
  * Since this function gets called with the 'nextarg' pointer from within the
  * getparameter a lot, we must check it for NULL before accessing the str
  * data.
@@ -300,35 +297,17 @@ ParameterError secs2ms(long *val, const char *str)
 {
   curl_off_t secs;
   long ms = 0;
-  static const unsigned int digs[] = {
-    1,
-    10,
-    100,
-    1000,
-    10000,
-    100000,
-    1000000,
-    10000000,
-    100000000
-  };
   if(!str || curlx_str_number(&str, &secs, LONG_MAX / 1000 - 1))
     return PARAM_BAD_NUMERIC;
   if(!curlx_str_single(&str, '.')) {
-    curl_off_t fracs;
-    const char *s = str;
-    size_t len;
-    int rc = curlx_str_number(&str, &fracs, CURL_OFF_T_MAX);
-    if(rc == STRE_OVERFLOW)
-      return PARAM_NUMBER_TOO_LARGE;
-    else if(rc)
+    int place = 100;
+    if(!ISDIGIT(*str))
       return PARAM_BAD_NUMERIC;
-    /* how many milliseconds are in fracs ? */
-    len = (str - s);
-    while((len > CURL_ARRAYSIZE(digs) || (fracs > LONG_MAX / 100))) {
-      fracs /= 10;
-      len--;
-    }
-    ms = ((long)fracs * 100) / digs[len - 1];
+    /* Digits after the third are below millisecond resolution. */
+    do {
+      ms += (*str++ - '0') * place;
+      place /= 10;
+    } while(ISDIGIT(*str));
   }
   if(curlx_str_single(&str, '\0'))
     return PARAM_BAD_NUMERIC; /* trailing garbage */
