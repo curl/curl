@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+--help
+</keywords>
+</info>
+
+<client>
+<features>
+manual
+</features>
+<name>
+Show help for a negated long option without a short form
+</name>
+<command>
+--help --no-fail-early
+</command>
+</client>
+
+<verify>
+<stripfile>
+$_ = '' unless /^    -/
+</stripfile>
+<stdout mode="text">
+    --fail-early
+</stdout>
+</verify>
+</testcase>
