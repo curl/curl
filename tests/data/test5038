@@ -14,7 +14,7 @@ UPLOAD
 file
 </server>
 <name>
-file:// upload directory source is rejected without truncating destination
+file:// directory upload keeps existing destination
 </name>
 <command option="no-output">
 file://localhost%FILE_PWD/%LOGDIR/result%TESTNUMBER.txt -T %LOGDIR
