@@ -953,18 +953,22 @@ static CURLcode mqtt_doing(struct Curl_easy *data, bool *done)
       mqstate(data, mqtt->nextstate, MQTT_NOSTATE);
       break;
     }
-    mqstate(data, MQTT_FIRST, MQTT_FIRST);
-
     if(mq->firstbyte == MQTT_MSG_DISCONNECT) {
       infof(data, "Got DISCONNECT");
+      mqstate(data, MQTT_FIRST, MQTT_FIRST);
       *done = TRUE;
     }
-
-    /* ping response */
-    if(mq->firstbyte == MQTT_MSG_PINGRESP) {
+    else if(mq->firstbyte == MQTT_MSG_PINGRESP) {
+      /* ping response */
       infof(data, "Received ping response.");
       mq->pingsent = FALSE;
-      mqstate(data, MQTT_FIRST, MQTT_PUBWAIT);
+      mqstate(data, MQTT_FIRST, mqtt->nextstate);
+    }
+    else {
+      failf(data,
+            "Broker sent unexpected zero-length packet (header byte=0x%02x)",
+            mq->firstbyte);
+      result = CURLE_WEIRD_SERVER_REPLY;
     }
     break;
   case MQTT_CONNACK:

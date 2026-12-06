@@ -194,7 +194,12 @@ static CURLcode test_unit4999(const char *arg)
     0x00, 0x05, 't', 'o', 'p', 'i', 'c',
     'h', 'e', 'l', 'l', 'o'
   };
+  static const unsigned char pingresp_ok[] = { 0xd0, 0x00 };
   static const unsigned char disconnect_ok[] = { 0xe0, 0x00 };
+  static const unsigned char zero_connack[] = { 0x20, 0x00 };
+  static const unsigned char zero_publish[] = { 0x30, 0x00 };
+  static const unsigned char zero_suback[] = { 0x90, 0x00 };
+  static const unsigned char zero_unknown[] = { 0x00, 0x00 };
   static const unsigned char expected_body[] = {
     0x00, 0x05, 't', 'o', 'p', 'i', 'c',
     'h', 'e', 'l', 'l', 'o'
@@ -217,6 +222,38 @@ static CURLcode test_unit4999(const char *arg)
     { connack_unknown, sizeof(connack_unknown) },
     { disconnect_ok, sizeof(disconnect_ok) }
   };
+  static const struct t4999_chunk zero_connack_flow[] = {
+    { zero_connack, sizeof(zero_connack) },
+    { connack_ok, sizeof(connack_ok) },
+    { disconnect_ok, sizeof(disconnect_ok) }
+  };
+  static const struct t4999_chunk zero_publish_flow[] = {
+    { connack_ok, sizeof(connack_ok) },
+    { suback_ok, sizeof(suback_ok) },
+    { zero_publish, sizeof(zero_publish) },
+    { publish_ok, sizeof(publish_ok) },
+    { disconnect_ok, sizeof(disconnect_ok) }
+  };
+  static const struct t4999_chunk zero_suback_flow[] = {
+    { connack_ok, sizeof(connack_ok) },
+    { zero_suback, sizeof(zero_suback) },
+    { suback_ok, sizeof(suback_ok) },
+    { disconnect_ok, sizeof(disconnect_ok) }
+  };
+  static const struct t4999_chunk zero_unknown_flow[] = {
+    { connack_ok, sizeof(connack_ok) },
+    { suback_ok, sizeof(suback_ok) },
+    { zero_unknown, sizeof(zero_unknown) },
+    { disconnect_ok, sizeof(disconnect_ok) }
+  };
+  static const struct t4999_chunk pingresp_preserves_state[] = {
+    { pingresp_ok, sizeof(pingresp_ok) },
+    { connack_ok, sizeof(connack_ok) },
+    { suback_ok, sizeof(suback_ok) },
+    { pingresp_ok, sizeof(pingresp_ok) },
+    { publish_ok, sizeof(publish_ok) },
+    { disconnect_ok, sizeof(disconnect_ok) }
+  };
 
   UNITTEST_BEGIN(t4999_setup())
 
@@ -232,6 +269,22 @@ static CURLcode test_unit4999(const char *arg)
   t4999_run_case("unknown packet type in place of CONNACK must fail",
                  bad_type_unknown, CURL_ARRAYSIZE(bad_type_unknown),
                  CURLE_WEIRD_SERVER_REPLY, FALSE, NULL, 0);
+  t4999_run_case("zero-length CONNACK must fail",
+                 zero_connack_flow, CURL_ARRAYSIZE(zero_connack_flow),
+                 CURLE_WEIRD_SERVER_REPLY, FALSE, NULL, 0);
+  t4999_run_case("zero-length PUBLISH must fail",
+                 zero_publish_flow, CURL_ARRAYSIZE(zero_publish_flow),
+                 CURLE_WEIRD_SERVER_REPLY, FALSE, NULL, 0);
+  t4999_run_case("zero-length SUBACK must fail",
+                 zero_suback_flow, CURL_ARRAYSIZE(zero_suback_flow),
+                 CURLE_WEIRD_SERVER_REPLY, FALSE, NULL, 0);
+  t4999_run_case("zero-length unknown packet must fail",
+                 zero_unknown_flow, CURL_ARRAYSIZE(zero_unknown_flow),
+                 CURLE_WEIRD_SERVER_REPLY, FALSE, NULL, 0);
+  t4999_run_case("PINGRESP before CONNACK must preserve nextstate",
+                 pingresp_preserves_state,
+                 CURL_ARRAYSIZE(pingresp_preserves_state),
+                 CURLE_OK, TRUE, expected_body, sizeof(expected_body));
 
   UNITTEST_END(t4999_stop())
 #else
