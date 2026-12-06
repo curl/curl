@@ -39,6 +39,8 @@ http
 -w '%{url.host}+%{url.path}+%{url.scheme}+%{url.user}+%{url.password}+%{url.port}+%{url.query}+%{url.fragment}\n'
 --next --path-as-is "http://%HOSTIP:%HTTPPORT/one/./two/../%TESTNUMBER"
 -w '%{url.path} %{urle.path}\n'
+--next --proto-default http --connect-to ftp.example:80:%HOSTIP:%HTTPPORT
+ftp.example/%TESTNUMBER -w '%{url.scheme} %{url.port} %{urle.scheme} %{urle.port}\n'
 </command>
 </client>
 
@@ -49,6 +51,7 @@ hello2000+/%TESTNUMBER+h55p+++1+qqqq+ffff
 +++++++
 %HOSTIP+/one/%TESTNUMBER+http+u22u+p22p+%HTTPPORT+qqqq+ffff
 /one/./two/../%TESTNUMBER /one/./two/../%TESTNUMBER
+http 80 http 80
 </stdout>
 </verify>
 </testcase>
