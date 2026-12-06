@@ -1196,6 +1196,9 @@ static CURLcode sign_and_set_auth_headers(struct Curl_easy *data,
   result = CURLE_OK;
 
 fail:
+  curlx_memzero(sign0, sizeof(sign0));
+  curlx_memzero(sign1, sizeof(sign1));
+  curlx_strzero(secret);
   curlx_free(user);
   curlx_free(secret);
   return result;
