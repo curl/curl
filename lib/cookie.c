@@ -57,6 +57,7 @@ struct tempcookie {
   BIT(httponly);
   BIT(prefix_secure);
   BIT(prefix_host);
+  BIT(maxage); /* a Max-Age attribute was used */
 };
 
 /* Make sure cookies never expire further away in time than 400 days into the
@@ -501,6 +502,7 @@ static void parse_maxage(struct tempcookie *co, struct Curl_str *val,
 {
   int rc;
   const char *maxage = curlx_str(val);
+  co->maxage = TRUE;
   if(*maxage == '\"')
     maxage++;
   rc = curlx_str_number(&maxage, &co->expires, CURL_OFF_T_MAX);
@@ -532,12 +534,12 @@ static void parse_expires(struct tempcookie *co, struct Curl_str *val,
                           time_t *nowp)
 {
   /*
-   * Let max-age have priority.
+   * Let max-age have priority. Otherwise the last expires wins.
    *
-   * If the date cannot get parsed for whatever reason, the cookie
-   * will be treated as a session cookie
+   * If the date cannot get parsed for whatever reason, the attribute is
+   * ignored. Without any valid date, the cookie is a session cookie.
    */
-  if(!co->expires && (curlx_strlen(val) < MAX_DATE_LENGTH)) {
+  if(!co->maxage && (curlx_strlen(val) < MAX_DATE_LENGTH)) {
     char dbuf[MAX_DATE_LENGTH + 1];
     time_t date = 0;
     memcpy(dbuf, curlx_str(val), curlx_strlen(val));
@@ -547,8 +549,6 @@ static void parse_expires(struct tempcookie *co, struct Curl_str *val,
         date++;
       co->expires = (curl_off_t)date;
     }
-    else
-      co->expires = 0;
     if(!*nowp)
       *nowp = time(NULL);
     cap_expires(*nowp, co);
