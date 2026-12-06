@@ -42,7 +42,7 @@
 /* first byte is command.
    second byte is for flags. */
 #define MQTT_MSG_CONNECT    0x10
-/* #define MQTT_MSG_CONNACK    0x20 */
+#define MQTT_MSG_CONNACK    0x20
 #define MQTT_MSG_PUBLISH    0x30
 #define MQTT_MSG_SUBSCRIBE  0x82
 #define MQTT_MSG_SUBACK     0x90
@@ -428,6 +428,10 @@ static CURLcode mqtt_verify_connack(struct Curl_easy *data)
   DEBUGASSERT(mq);
   if(!mq)
     return CURLE_FAILED_INIT;
+  if(mq->firstbyte != MQTT_MSG_CONNACK) {
+    failf(data, "Expected CONNACK (0x20) but got 0x%02x", mq->firstbyte);
+    return CURLE_WEIRD_SERVER_REPLY;
+  }
   if(mq->remaining_length != 2) {
     failf(data, "CONNACK expected Remaining Length 2, got %zu",
           mq->remaining_length);
