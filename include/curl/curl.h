@@ -2288,6 +2288,9 @@ typedef enum {
   /* Space-separated list of components to sign for HTTP Message Signatures */
   CURLOPT(CURLOPT_HTTPSIG_HEADERS, CURLOPTTYPE_STRINGPOINT, 332),
 
+  /* the curves requested by the TLS client in the HTTPS proxy handshake */
+  CURLOPT(CURLOPT_PROXY_SSL_EC_CURVES, CURLOPTTYPE_STRINGPOINT, 333),
+
   CURLOPT_LASTENTRY /* the last unused */
 } CURLoption;
 

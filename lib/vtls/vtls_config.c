@@ -400,6 +400,7 @@ CURLcode Curl_ssl_filter_config_tmp_init(
     ssl_easy_steal(data, STRING_SSL_CIPHER_LIST_PROXY);
   ssl_proxy->cipher_list13 =
     ssl_easy_steal(data, STRING_SSL_CIPHER13_LIST_PROXY);
+  ssl_proxy->curves = ssl_easy_steal(data, STRING_SSL_EC_CURVES_PROXY);
   ssl_proxy->pinned_key =
     ssl_easy_steal(data, STRING_SSL_PINNEDPUBLICKEY_PROXY);
   ssl_proxy->cert_blob = data->set.a.blobs[BLOB_CERT_PROXY];

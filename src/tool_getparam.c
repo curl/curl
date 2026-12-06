@@ -253,6 +253,7 @@ static const struct LongShort aliases[] = {
   {"proxy-cert-type",            ARG_STRG|ARG_TLS, ' ', C_PROXY_CERT_TYPE},
   {"proxy-ciphers",              ARG_STRG|ARG_TLS, ' ', C_PROXY_CIPHERS},
   {"proxy-crlfile",              ARG_FILE|ARG_TLS, ' ', C_PROXY_CRLFILE},
+  {"proxy-curves",               ARG_STRG|ARG_TLS, ' ', C_PROXY_CURVES},
   {"proxy-digest",               ARG_BOOL, ' ', C_PROXY_DIGEST},
   {"proxy-header",               ARG_STRG, ' ', C_PROXY_HEADER},
   {"proxy-http2",                ARG_BOOL, ' ', C_PROXY_HTTP2},
@@ -2832,6 +2833,9 @@ static ParameterError opt_string(struct OperationConfig *config,
     break;
   case C_CURVES: /* --curves */
     err = getstr(&config->ssl_ec_curves, nextarg, DENY_BLANK);
+    break;
+  case C_PROXY_CURVES: /* --proxy-curves */
+    err = getstr(&config->proxy_ssl_ec_curves, nextarg, DENY_BLANK);
     break;
   case C_SIGNATURE_ALGORITHMS: /* --sigalgs */
     err = getstr(&config->ssl_signature_algorithms, nextarg, DENY_BLANK);

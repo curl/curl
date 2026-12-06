@@ -125,6 +125,7 @@ struct OperationConfig {
   char *etag_compare_file;
   char *customrequest;
   char *ssl_ec_curves;
+  char *proxy_ssl_ec_curves;
   char *ssl_signature_algorithms;
   char *krblevel;
   char *request_target;

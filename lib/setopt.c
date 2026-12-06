@@ -1715,6 +1715,11 @@ static CURLcode setopt_cptr_proxy(struct Curl_easy *data, CURLoption option,
       return Curl_setstropt(data, STRING_SSL_CIPHER13_LIST_PROXY, ptr);
     else
       return CURLE_NOT_BUILT_IN;
+  case CURLOPT_PROXY_SSL_EC_CURVES:
+    if(Curl_ssl_supports(data, SSLSUPP_SSL_EC_CURVES))
+      return Curl_setstropt(data, STRING_SSL_EC_CURVES_PROXY, ptr);
+    else
+      return CURLE_NOT_BUILT_IN;
   case CURLOPT_PROXY:
     /*
      * Set proxy server:port to use as proxy.

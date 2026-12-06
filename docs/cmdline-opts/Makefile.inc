@@ -213,6 +213,7 @@ DPAGES = \
   proxy-cert.md \
   proxy-ciphers.md \
   proxy-crlfile.md \
+  proxy-curves.md \
   proxy-digest.md \
   proxy-header.md \
   proxy-http2.md \

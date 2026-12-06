@@ -402,6 +402,13 @@ static CURLcode ssl_setopts(struct OperationConfig *config, CURL *curl)
 
   if(config->ssl_ec_curves)
     MY_SETOPT_STR(curl, CURLOPT_SSL_EC_CURVES, config->ssl_ec_curves);
+  if(config->proxy_ssl_ec_curves) {
+    MY_SETOPT_STR(curl, CURLOPT_PROXY_SSL_EC_CURVES,
+                  config->proxy_ssl_ec_curves);
+    if(result)
+      warnf("ignoring %s, not supported by libcurl with %s",
+            "--proxy-curves", ssl_backend());
+  }
 
   if(config->ssl_signature_algorithms)
     MY_SETOPT_STR(curl, CURLOPT_SSL_SIGNATURE_ALGORITHMS,
