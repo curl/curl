@@ -47,7 +47,7 @@ A003 SELECT %TESTNUMBER
 A004 FETCH 1 BODY[]
 A005 LOGOUT
 </protocol>
-<stdout>
+<stdout mode="text">
 EFFECTIVE_URL=imap://;AUTH=PLAIN@%HOSTIP:%IMAPPORT/%TESTNUMBER/;MAILINDEX=1
 </stdout>
 </verify>
