@@ -1713,6 +1713,39 @@ static CURLUcode file_url(const CURLU *u, char **part,
   return CURLUE_OK;
 }
 
+/*
+ * For a scheme with login options, the URL parser ends the user and the
+ * password at the first ';' and, when no password precedes them, the options
+ * at the first ':'. Yet a password parsed from "user;options:password" can
+ * hold a ';', options parsed from "user:password;options" a ':', and a user
+ * or password parsed before the scheme was guessed, parsed for another scheme
+ * or set on its own a ';'.
+ *
+ * If '*partp' holds 'sep', point it to an allocated copy with each 'sep'
+ * percent-encoded, also returned in '*encp' for the caller to free, so that
+ * the URL parses back into the same parts.
+ */
+static CURLUcode encode_sep(const char **partp, char sep, char **encp)
+{
+  const char *part = *partp;
+  struct dynbuf enc;
+
+  if(!part || !strchr(part, sep))
+    return CURLUE_OK;
+
+  curlx_dyn_init(&enc, (strlen(part) * 3) + 1);
+  for(; *part; part++) {
+    CURLcode result = (*part == sep) ?
+      curlx_dyn_addf(&enc, "%%%02X", (unsigned char)sep) :
+      curlx_dyn_addn(&enc, part, 1);
+    if(result)
+      return cc2cu(result);
+  }
+  *encp = curlx_dyn_ptr(&enc);
+  *partp = *encp;
+  return CURLUE_OK;
+}
+
 static CURLUcode urlget_url(const CURLU *u, char **part, unsigned int flags)
 {
   char *url;
@@ -1730,7 +1763,12 @@ static CURLUcode urlget_url(const CURLU *u, char **part, unsigned int flags)
     return CURLUE_NO_HOST;
   else {
     const char *scheme;
-    char *options = u->options;
+    const char *options = u->options;
+    const char *user = u->user;
+    const char *passwd = u->password;
+    char *encuser = NULL;
+    char *encpasswd = NULL;
+    char *encoptions = NULL;
     char *port = NULL;
     const struct Curl_scheme *h = NULL;
     char schemebuf[MAX_SCHEME_LEN + 5];
@@ -1801,6 +1839,21 @@ static CURLUcode urlget_url(const CURLU *u, char **part, unsigned int flags)
       }
     }
 
+    if(h && (h->flags & PROTOPT_URLOPTIONS)) {
+      /* encode the separators that would end a part early when parsed */
+      CURLUcode uc = encode_sep(&user, ';', &encuser);
+      if(!uc)
+        uc = encode_sep(&passwd, ';', &encpasswd);
+      if(!uc && !passwd)
+        uc = encode_sep(&options, ':', &encoptions);
+      if(uc) {
+        curlx_free(encuser);
+        curlx_free(encpasswd);
+        curlx_free(allochost);
+        return uc;
+      }
+    }
+
     if(!(flags & CURLU_NO_GUESS_SCHEME) || !u->guessed_scheme)
       curl_msnprintf(schemebuf, sizeof(schemebuf), "%s://", scheme);
     else
@@ -1808,12 +1861,12 @@ static CURLUcode urlget_url(const CURLU *u, char **part, unsigned int flags)
 
     url = curl_maprintf("%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s",
                         schemebuf,
-                        u->user ? u->user : "",
-                        u->password ? ":" : "",
-                        u->password ? u->password : "",
+                        user ? user : "",
+                        passwd ? ":" : "",
+                        passwd ? passwd : "",
                         options ? ";" : "",
                         options ? options : "",
-                        (u->user || u->password || options) ? "@" : "",
+                        (user || passwd || options) ? "@" : "",
                         allochost ? allochost : u->host,
                         port ? ":" : "",
                         port ? port : "",
@@ -1823,6 +1876,9 @@ static CURLUcode urlget_url(const CURLU *u, char **part, unsigned int flags)
                         fragmentsep,
                         u->fragment ? u->fragment : "");
     curlx_free(allochost);
+    curlx_free(encuser);
+    curlx_free(encpasswd);
+    curlx_free(encoptions);
   }
   if(!url)
     return CURLUE_OUT_OF_MEMORY;
