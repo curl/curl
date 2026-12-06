@@ -279,10 +279,11 @@ void tool_help(const char *category)
       char cmdbuf[80];
       if(a->letter != ' ')
         curl_msnprintf(cmdbuf, sizeof(cmdbuf), "\n    -%c, --", a->letter);
-      else if(a->desc & ARG_NO)
-        curl_msnprintf(cmdbuf, sizeof(cmdbuf), "\n    --no-%s", a->lname);
+      else if(ARGTYPE(a->desc) == ARG_BOOL)
+        curl_msnprintf(cmdbuf, sizeof(cmdbuf), "\n    --%s%s\n",
+                       (a->desc & ARG_NO) ? "no-" : "", a->lname);
       else
-        curl_msnprintf(cmdbuf, sizeof(cmdbuf), "\n    %s", category);
+        curl_msnprintf(cmdbuf, sizeof(cmdbuf), "\n    --%s", a->lname);
       if(a->cmd == C_XATTR)
         /* this is the last option, which then ends when FILES starts */
         showhelp("\nALL OPTIONS\n", cmdbuf, "\nFILES");
