@@ -296,7 +296,7 @@ ParameterError str2unummax(long *val, const char *str, long max)
 ParameterError secs2ms(long *val, const char *str)
 {
   curl_off_t secs;
-  long ms = 0;
+  int ms = 0;
   if(!str || curlx_str_number(&str, &secs, LONG_MAX / 1000 - 1))
     return PARAM_BAD_NUMERIC;
   if(!curlx_str_single(&str, '.')) {
