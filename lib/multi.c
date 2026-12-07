@@ -2162,6 +2162,9 @@ static CURLMcode multistate_performing(struct Curl_easy *data,
       }
       else
         follow = FOLLOW_RETRY;
+      /* the upload may have been read after the response was handled */
+      if(Curl_creader_needs_rewind(data))
+        Curl_creader_set_rewind(data, TRUE);
       (void)multi_done(data, CURLE_OK, FALSE);
       /* multi_done() might return CURLE_GOT_NOTHING and store its message */
       data->state.errorbuf = FALSE;
