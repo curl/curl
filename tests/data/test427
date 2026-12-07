@@ -16,9 +16,9 @@ Accept-Ranges: bytes
 Content-Length: 6
 Connection: close
 Content-Type: text/html
-Set-Cookie: long1=%repeat[400 x abcdefgh]%; path=/
-Set-Cookie: long2=%repeat[400 x abcdefgh]%; path=/
-Set-Cookie: long3=%repeat[400 x abcdefgh]%; path=/
+Set-Cookie: long1=%repeat[400 x abcdefgh]%; path="/"
+Set-Cookie: long2=%repeat[400 x abcdefgh]%; path="/"
+Set-Cookie: long3=%repeat[400 x abcdefgh]%; path="/"
 Location: %TESTNUMBER0002
 
 -foo-
