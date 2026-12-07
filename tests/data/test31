@@ -22,6 +22,7 @@ Set-Cookie: badpath=yes; path=slashless
 Set-Cookie:
 Set-Cookie: ;
 Set-Cookie: blankdomain%TAB=sure; domain=; path=/
+Set-Cookie: invalid=max; max-age=bb;
 Set-Cookie: foobar=name; domain=anything.com; path=/ ; secure%CR
 Set-Cookie:ismatch=this  ; domain=test31.curl; path=/silly/%CR
 Set-Cookie:ISMATCH=this  ; domain=test31.curl; path=/silly/%CR
@@ -133,6 +134,7 @@ test31.curl	FALSE	/we/want	FALSE	%days[400]	nodomain	value
 .test31.curl	TRUE	/overwrite	FALSE	0	overwrite	this2
 .test31.curl	TRUE	/silly	FALSE	0	ISMATCH	this
 .test31.curl	TRUE	/silly	FALSE	0	ismatch	this
+test31.curl	FALSE	/we/want	FALSE	0	invalid	max
 test31.curl	FALSE	/	FALSE	0	blankdomain	sure
 test31.curl	FALSE	/we/want	FALSE	0	badpath	yes
 </file>

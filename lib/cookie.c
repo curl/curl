@@ -502,9 +502,16 @@ static void parse_maxage(struct tempcookie *co, struct Curl_str *val,
 {
   int rc;
   const char *maxage = curlx_str(val);
-  co->maxage = TRUE;
-  if(*maxage == '\"')
+  const char *start;
+  bool negative;
+  bool quote = FALSE;
+  start = maxage;
+  if(*maxage == '\"') {
     maxage++;
+    quote = TRUE;
+  }
+  /* RFC 6265bis allows a negative value for unexplicable reasons */
+  negative = !curlx_str_single(&maxage, '-');
   rc = curlx_str_number(&maxage, &co->expires, CURL_OFF_T_MAX);
   if(!*nowp)
     *nowp = time(NULL);
@@ -512,13 +519,15 @@ static void parse_maxage(struct tempcookie *co, struct Curl_str *val,
   case STRE_OVERFLOW:
     /* overflow, used max value */
     co->expires = CURL_OFF_T_MAX;
-    break;
-  default:
-    /* negative or otherwise bad, expire */
-    co->expires = 1;
-    break;
+    FALLTHROUGH();
+
   case STRE_OK:
-    if(!co->expires)
+    /* reject numbers with trailing junk */
+    if(quote)
+      curlx_str_single(&maxage, '\"');
+    if((size_t)(maxage - start) != curlx_strlen(val))
+      return;
+    if(negative || !co->expires)
       co->expires = 1; /* expire now */
     else if(CURL_OFF_T_MAX - *nowp < co->expires)
       /* would overflow */
@@ -526,7 +535,11 @@ static void parse_maxage(struct tempcookie *co, struct Curl_str *val,
     else
       co->expires += *nowp;
     break;
+  default:
+    /* negative or otherwise bad, ignore */
+    return;
   }
+  co->maxage = TRUE;
   cap_expires(*nowp, co);
 }
 
