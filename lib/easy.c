@@ -1267,10 +1267,10 @@ CURLcode curl_easy_pause(CURL *curl, int action)
     }
 
     if(recv_paused != recv_paused_new) {
+      bool flush = !Curl_api_is_in_cb(data, CURL_CBAPI_FN_easy_cw_out_cb);
       changed = TRUE;
       result = Curl_1st_fatal(
-        result, Curl_xfer_pause_recv(data, recv_paused_new,
-                                     !Curl_api_is_in_callback(data)));
+        result, Curl_xfer_pause_recv(data, recv_paused_new, flush));
     }
 
     /* If not completely pausing both directions, run again in any case. */

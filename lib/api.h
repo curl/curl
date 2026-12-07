@@ -207,6 +207,7 @@ void Curl_cbapi_leave(struct Curl_mapi_guard *guard);
   Curl_cbapi_leave(g)
 
 bool Curl_api_is_in_callback(struct Curl_easy *data);
+bool Curl_api_is_in_cb(struct Curl_easy *data, Curl_cbapi_fn fn);
 bool Curl_api_multi_is_in_callback(struct Curl_multi *multi);
 
 #endif /* HEADER_CURL_API_H */

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP GET
+CURLPAUSE_RECV
+DELAY
+libtest
+</keywords>
+</info>
+<reply>
+<data>
+HTTP/1.1 200 OK%CR
+Content-Length: 70%CR
+%CR
+first line of the body
+second line of the body
+third line of the body
+</data>
+<datacheck>
+first line of the body
+second line of the body
+third line of the body
+</datacheck>
+<servercmd>
+writedelay: 100
+</servercmd>
+</reply>
+<client>
+<server>
+http
+</server>
+<tool>
+lib2122
+</tool>
+<name>
+pause and unpause from the write callback during a replay
+</name>
+<command>
+http://%HOSTIP:%HTTPPORT/%TESTNUMBER
+</command>
+</client>
+<verify>
+<protocol crlf="headers">
+GET /%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+Accept: */*
+
+</protocol>
+</verify>
+</testcase>

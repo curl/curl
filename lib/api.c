@@ -182,6 +182,19 @@ bool Curl_api_is_in_callback(struct Curl_easy *data)
   return FALSE;
 }
 
+bool Curl_api_is_in_cb(struct Curl_easy *data, Curl_cbapi_fn fn)
+{
+  struct Curl_multi *multi = data ? data->multi : NULL;
+  if(multi && multi->callstack.count) {
+    size_t i;
+    for(i = 0; i < multi->callstack.count; ++i) {
+      if(multi->callstack.calls[i] == (uint8_t)fn)
+        return TRUE;
+    }
+  }
+  return FALSE;
+}
+
 bool Curl_eapi_enter(struct Curl_eapi_guard *guard,
                      CURL *curl,
                      Curl_eapi_fn fn,
