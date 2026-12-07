@@ -513,13 +513,6 @@ static void parse_maxage(struct tempcookie *co, struct Curl_str *val,
   /* RFC 6265bis allows a negative value for unexplicable reasons */
   negative = !curlx_str_single(&maxage, '-');
   rc = curlx_str_number(&maxage, &co->expires, CURL_OFF_T_MAX);
-  /* reject numbers with trailing junk */
-  if(quote) {
-    if(*maxage != '\"')
-      return;
-  }
-  else if((size_t)(maxage - start) != curlx_strlen(val))
-    return;
   if(!*nowp)
     *nowp = time(NULL);
   switch(rc) {
@@ -528,6 +521,11 @@ static void parse_maxage(struct tempcookie *co, struct Curl_str *val,
     co->expires = negative ? 1 : CURL_OFF_T_MAX;
     break;
   case STRE_OK:
+    /* reject numbers with trailing junk */
+    if(quote)
+      curlx_str_single(&maxage, '\"');
+    if((size_t)(maxage - start) != curlx_strlen(val))
+      return;
     if(negative || !co->expires)
       co->expires = 1; /* expire now */
     else if(CURL_OFF_T_MAX - *nowp < co->expires)
