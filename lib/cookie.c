@@ -651,13 +651,14 @@ parse_cookie_header(struct Curl_easy *data,
       switch(nlen) {
       case 4: /* path */
         if(sep && curl_strnequal(nstr, "path", 4)) {
+          /* the value might start with a double quote */
           const char *p = curlx_str(&val);
-          if(*p == '/' || curlx_str_casecompare2(&val, "%2f", 3))
+          if(*p == '/' || curlx_str_casecompare2(&val, "%2f", 3) ||
+             curlx_str_casecompare2(&val, "\"/", 2) ||
+             curlx_str_casecompare2(&val, "\"%2f", 4))
             cookie[COOKIE_PATH] = val;
-          else if(path) {
-            curlx_str_assign(&cookie[COOKIE_PATH],
-                             path, strlen(path));
-          }
+          else if(path)
+            curlx_str_assign(&cookie[COOKIE_PATH], path, strlen(path));
         }
         break;
       case 6: /* secure, domain */
