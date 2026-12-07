@@ -124,6 +124,14 @@ while(@ARGV) {
     redir(">$PREFIX.crt", '2>', $OPENSSL, ('x509', '-sha256', '-extfile', "$SRCDIR/$PREFIX.prm", '-days', $DURATION,
         '-req', '-CA', "$CAPREFIX-ca.cacert", '-CAkey', "$CAPREFIX-ca.key", '-CAcreateserial', '-in', "$PREFIX.csr"));
 
+    if($PREFIX eq "test-client-cert") {
+        if(system($OPENSSL, ('pkcs12', '-export',
+            '-in', "$PREFIX.crt", '-inkey', "$PREFIX.key",
+            '-out', "$PREFIX.p12", '-passout', 'pass:secret')) != 0) {
+            opensslfail();
+        }
+    }
+
     # revoke server cert
     if(open($fh, '>', "$CAPREFIX-ca.cnt")) {
         print $fh '01';

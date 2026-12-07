@@ -44,6 +44,7 @@ GENERATEDCERTS = \
   test-client-cert.crt \
   test-client-cert.key \
   test-client-cert.pem \
+  test-client-cert.p12 \
   test-client-cert.pub.der \
   test-client-cert.pub.pem \
   test-client-eku-only.crl \

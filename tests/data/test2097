@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTPS
+Client Auth
+Schannel
+</keywords>
+</info>
+
+<reply>
+<data crlf="headers">
+HTTP/1.1 200 OK
+Content-Length: 5
+
+pass
+</data>
+</reply>
+
+<client>
+<server>
+https-mtls
+</server>
+<features>
+SSL
+Schannel
+local-http
+</features>
+<name>
+Schannel P12 client authentication with TLS 1.2
+</name>
+<command>
+--http1.1 --tlsv1.2 --tls-max 1.2 --ssl-revoke-best-effort --cacert %CERTDIR/certs/test-ca.crt --cert-type P12 --cert %CERTDIR/certs/test-client-cert.p12:secret https://localhost:%HTTPS-MTLSPORT/%TESTNUMBER
+</command>
+</client>
+
+<verify>
+<protocol crlf="yes">
+GET /%TESTNUMBER HTTP/1.1
+Host: localhost:%HTTPS-MTLSPORT
+User-Agent: curl/%VERSION
+Accept: */*
+
+</protocol>
+</verify>
+</testcase>
