@@ -662,11 +662,10 @@ parse_cookie_header(struct Curl_easy *data,
       const char *nstr = curlx_str(&name);
       switch(nlen) {
       case 4: /* path */
-        if(sep && curl_strnequal(nstr, "path", 4)) {
-          /* the value might start with a double quote */
-          if(starts_with_slash(&val))
-            cookie[COOKIE_PATH] = val;
-          /* Ignore an invalid Path attribute; storecookie() computes the default path. */
+        if(sep && curl_strnequal(nstr, "path", 4) && starts_with_slash(&val))
+          cookie[COOKIE_PATH] = val;
+        /* ignore invalid path attributes; storecookie() computes the
+           default path. */
         break;
       case 6: /* secure, domain */
         if(curl_strnequal(nstr, "secure", 6)) {
