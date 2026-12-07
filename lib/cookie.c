@@ -555,7 +555,7 @@ static void parse_expires(struct tempcookie *co, struct Curl_str *val,
   }
 }
 
-/* the string might be withing double quotes and a slash can be URL encoded */
+/* the string might be within double quotes and a slash can be URL encoded */
 static bool starts_with_slash(struct Curl_str *val)
 {
   const char *p = curlx_str(val);
