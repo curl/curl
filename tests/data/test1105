@@ -17,7 +17,7 @@ Server: test-server/fake
 Content-Type: text/html
 Funny-head: yesyes swsclose
 Set-Cookie: foobar=name;
-Set-Cookie: mismatch=this; domain=127.0.0.1; path=/silly/;
+Set-Cookie: mismatch=this; domain=127.0.0.1; path="/silly/";
 Set-Cookie: partmatch=present; domain=.0.0.1; path=/;
 Set-Cookie: foo%TABbar=barfoo
 Set-Cookie: bar%TABfoo=
