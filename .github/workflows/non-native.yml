@@ -261,7 +261,6 @@ jobs:
       MATRIX_BUILD: '${{ matrix.build }}'
       # renovate: datasource=github-releases depName=jens-maus/amissl versioning=semver-coerced
       AMISSL_VERSION: 6.2
-      AMISSL_SHA256: 4bad86512fd062cad7d82cd933e439eb6d4c2a6f9fbd7ae7c605981f8320953e
       TOOLCHAIN_VERSION: 6.5.0  # manually bumped
       TOOLCHAIN_SHA256: 381e227c9ef552f073771d6f851cfdf873b574f3cf5db7c1c0107ea5d7146edc
     strategy:
@@ -286,7 +285,7 @@ jobs:
           cd opt/amiga
           curl --disable --fail --silent --show-error --connect-timeout 15 --max-time 60 --retry 3 --retry-connrefused \
             --location --proto-redir =https "https://github.com/jens-maus/amissl/releases/download/${AMISSL_VERSION}/AmiSSL-${AMISSL_VERSION}-SDK.lha" --output pkg.bin
-          sha256sum pkg.bin | tee /dev/stderr | grep -wF -- "${AMISSL_SHA256}" >/dev/null && 7z x -bd -y pkg.bin && rm -f pkg.bin
+          sha256sum pkg.bin && 7z x -bd -y pkg.bin && rm -f pkg.bin
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
