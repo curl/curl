@@ -613,9 +613,12 @@ static const char *parse_content_sha_hdr(struct Curl_easy *data,
 }
 
 static CURLcode calc_payload_hash(struct Curl_easy *data,
+                                  Curl_HttpReq httpreq,
                                   unsigned char *sha_hash, char *sha_hex)
 {
-  const char *post_data = data->set.postfields;
+  /* only a POST sends the postfields, not a GET after a redirect */
+  const char *post_data =
+    (httpreq == HTTPREQ_POST) ? data->set.postfields : NULL;
   size_t post_data_len = 0;
   CURLcode result;
 
@@ -649,7 +652,7 @@ static CURLcode calc_s3_payload_hash(struct Curl_easy *data,
 
   if(empty_payload || post_payload) {
     /* Calculate a real hash when we know the request payload */
-    result = calc_payload_hash(data, sha_hash, sha_hex);
+    result = calc_payload_hash(data, httpreq, sha_hash, sha_hex);
     if(result)
       goto fail;
   }
@@ -921,7 +924,7 @@ static CURLcode get_payload_hash(struct Curl_easy *data,
                                     curlx_strlen(provider1), sha_hash,
                                     sha_hex, content_sha256_hdr);
     else
-      result = calc_payload_hash(data, sha_hash, sha_hex);
+      result = calc_payload_hash(data, httpreq, sha_hash, sha_hex);
     if(result)
       return result;
 
