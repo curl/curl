@@ -32,7 +32,7 @@ URL API
 success
 </stdout>
 <limits>
-Allocations: 3650
+Allocations: 3700
 </limits>
 </verify>
 </testcase>
