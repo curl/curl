@@ -156,6 +156,26 @@ static void get_categories_list(unsigned int width)
 
 #ifdef USE_MANUAL
 
+static const struct LongShort *findhelpopt(const char *name)
+{
+  static const struct {
+    const char *alias;
+    const char *documented;
+  } names[] = {
+    { "eprt", "disable-eprt" },
+    { "epsv", "disable-epsv" },
+    { "ftp-ssl", "ssl" },
+    { "ftp-ssl-reqd", "ssl-reqd" },
+    { "include", "show-headers" }
+  };
+  size_t i;
+  for(i = 0; i < CURL_ARRAYSIZE(names); i++) {
+    if(!strcmp(name, names[i].alias))
+      return findlongopt(names[i].documented);
+  }
+  return findlongopt(name);
+}
+
 void inithelpscan(struct scan_ctx *ctx,
                   const char *trigger,
                   const char *arg,
@@ -263,7 +283,7 @@ void tool_help(const char *category)
         lookup += 3;
         noflagged = TRUE;
       }
-      a = findlongopt(lookup);
+      a = findhelpopt(lookup);
       if(a && noflagged && (ARGTYPE(a->desc) != ARG_BOOL))
         /* a --no- prefix for a non-boolean is not specifying a proper
            option */
