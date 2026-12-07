@@ -650,8 +650,15 @@ parse_cookie_header(struct Curl_easy *data,
       const char *nstr = curlx_str(&name);
       switch(nlen) {
       case 4: /* path */
-        if(sep && curl_strnequal(nstr, "path", 4))
-          cookie[COOKIE_PATH] = val;
+        if(sep && curl_strnequal(nstr, "path", 4)) {
+          const char *p = curlx_str(&val);
+          if(*p == '/' || curlx_str_casecompare2(&val, "%2f", 3))
+            cookie[COOKIE_PATH] = val;
+          else {
+            curlx_str_assign(&cookie[COOKIE_PATH],
+                             path, strlen(path));
+          }
+        }
         break;
       case 6: /* secure, domain */
         if(curl_strnequal(nstr, "secure", 6)) {
