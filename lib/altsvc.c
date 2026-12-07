@@ -48,15 +48,6 @@
 
 #define H3VERSION "h3"
 
-/*
- * If USE_IPV6 is disabled, we still want to parse IPv6 addresses, so make
- * sure we have _some_ value for AF_INET6 without polluting our fake value
- * everywhere.
- */
-#if !defined(USE_IPV6) && !defined(AF_INET6)
-#define AF_INET6 (AF_INET + 1)
-#endif
-
 #if defined(DEBUGBUILD) || defined(UNITTESTS)
 /* to play well with debug builds, we can *set* a fixed time this will
    return */
@@ -193,7 +184,7 @@ static bool altsvc_valid_host(const char *host, size_t len)
      curlx_strlen(&ip6) && (curlx_strlen(&ip6) < sizeof(buf))) {
     memcpy(buf, curlx_str(&ip6), curlx_strlen(&ip6));
     buf[curlx_strlen(&ip6)] = 0;
-    return curlx_inet_pton(AF_INET6, buf, addr) == 1;
+    return curlx_inet_pton(PTON_V6, buf, addr) == 1;
   }
   return FALSE;
 }
@@ -322,11 +313,11 @@ static CURLcode altsvc_out(struct altsvc *as, FILE *fp)
 #ifdef USE_IPV6
   else {
     char ipv6_unused[16];
-    if(curlx_inet_pton(AF_INET6, as->dst.host, ipv6_unused) == 1) {
+    if(curlx_inet_pton(PTON_V6, as->dst.host, ipv6_unused) == 1) {
       dst6_pre = "[";
       dst6_post = "]";
     }
-    if(curlx_inet_pton(AF_INET6, as->src.host, ipv6_unused) == 1) {
+    if(curlx_inet_pton(PTON_V6, as->src.host, ipv6_unused) == 1) {
       src6_pre = "[";
       src6_post = "]";
     }

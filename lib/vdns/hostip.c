@@ -224,7 +224,7 @@ static struct Curl_addrinfo *get_localhost6(uint16_t port, const char *name)
   sa6.sin6_family = AF_INET6;
   sa6.sin6_port = htons(port16);
 
-  (void)curlx_inet_pton(AF_INET6, "::1", ipv6);
+  (void)curlx_inet_pton(PTON_V6, "::1", ipv6);
   memcpy(&sa6.sin6_addr, ipv6, sizeof(ipv6));
 
   ca->ai_flags     = 0;
@@ -258,7 +258,7 @@ static struct Curl_addrinfo *get_localhost(uint16_t port, const char *name)
   memset(&sa, 0, sizeof(sa));
   sa.sin_family = AF_INET;
   sa.sin_port = htons(port16);
-  if(curlx_inet_pton(AF_INET, "127.0.0.1", (char *)&ipv4) < 1)
+  if(curlx_inet_pton(PTON_V4, "127.0.0.1", (char *)&ipv4) < 1)
     return NULL;
   memcpy(&sa.sin_addr, &ipv4, sizeof(ipv4));
 
@@ -319,19 +319,11 @@ static bool ipv6works(struct Curl_easy *data)
  */
 bool Curl_host_is_ipnum(const char *hostname)
 {
-  struct in_addr in;
-#ifdef USE_IPV6
-  struct in6_addr in6;
-#endif
+  char unused[16];
   if(!hostname || !*hostname)
     return FALSE;
-  if(curlx_inet_pton(AF_INET, hostname, &in) > 0
-#ifdef USE_IPV6
-     || curlx_inet_pton(AF_INET6, hostname, &in6) > 0
-#endif
-    )
-    return TRUE;
-  return FALSE;
+  return curlx_inet_pton(PTON_V4, hostname, unused) > 0 ||
+    curlx_inet_pton(PTON_V6, hostname, unused) > 0;
 }
 
 /* return TRUE if 'part' is a case insensitive tail of 'full' */

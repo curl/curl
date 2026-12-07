@@ -584,7 +584,7 @@ UNITTEST CURLUcode ipv6_parse(struct Curl_URL *u, char *hostname,
     CURLcode result;
 
     hostname[hlen] = 0; /* end the address there */
-    if(curlx_inet_pton(AF_INET6, hostname, addr) != 1)
+    if(curlx_inet_pton(PTON_V6, hostname, addr) != 1)
       return CURLUE_BAD_IPV6;
 
     dest[0] = '[';

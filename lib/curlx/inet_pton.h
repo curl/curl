@@ -25,6 +25,11 @@
  ***************************************************************************/
 #include "curl_setup.h"
 
-int curlx_inet_pton(int af, const char *src, void *dst);
+typedef enum {
+  PTON_V4,
+  PTON_V6
+} ptonver;
+
+int curlx_inet_pton(ptonver ver, const char *src, void *dst);
 
 #endif /* HEADER_CURL_INET_PTON_H */

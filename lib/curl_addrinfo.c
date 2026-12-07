@@ -425,13 +425,13 @@ CURLcode Curl_str2addr(const char *dotted, uint16_t port,
                        struct Curl_addrinfo **addrp)
 {
   struct in_addr in;
-  if(curlx_inet_pton(AF_INET, dotted, &in) > 0)
+  if(curlx_inet_pton(PTON_V4, dotted, &in) > 0)
     /* This is a dotted IP address 123.123.123.123-style */
     return ip2addr(addrp, AF_INET, &in, dotted, port);
 #ifdef USE_IPV6
   {
     struct in6_addr in6;
-    if(curlx_inet_pton(AF_INET6, dotted, &in6) > 0)
+    if(curlx_inet_pton(PTON_V6, dotted, &in6) > 0)
       /* This is a dotted IPv6 address ::1-style */
       return ip2addr(addrp, AF_INET6, &in6, dotted, port);
   }
@@ -442,7 +442,7 @@ CURLcode Curl_str2addr(const char *dotted, uint16_t port,
 bool Curl_is_ipv4addr(const char *address)
 {
   struct in_addr in;
-  return (curlx_inet_pton(AF_INET, address, &in) > 0);
+  return (curlx_inet_pton(PTON_V4, address, &in) > 0);
 }
 
 bool Curl_is_ipaddr(const char *address)
@@ -452,7 +452,7 @@ bool Curl_is_ipaddr(const char *address)
 #ifdef USE_IPV6
   {
     struct in6_addr in6;
-    if(curlx_inet_pton(AF_INET6, address, &in6) > 0)
+    if(curlx_inet_pton(PTON_V6, address, &in6) > 0)
       /* This is a dotted IPv6 address ::1-style */
       return TRUE;
   }
