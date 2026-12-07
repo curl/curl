@@ -767,7 +767,7 @@ static CURLcode async_ares_set_dns_local_ip6(struct Curl_easy *data,
     memset(a6, 0, sizeof(a6));
   }
   else {
-    if(curlx_inet_pton(PTON_V4, local_ip6, a6) != 1) {
+    if(curlx_inet_pton(PTON_V6, local_ip6, a6) != 1) {
       DEBUGF(infof(data, "bad DNS IPv6 address"));
       return CURLE_BAD_FUNCTION_ARGUMENT;
     }
