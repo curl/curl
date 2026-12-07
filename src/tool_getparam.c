@@ -565,7 +565,6 @@ UNITTEST ParameterError GetSizeParameter(const char *arg, curl_off_t *out)
 {
   const char *unit = arg;
   curl_off_t value;
-  curl_off_t prec = 0;
   size_t plen = 0;
   curl_off_t add = 0;
   curl_off_t mul = 1;
@@ -579,7 +578,9 @@ UNITTEST ParameterError GetSizeParameter(const char *arg, curl_off_t *out)
 
   if(!curlx_str_single(&unit, '.')) {
     const char *s = unit;
-    if(curlx_str_number(&unit, &prec, CURL_OFF_T_MAX))
+    while(ISDIGIT(*unit))
+      unit++;
+    if(unit == s)
       return PARAM_BAD_NUMERIC;
     plen = unit - s;
   }
@@ -600,10 +601,8 @@ UNITTEST ParameterError GetSizeParameter(const char *arg, curl_off_t *out)
 
     /* Scale the fraction one digit at a time, from right to left.
        The intermediate sum stays below 10 * mul. */
-    for(i = 0; i < plen; i++) {
-      add = ((prec % 10) * mul + add) / 10;
-      prec /= 10;
-    }
+    for(i = 0; i < plen; i++)
+      add = ((*--unit - '0') * mul + add) / 10;
   }
   if(value > ((CURL_OFF_T_MAX - add) / mul))
     return PARAM_NUMBER_TOO_LARGE;
