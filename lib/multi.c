@@ -2112,6 +2112,7 @@ static CURLMcode multistate_performing(struct Curl_easy *data,
         retry = TRUE;
         result = CURLE_OK;
         data->req.done = TRUE;
+        Curl_creader_set_rewind(data, TRUE);
       }
     }
     else
@@ -2156,7 +2157,8 @@ static CURLMcode multistate_performing(struct Curl_easy *data,
       else
         follow = FOLLOW_RETRY;
       (void)multi_done(data, CURLE_OK, FALSE);
-      /* multi_done() might return CURLE_GOT_NOTHING */
+      /* multi_done() might return CURLE_GOT_NOTHING and store its message */
+      data->state.errorbuf = FALSE;
       result = multi_follow(data, handler, newurl, follow);
       if(!result) {
         multistate(data, MSTATE_SETUP);
