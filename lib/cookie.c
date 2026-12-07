@@ -490,8 +490,8 @@ static bool parse_domain(struct Curl_easy *data, struct tempcookie *co,
      * We did not get a tailmatch and then the attempted set domain is
      * not a domain to which the current host belongs. Mark as bad.
      */
-    infof(data, "skipped cookie with bad tailmatch domain: %s",
-          curlx_str(val));
+    infof(data, "skipped cookie with bad tailmatch domain: %.*s",
+          (int)curlx_strlen(val), curlx_str(val));
     return FALSE;
   }
   return TRUE;
