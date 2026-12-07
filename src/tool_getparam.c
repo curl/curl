@@ -483,12 +483,15 @@ UNITTEST ParameterError parse_cert_parameter(const char *cert_parameter,
         param_place++;
         break;
       }
-      if((param_place > cert_parameter + 1) &&
-         (param_place[1] == '\\' || param_place[1] == '/') &&
-         ISALPHA(param_place[-1]) &&
-         (param_place[-2] == '\\' || param_place[-2] == '/')) {
+      if((param_place == &cert_parameter[5]) &&
+         (cert_parameter[0] == '\\') &&
+         (cert_parameter[1] == '\\') &&
+         (cert_parameter[2] == '?' || cert_parameter[2] == '.') &&
+         (cert_parameter[3] == '\\') &&
+         ISALPHA(cert_parameter[4]) &&
+         (cert_parameter[6] == '\\')) {
         /* drive letter colon in extended-length or device path
-           (e.g. \\?\c:\) */
+           (e.g. \\?\c:\ or \\.\c:\) */
         *certname_place++ = ':';
         param_place++;
         break;
