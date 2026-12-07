@@ -37,6 +37,13 @@
 
 #include "vtls/schannel.h"
 #include "vtls/schannel_int.h"
+#ifdef SCHANNEL_P12_PERSIST
+#include <ncrypt.h>
+#include "rand.h"
+#if defined(_MSC_VER) && !defined(HAVE_CONFIG_H)
+#pragma comment(lib, "ncrypt.lib")
+#endif
+#endif
 #include "vtls/vtls.h"
 #include "vtls/vtls_int.h"
 #include "vtls/vtls_scache.h"
@@ -405,15 +412,162 @@ static CURLcode get_cert_location(TCHAR *path, DWORD *store_name,
   return CURLE_OK;
 }
 
+#ifdef SCHANNEL_P12_PERSIST
+
+static void schannel_delete_p12_key(NCRYPT_KEY_HANDLE key)
+{
+  if(key && NCryptDeleteKey(key, NCRYPT_SILENT_FLAG))
+    NCryptFreeObject(key);
+}
+
+/* Give Schannel a key LSASS can open. Keep the owning handle so cleanup
+ * removes only the container reserved for this credential. */
+static CURLcode schannel_persist_p12_key(struct Curl_easy *data,
+                                        PCCERT_CONTEXT cert,
+                                        uintptr_t *out_key)
+{
+  CERT_KEY_CONTEXT context;
+  DWORD context_size = sizeof(context);
+  DWORD export_policy = NCRYPT_ALLOW_EXPORT_FLAG |
+    NCRYPT_ALLOW_PLAINTEXT_EXPORT_FLAG;
+  NCRYPT_PROV_HANDLE provider = 0;
+  NCRYPT_KEY_HANDLE reservation = 0;
+  NCRYPT_KEY_HANDLE key = 0;
+  bool reserved = FALSE;
+  DWORD size = 0;
+  DWORD written = 0;
+  BYTE *encoded = NULL;
+  unsigned char token[33];
+  WCHAR name[38];
+  NCryptBuffer name_buffer;
+  NCryptBufferDesc buffers;
+  CRYPT_KEY_PROV_INFO info;
+  SECURITY_STATUS status;
+  CURLcode result;
+  size_t i;
+
+  if(!CertGetCertificateContextProperty(cert, CERT_KEY_CONTEXT_PROP_ID,
+                                         &context, &context_size) ||
+     context.dwKeySpec != CERT_NCRYPT_KEY_SPEC) {
+    failf(data, "schannel: P12 certificate has no ephemeral CNG key");
+    return CURLE_SSL_CERTPROBLEM;
+  }
+
+  result = Curl_rand_hex(data, token, sizeof(token));
+  if(result)
+    return result;
+  memcpy(name, L"curl-", 5 * sizeof(WCHAR));
+  for(i = 0; i < sizeof(token); i++)
+    name[5 + i] = (WCHAR)token[i];
+
+  result = CURLE_SSL_CERTPROBLEM;
+  status = NCryptSetProperty(context.hNCryptKey, NCRYPT_EXPORT_POLICY_PROPERTY,
+                            (PBYTE)&export_policy, sizeof(export_policy), 0);
+  if(status)
+    goto out;
+  status = NCryptExportKey(context.hNCryptKey, 0, NCRYPT_PKCS8_PRIVATE_KEY_BLOB,
+                          NULL, NULL, 0, &size, NCRYPT_SILENT_FLAG);
+  if(status)
+    goto out;
+  encoded = curlx_malloc(size);
+  if(!encoded) {
+    result = CURLE_OUT_OF_MEMORY;
+    goto out;
+  }
+  status = NCryptExportKey(context.hNCryptKey, 0, NCRYPT_PKCS8_PRIVATE_KEY_BLOB,
+                          NULL, encoded, size, &written, NCRYPT_SILENT_FLAG);
+  if(status)
+    goto out;
+
+  status = NCryptOpenStorageProvider(&provider, MS_KEY_STORAGE_PROVIDER, 0);
+  if(status)
+    goto out;
+  status = NCryptCreatePersistedKey(provider, &reservation,
+                                   BCRYPT_ECDSA_P256_ALGORITHM, name, 0,
+                                   NCRYPT_SILENT_FLAG);
+  if(status)
+    goto out;
+  status = NCryptFinalizeKey(reservation, 0);
+  if(status)
+    goto out;
+  reserved = TRUE;
+
+  name_buffer.cbBuffer = sizeof(name);
+  name_buffer.BufferType = NCRYPTBUFFER_PKCS_KEY_NAME;
+  name_buffer.pvBuffer = name;
+  buffers.ulVersion = NCRYPTBUFFER_VERSION;
+  buffers.cBuffers = 1;
+  buffers.pBuffers = &name_buffer;
+  /* Reserve the name before importing, since the software KSP can accept
+   * duplicate PKCS#8 imports even without the overwrite flag. */
+  status = NCryptImportKey(provider, 0, NCRYPT_PKCS8_PRIVATE_KEY_BLOB,
+                          &buffers, &key, encoded, written,
+                          NCRYPT_OVERWRITE_KEY_FLAG | NCRYPT_SILENT_FLAG);
+  if(status) {
+    key = 0;
+    goto out;
+  }
+  NCryptFreeObject(reservation);
+  reservation = 0;
+
+  memset(&info, 0, sizeof(info));
+  info.pwszContainerName = name;
+  info.pwszProvName = CURL_UNCONST(MS_KEY_STORAGE_PROVIDER);
+  if(!CertSetCertificateContextProperty(cert, CERT_KEY_PROV_INFO_PROP_ID, 0,
+                                         &info) ||
+     !CertSetCertificateContextProperty(cert, CERT_KEY_CONTEXT_PROP_ID, 0,
+                                         NULL)) {
+    status = (SECURITY_STATUS)GetLastError();
+    goto out;
+  }
+
+  *out_key = (uintptr_t)key;
+  key = 0;
+  result = CURLE_OK;
+
+out:
+  if(encoded) {
+    curlx_memzero(encoded, size);
+    curlx_free(encoded);
+  }
+  if(key)
+    schannel_delete_p12_key(key);
+  if(reservation) {
+    if(reserved)
+      schannel_delete_p12_key(reservation);
+    else
+      NCryptFreeObject(reservation);
+  }
+  if(provider)
+    NCryptFreeObject(provider);
+  if(result == CURLE_SSL_CERTPROBLEM)
+    failf(data, "schannel: could not persist the P12 client key (0x%08lx)",
+          (unsigned long)status);
+  return result;
+}
+
+#endif
+
 static CURLcode get_client_cert(struct Curl_cfilter *cf,
                                 struct Curl_easy *data,
                                 HCERTSTORE *out_cert_store,
-                                PCCERT_CONTEXT *out_cert_context)
+                                PCCERT_CONTEXT *out_cert_context,
+                                uintptr_t *out_p12_key)
 {
   struct ssl_filter_config *sslc = Curl_ssl_cf_get_filter_config(cf);
   PCCERT_CONTEXT client_cert = NULL;
   HCERTSTORE client_cert_store = NULL;
   CURLcode result = CURLE_OK;
+  bool persist = sslc->cert_type &&
+    curl_strequal(sslc->cert_type, "P12-PERSIST");
+
+#ifndef SCHANNEL_P12_PERSIST
+  (void)out_p12_key;
+  if(persist) {
+    failf(data, "schannel: P12-PERSIST requires Windows desktop CNG");
+    return CURLE_NOT_BUILT_IN;
+  }
+#endif
 
   if(sslc->clientcert || sslc->cert_blob) {
     DWORD cert_store_name = 0;
@@ -463,7 +617,7 @@ static CURLcode get_client_cert(struct Curl_cfilter *cf,
     }
 
     if((fInCert || blob) && sslc->cert_type &&
-       !curl_strequal(sslc->cert_type, "P12")) {
+       !curl_strequal(sslc->cert_type, "P12") && !persist) {
       failf(data, "schannel: certificate format compatibility error "
             "for %s",
             blob ? "(memory blob)" : sslc->clientcert);
@@ -481,6 +635,7 @@ static CURLcode get_client_cert(struct Curl_cfilter *cf,
       WCHAR *pszPassword;
       size_t pwd_len = 0;
       int cert_find_flags;
+      DWORD import_flags = PKCS12_NO_PERSIST_KEY;
       const char *cert_showfilename_error = blob ?
         "(memory blob)" : sslc->clientcert;
       curlx_free(cert_store_path);
@@ -528,8 +683,11 @@ static CURLcode get_client_cert(struct Curl_cfilter *cf,
         else
           pszPassword[0] = 0;
 
-        cert_store = PFXImportCertStore(&datablob, pszPassword,
-                                        PKCS12_NO_PERSIST_KEY);
+#ifdef SCHANNEL_P12_PERSIST
+        if(persist)
+          import_flags |= CRYPT_EXPORTABLE | PKCS12_ALWAYS_CNG_KSP;
+#endif
+        cert_store = PFXImportCertStore(&datablob, pszPassword, import_flags);
         curlx_memzero(pszPassword, sizeof(WCHAR) * (pwd_len + 1));
         curlx_free(pszPassword);
       }
@@ -564,8 +722,23 @@ static CURLcode get_client_cert(struct Curl_cfilter *cf,
         CertCloseStore(cert_store, 0);
         return CURLE_SSL_CERTPROBLEM;
       }
+#ifdef SCHANNEL_P12_PERSIST
+      if(persist) {
+        result = schannel_persist_p12_key(data, client_cert, out_p12_key);
+        if(result) {
+          CertFreeCertificateContext(client_cert);
+          CertCloseStore(cert_store, 0);
+          return result;
+        }
+      }
+#endif
     }
     else {
+      if(persist) {
+        curlx_free(cert_store_path);
+        failf(data, "schannel: P12-PERSIST requires a PKCS#12 file or blob");
+        return CURLE_SSL_CERTPROBLEM;
+      }
       cert_store =
         CertOpenStore(
 #ifdef UNICODE
@@ -751,6 +924,7 @@ static CURLcode schannel_acquire_credential_handle(struct Curl_cfilter *cf,
 
   PCCERT_CONTEXT client_cert = NULL;
   HCERTSTORE client_cert_store = NULL;
+  uintptr_t p12_key = 0;
   CURLcode result;
 
   /* setup Schannel API options */
@@ -831,7 +1005,8 @@ static CURLcode schannel_acquire_credential_handle(struct Curl_cfilter *cf,
     return CURLE_SSL_CONNECT_ERROR;
   }
 
-  result = get_client_cert(cf, data, &client_cert_store, &client_cert);
+  result = get_client_cert(cf, data, &client_cert_store, &client_cert,
+                           &p12_key);
   if(result)
     return result;
 
@@ -845,6 +1020,9 @@ static CURLcode schannel_acquire_credential_handle(struct Curl_cfilter *cf,
       CertFreeCertificateContext(client_cert);
     if(client_cert_store)
       CertCloseStore(client_cert_store, 0);
+#ifdef SCHANNEL_P12_PERSIST
+    schannel_delete_p12_key((NCRYPT_KEY_HANDLE)p12_key);
+#endif
 
     return CURLE_OUT_OF_MEMORY;
   }
@@ -854,6 +1032,7 @@ static CURLcode schannel_acquire_credential_handle(struct Curl_cfilter *cf,
    * lifetime until the end of the connection
    */
   backend->cred->client_cert_store = client_cert_store;
+  backend->cred->p12_key = p12_key;
 
   result = acquire_sspi_handle(cf, data, backend, client_cert,
                                flags, enabled_protocols);
@@ -1593,6 +1772,9 @@ static void schannel_session_free(void *sessionid)
         CertCloseStore(cred->client_cert_store, 0);
         cred->client_cert_store = NULL;
       }
+#ifdef SCHANNEL_P12_PERSIST
+      schannel_delete_p12_key((NCRYPT_KEY_HANDLE)cred->p12_key);
+#endif
       curlx_safefree(cred);
     }
   }

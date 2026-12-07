@@ -24,13 +24,14 @@ https-mtls
 <features>
 SSL
 Schannel
+win32
 local-http
 </features>
 <name>
 Schannel P12 client authentication with TLS 1.3
 </name>
 <command>
---http1.1 --tlsv1.3 --tls-max 1.3 --ssl-revoke-best-effort --cacert %CERTDIR/certs/test-ca.crt --cert-type P12 --cert %CERTDIR/certs/test-client-cert.p12:secret https://localhost:%HTTPS-MTLSPORT/%TESTNUMBER
+--http1.1 --tlsv1.3 --tls-max 1.3 --ssl-revoke-best-effort --cacert %CERTDIR/certs/test-ca.crt --cert-type P12-PERSIST --cert %CERTDIR/certs/test-client-cert.p12:secret https://localhost:%HTTPS-MTLSPORT/%TESTNUMBER
 </command>
 </client>
 

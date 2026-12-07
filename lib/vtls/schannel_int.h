@@ -93,10 +93,16 @@ typedef struct _SCH_CREDENTIALS {
 
 #endif /* !SCH_CREDENTIALS_VERSION */
 
+#if defined(_WIN32) && !defined(CURL_WINDOWS_UWP) && \
+  !defined(USE_SCHANNEL_MOCKUP)
+#define SCHANNEL_P12_PERSIST
+#endif
+
 struct Curl_schannel_cred {
   CredHandle cred_handle;
   TCHAR *sni_hostname;
   HCERTSTORE client_cert_store;
+  uintptr_t p12_key;
   LONG refcount; /* atomic, use Interlocked*() */
 };
 

@@ -2127,6 +2127,9 @@ if test "$curl_cv_native_windows" = "yes"; then
   if test "$curl_cv_winuwp" != "yes" || test "$SCHANNEL_ENABLED" = "1"; then
     LIBS="-lcrypt32 $LIBS"
   fi
+  if test "$SCHANNEL_ENABLED" = "1" && test "$curl_cv_winuwp" != "yes"; then
+    LIBS="-lncrypt $LIBS"
+  fi
   LIBS="-lbcrypt $LIBS"
 fi
 
