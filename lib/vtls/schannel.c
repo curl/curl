@@ -40,6 +40,38 @@
 #ifdef SCHANNEL_P12_PERSIST
 #include <ncrypt.h>
 #include "rand.h"
+
+/* Older mingw-w64 headers omit these CNG definitions. */
+#ifndef NCRYPT_SILENT_FLAG
+#define NCRYPT_SILENT_FLAG 0x40
+#endif
+#ifndef NCRYPT_OVERWRITE_KEY_FLAG
+#define NCRYPT_OVERWRITE_KEY_FLAG 0x80
+#endif
+#ifndef NCRYPT_ALLOW_EXPORT_FLAG
+#define NCRYPT_ALLOW_EXPORT_FLAG 0x1
+#endif
+#ifndef NCRYPT_ALLOW_PLAINTEXT_EXPORT_FLAG
+#define NCRYPT_ALLOW_PLAINTEXT_EXPORT_FLAG 0x2
+#endif
+#ifndef NCRYPT_EXPORT_POLICY_PROPERTY
+#define NCRYPT_EXPORT_POLICY_PROPERTY L"Export Policy"
+#endif
+#ifndef NCRYPT_PKCS8_PRIVATE_KEY_BLOB
+#define NCRYPT_PKCS8_PRIVATE_KEY_BLOB L"PKCS8_PRIVATEKEY"
+#endif
+#ifndef MS_KEY_STORAGE_PROVIDER
+#define MS_KEY_STORAGE_PROVIDER L"Microsoft Software Key Storage Provider"
+#endif
+#ifndef NCRYPTBUFFER_VERSION
+#define NCRYPTBUFFER_VERSION 0
+#endif
+#ifndef CERT_NCRYPT_KEY_SPEC
+#define CERT_NCRYPT_KEY_SPEC 0xffffffff
+#endif
+#ifndef PKCS12_ALWAYS_CNG_KSP
+#define PKCS12_ALWAYS_CNG_KSP 0x200
+#endif
 #if defined(_MSC_VER) && !defined(HAVE_CONFIG_H)
 #pragma comment(lib, "ncrypt.lib")
 #endif
@@ -431,6 +463,7 @@ static CURLcode schannel_persist_p12_key(struct Curl_easy *data,
   DWORD export_policy = NCRYPT_ALLOW_EXPORT_FLAG |
     NCRYPT_ALLOW_PLAINTEXT_EXPORT_FLAG;
   NCRYPT_PROV_HANDLE provider = 0;
+  NCRYPT_KEY_HANDLE ephemeral;
   NCRYPT_KEY_HANDLE reservation = 0;
   NCRYPT_KEY_HANDLE key = 0;
   bool reserved = FALSE;
@@ -453,6 +486,9 @@ static CURLcode schannel_persist_p12_key(struct Curl_easy *data,
     return CURLE_SSL_CERTPROBLEM;
   }
 
+  /* Older SDKs expose this union member only as hCryptProv. */
+  ephemeral = (NCRYPT_KEY_HANDLE)context.hCryptProv;
+
   result = Curl_rand_hex(data, token, sizeof(token));
   if(result)
     return result;
@@ -461,11 +497,11 @@ static CURLcode schannel_persist_p12_key(struct Curl_easy *data,
     name[5 + i] = (WCHAR)token[i];
 
   result = CURLE_SSL_CERTPROBLEM;
-  status = NCryptSetProperty(context.hNCryptKey, NCRYPT_EXPORT_POLICY_PROPERTY,
+  status = NCryptSetProperty(ephemeral, NCRYPT_EXPORT_POLICY_PROPERTY,
                             (PBYTE)&export_policy, sizeof(export_policy), 0);
   if(status)
     goto out;
-  status = NCryptExportKey(context.hNCryptKey, 0, NCRYPT_PKCS8_PRIVATE_KEY_BLOB,
+  status = NCryptExportKey(ephemeral, 0, NCRYPT_PKCS8_PRIVATE_KEY_BLOB,
                           NULL, NULL, 0, &size, NCRYPT_SILENT_FLAG);
   if(status)
     goto out;
@@ -474,7 +510,7 @@ static CURLcode schannel_persist_p12_key(struct Curl_easy *data,
     result = CURLE_OUT_OF_MEMORY;
     goto out;
   }
-  status = NCryptExportKey(context.hNCryptKey, 0, NCRYPT_PKCS8_PRIVATE_KEY_BLOB,
+  status = NCryptExportKey(ephemeral, 0, NCRYPT_PKCS8_PRIVATE_KEY_BLOB,
                           NULL, encoded, size, &written, NCRYPT_SILENT_FLAG);
   if(status)
     goto out;
