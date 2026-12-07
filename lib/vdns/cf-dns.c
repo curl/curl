@@ -135,7 +135,7 @@ static void cf_dns_report(struct Curl_cfilter *cf,
 
   if(!Curl_trc_is_verbose(data) ||
      /* ignore no name or numerical IP addresses */
-     !dns->hostname[0] || Curl_host_is_ipnum(dns->hostname))
+     !dns->hostname[0] || Curl_is_ipaddr(dns->hostname))
     return;
 
   if(ctx->peer->unix_socket) {

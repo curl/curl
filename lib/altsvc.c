@@ -184,7 +184,7 @@ static bool altsvc_valid_host(const char *host, size_t len)
      curlx_strlen(&ip6) && (curlx_strlen(&ip6) < sizeof(buf))) {
     memcpy(buf, curlx_str(&ip6), curlx_strlen(&ip6));
     buf[curlx_strlen(&ip6)] = 0;
-    return curlx_inet_pton(PTON_V6, buf, addr) == 1;
+    return curlx_inet_pton(PTON_V6, buf, addr);
   }
   return FALSE;
 }
@@ -313,11 +313,11 @@ static CURLcode altsvc_out(struct altsvc *as, FILE *fp)
 #ifdef USE_IPV6
   else {
     char ipv6_unused[16];
-    if(curlx_inet_pton(PTON_V6, as->dst.host, ipv6_unused) == 1) {
+    if(curlx_inet_pton(PTON_V6, as->dst.host, ipv6_unused)) {
       dst6_pre = "[";
       dst6_post = "]";
     }
-    if(curlx_inet_pton(PTON_V6, as->src.host, ipv6_unused) == 1) {
+    if(curlx_inet_pton(PTON_V6, as->src.host, ipv6_unused)) {
       src6_pre = "[";
       src6_post = "]";
     }

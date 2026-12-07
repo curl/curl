@@ -472,7 +472,7 @@ static bool parse_domain(struct Curl_easy *data, struct tempcookie *co,
   }
 #endif
 
-  is_ip = Curl_host_is_ipnum(domain ? domain : curlx_str(val));
+  is_ip = Curl_is_ipaddr(domain ? domain : curlx_str(val));
 
   if(!domain ||
      (is_ip &&
@@ -861,7 +861,7 @@ static bool host_is_ipnum(struct Curl_str *host)
      (len >= MAX_IPADR_LEN))
     return FALSE;
   curl_msnprintf(temp, sizeof(temp), "%.*s", (int)len, hp);
-  return Curl_host_is_ipnum(temp);
+  return Curl_is_ipaddr(temp);
 }
 
 static bool is_public_suffix(struct Curl_easy *data,

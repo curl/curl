@@ -901,7 +901,7 @@ static CURLcode ftp_port_parse_string(struct Curl_easy *data,
         /* either IPv6 or (ipv4|domain|interface):port(-range) */
         addrlen = ip_end - string_ftpport;
 #ifdef USE_IPV6
-        if(curlx_inet_pton(PTON_V6, string_ftpport, &sa6->sin6_addr) == 1) {
+        if(curlx_inet_pton(PTON_V6, string_ftpport, &sa6->sin6_addr)) {
           /* IPv6 */
           addrlen = strlen(string_ftpport);
           ip_end = NULL; /* this got no port ! */

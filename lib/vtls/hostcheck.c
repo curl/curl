@@ -95,7 +95,7 @@ static bool hostmatch(const char *hostname,
     return pmatch(hostname, hostlen, pattern, patternlen);
 
   /* detect host as IP address or starting with a dot and fail if so */
-  else if(Curl_host_is_ipnum(hostname) || (hostlen > 0 && hostname[0] == '.'))
+  else if(Curl_is_ipaddr(hostname) || (hostlen > 0 && hostname[0] == '.'))
     return FALSE;
 
   /* We require at least 2 dots in the pattern to avoid too wide wildcard
