@@ -555,6 +555,18 @@ static void parse_expires(struct tempcookie *co, struct Curl_str *val,
   }
 }
 
+/* the string might be within double quotes */
+static bool starts_with_slash(struct Curl_str *val)
+{
+  const char *p = curlx_str(val);
+  size_t n = curlx_strlen(val);
+  if((n > 1) && (*p == '\"')) {
+    p++;
+    n--;
+  }
+  return *p == '/';
+}
+
 /* this function returns errors on OOM etc, not for cookie format problems */
 static CURLcode
 parse_cookie_header(struct Curl_easy *data,
@@ -650,8 +662,10 @@ parse_cookie_header(struct Curl_easy *data,
       const char *nstr = curlx_str(&name);
       switch(nlen) {
       case 4: /* path */
-        if(sep && curl_strnequal(nstr, "path", 4))
+        if(sep && curl_strnequal(nstr, "path", 4) && starts_with_slash(&val))
           cookie[COOKIE_PATH] = val;
+        /* ignore invalid path attributes; storecookie() computes the
+           default path. */
         break;
       case 6: /* secure, domain */
         if(curl_strnequal(nstr, "secure", 6)) {
