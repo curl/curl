@@ -518,8 +518,9 @@ static void parse_maxage(struct tempcookie *co, struct Curl_str *val,
   switch(rc) {
   case STRE_OVERFLOW:
     /* overflow, used max value */
-    co->expires = negative ? 1 : CURL_OFF_T_MAX;
-    break;
+    co->expires = CURL_OFF_T_MAX;
+    FALLTHROUGH();
+
   case STRE_OK:
     /* reject numbers with trailing junk */
     if(quote)
