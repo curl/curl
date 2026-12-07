@@ -555,6 +555,18 @@ static void parse_expires(struct tempcookie *co, struct Curl_str *val,
   }
 }
 
+/* the string might be withing double quotes and a slash can be URL encoded */
+static bool starts_with_slash(struct Curl_str *val)
+{
+  const char *p = curlx_str(val);
+  size_t n = curlx_strlen(val);
+  if((n > 1) && (*p == '\"')) {
+    p++;
+    n--;
+  }
+  return (*p == '/') || ((n >= 3) && curl_strnequal("%2f", p, 3));
+}
+
 /* this function returns errors on OOM etc, not for cookie format problems */
 static CURLcode
 parse_cookie_header(struct Curl_easy *data,
@@ -652,10 +664,7 @@ parse_cookie_header(struct Curl_easy *data,
       case 4: /* path */
         if(sep && curl_strnequal(nstr, "path", 4)) {
           /* the value might start with a double quote */
-          const char *p = curlx_str(&val);
-          if(*p == '/' || curlx_str_casecompare2(&val, "%2f", 3) ||
-             curlx_str_casecompare2(&val, "\"/", 2) ||
-             curlx_str_casecompare2(&val, "\"%2f", 4))
+          if(starts_with_slash(&val))
             cookie[COOKIE_PATH] = val;
           else if(path)
             curlx_str_assign(&cookie[COOKIE_PATH], path, strlen(path));
