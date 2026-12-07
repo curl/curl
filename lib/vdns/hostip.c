@@ -258,7 +258,7 @@ static struct Curl_addrinfo *get_localhost(uint16_t port, const char *name)
   memset(&sa, 0, sizeof(sa));
   sa.sin_family = AF_INET;
   sa.sin_port = htons(port16);
-  if(curlx_inet_pton(PTON_V4, "127.0.0.1", (char *)&ipv4) < 1)
+  if(!curlx_inet_pton(PTON_V4, "127.0.0.1", (char *)&ipv4))
     return NULL;
   memcpy(&sa.sin_addr, &ipv4, sizeof(ipv4));
 
@@ -313,17 +313,14 @@ static bool ipv6works(struct Curl_easy *data)
 }
 #endif /* USE_IPV6 */
 
-/*
- * Curl_host_is_ipnum() returns TRUE if the given string is a numerical IPv4
- * (or IPv6 if supported) address.
- */
-bool Curl_host_is_ipnum(const char *hostname)
+/* return true if the given address is a numerical address, either IPv4 or
+   IPv6, also works on IPv6-disabled builds */
+bool Curl_is_ipaddr(const char *address)
 {
   char unused[16];
-  if(!hostname || !*hostname)
-    return FALSE;
-  return curlx_inet_pton(PTON_V4, hostname, unused) > 0 ||
-    curlx_inet_pton(PTON_V6, hostname, unused) > 0;
+  return address && address[0] &&
+    (curlx_inet_pton(PTON_V4, address, unused) ||
+     curlx_inet_pton(PTON_V6, address, unused));
 }
 
 /* return TRUE if 'part' is a case insensitive tail of 'full' */

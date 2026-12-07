@@ -69,7 +69,7 @@ enum alpnid {
   ALPN_h3 = CURLALTSVC_H3
 };
 
-bool Curl_host_is_ipnum(const char *hostname);
+bool Curl_is_ipaddr(const char *address);
 
 #ifdef USE_IPV6
 /* probe if it seems to work */

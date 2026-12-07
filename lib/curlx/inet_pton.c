@@ -198,7 +198,7 @@ int curlx_inet_pton(ptonver ver, const char *src, void *dst)
   case PTON_V6:
     return inet_pton6(src, (unsigned char *)dst);
   default:
-    return -1;
+    return 0;
   }
   /* NOTREACHED */
 }
