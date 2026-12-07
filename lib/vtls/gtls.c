@@ -317,7 +317,7 @@ static gnutls_x509_crt_fmt_t gnutls_do_file_type(const char *type)
 #define QUIC_PRIORITY \
   "NORMAL:%PROFILE_MEDIUM:-VERS-ALL:+VERS-TLS1.3:-CIPHER-ALL:+AES-128-GCM:" \
   "+AES-256-GCM:+CHACHA20-POLY1305:+AES-128-CCM:-GROUP-ALL:" \
-  "+GROUP-SECP256R1:+GROUP-X25519:+GROUP-SECP384R1:+GROUP-SECP521R1:" \
+  "+GROUP-SECP384R1:+GROUP-SECP521R1:+GROUP-X25519:+GROUP-SECP256R1:" \
   "%DISABLE_TLS13_COMPAT_MODE"
 
 static CURLcode gnutls_set_ssl_version_min_max(
@@ -1319,14 +1319,18 @@ void Curl_gtls_report_handshake(struct Curl_easy *data, struct gtls_ctx *gctx)
   if(Curl_trc_is_verbose(data)) {
     const char *ptr;
     gnutls_protocol_t version = gnutls_protocol_get_version(gctx->session);
+    gnutls_group_t group = gnutls_group_get(gctx->session);
+    int sign_algo = gnutls_sign_algorithm_get(gctx->session);
 
     /* the name of the cipher suite used, e.g. ECDHE_RSA_AES_256_GCM_SHA384. */
     ptr = gnutls_cipher_suite_get_name(gnutls_kx_get(gctx->session),
                                        gnutls_cipher_get(gctx->session),
                                        gnutls_mac_get(gctx->session));
 
-    infof(data, "SSL connection using %s / %s",
-          gnutls_protocol_get_name(version), ptr);
+    infof(data, "SSL connection using %s / %s / %s / %s",
+          gnutls_protocol_get_name(version), ptr,
+          gnutls_group_get_name(group),
+          gnutls_sign_algorithm_get_name(sign_algo));
   }
 #else
   (void)data;
