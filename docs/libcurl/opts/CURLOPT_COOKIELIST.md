@@ -38,14 +38,12 @@ cookie engine. This adds that single cookie to the internal cookie store.
 We strongly advice against loading cookies from an HTTP header file, as that
 is an inferior data exchange format.
 
-Exercise caution if you are using this option and multiple transfers may
-occur. If you use the `Set-Cookie` format and the string does not specify a
-domain, then the cookie is sent for any domain (even after redirects are
-followed) and cannot be modified by a server-set cookie. If a server sets a
-cookie of the same name (or maybe you have imported one) then both are sent on
-future transfers to that server, likely not what you intended. To address
-these issues set a domain in `Set-Cookie` (doing that includes subdomains) or
-much better: use the Netscape file format.
+Make sure you set the `domain` property correctly for each cookie so that
+libcurl knows for what targets the cookies should be passed on. Failing to set
+`domain` probably makes it do the wrong thing.
+
+If a server sets a cookie of the same name (or maybe you have imported one)
+then both are sent on future transfers to that server.
 
 Cookies added through this API bypass automatic Public Suffix List (PSL)
 checking because the handle's internal PSL engine has not yet been initialized
