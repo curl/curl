@@ -690,7 +690,8 @@ static CURLcode getftpresponse(struct Curl_easy *data,
      *
      */
 
-    if(curlx_dyn_len(&pp->recvbuf) && (cache_skip < 2)) {
+    if(curlx_dyn_len(&pp->recvbuf) && (cache_skip < 2) &&
+       !Curl_pp_needs_flush(data, pp)) {
       /*
        * There is a cache left since before. We then skipping the wait for
        * socket action, unless this is the same cache like the previous round
@@ -698,10 +699,13 @@ static CURLcode getftpresponse(struct Curl_easy *data,
        * wait for more data anyway.
        */
     }
-    else if(!Curl_conn_data_pending(data)) {
-      curl_socket_t wsock = Curl_pp_needs_flush(data, pp) ?
-        sockfd : CURL_SOCKET_BAD;
-      int ev = Curl_socket_check(sockfd, wsock, interval_ms);
+    else if(Curl_pp_needs_flush(data, pp) || !Curl_conn_data_pending(data)) {
+      /* While a command is partly sent, only wait until more of it can be
+         sent. Also waiting for input would spin on an early reply. */
+      bool flush = Curl_pp_needs_flush(data, pp);
+      int ev = Curl_socket_check(flush ? CURL_SOCKET_BAD : sockfd,
+                                 flush ? sockfd : CURL_SOCKET_BAD,
+                                 interval_ms);
       if(ev < 0) {
         failf(data, "FTP response aborted due to select/poll error: %d",
               SOCKERRNO);
@@ -717,6 +721,8 @@ static CURLcode getftpresponse(struct Curl_easy *data,
       result = Curl_pp_flushsend(data, pp);
       if(result)
         break;
+      if(Curl_pp_needs_flush(data, pp))
+        continue; /* do not read a reply before the command is sent */
     }
 
     result = ftp_readresp(data, ftpc, pp, ftpcodep, &nread);
@@ -3762,8 +3768,11 @@ static CURLcode ftp_done(struct Curl_easy *data, CURLcode status,
   ftpc->dont_check = FALSE;
 
   /* Send any post-transfer QUOTE strings? */
-  if(!status && !result && !premature && data->set.a.postquote)
+  if(!status && !result && !premature && data->set.a.postquote) {
     result = ftp_sendquote(data, ftpc, data->set.a.postquote);
+    if(result && Curl_pp_needs_flush(data, &ftpc->pp))
+      connclose(data->conn); /* a command is left partly sent */
+  }
   CURL_TRC_FTP(data, "[%s] done, result=%d", FTP_CSTATE(ftpc), (int)result);
   return result;
 }

@@ -187,6 +187,8 @@ CURLcode Curl_pp_vsendf(struct Curl_easy *data,
     return CURLE_SEND_ERROR;
 
   curlx_dyn_reset(&pp->sendbuf);
+  pp->sendthis = NULL;
+  pp->sendleft = pp->sendsize = 0;
   if(prefix) {
     result = curlx_dyn_add(&pp->sendbuf, prefix);
     if(!result)
