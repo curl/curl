@@ -131,6 +131,7 @@ struct websocket {
   curl_off_t data_end;    /* sendbuf_out once the data frame bytes
                              queued so far have been taken out */
   curl_off_t control_end; /* end of last queued automatic control frame */
+  CURLcode recv_result;   /* sticky curl_ws_recv() decode error */
   BIT(using_reader);      /* sending WS data is handled via a client reader */
   BIT(send_unreported);   /* curl_ws_send() started a frame and has not
                              returned CURLE_OK for it yet */
@@ -1797,6 +1798,11 @@ CURLcode curl_ws_recv(CURL *curl, void *buffer,
       result = CURLE_BAD_FUNCTION_ARGUMENT;
       goto out;
     }
+    if(ws->recv_result) {
+      failf(data, "[WS] failing receive due to earlier error");
+      result = ws->recv_result;
+      goto out;
+    }
 
     memset(&ctx, 0, sizeof(ctx));
     ctx.data = data;
@@ -1833,6 +1839,7 @@ CURLcode curl_ws_recv(CURL *curl, void *buffer,
         break;
       }
       else if(result) {
+        ws->recv_result = result; /* remember error state */
         goto out;
       }
       else if(ctx.written) {
