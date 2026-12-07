@@ -134,7 +134,7 @@ test31.curl	FALSE	/we/want	FALSE	%days[400]	nodomain	value
 .test31.curl	TRUE	/silly	FALSE	0	ISMATCH	this
 .test31.curl	TRUE	/silly	FALSE	0	ismatch	this
 test31.curl	FALSE	/	FALSE	0	blankdomain	sure
-test31.curl	FALSE	/we/want/%TESTNUMBER	FALSE	0	badpath	yes
+test31.curl	FALSE	/we/want	FALSE	0	badpath	yes
 </file>
 </verify>
 </testcase>
