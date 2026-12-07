@@ -654,7 +654,7 @@ parse_cookie_header(struct Curl_easy *data,
           const char *p = curlx_str(&val);
           if(*p == '/' || curlx_str_casecompare2(&val, "%2f", 3))
             cookie[COOKIE_PATH] = val;
-          else {
+          else if(path) {
             curlx_str_assign(&cookie[COOKIE_PATH],
                              path, strlen(path));
           }
