@@ -1305,7 +1305,7 @@ static int test_sockfilt(int argc, const char *argv[])
       me.sa4.sin_addr.s_addr = INADDR_ANY;
       if(!addr)
         addr = "127.0.0.1";
-      curlx_inet_pton(AF_INET, addr, &me.sa4.sin_addr);
+      curlx_inet_pton(PTON_V4, addr, &me.sa4.sin_addr);
 
       rc = connect(sock, &me.sa, sizeof(me.sa4));
       break;
@@ -1316,7 +1316,7 @@ static int test_sockfilt(int argc, const char *argv[])
       me.sa6.sin6_port = htons(server_connectport);
       if(!addr)
         addr = "::1";
-      curlx_inet_pton(AF_INET6, addr, &me.sa6.sin6_addr);
+      curlx_inet_pton(PTON_V6, addr, &me.sa6.sin6_addr);
 
       rc = connect(sock, &me.sa, sizeof(me.sa6));
       break;

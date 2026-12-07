@@ -409,7 +409,7 @@ static DWORD cert_get_name_string(struct Curl_easy *data,
 static bool get_num_host_info(struct num_ip_data *ip_blob, LPCSTR hostname)
 {
   struct in_addr ia;
-  int res = curlx_inet_pton(AF_INET, hostname, &ia);
+  int res = curlx_inet_pton(PTON_V4, hostname, &ia);
   if(res) {
     ip_blob->size = sizeof(struct in_addr);
     memcpy(&ip_blob->bData.ia, &ia, sizeof(struct in_addr));
@@ -417,7 +417,7 @@ static bool get_num_host_info(struct num_ip_data *ip_blob, LPCSTR hostname)
   }
   else {
     struct in6_addr ia6;
-    res = curlx_inet_pton(AF_INET6, hostname, &ia6);
+    res = curlx_inet_pton(PTON_V6, hostname, &ia6);
     if(res) {
       ip_blob->size = sizeof(struct in6_addr);
       memcpy(&ip_blob->bData.ia6, &ia6, sizeof(struct in6_addr));
