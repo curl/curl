@@ -1688,13 +1688,15 @@ static CURLcode ossl_set_engine(struct Curl_easy *data, struct ossl_ctx *octx,
   }
 #endif
 #ifdef OPENSSL_HAS_PROVIDERS
-  return ossl_set_provider(data, octx, name);
-#else
+  /* SSL_CTX_new_ex borrows the selected provider context. An implicit
+     ENGINE lookup during certificate setup must not replace or free it. */
+  if(!octx->ssl_ctx)
+    return ossl_set_provider(data, octx, name);
+#endif
   (void)octx;
   (void)name;
   failf(data, "OpenSSL engine not found");
   return CURLE_SSL_ENGINE_NOTFOUND;
-#endif
 }
 
 /* Sets engine as default for all SSL operations
