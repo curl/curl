@@ -749,6 +749,8 @@ RTOS
 RTP
 RTSP
 rtsp
+RTSPS
+rtsps
 RTT
 runtests
 runtime

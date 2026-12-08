@@ -279,6 +279,19 @@ const struct Curl_scheme Curl_scheme_rtsp = {
   PORT_RTSP,                            /* defport */
 };
 
+const struct Curl_scheme Curl_scheme_rtsps = {
+  "rtsps",                              /* scheme */
+#if defined(CURL_DISABLE_RTSP) || !defined(USE_SSL)
+  ZERO_NULL,
+#else
+  &Curl_protocol_rtsp,
+#endif
+  CURLPROTO_RTSPS,                      /* protocol */
+  CURLPROTO_RTSP,                       /* family */
+  PROTOPT_SSL | PROTOPT_CONN_REUSE,     /* flags */
+  PORT_RTSPS,                           /* defport */
+};
+
 const struct Curl_scheme Curl_scheme_sftp = {
   "sftp",                               /* scheme */
 #ifndef USE_SSH
@@ -522,6 +535,8 @@ static const struct Curl_scheme *five_letter_scheme(const char *scheme)
       break;
     case MKPROT('m', 'q', 't', 't'):
       return &Curl_scheme_mqtts;
+    case MKPROT('r', 't', 's', 'p'):
+      return &Curl_scheme_rtsps;
     case MKPROT('s', 'o', 'c', 'k'):
       return &Curl_scheme_socks;
     }

@@ -552,6 +552,7 @@ TESTCASES = \
   test544 \
   test545 \
   test546 \
+  test547 \
   test549 \
   test550 \
   test551 \
