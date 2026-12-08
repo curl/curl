@@ -46,7 +46,6 @@ struct wssl_ctx {
   struct WOLFSSL *ssl;
   CURLcode io_result;      /* result of last BIO cfilter operation */
   CURLcode hs_result;      /* result of handshake */
-  BIT(x509_store_setup);   /* x509 store has been set up */
   BIT(shutting_down);      /* TLS is being shut down */
 };
 

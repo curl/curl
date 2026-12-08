@@ -316,18 +316,6 @@ static int wssl_bio_cf_in_read(WOLFSSL_BIO *bio, char *buf, int blen)
   if(!buf || !blen)
     return 0;
 
-  if((connssl->connecting_state == ssl_connect_2) &&
-     !wssl->x509_store_setup) {
-    /* During handshake, init the x509 store before receiving the
-     * server response. This allows sending of ClientHello without delay. */
-    result = Curl_wssl_setup_x509_store(cf, data, wssl);
-    if(result) {
-      CURL_TRC_CF(data, cf, "Curl_wssl_setup_x509_store() -> %d", (int)result);
-      wssl->io_result = result;
-      return -1;
-    }
-  }
-
   result = Curl_conn_cf_recv(cf->next, data, buf, blen, &nread);
   wssl->io_result = result;
   CURL_TRC_CF(data, cf, "bio_read(len=%d) -> %d, %zu", blen, (int)result,
@@ -770,9 +758,6 @@ CURLcode Curl_wssl_setup_x509_store(struct Curl_cfilter *cf,
   CURLcode result = CURLE_OK;
   WOLFSSL_X509_STORE *cached_store;
   bool cache_criteria_met;
-
-  /* We do not want to do this again, no matter the outcome */
-  wssl->x509_store_setup = TRUE;
 
   /* Consider the X509 store cacheable if it comes exclusively from a CAfile,
      or no source is provided and we are falling back to wolfSSL's built-in
@@ -1351,13 +1336,15 @@ CURLcode Curl_wssl_ctx_init(struct wssl_ctx *wctx,
       goto out;
   }
 
+  /* Set up the x509 store before anything is sent: a reply to a
+   * HelloRetryRequest must not wait on it, and a user callback
+   * modifying the SSL_CTX expects it to be complete. */
+  result = Curl_wssl_setup_x509_store(cf, data, wctx);
+  if(result)
+    goto out;
+
   /* give application a chance to interfere with SSL set up. */
   if(data->set.ssl_fsslctx) {
-    if(!wctx->x509_store_setup) {
-      result = Curl_wssl_setup_x509_store(cf, data, wctx);
-      if(result)
-        goto out;
-    }
     result = (*data->set.ssl_fsslctx)(data, wctx->ssl_ctx,
                                       data->set.ssl_fsslctxp);
     if(result) {
@@ -1583,14 +1570,13 @@ static CURLcode wssl_handshake(struct Curl_cfilter *cf, struct Curl_easy *data)
   struct wssl_ctx *wssl = (struct wssl_ctx *)connssl->backend;
   struct ssl_filter_config *conn_config = Curl_ssl_cf_get_filter_config(cf);
   int ret = -1, detail;
-  CURLcode result;
 
   DEBUGASSERT(wssl);
   connssl->io_need = CURL_SSL_IO_NEED_NONE;
 
 #ifdef WOLFSSL_EARLY_DATA
   if(connssl->earlydata_state == ssl_earlydata_sending) {
-    result = wssl_send_earlydata(cf, data);
+    CURLcode result = wssl_send_earlydata(cf, data);
     if(result)
       return result;
   }
@@ -1602,16 +1588,6 @@ static CURLcode wssl_handshake(struct Curl_cfilter *cf, struct Curl_easy *data)
 
   wolfSSL_ERR_clear_error();
   ret = wolfSSL_connect(wssl->ssl);
-
-  if(!wssl->x509_store_setup) {
-    /* After having send off the ClientHello, we prepare the x509
-     * store to verify the coming certificate from the server */
-    result = Curl_wssl_setup_x509_store(cf, data, wssl);
-    if(result) {
-      CURL_TRC_CF(data, cf, "Curl_wssl_setup_x509_store() -> %d", (int)result);
-      return result;
-    }
-  }
 
 #ifdef OPENSSL_EXTRA
   if(Curl_tls_keylog_enabled()) {
@@ -1730,6 +1706,7 @@ static CURLcode wssl_handshake(struct Curl_cfilter *cf, struct Curl_easy *data)
       else {
         char *b64str = NULL;
         size_t blen = 0;
+        CURLcode result;
 
         result = curlx_base64_encode(echConfigs, echConfigsLen,
                                      &b64str, &blen);

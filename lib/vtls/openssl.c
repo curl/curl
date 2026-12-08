@@ -606,7 +606,7 @@ static int ossl_bio_cf_in_read(BIO *bio, char *buf, int blen)
   struct ossl_ctx *octx = (struct ossl_ctx *)connssl->backend;
   struct Curl_easy *data = CF_DATA_CURRENT(cf);
   size_t nread;
-  CURLcode result, r2;
+  CURLcode result;
 
   DEBUGASSERT(data);
   /* OpenSSL catches this case, so should we. */
@@ -629,18 +629,6 @@ static int ossl_bio_cf_in_read(BIO *bio, char *buf, int blen)
     connssl->input_pending = TRUE;
     if(nread == 0)
       connssl->peer_closed = TRUE;
-  }
-
-  /* Before returning server replies to the SSL instance, we need
-   * to have setup the x509 store or verification fails. */
-  if(!octx->x509_store_setup) {
-    r2 = Curl_ssl_setup_x509_store(cf, data, octx);
-    if(r2) {
-      BIO_clear_retry_flags(bio);
-      octx->io_result = r2;
-      return -1;
-    }
-    octx->x509_store_setup = TRUE;
   }
   return result ? -1 : (int)nread;
 }
@@ -2007,7 +1995,6 @@ void Curl_osslctx_cleanup(struct ossl_ctx *octx)
   if(octx->ssl_ctx) {
     SSL_CTX_free(octx->ssl_ctx);
     octx->ssl_ctx = NULL;
-    octx->x509_store_setup = FALSE;
   }
   if(octx->bio_method) {
     ossl_bio_cf_method_free(octx->bio_method);
@@ -3987,18 +3974,16 @@ CURLcode Curl_ossl_ctx_init(struct ossl_ctx *octx,
     SSL_CTX_sess_set_new_cb(octx->ssl_ctx, cb_new_session);
   }
 
+  /* Set up the x509 store before anything is sent: a reply to a
+   * HelloRetryRequest must not wait on it, and a user callback
+   * modifying the SSL_CTX expects it to be complete (#11800). */
+  result = Curl_ssl_setup_x509_store(cf, data, octx);
+  if(result)
+    return result;
+
   /* give application a chance to interfere with SSL set up. */
   if(data->set.ssl_fsslctx) {
     struct Curl_mapi_guard guard;
-    /* When a user callback is installed to modify the SSL_CTX,
-     * we need to do the full initialization before calling it.
-     * See: #11800 */
-    if(!octx->x509_store_setup) {
-      result = Curl_ssl_setup_x509_store(cf, data, octx);
-      if(result)
-        return result;
-      octx->x509_store_setup = TRUE;
-    }
     CURL_CBAPI_START(&guard, data, easy_fsslctx);
     result = (*data->set.ssl_fsslctx)(data, octx->ssl_ctx,
                                       data->set.ssl_fsslctxp);
@@ -4102,13 +4087,6 @@ static CURLcode ossl_connect_step1(struct Curl_cfilter *cf,
     memset(&proto, 0, sizeof(proto));
     Curl_alpn_to_proto_str(&proto, connssl->alpn);
     infof(data, VTLS_INFOF_ALPN_OFFER_1STR, proto.data);
-  }
-
-  if(!octx->x509_store_setup) {
-    result = Curl_ssl_setup_x509_store(cf, data, octx);
-    if(result)
-      return result;
-    octx->x509_store_setup = TRUE;
   }
 
   connssl->connecting_state = ssl_connect_2;

@@ -26,11 +26,15 @@ import json
 import logging
 import os
 import re
+import socket
+import subprocess
+import time
 from dataclasses import dataclass
 from typing import ClassVar, Dict, List
 
 import pytest
 from testenv import CurlClient, Env, LocalClient
+from testenv.ports import alloc_ports_and_do
 
 log = logging.getLogger(__name__)
 
@@ -652,3 +656,66 @@ class TestSSLUse:
         r = curl.http_get(url=url, alpn_proto=proto)
         # CURLE_PEER_FAILED_VERIFICATION
         assert r.exit_code == 60, f'{r.dump_logs()}'
+
+    # the trust store must be loaded before the first ClientHello is sent,
+    # so the reply to a HelloRetryRequest does not wait on it
+    @pytest.mark.skipif(condition=not Env.curl_uses_lib('openssl'),
+                        reason="checks OpenSSL trace output")
+    @pytest.mark.skipif(condition=not Env.curl_is_verbose(),
+                        reason="needs curl verbose strings")
+    @pytest.mark.skipif(condition=not Env.have_openssl(),
+                        reason="needs openssl s_server")
+    def test_17_26_store_before_hello(self, env: Env):
+        creds = env.get_credentials(env.domain1)
+        assert creds
+        openssl = env.CONFIG.openssl
+        cert_file = creds.cert_file
+        pkey_file = creds.pkey_file
+        assert openssl and cert_file and pkey_file
+        # s_server accepting only P-256: an X25519 key share gets a
+        # HelloRetryRequest
+        cmd: List[str] = [
+            openssl, 's_server', '-www', '-tls1_3', '-groups', 'P-256',
+            '-cert', cert_file, '-key', pkey_file,
+        ]
+        server: Dict[str, subprocess.Popen] = {}
+        port = 0
+
+        def startup(ports):
+            nonlocal port
+            port = ports['hrr']
+            server['proc'] = subprocess.Popen(
+                args=cmd + ['-accept', str(port)],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return True
+
+        assert alloc_ports_and_do({'hrr': socket.SOCK_STREAM}, startup,
+                                  env.gen_root, max_tries=3)
+        proc = server['proc']
+        try:
+            end = time.monotonic() + 5
+            while True:
+                try:
+                    socket.create_connection(('127.0.0.1', port), 1).close()
+                    break
+                except OSError:
+                    assert time.monotonic() < end, 's_server did not start'
+                    time.sleep(0.1)
+            curl = CurlClient(env=env)
+            r = curl.run_direct(args=[
+                '-v', '--curves', 'X25519:P-256', '--cacert', env.ca.cert_file,
+                '--resolve', f'{env.domain1}:{port}:127.0.0.1',
+                f'https://{env.domain1}:{port}/'
+            ])
+        finally:
+            proc.terminate()
+            proc.wait()
+        # only the handshake matters, s_server may end the response
+        # without a close_notify
+        assert 'SSL connection using' in r.stderr, r.stderr
+        lines = r.trace_lines
+        ca = [i for i, line in enumerate(lines) if 'CAfile:' in line]
+        hello = [i for i, line in enumerate(lines)
+                 if '(OUT), TLS handshake, Client hello' in line]
+        assert len(hello) == 2, f'expected a HelloRetryRequest:\n{r.stderr}'
+        assert ca and ca[0] < hello[0], f'store loaded late:\n{r.stderr}'

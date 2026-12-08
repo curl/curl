@@ -104,7 +104,6 @@ struct ossl_ctx {
      This is a bool and not a bitfield because it is passed by address. */
   bool keylog_done;
 #endif
-  BIT(x509_store_setup);            /* x509 store has been set up */
   BIT(store_is_empty);              /* no certs/paths/blobs in x509 store */
   BIT(reused_session);              /* session-ID was reused for this */
 #ifdef USE_APPLE_SECTRUST

@@ -93,7 +93,6 @@ struct cf_quiche_ctx {
   curl_off_t data_recvd;
   BIT(initialized);
   BIT(goaway);                       /* got GOAWAY from server */
-  BIT(x509_store_setup);             /* if x509 store has been set up */
   BIT(shutdown_started);             /* queued shutdown packets */
   BIT(stats_reported);               /* connect statistics reported */
 };
