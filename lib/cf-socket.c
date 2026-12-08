@@ -609,9 +609,8 @@ CURLcode Curl_parse_interface(const char *input,
   static const char if_prefix[] = "if!";
   static const char host_prefix[] = "host!";
   static const char if_host_prefix[] = "ifhost!";
-  size_t len;
+  size_t len = strlen(input);
 
-  len = strlen(input);
   if(len > 512)
     return CURLE_BAD_FUNCTION_ARGUMENT;
 
@@ -674,275 +673,6 @@ CURLcode Curl_parse_interface(const char *input,
   }
   return CURLE_OK;
 }
-
-#ifndef CURL_DISABLE_BINDLOCAL
-static CURLcode bindlocal(struct Curl_easy *data, struct connectdata *conn,
-                          curl_socket_t sockfd, int af, unsigned int scope,
-                          uint8_t transport)
-{
-  struct Curl_sockaddr_storage sa;
-  struct sockaddr *sock = (struct sockaddr *)&sa;  /* bind to this address */
-  curl_socklen_t sizeof_sa = 0; /* size of the data sock points to */
-  struct sockaddr_in *si4 = (struct sockaddr_in *)&sa;
-#ifdef USE_IPV6
-  struct sockaddr_in6 *si6 = (struct sockaddr_in6 *)&sa;
-#endif
-  struct Curl_dns_entry *h = NULL;
-  unsigned short port = data->set.localport; /* use this port number, 0 for
-                                                "random" */
-  /* how many port numbers to try to bind to, increasing one at a time */
-  int portnum = data->set.localportrange;
-  char *dev_in = NULL, *iface_in = NULL, *host_in = NULL;
-  const char *iface = NULL, *host = NULL;
-  int sockerr;
-#ifdef IP_BIND_ADDRESS_NO_PORT
-  int on = 1;
-#endif
-  CURLcode result = CURLE_OK;
-
-#ifndef USE_IPV6
-  (void)scope;
-#endif
-  if(conn->interface_opts) {
-    /*************************************************************
-     * Select device to bind socket to
-     *************************************************************/
-    result = Curl_parse_interface(conn->interface_opts,
-                                  &dev_in, &iface_in, &host_in);
-    if(result)
-      goto out;
-    /* This is how we use the values */
-    iface = iface_in ? iface_in : dev_in;
-    host = host_in ? host_in : dev_in;
-  }
-
-  if(!iface && !host && !port)
-    goto out;
-
-  if(iface && (strlen(iface) >= 255)) {
-    result = CURLE_BAD_FUNCTION_ARGUMENT;
-    goto out;
-  }
-  memset(&sa, 0, sizeof(struct Curl_sockaddr_storage));
-
-  if(iface || host) {
-    char myhost[256] = "";
-    int done = 0; /* -1 for error, 1 for address found */
-    if2ip_result_t if2ip_result = IF2IP_NOT_FOUND;
-
-#ifdef SO_BINDTODEVICE
-    /*
-     * This binds the local socket to a particular interface. This will
-     * force even requests to other local interfaces to go out the external
-     * interface. Only bind to the interface when specified as interface,
-     * not as a hostname or ip address.
-     *
-     * The interface might be a VRF, eg: vrf-blue, which means it cannot be
-     * converted to an IP address and would fail Curl_if2ip. Try to
-     * use it straight away.
-     */
-    if(iface &&
-       setsockopt(sockfd, SOL_SOCKET, SO_BINDTODEVICE,
-                  iface, (curl_socklen_t)strlen(iface) + 1) == 0 &&
-       /* This is often "errno 1, error: Operation not permitted" if you are
-        * not running as root or another suitable privileged user. If it
-        * succeeds it means the parameter was a valid interface and not an IP
-        * address. Return immediately.
-        */
-       !host_in) {
-      infof(data, "socket successfully bound to interface '%s'", iface);
-      result = CURLE_OK;
-      goto out;
-    }
-#endif
-    if(!host_in) {
-      /* Discover IP from input device, then bind to it */
-      if2ip_result = Curl_if2ip(af,
-#ifdef USE_IPV6
-                                scope, conn->scope_id,
-#endif
-                                iface, myhost, sizeof(myhost));
-    }
-    switch(if2ip_result) {
-    case IF2IP_NOT_FOUND:
-      if(iface_in && !host_in) {
-        /* Do not fall back to treating it as a hostname */
-        char buffer[STRERROR_LEN];
-        data->state.os_errno = sockerr = SOCKERRNO;
-        failf(data, "Could not bind to interface '%s' with errno %d: %s",
-              iface, sockerr, curlx_strerror(sockerr, buffer, sizeof(buffer)));
-        result = CURLE_INTERFACE_FAILED;
-        goto out;
-      }
-      break;
-    case IF2IP_AF_NOT_SUPPORTED:
-      /* Signal the caller to try another address family if available */
-      result = CURLE_UNSUPPORTED_PROTOCOL;
-      goto out;
-    case IF2IP_FOUND:
-      /*
-       * We now have the numerical IP address in the 'myhost' buffer
-       */
-      host = myhost;
-      infof(data, "Local Interface %s is ip %s using address family %d",
-            iface, host, af);
-      done = 1;
-      break;
-    }
-    if(!iface_in || host_in) {
-      /*
-       * This was not an interface, resolve the name as a hostname
-       * or IP number
-       *
-       * Temporarily force name resolution to use only the address type
-       * of the connection. The resolve functions should really be changed
-       * to take a type parameter instead.
-       */
-      uint8_t dns_queries = (af == AF_INET) ?
-                            CURL_DNSQ_A : (CURL_DNSQ_A | CURL_DNSQ_AAAA);
-#ifdef USE_IPV6
-      if(af == AF_INET6)
-        dns_queries = CURL_DNSQ_AAAA;
-#endif
-
-      (void)Curl_resolv_blocking(data, dns_queries, host, 80, transport, &h);
-      if(h) {
-        int h_af = h->addr->ai_family;
-        /* convert the resolved address, sizeof myhost >= INET_ADDRSTRLEN */
-        Curl_printable_address(h->addr, myhost, sizeof(myhost));
-        infof(data, "Name '%s' family %d resolved to '%s' family %d",
-              host, af, myhost, h_af);
-        Curl_dns_entry_unlink(data, &h); /* this will NULL, potential free h */
-        if(af != h_af) {
-          /* bad IP version combo, signal the caller to try another address
-             family if available */
-          result = CURLE_UNSUPPORTED_PROTOCOL;
-          goto out;
-        }
-        done = 1;
-      }
-      else {
-        /*
-         * provided dev was no interface (or interfaces are not supported
-         * e.g. Solaris) no ip address and no domain we fail here
-         */
-        done = -1;
-      }
-    }
-
-    if(done > 0) {
-#ifdef USE_IPV6
-      /* IPv6 address */
-      if(af == AF_INET6) {
-#ifdef HAVE_SOCKADDR_IN6_SIN6_SCOPE_ID
-        char *scope_ptr = strchr(myhost, '%');
-        if(scope_ptr)
-          *(scope_ptr++) = '\0';
-#endif
-        if(curlx_inet_pton(PTON_V6, myhost, &si6->sin6_addr)) {
-          si6->sin6_family = AF_INET6;
-          si6->sin6_port = htons(port);
-#ifdef HAVE_SOCKADDR_IN6_SIN6_SCOPE_ID
-          if(scope_ptr) {
-            /* The "myhost" string either comes from Curl_if2ip or from
-               Curl_printable_address. The latter returns only numeric scope
-               IDs and the former returns none at all. Making the scope ID,
-               if present, known to be numeric */
-            curl_off_t scope_id;
-            if(curlx_str_number((const char **)CURL_UNCONST(&scope_ptr),
-                                &scope_id, UINT_MAX)) {
-              result = CURLE_UNSUPPORTED_PROTOCOL;
-              goto out;
-            }
-            si6->sin6_scope_id = (unsigned int)scope_id;
-          }
-#endif
-        }
-        sizeof_sa = sizeof(struct sockaddr_in6);
-      }
-      else
-#endif
-      /* IPv4 address */
-      if((af == AF_INET) && curlx_inet_pton(PTON_V4, myhost, &si4->sin_addr)) {
-        si4->sin_family = AF_INET;
-        si4->sin_port = htons(port);
-        sizeof_sa = sizeof(struct sockaddr_in);
-      }
-    }
-
-    if(done < 1) {
-      /* errorbuf is set false so failf will overwrite any message already in
-         the error buffer, so the user receives this error message instead of a
-         generic resolve error. */
-      char buffer[STRERROR_LEN];
-      data->state.errorbuf = FALSE;
-      data->state.os_errno = sockerr = SOCKERRNO;
-      failf(data, "Could not bind to '%s' with errno %d: %s", host,
-            sockerr, curlx_strerror(sockerr, buffer, sizeof(buffer)));
-      result = CURLE_INTERFACE_FAILED;
-      goto out;
-    }
-  }
-  else {
-    /* no device was given, prepare sa to match af's needs */
-#ifdef USE_IPV6
-    if(af == AF_INET6) {
-      si6->sin6_family = AF_INET6;
-      si6->sin6_port = htons(port);
-      sizeof_sa = sizeof(struct sockaddr_in6);
-    }
-    else
-#endif
-    if(af == AF_INET) {
-      si4->sin_family = AF_INET;
-      si4->sin_port = htons(port);
-      sizeof_sa = sizeof(struct sockaddr_in);
-    }
-  }
-#ifdef IP_BIND_ADDRESS_NO_PORT
-  (void)setsockopt(sockfd, SOL_IP, IP_BIND_ADDRESS_NO_PORT, &on, sizeof(on));
-#endif
-  for(;;) {
-    if(bind(sockfd, sock, sizeof_sa) >= 0) {
-      /* we succeeded to bind */
-      infof(data, "Local port: %hu", port);
-      conn->bits.bound = TRUE;
-      result = CURLE_OK;
-      goto out;
-    }
-
-    if(--portnum > 0) {
-      port++; /* try next port */
-      if(port == 0)
-        break;
-      infof(data, "Bind to local port %d failed, trying next", port - 1);
-      /* We reuse/clobber the port variable here below */
-      if(sock->sa_family == AF_INET)
-        si4->sin_port = htons(port);
-#ifdef USE_IPV6
-      else
-        si6->sin6_port = htons(port);
-#endif
-    }
-    else
-      break;
-  }
-  {
-    char buffer[STRERROR_LEN];
-    data->state.os_errno = sockerr = SOCKERRNO;
-    failf(data, "bind failed with errno %d: %s",
-          sockerr, curlx_strerror(sockerr, buffer, sizeof(buffer)));
-  }
-
-  result = CURLE_INTERFACE_FAILED;
-
-out:
-  curlx_free(dev_in);
-  curlx_free(iface_in);
-  curlx_free(host_in);
-  return result;
-}
-#endif
 
 /*
  * verifyconnect() returns TRUE if the connect really has happened.
@@ -1019,10 +749,22 @@ static CURLcode socket_connect_result(struct Curl_easy *data,
   return CURLE_COULDNT_CONNECT;
 }
 
+typedef enum {
+  CF_CTX_ST_INIT,
+  CF_CTX_ST_SOCK_CREATED,
+  CF_CTX_ST_SOCK_BOUND,
+  CF_CTX_ST_SOCK_OPEN,
+  CF_CTX_ST_SOCK_READY,
+  CF_CTX_ST_SOCK_ERR,
+} cf_ctx_state_t;
+
 struct cf_socket_ctx {
   struct Curl_peer *peer;
   struct Curl_sockaddr_ex addr;      /* address to connect to */
   curl_socket_t sock;                /* current attempt socket */
+#ifndef CURL_DISABLE_BINDLOCAL
+ struct Curl_sockaddr_storage sa_local; /* for local binds */
+#endif
   struct ip_quadruple ip;            /* The IP quadruple 2x(addr+port) */
   struct curltime started_at;        /* when socket was created */
   struct curltime connected_at;      /* when socket connected/got first byte */
@@ -1032,6 +774,7 @@ struct cf_socket_ctx {
   ULONG sndbuf_size;                     /* the last set SO_SNDBUF size */
 #endif
   int sockerr;                       /* socket error of last failure or 0 */
+  cf_ctx_state_t state;              /* How open the socket is */
 #ifdef DEBUGBUILD
   int connect_wait_ms;               /* ms to wait after 1st connect() */
   int wblock_percent;                /* percent of writes doing EAGAIN */
@@ -1055,6 +798,7 @@ static CURLcode cf_socket_ctx_init(struct cf_socket_ctx *ctx,
   memset(ctx, 0, sizeof(*ctx));
   Curl_peer_link(&ctx->peer, peer);
   ctx->sock = CURL_SOCKET_BAD;
+  ctx->state = CF_CTX_ST_INIT;
   ctx->transport = transport;
   ctx->addr = *addr;
 
@@ -1258,22 +1002,23 @@ static void tcplocalhost(struct Curl_cfilter *cf,
 #define tcplocalhost(x, y)
 #endif /* _WIN32 */
 
-static CURLcode cf_socket_open(struct Curl_cfilter *cf,
-                               struct Curl_easy *data)
+static CURLcode cf_socket_open_create(struct Curl_cfilter *cf,
+                                      struct Curl_easy *data,
+                                      bool *pconnected)
 {
   struct cf_socket_ctx *ctx = cf->ctx;
   int error = 0;
-  bool isconnected = FALSE;
   CURLcode result = CURLE_COULDNT_CONNECT;
   bool is_tcp;
 
   DEBUGASSERT(ctx->sock == CURL_SOCKET_BAD);
+  *pconnected = FALSE;
   ctx->started_at = *Curl_pgrs_now(data);
 #ifdef CURL_USE_SOCK_NONBLOCK
   /* Do not tuck SOCK_NONBLOCK into socktype when opensocket callback is set
-   * because we would not know how socktype is about to be used in the
-   * callback, SOCK_NONBLOCK might get factored out before calling socket().
-   */
+  * because we would not know how socktype is about to be used in the
+  * callback, SOCK_NONBLOCK might get factored out before calling socket().
+  */
   if(!data->set.fopensocket)
     ctx->addr.socktype |= SOCK_NONBLOCK;
 #endif
@@ -1294,15 +1039,15 @@ static CURLcode cf_socket_open(struct Curl_cfilter *cf,
   if(ctx->addr.family == AF_INET6) {
 #ifdef USE_WINSOCK
     /* Turn on support for IPv4-mapped IPv6 addresses.
-     * Linux kernel, NetBSD, FreeBSD, Darwin, lwIP: default is off;
-     * Windows Vista and later: default is on;
-     * DragonFly BSD: acts like off, and dummy setting;
-     * OpenBSD and earlier Windows: unsupported.
-     * Linux: controlled by /proc/sys/net/ipv6/bindv6only.
-     */
+    * Linux kernel, NetBSD, FreeBSD, Darwin, lwIP: default is off;
+    * Windows Vista and later: default is on;
+    * DragonFly BSD: acts like off, and dummy setting;
+    * OpenBSD and earlier Windows: unsupported.
+    * Linux: controlled by /proc/sys/net/ipv6/bindv6only.
+    */
     int on = 0;
     (void)setsockopt(ctx->sock, IPPROTO_IPV6, IPV6_V6ONLY,
-                     (void *)&on, sizeof(on));
+                    (void *)&on, sizeof(on));
 #endif
 #ifdef HAVE_SOCKADDR_IN6_SIN6_SCOPE_ID
     {
@@ -1346,78 +1091,389 @@ static CURLcode cf_socket_open(struct Curl_cfilter *cf,
     struct Curl_mapi_guard guard;
     CURL_CBAPI_START(&guard, data, easy_fsockopt);
     error = data->set.fsockopt(data->set.sockopt_client,
-                               ctx->sock,
-                               CURLSOCKTYPE_IPCXN);
+                              ctx->sock,
+                              CURLSOCKTYPE_IPCXN);
     CURL_CBAPI_END(&guard);
 
     if(error == CURL_SOCKOPT_ALREADY_CONNECTED)
-      isconnected = TRUE;
+      *pconnected = TRUE;
     else if(error) {
       result = CURLE_ABORTED_BY_CALLBACK;
       goto out;
     }
   }
 
+out:
+  return result;
+}
+
 #ifndef CURL_DISABLE_BINDLOCAL
-  /* possibly bind the local end to an IP, interface or port */
-  if(ctx->addr.family == AF_INET
+static CURLcode cf_socket_bind_local_port(struct Curl_cfilter *cf,
+                                          struct Curl_easy *data)
+{
+  struct cf_socket_ctx *ctx = cf->ctx;
+  struct connectdata *conn = CF_CONN(cf);
+  struct sockaddr *psa = (struct sockaddr *)&ctx->sa_local;
+  curl_socklen_t sa_size = sizeof(struct sockaddr_in);
+  char buffer[STRERROR_LEN];
+  int sockerr;
+  unsigned short port = data->set.localport; /* use this port number, 0 for
+                                                "random" */
+  int portnum = data->set.localportrange;
 #ifdef USE_IPV6
-     || ctx->addr.family == AF_INET6
+  if(psa->sa_family == AF_INET6)
+    sa_size = sizeof(struct sockaddr_in6);
 #endif
-    ) {
-    result = bindlocal(data, CF_CONN(cf), ctx->sock, ctx->addr.family,
-                       Curl_ipv6_scope(&ctx->addr.curl_sa_addr),
-                       ctx->transport);
-    if(result) {
-      if(result == CURLE_UNSUPPORTED_PROTOCOL) {
-        /* The address family is not supported on this interface.
-           We can continue trying addresses */
-        result = CURLE_COULDNT_CONNECT;
-      }
-      goto out;
-    }
+
+#ifdef IP_BIND_ADDRESS_NO_PORT
+  {
+    int on = 1;
+    (void)setsockopt(ctx->sock, SOL_IP, IP_BIND_ADDRESS_NO_PORT,
+                      &on, sizeof(on));
   }
 #endif
 
-#ifndef CURL_USE_SOCK_NONBLOCK
-  /* Set socket non-blocking, must be a non-blocking socket for
-   * a non-blocking connect. */
-  error = curlx_nonblock(ctx->sock, TRUE);
-  if(error < 0) {
-    result = CURLE_UNSUPPORTED_PROTOCOL;
-    ctx->sockerr = SOCKERRNO;
+  for(;;) {
+    if(bind(ctx->sock, psa, sa_size) >= 0) {
+      /* we succeeded to bind */
+      infof(data, "Local port: %hu", port);
+      conn->bits.bound = TRUE;
+      return CURLE_OK;
+    }
+
+    if(--portnum > 0) {
+      port++; /* try next port */
+      if(port == 0)
+        break;
+      infof(data, "Bind to local port %d failed, trying next", port - 1);
+      /* We reuse/clobber the port variable here below */
+      if(psa->sa_family == AF_INET)
+        ((struct sockaddr_in *)psa)->sin_port = htons(port);
+#ifdef USE_IPV6
+      else
+        ((struct sockaddr_in6 *)psa)->sin6_port = htons(port);
+#endif
+    }
+    else
+      break;
+  }
+  data->state.os_errno = sockerr = SOCKERRNO;
+  failf(data, "bind failed with errno %d: %s",
+        sockerr, curlx_strerror(sockerr, buffer, sizeof(buffer)));
+  return CURLE_INTERFACE_FAILED;
+}
+
+static CURLcode cf_socket_bind_local(struct Curl_cfilter *cf,
+                                     struct Curl_easy *data)
+{
+  struct cf_socket_ctx *ctx = cf->ctx;
+  struct connectdata *conn = CF_CONN(cf);
+  int af = ctx->addr.family;
+  struct sockaddr_in *si4 = (struct sockaddr_in *)&ctx->sa_local;
+#ifdef USE_IPV6
+  struct sockaddr_in6 *si6 = (struct sockaddr_in6 *)&ctx->sa_local;
+  unsigned int scope = Curl_ipv6_scope(&ctx->addr.curl_sa_addr);
+#endif
+  unsigned short port = data->set.localport; /* use this port number, 0 for
+                                                "random" */
+  /* how many port numbers to try to bind to, increasing one at a time */
+  char *dev_in = NULL, *iface_in = NULL, *host_in = NULL;
+  const char *iface = NULL, *host = NULL;
+  int sockerr;
+  CURLcode result = CURLE_OK;
+
+  if(conn->interface_opts) {
+    /*************************************************************
+     * Select device to bind socket to
+     *************************************************************/
+    result = Curl_parse_interface(conn->interface_opts,
+                                  &dev_in, &iface_in, &host_in);
+    if(result)
+      goto out;
+    /* This is how we use the values */
+    iface = iface_in ? iface_in : dev_in;
+    host = host_in ? host_in : dev_in;
+  }
+
+  /* Without port, nor host or interface, there is nothing to do */
+  if(!iface && !host && !port)
+    goto out;
+
+  if(iface && (strlen(iface) >= 255)) {
+    result = CURLE_BAD_FUNCTION_ARGUMENT;
     goto out;
   }
-#else
-  if(data->set.fopensocket) {
+  memset(&ctx->sa_local, 0, sizeof(ctx->sa_local));
+
+  if(iface || host) {
+    char myhost[256] = "";
+    int done = 0; /* -1 for error, 1 for address found */
+    if2ip_result_t if2ip_result = IF2IP_NOT_FOUND;
+
+#ifdef SO_BINDTODEVICE
+    /*
+     * This binds the local socket to a particular interface. This will
+     * force even requests to other local interfaces to go out the external
+     * interface. Only bind to the interface when specified as interface,
+     * not as a hostname or ip address.
+     *
+     * The interface might be a VRF, eg: vrf-blue, which means it cannot be
+     * converted to an IP address and would fail Curl_if2ip. Try to
+     * use it straight away.
+     */
+    if(iface &&
+       setsockopt(ctx->sock, SOL_SOCKET, SO_BINDTODEVICE,
+                  iface, (curl_socklen_t)strlen(iface) + 1) == 0 &&
+       /* This is often "errno 1, error: Operation not permitted" if you are
+        * not running as root or another suitable privileged user. If it
+        * succeeds it means the parameter was a valid interface and not an IP
+        * address. Return immediately.
+        */
+       !host_in) {
+      infof(data, "socket successfully bound to interface '%s'", iface);
+      result = CURLE_OK;
+      goto out;
+    }
+#endif
+    if(!host_in) {
+      /* Discover IP from input device, then bind to it */
+      if2ip_result = Curl_if2ip(af,
+#ifdef USE_IPV6
+                                scope, conn->scope_id,
+#endif
+                                iface, myhost, sizeof(myhost));
+    }
+    switch(if2ip_result) {
+    case IF2IP_NOT_FOUND:
+      if(iface_in && !host_in) {
+        /* Do not fall back to treating it as a hostname */
+        char buffer[STRERROR_LEN];
+        data->state.os_errno = sockerr = SOCKERRNO;
+        failf(data, "Could not bind to interface '%s' with errno %d: %s",
+              iface, sockerr, curlx_strerror(sockerr, buffer, sizeof(buffer)));
+        result = CURLE_INTERFACE_FAILED;
+        goto out;
+      }
+      break;
+    case IF2IP_AF_NOT_SUPPORTED:
+      /* Signal the caller to try another address family if available */
+      result = CURLE_UNSUPPORTED_PROTOCOL;
+      goto out;
+    case IF2IP_FOUND:
+      /*
+       * We now have the numerical IP address in the 'myhost' buffer
+       */
+      host = myhost;
+      infof(data, "Local Interface %s is ip %s using address family %d",
+            iface, host, af);
+      done = 1;
+      break;
+    }
+    if(!iface_in || host_in) {
+      /*
+       * This was not an interface, resolve the name as a hostname
+       * or IP number
+       *
+       * Temporarily force name resolution to use only the address type
+       * of the connection. The resolve functions should really be changed
+       * to take a type parameter instead.
+       */
+      struct Curl_dns_entry *h = NULL;
+      uint8_t dns_queries = (af == AF_INET) ?
+                            CURL_DNSQ_A : (CURL_DNSQ_A | CURL_DNSQ_AAAA);
+#ifdef USE_IPV6
+      if(af == AF_INET6)
+        dns_queries = CURL_DNSQ_AAAA;
+#endif
+
+      (void)Curl_resolv_blocking(data, dns_queries, host, 80,
+                                 ctx->transport, &h);
+      if(h) {
+        int h_af = h->addr->ai_family;
+        /* convert the resolved address, sizeof myhost >= INET_ADDRSTRLEN */
+        Curl_printable_address(h->addr, myhost, sizeof(myhost));
+        Curl_dns_entry_unlink(data, &h);
+        infof(data, "Name '%s' family %d resolved to '%s' family %d",
+              host, af, myhost, h_af);
+        if(af != h_af) {
+          /* bad IP version combo, signal the caller to try another address
+             family if available */
+          result = CURLE_UNSUPPORTED_PROTOCOL;
+          goto out;
+        }
+        done = 1;
+      }
+      else {
+        /*
+         * provided dev was no interface (or interfaces are not supported
+         * e.g. Solaris) no ip address and no domain we fail here
+         */
+        done = -1;
+      }
+    }
+
+    if(done > 0) {
+#ifdef USE_IPV6
+      /* IPv6 address */
+      if(af == AF_INET6) {
+#ifdef HAVE_SOCKADDR_IN6_SIN6_SCOPE_ID
+        char *scope_ptr = strchr(myhost, '%');
+        if(scope_ptr)
+          *(scope_ptr++) = '\0';
+#endif
+        if(curlx_inet_pton(PTON_V6, myhost, &si6->sin6_addr)) {
+          si6->sin6_family = AF_INET6;
+          si6->sin6_port = htons(port);
+#ifdef HAVE_SOCKADDR_IN6_SIN6_SCOPE_ID
+          if(scope_ptr) {
+            /* The "myhost" string either comes from Curl_if2ip or from
+               Curl_printable_address. The latter returns only numeric scope
+               IDs and the former returns none at all. Making the scope ID,
+               if present, known to be numeric */
+            curl_off_t scope_id;
+            if(curlx_str_number((const char **)CURL_UNCONST(&scope_ptr),
+                                &scope_id, UINT_MAX)) {
+              result = CURLE_UNSUPPORTED_PROTOCOL;
+              goto out;
+            }
+            si6->sin6_scope_id = (unsigned int)scope_id;
+          }
+#endif
+        }
+      }
+      else
+#endif
+      /* IPv4 address */
+      if((af == AF_INET) && curlx_inet_pton(PTON_V4, myhost, &si4->sin_addr)) {
+        si4->sin_family = AF_INET;
+        si4->sin_port = htons(port);
+      }
+    }
+
+    if(done < 1) {
+      /* errorbuf is set false so failf will overwrite any message already in
+         the error buffer, so the user receives this error message instead of a
+         generic resolve error. */
+      char buffer[STRERROR_LEN];
+      data->state.errorbuf = FALSE;
+      data->state.os_errno = sockerr = SOCKERRNO;
+      failf(data, "Could not bind to '%s' with errno %d: %s", host,
+            sockerr, curlx_strerror(sockerr, buffer, sizeof(buffer)));
+      result = CURLE_INTERFACE_FAILED;
+      goto out;
+    }
+  }
+  else {
+    /* no device was given, prepare sa to match af's needs */
+#ifdef USE_IPV6
+    if(af == AF_INET6) {
+      si6->sin6_family = AF_INET6;
+      si6->sin6_port = htons(port);
+    }
+    else
+#endif
+    if(af == AF_INET) {
+      si4->sin_family = AF_INET;
+      si4->sin_port = htons(port);
+    }
+  }
+
+  result = cf_socket_bind_local_port(cf, data);
+
+out:
+  curlx_free(dev_in);
+  curlx_free(iface_in);
+  curlx_free(host_in);
+  return result;
+}
+#endif
+
+static CURLcode cf_socket_open(struct Curl_cfilter *cf,
+                               struct Curl_easy *data)
+{
+  struct cf_socket_ctx *ctx = cf->ctx;
+  bool isconnected = FALSE;
+  int error = 0;
+  CURLcode result = CURLE_COULDNT_CONNECT;
+
+  if(ctx->state == CF_CTX_ST_INIT) {
+    result = cf_socket_open_create(cf, data, &isconnected);
+    if(result)
+      goto out;
+    ctx->state = CF_CTX_ST_SOCK_CREATED;
+  }
+
+  if(ctx->state == CF_CTX_ST_SOCK_CREATED) {
+#ifndef CURL_DISABLE_BINDLOCAL
+    /* possibly bind the local end to an IP, interface or port */
+    if(ctx->addr.family == AF_INET
+#ifdef USE_IPV6
+       || ctx->addr.family == AF_INET6
+#endif
+      ) {
+      result = cf_socket_bind_local(cf, data);
+      if(result) {
+        if(result == CURLE_UNSUPPORTED_PROTOCOL) {
+          /* The address family is not supported on this interface.
+            We can continue trying addresses */
+          result = CURLE_COULDNT_CONNECT;
+        }
+        goto out;
+      }
+    }
+#endif
+    ctx->state = CF_CTX_ST_SOCK_BOUND;
+  }
+
+  if(ctx->state == CF_CTX_ST_SOCK_BOUND) {
+#ifndef CURL_USE_SOCK_NONBLOCK
     /* Set socket non-blocking, must be a non-blocking socket for
-     * a non-blocking connect. */
+    * a non-blocking connect. */
     error = curlx_nonblock(ctx->sock, TRUE);
     if(error < 0) {
       result = CURLE_UNSUPPORTED_PROTOCOL;
       ctx->sockerr = SOCKERRNO;
       goto out;
     }
-  }
-#endif
-  ctx->sock_connected = (cf_socktype(ctx->addr.socktype) != SOCK_DGRAM);
-out:
-  if(result) {
-    if(ctx->sock != CURL_SOCKET_BAD) {
-      socket_close(data, CF_CONN(cf), TRUE, ctx->sock);
-      ctx->sock = CURL_SOCKET_BAD;
+#else
+    if(data->set.fopensocket) {
+      /* Set socket non-blocking, must be a non-blocking socket for
+      * a non-blocking connect. */
+      error = curlx_nonblock(ctx->sock, TRUE);
+      if(error < 0) {
+        result = CURLE_UNSUPPORTED_PROTOCOL;
+        ctx->sockerr = SOCKERRNO;
+        goto out;
+      }
     }
+#endif
+    ctx->sock_connected = (cf_socktype(ctx->addr.socktype) != SOCK_DGRAM);
+    ctx->state = CF_CTX_ST_SOCK_OPEN;
   }
-  else {
+
+  if(ctx->state == CF_CTX_ST_SOCK_OPEN) {
     cf->chain->sock = ctx->sock;
 #ifdef USE_IPV6
     cf->chain->ipv6 = (ctx->addr.family == AF_INET6);
 #endif
-
     if(isconnected) {
       set_local_ip(cf, data);
       ctx->connected_at = *Curl_pgrs_now(data);
       cf->connected = TRUE;
+    }
+    ctx->state = CF_CTX_ST_SOCK_READY;
+  }
+
+  if(ctx->state == CF_CTX_ST_SOCK_READY) {
+    result = CURLE_OK;
+  }
+
+out:
+  if(result) {
+    ctx->state = CF_CTX_ST_SOCK_ERR;
+    if(ctx->sock != CURL_SOCKET_BAD) {
+      socket_close(data, CF_CONN(cf), TRUE, ctx->sock);
+      ctx->sock = CURL_SOCKET_BAD;
     }
   }
   CURL_TRC_CF(data, cf, "cf_socket_open() -> %d, fd=%" FMT_SOCKET_T,
