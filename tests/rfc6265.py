@@ -13,9 +13,18 @@ import sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from threading import Thread
+from typing import cast
 
 ORIGIN = "http://home.example.org:8888"
 EXPIRES = re.compile(r";[ \t]*expires[ \t]*=", re.IGNORECASE)
+
+
+class CookieServer(HTTPServer):
+    def __init__(self):
+        super().__init__(("127.0.0.1", 0), CookieHandler)
+        self.requests = []
+        self.received = []
+        self.destination = ""
 
 
 class CookieHandler(BaseHTTPRequestHandler):
@@ -23,13 +32,14 @@ class CookieHandler(BaseHTTPRequestHandler):
         pass
 
     def do_GET(self):
-        requests = self.server.requests
+        server = cast(CookieServer, self.server)
+        requests = server.requests
         requests.append(self.headers.get_all("Cookie", []))
         if len(requests) == 1:
             self.send_response(302)
-            for value in self.server.received:
+            for value in server.received:
                 self.send_header("Set-Cookie", value)
-            self.send_header("Location", self.server.destination)
+            self.send_header("Location", server.destination)
         else:
             self.send_response(200)
         self.end_headers()
@@ -91,7 +101,7 @@ def load_cases(path):
 
 def run_cases(curl, cases):
     passed = mismatched = skipped = errors = 0
-    with HTTPServer(("127.0.0.1", 0), CookieHandler) as server:
+    with CookieServer() as server:
         # Keep the original URL host and port for cookie matching while
         # routing every connection, including redirects, to this listener.
         command = [
