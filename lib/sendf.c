@@ -171,7 +171,7 @@ static CURLcode cw_download_init(struct Curl_easy *data,
 {
   struct cw_download_ctx *ctx = writer->ctx;
   ctx->limit_hds = data->conn && data->conn->scheme &&
-    (data->conn->scheme->protocol & (PROTO_FAMILY_HTTP|CURLPROTO_RTSP));
+    (data->conn->scheme->protocol & (PROTO_FAMILY_HTTP|PROTO_FAMILY_RTSP));
   return CURLE_OK;
 }
 

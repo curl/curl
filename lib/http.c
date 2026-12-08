@@ -3027,7 +3027,7 @@ static statusline checkprotoprefix(struct Curl_easy *data,
                                    const char *s, size_t len)
 {
 #ifndef CURL_DISABLE_RTSP
-  if(conn->scheme->protocol & CURLPROTO_RTSP)
+  if(conn->scheme->protocol & PROTO_FAMILY_RTSP)
     return checkrtspprefix(data, s, len);
 #else
   (void)conn;
@@ -3566,7 +3566,7 @@ static CURLcode http_header(struct Curl_easy *data,
 
   if(!result) {
     struct connectdata *conn = data->conn;
-    if(conn->scheme->protocol & CURLPROTO_RTSP)
+    if(conn->scheme->protocol & PROTO_FAMILY_RTSP)
       result = Curl_rtsp_parseheader(data, hd);
   }
   return result;
@@ -3976,7 +3976,7 @@ static CURLcode http_on_response(struct Curl_easy *data,
 
   if((k->size == -1) && !k->chunk && !conn->bits.close &&
      (k->httpversion == 11) &&
-     !(conn->scheme->protocol & CURLPROTO_RTSP) &&
+     !(conn->scheme->protocol & PROTO_FAMILY_RTSP) &&
      data->state.httpreq != HTTPREQ_HEAD) {
     /* On HTTP 1.1, when connection is not to get closed, but no
        Content-Length nor Transfer-Encoding chunked have been received,
@@ -4034,7 +4034,7 @@ static CURLcode http_on_response(struct Curl_easy *data,
      with Content-Length (RFC 2326 section 12.14). Read it instead of
      treating it as excess data, unless the application asked for no body
      with CURLOPT_NOBODY. */
-  if((conn->scheme->protocol & CURLPROTO_RTSP) && data->req.no_body &&
+  if((conn->scheme->protocol & PROTO_FAMILY_RTSP) && data->req.no_body &&
      !data->set.opt_no_body && (k->size > 0))
     data->req.no_body = FALSE;
 #endif
@@ -4181,7 +4181,7 @@ static CURLcode http_rw_hd(struct Curl_easy *data,
         }
       }
     }
-    else if(data->conn->scheme->protocol & CURLPROTO_RTSP) {
+    else if(data->conn->scheme->protocol & PROTO_FAMILY_RTSP) {
       const char *p = hd;
       struct Curl_str ver;
       curl_off_t status;
