@@ -337,7 +337,7 @@ static CURLcode gnutls_set_ssl_version_min_max(
       failf(data, "QUIC needs at least TLS version 1.3");
       return CURLE_SSL_CONNECT_ERROR;
     }
-    /* Set TLSv1.3 only, no compat mode allowed, remove and readd
+    /* Set TLSv1.3 only, no compat mode allowed, remove and re-add
      * secp256r1 to put it at the end of the group list, e.g.
      * as last resort. */
     *prioritylist = GNUTLS_CIPHERS ":-VERS-SSL3.0:-VERS-TLS-ALL:"
