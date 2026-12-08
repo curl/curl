@@ -56,6 +56,7 @@
 #include "vdns/doh.h"
 #include "vdns/hostip.h"
 #include "vdns/httpsrr.h"
+#include "vdns/resolv-base.h"
 #include "curlx/inet_ntop.h"
 #include "curlx/inet_pton.h"
 #include "curlx/strcopy.h"
