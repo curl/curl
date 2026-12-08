@@ -228,11 +228,11 @@ Issues that are *likely* to be detected by basic testing are not
 vulnerabilities. Users who do not test cannot be expected to have secure
 setups to begin with.
 
-## We assume inteligent life forms
+## We assume intelligent life forms
 
-Grossly overcomplicated and *stupid* sequences that are simply dreamed up by
-an LLM are not vulnerabilities. They must be at least reasonably likely to be
-hurt existing users.
+Grossly overcomplicated and *stupid* sequences that are dreamed up by an LLM
+are not vulnerabilities. They must be at least reasonably likely to hurt
+existing users.
 
 ## Small memory leaks
 
