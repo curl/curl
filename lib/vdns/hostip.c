@@ -76,14 +76,6 @@
 #define IS_RESOLV_FAIL(result) \
   (((result) == CURLE_COULDNT_RESOLVE_HOST) || \
    ((result) == CURLE_COULDNT_RESOLVE_PROXY))
-/*
- * ipv6works() returns TRUE if IPv6 seems to work.
- */
-#ifdef USE_IPV6
-static bool ipv6works(struct Curl_easy *data);
-#else
-#define ipv6works(x) FALSE
-#endif
 
 /*
  * hostip.c explained
@@ -131,7 +123,7 @@ uint8_t Curl_resolv_dns_queries(struct Curl_easy *data, uint8_t ip_version)
   case CURL_IPRESOLVE_V4:
     return CURL_DNSQ_A;
   default:
-    if(ipv6works(data))
+    if(Curl_ipv6_works(data->multi))
       return (CURL_DNSQ_A | CURL_DNSQ_AAAA);
     else
       return CURL_DNSQ_A;
@@ -164,39 +156,6 @@ const char *Curl_resolv_query_str(uint8_t dns_queries)
   }
 }
 #endif
-
-/*
- * Curl_printable_address() stores a printable version of the 1st address
- * given in the 'ai' argument. The result will be stored in the buf that is
- * bufsize bytes big.
- *
- * If the conversion fails, the target buffer is empty.
- */
-void Curl_printable_address(const struct Curl_addrinfo *ai, char *buf,
-                            size_t bufsize)
-{
-  DEBUGASSERT(bufsize);
-  buf[0] = 0;
-
-  switch(ai->ai_family) {
-  case AF_INET: {
-    const struct sockaddr_in *sa4 = (const void *)ai->ai_addr;
-    const struct in_addr *ipaddr4 = &sa4->sin_addr;
-    (void)curlx_inet_ntop(ai->ai_family, (const void *)ipaddr4, buf, bufsize);
-    break;
-  }
-#ifdef USE_IPV6
-  case AF_INET6: {
-    const struct sockaddr_in6 *sa6 = (const void *)ai->ai_addr;
-    const struct in6_addr *ipaddr6 = &sa6->sin6_addr;
-    (void)curlx_inet_ntop(ai->ai_family, (const void *)ipaddr6, buf, bufsize);
-    break;
-  }
-#endif
-  default:
-    break;
-  }
-}
 
 #ifdef USE_ALARM_TIMEOUT
 /* Beware this is a global and unique instance. This is used to store the
@@ -282,47 +241,6 @@ static struct Curl_addrinfo *get_localhost(uint16_t port, const char *name)
   return ca6;
 }
 
-#ifdef USE_IPV6
-/* the nature of most systems is that IPv6 status does not come and go during a
-   program's lifetime so we only probe the first time and then we have the
-   info kept for fast reuse */
-CURLcode Curl_probeipv6(struct Curl_multi *multi)
-{
-  /* probe to see if we have a working IPv6 stack */
-  curl_socket_t s = CURL_SOCKET(PF_INET6, SOCK_DGRAM, 0);
-  multi->ipv6_works = FALSE;
-  if(s == CURL_SOCKET_BAD) {
-    if(SOCKERRNO == SOCKENOMEM)
-      return CURLE_OUT_OF_MEMORY;
-  }
-  else {
-    multi->ipv6_works = TRUE;
-    sclose(s);
-  }
-  return CURLE_OK;
-}
-
-/*
- * ipv6works() returns TRUE if IPv6 seems to work.
- */
-static bool ipv6works(struct Curl_easy *data)
-{
-  DEBUGASSERT(data);
-  DEBUGASSERT(data->multi);
-  return data ? data->multi->ipv6_works : FALSE;
-}
-#endif /* USE_IPV6 */
-
-/* return true if the given address is a numerical address, either IPv4 or
-   IPv6, also works on IPv6-disabled builds */
-bool Curl_is_ipaddr(const char *address)
-{
-  char unused[16];
-  return address && address[0] &&
-    (curlx_inet_pton(PTON_V4, address, unused) ||
-     curlx_inet_pton(PTON_V6, address, unused));
-}
-
 /* return TRUE if 'part' is a case insensitive tail of 'full' */
 static bool tailmatch(const char *full, size_t flen,
                       const char *part, size_t plen)
@@ -345,7 +263,8 @@ static bool can_resolve_dns_queries(struct Curl_easy *data,
                                     uint8_t dns_queries)
 {
   (void)data;
-  if((CURL_DNSQ_IS_ADDR(dns_queries) == CURL_DNSQ_AAAA) && !ipv6works(data))
+  if((CURL_DNSQ_IS_ADDR(dns_queries) == CURL_DNSQ_AAAA) &&
+     !Curl_ipv6_works(data->multi))
     return FALSE;
   return TRUE;
 }
@@ -407,7 +326,7 @@ static struct Curl_resolv_async *hostip_async_new(struct Curl_easy *data,
   async->for_proxy = for_proxy;
   async->start = *Curl_pgrs_now(data);
   async->timeout_ms = timeout_ms;
-  async->is_ipaddr = Curl_is_ipaddr(peer->hostname);
+  async->is_ipaddr = curlx_inet_is_ipaddr(peer->hostname);
   if(async->is_ipaddr)
     async->is_ipv4addr = Curl_is_ipv4addr(peer->hostname);
 
@@ -574,7 +493,7 @@ static CURLcode hostip_resolv_start(struct Curl_easy *data,
   /* Check for "known" things to resolve ourselves. */
   if(addr_queries) {
 #ifndef USE_RESOLVE_ON_IPS
-    if(Curl_is_ipaddr(peer->hostname)) {
+    if(curlx_inet_is_ipaddr(peer->hostname)) {
       /* test655 verifies that the announce is done, even though there
        * is no real resolving. So, keep doing this. */
       result = Curl_resolv_announce_start(data, NULL);
@@ -601,7 +520,7 @@ static CURLcode hostip_resolv_start(struct Curl_easy *data,
     }
   }
 #ifndef CURL_DISABLE_DOH
-  if(!Curl_is_ipaddr(peer->hostname) && allowDOH && data->set.doh) {
+  if(!curlx_inet_is_ipaddr(peer->hostname) && allowDOH && data->set.doh) {
     result = Curl_resolv_announce_start(data, NULL);
     if(result)
       goto out;
@@ -649,13 +568,15 @@ static CURLcode hostip_resolv_start(struct Curl_easy *data,
   result = Curl_resolv_announce_start(data, NULL);
   if(result)
     goto out;
-  addr = Curl_sync_getaddrinfo(data, dns_queries, peer->hostname, peer->port,
-                               transport);
-  if(!addr) {
-    result = RESOLV_FAIL(for_proxy);
-    /* the synchronous resolvers do not tell a transient failure from
-       an authoritative negative answer, treat it as before */
-    *pnegative = TRUE;
+  else {
+    struct resolv_base_result r;
+    Curl_resolv_base_do(&r, peer->hostname, peer->port,
+                        dns_queries, transport);
+    addr = r.res;
+    if(!addr) {
+      result = RESOLV_FAIL(for_proxy);
+      *pnegative = r.negative;
+    }
   }
 #endif
 

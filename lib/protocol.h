@@ -297,4 +297,15 @@ extern const struct Curl_scheme Curl_scheme_tftp;
 extern const struct Curl_scheme Curl_scheme_ws;
 extern const struct Curl_scheme Curl_scheme_wss;
 
+enum alpnid {
+  ALPN_none = 0,
+  ALPN_h1 = CURLALTSVC_H1,
+  ALPN_h2 = CURLALTSVC_H2,
+  ALPN_h3 = CURLALTSVC_H3
+};
+
+#if !defined(CURL_DISABLE_ALTSVC) || defined(USE_HTTPSRR)
+enum alpnid Curl_alpn2alpnid(const unsigned char *name, size_t len);
+#endif
+
 #endif /* HEADER_CURL_PROTOCOL_H */

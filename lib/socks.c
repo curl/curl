@@ -1161,7 +1161,7 @@ process_state:
 #ifdef USE_IPV6
     if((presult == CURLPX_REPLY_ADDRESS_TYPE_NOT_SUPPORTED) &&
        sx->resolve_local && !sx->socks5_addr_retried &&
-       !Curl_is_ipaddr(sx->dest->hostname) &&
+       !curlx_inet_is_ipaddr(sx->dest->hostname) &&
        (sx->ip_version == CURL_IPRESOLVE_WHATEVER)) {
       /* Socks5 proxy could not initiate a connection with the passed
        * ip family. Is there an alternative? */

@@ -90,6 +90,37 @@
 #include <mstcpip.h> /* for TCP_INITIAL_RTO_PARAMETERS */
 #endif
 
+#ifdef USE_IPV6
+
+/* the nature of most systems is that IPv6 status does not come and go during a
+   program's lifetime so we only probe the first time and then we have the
+   info kept for fast reuse */
+CURLcode Curl_probeipv6(struct Curl_multi *multi)
+{
+  /* probe to see if we have a working IPv6 stack */
+  curl_socket_t s = CURL_SOCKET(PF_INET6, SOCK_DGRAM, 0);
+  multi->ipv6_works = FALSE;
+  if(s == CURL_SOCKET_BAD) {
+    if(SOCKERRNO == SOCKENOMEM)
+      return CURLE_OUT_OF_MEMORY;
+  }
+  else {
+    multi->ipv6_works = TRUE;
+    sclose(s);
+  }
+  return CURLE_OK;
+}
+/*
+ * ipv6works() returns TRUE if IPv6 seems to work.
+ */
+bool Curl_ipv6_works(struct Curl_multi *multi)
+{
+  DEBUGASSERT(multi);
+  return multi ? multi->ipv6_works : FALSE;
+}
+
+#endif /* USE_IPV6 */
+
 /* retrieves ip address and port from a sockaddr structure. note it calls
  * curlx_inet_ntop() and returns CURLcode.
  * @unittest 1607

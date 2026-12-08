@@ -592,3 +592,20 @@ const struct Curl_scheme *Curl_get_scheme(const char *scheme)
 {
   return Curl_getn_scheme(scheme, strlen(scheme));
 }
+
+#if !defined(CURL_DISABLE_ALTSVC) || defined(USE_HTTPSRR)
+enum alpnid Curl_alpn2alpnid(const unsigned char *name, size_t len)
+{
+  if(len == 2) {
+    if(!memcmp(name, "h1", 2))
+      return ALPN_h1;
+    if(!memcmp(name, "h2", 2))
+      return ALPN_h2;
+    if(!memcmp(name, "h3", 2))
+      return ALPN_h3;
+  }
+  else if(len == 8 && !memcmp(name, "http/1.1", 8))
+    return ALPN_h1;
+  return ALPN_none; /* unknown, probably rubbish input */
+}
+#endif

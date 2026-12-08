@@ -36,6 +36,7 @@
 #include "curl_memrchr.h"
 #include "vdns/hostip.h"
 #include "vtls/hostcheck.h"
+#include "curlx/inet_pton.h"
 
 /* check the two input strings with given length, but do not
    assume they are null-terminated */
@@ -95,7 +96,8 @@ static bool hostmatch(const char *hostname,
     return pmatch(hostname, hostlen, pattern, patternlen);
 
   /* detect host as IP address or starting with a dot and fail if so */
-  else if(Curl_is_ipaddr(hostname) || (hostlen > 0 && hostname[0] == '.'))
+  else if(curlx_inet_is_ipaddr(hostname) ||
+          (hostlen > 0 && hostname[0] == '.'))
     return FALSE;
 
   /* We require at least 2 dots in the pattern to avoid too wide wildcard
