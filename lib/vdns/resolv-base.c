@@ -120,6 +120,9 @@ void Curl_resolv_base_do(struct resolv_base_result *r,
                          uint8_t dns_queries,
                          uint8_t transport)
 {
+  (void)dns_queries; /* can only do ipv4 here */
+  (void)transport;
+
   memset(r, 0, sizeof(*r));
   r->res = resolve_base_ipv4(hostname, port);
   if(!r->res) {
