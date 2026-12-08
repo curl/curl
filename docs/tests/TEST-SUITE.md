@@ -53,6 +53,28 @@ output from the servers used in the test.
 - `openssh` or `SunSSH` (for SCP and SFTP tests)
 - `nghttpx` (for HTTP/2 and HTTP/3 tests)
 
+## RFC 6265 cookie parser comparison
+
+To compare curl with the [http-state parser cases](https://github.com/abarth/http-state/tree/master/tests),
+pass a local copy of `tests/data/parser.json` and an HTTP- and cookie-enabled
+curl executable to the Python 3 runner. From the curl source directory, run:
+
+    python3 tests/rfc6265.py --curl ./src/curl /path/to/http-state/tests/data/parser.json
+
+The runner uses a fresh cookie engine for each case. Its loopback HTTP server
+sends the specified `Set-Cookie` fields and a redirect, then captures the
+`Cookie` header on the follow-up request. The comparison includes cookie order.
+Both requests go to loopback while keeping the original URL host and path.
+The data file is supplied separately and this check is opt-in.
+
+The runner reports skipped cases individually. It skips upstream disabled and
+optional cases and cases with absolute `Expires` dates, whose results can
+depend on the clock. Results can vary with curl features such as PSL support.
+A mismatch is a difference from the fixture's expectation.
+
+The exit status is 0 for a matching run, 1 for mismatches, or 2 for input or
+execution errors or if no cases were compared.
+
 ## Event-based
 
 If curl is built with `Debug` enabled (see below), then the `runtests.pl`

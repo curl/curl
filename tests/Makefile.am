@@ -75,6 +75,7 @@ EXTRA_DIST =         \
   nghttpx.conf       \
   pathhelp.pm        \
   processhelp.pm     \
+  rfc6265.py         \
   rtspserver.pl      \
   runner.pm          \
   runtests.pl        \
