@@ -42,12 +42,6 @@
 #include <inet.h>
 #endif
 
-#ifdef HAVE_GETADDRINFO
-#define RESOLVER_ENOMEM  EAI_MEMORY  /* = WSA_NOT_ENOUGH_MEMORY on Windows */
-#else
-#define RESOLVER_ENOMEM  SOCKENOMEM
-#endif
-
 #include "urldata.h"
 #include "cfilters.h"
 #include "curl_addrinfo.h"

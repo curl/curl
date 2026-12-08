@@ -575,8 +575,14 @@ static CURLcode hostip_resolv_start(struct Curl_easy *data,
                         dns_queries, transport);
     addr = r.res;
     if(!addr) {
-      result = RESOLV_FAIL(for_proxy);
-      *pnegative = r.negative;
+      if(r.sockerr == RESOLVER_ENOMEM) {
+        result = CURLE_OUT_OF_MEMORY;
+        *pnegative = FALSE;
+      }
+      else {
+        result = RESOLV_FAIL(for_proxy);
+        *pnegative = r.negative;
+      }
     }
   }
 #endif
