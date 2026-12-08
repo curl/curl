@@ -184,10 +184,6 @@ trigger. Due to timing, platform requirements or the fact that options or
 protocols involved are rare etc. [Past
 example](https://curl.se/docs/CVE-2022-43552.html)
 
-Issues that are likely to be detected by basic testing are likely to not be
-considered more severe than **Low**. Users that do not test cannot be expected
-to have secure setups to begin with.
-
 ## Medium
 
 This is a security problem that is less hard than **Low** to exploit or
@@ -214,6 +210,29 @@ and requirements and can be exploited easily using most curl configurations.
 # Not security issues
 
 This is an incomplete list of issues that are not considered vulnerabilities.
+
+## On malicious servers
+
+When a vulnerability triggers only because of a malicious server or proxy
+being present, the vulnerability must be *worse* than what damage such an
+attacker can already do to be considered.
+
+Malicious servers can already cause considerable harm, denial of service and
+worse scenarios without having to trigger any special code paths. For example
+by stalling, being terribly slow, sending fake results or by delivering
+enormous amounts of data unexpectedly.
+
+## We assume tests
+
+Issues that are *likely* to be detected by basic testing are not
+vulnerabilities. Users who do not test cannot be expected to have secure
+setups to begin with.
+
+## We assume inteligent life forms
+
+Grossly overcomplicated and *stupid* sequences that are simply dreamed up by
+an LLM are not vulnerabilities. They must be at least reasonably likely to be
+hurt existing users.
 
 ## Small memory leaks
 
@@ -338,13 +357,8 @@ download using a display method that minimizes risks.
 
 If a malicious server can trigger a NULL dereference in curl or otherwise
 cause curl to crash (and nothing worse), chances are big that we do not
-consider that a security problem.
-
-Malicious servers can already cause considerable harm and denial of service
-like scenarios without having to trigger such code paths. For example by
-stalling, being terribly slow or by delivering enormous amounts of data.
-Additionally, applications are expected to handle "normal" crashes without
-that being the end of the world.
+consider that a security problem. Additionally, applications are expected to
+handle "normal" crashes without that being the end of the world.
 
 There need to be more and special circumstances to treat such problems as
 security issues.
