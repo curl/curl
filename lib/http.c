@@ -3932,11 +3932,13 @@ static CURLcode http_handle_send_error(struct Curl_easy *data)
        * mark the connection for closure after we have read the
        * entire response. */
       if(!Curl_req_done_sending(data)) {
-        if((k->httpcode == 417) && http_exp100_is_selected(data)) {
+        if((k->httpcode == 417) && http_exp100_is_selected(data) &&
+           !Curl_checkheaders(data, STRCONST("Expect"))) {
           /* 417 Expectation Failed - try again without the Expect header. The
              announced request body has not been (completely) sent and the
              server may still expect it on this connection, so it cannot be
-             reused for the retry. */
+             reused for the retry. Not when the application set the header
+             itself, the new request would send it again. */
           streamclose(conn);
           if(!k->writebytecount && http_exp100_is_waiting(data)) {
             infof(data, "Got HTTP failure 417 while waiting for a 100");
