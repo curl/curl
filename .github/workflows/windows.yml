@@ -950,7 +950,7 @@ jobs:
               -DUSE_PROXY_HTTP3=ON
 
           - name: 'schannel U'
-            install-msys2: 'perl'
+            install-msys2: 'perl unzip'
             install-vcpkg: 'zlib libssh2[core,zlib]'
             arch: 'arm64'
             env: 'clang-aarch64'
