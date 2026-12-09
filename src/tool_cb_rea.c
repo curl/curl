@@ -122,14 +122,10 @@ size_t tool_read_cb(char *buffer, size_t sz, size_t nmemb, void *userdata)
   if(per->uploadfile && !strcmp(per->uploadfile, ".") && per->infd > 0) {
 #ifndef CURL_WINDOWS_UWP
     rc = sread(per->infd, buffer, curlx_uztosi(sz * nmemb));
-    if(rc < 0) {
-      if(SOCK_EAGAIN(SOCKERRNO)) {
-        errno = 0;
-        config->readbusy = TRUE;
-        return CURL_READFUNC_PAUSE;
-      }
-
-      rc = 0;
+    if((rc < 0) && SOCK_EAGAIN(SOCKERRNO)) {
+      errno = 0;
+      config->readbusy = TRUE;
+      return CURL_READFUNC_PAUSE;
     }
 #else
     warnf("per->infd != 0: FD == %d. "
@@ -140,15 +136,17 @@ size_t tool_read_cb(char *buffer, size_t sz, size_t nmemb, void *userdata)
 #endif /* _WIN32 */
   {
     rc = read(per->infd, buffer, sz * nmemb);
-    if(rc < 0) {
-      if(errno == EAGAIN) {
-        errno = 0;
-        config->readbusy = TRUE;
-        return CURL_READFUNC_PAUSE;
-      }
-      /* since size_t is unsigned we cannot return negative values fine */
-      rc = 0;
+    if((rc < 0) && (errno == EAGAIN)) {
+      errno = 0;
+      config->readbusy = TRUE;
+      return CURL_READFUNC_PAUSE;
     }
+  }
+
+  config->readbusy = FALSE;
+  if(rc < 0) {
+    per->readfailed = TRUE;
+    return CURL_READFUNC_ABORT;
   }
 
   if((per->uploadfilesize != -1) &&
@@ -160,9 +158,6 @@ size_t tool_read_cb(char *buffer, size_t sz, size_t nmemb, void *userdata)
           delta);
     rc = (ssize_t)(per->uploadfilesize - per->uploadedsofar);
   }
-  config->readbusy = FALSE;
-
-  /* when select() returned zero here, it timed out */
   return (size_t)rc;
 }
 
