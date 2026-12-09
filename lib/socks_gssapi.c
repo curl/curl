@@ -558,8 +558,7 @@ static CURLcode socks5_gss_negotiate_enc(struct Curl_cfilter *cf,
           "with GSS-API confidentiality"));
 
   conn->socks5_gssapi_enctype = socksreq[0];
-  if(socksreq[0] == 0)
-    Curl_gss_delete_sec_context(&gss_status, gss_context, NULL);
+  Curl_gss_delete_sec_context(&gss_status, gss_context, NULL);
 
   return CURLE_OK;
 }
