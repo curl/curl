@@ -485,49 +485,45 @@ static bool parse_domain(struct Curl_easy *data, struct tempcookie *co,
 static void parse_maxage(struct tempcookie *co, struct Curl_str *val,
                          time_t *nowp)
 {
+  curl_off_t age;
   int rc;
-  const char *maxage = curlx_str(val);
-  const char *start;
+  const char *start = curlx_str(val);
+  const char *maxage = start;
   bool negative;
   bool quote = FALSE;
-  start = maxage;
   if(*maxage == '\"') {
     maxage++;
     quote = TRUE;
   }
   /* RFC 6265bis allows a negative value for unexplicable reasons */
   negative = !curlx_str_single(&maxage, '-');
-  rc = curlx_str_number(&maxage, &co->expires, CURL_OFF_T_MAX);
-  if(!*nowp)
-    *nowp = time(NULL);
-  switch(rc) {
-  case STRE_OVERFLOW:
-    if(negative) {
-      co->expires = 1; /* expire now */
-      return;
-    }
-    /* overflow, used max value */
-    co->expires = CURL_OFF_T_MAX;
-    FALLTHROUGH();
-
-  case STRE_OK:
-    /* reject numbers with trailing junk */
-    if(quote)
-      curlx_str_single(&maxage, '\"');
-    if((size_t)(maxage - start) != curlx_strlen(val))
-      return;
-    if(negative || !co->expires)
-      co->expires = 1; /* expire now */
-    else if(CURL_OFF_T_MAX - *nowp < co->expires)
-      /* would overflow */
-      co->expires = CURL_OFF_T_MAX;
-    else
-      co->expires += *nowp;
-    break;
-  default:
-    /* negative or otherwise bad, ignore */
+  rc = curlx_str_number(&maxage, &age, CURL_OFF_T_MAX);
+  if(rc == STRE_OVERFLOW) {
+    /* On overflow the number parser leaves maxage at the first digit. */
+    while(ISDIGIT(*maxage))
+      maxage++;
+    age = CURL_OFF_T_MAX;
+  }
+  else if(rc)
+    return;
+  /* Reject malformed values before changing the cookie's expiry. */
+  if(quote && curlx_str_single(&maxage, '\"'))
+    return;
+  if((size_t)(maxage - start) != curlx_strlen(val))
+    return;
+  if(negative && (rc == STRE_OVERFLOW)) {
+    /* Keep the established Expires precedence for negative overflow. */
+    co->expires = 1;
     return;
   }
+  if(!*nowp)
+    *nowp = time(NULL);
+  if(negative || !age)
+    co->expires = 1; /* expire now */
+  else if(CURL_OFF_T_MAX - *nowp < age)
+    co->expires = CURL_OFF_T_MAX;
+  else
+    co->expires = age + *nowp;
   co->maxage = TRUE;
   cap_expires(*nowp, co);
 }

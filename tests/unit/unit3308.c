@@ -427,6 +427,74 @@ static void t3308_test_expiry(struct Curl_easy *data)
               "last Max-Age must win");
 }
 
+static void t3308_test_invalid_maxage(struct Curl_easy *data)
+{
+  static const struct {
+    const char *header;
+    curl_off_t expires;
+    bool maxage;
+  } cases[] = {
+    { "a=1; Max-Age=12,34", 0, FALSE },
+    { "a=1; Max-Age=99999999999999999999junk", 0, FALSE },
+    { "a=1; Max-Age=-99999999999999999999junk", 0, FALSE },
+    { "a=1; Max-Age=\"99999999999999999999", 0, FALSE },
+    { "a=1; Max-Age=0; Max-Age=60junk", 1, TRUE },
+    { "a=1; Expires=Wed, 21 Oct 2015 07:28:00 GMT; Max-Age=bad",
+      1445412480, FALSE }
+  };
+  struct tempcookie co;
+  bool okay;
+  CURLcode result;
+  time_t before, after;
+  size_t i;
+
+  for(i = 0; i < CURL_ARRAYSIZE(cases); ++i) {
+    memset(&co, 0, sizeof(co));
+    result = parse_cookie_header(data, &co, &okay, cases[i].header,
+                                 "example.com", "/", FALSE);
+    fail_unless(result == CURLE_OK && okay &&
+                co.expires == cases[i].expires &&
+                co.maxage == cases[i].maxage, cases[i].header);
+  }
+
+  memset(&co, 0, sizeof(co));
+  before = time(NULL);
+  result = parse_cookie_header(data, &co, &okay,
+                               "a=1; Max-Age=600; Max-Age=60junk",
+                               "example.com", "/", FALSE);
+  after = time(NULL);
+  fail_unless(result == CURLE_OK && okay && co.maxage &&
+              co.expires >= (curl_off_t)before + 600 &&
+              co.expires <= (curl_off_t)after + 600,
+              "invalid Max-Age must preserve the preceding Max-Age");
+}
+
+static void t3308_test_positive_maxage_overflow(struct Curl_easy *data)
+{
+  static const char * const headers[] = {
+    "a=1; Max-Age=99999999999999999999",
+    "a=1; Max-Age=\"99999999999999999999\""
+  };
+  size_t i;
+
+  for(i = 0; i < CURL_ARRAYSIZE(headers); ++i) {
+    struct tempcookie co;
+    bool okay;
+    CURLcode result;
+    time_t before, after;
+    memset(&co, 0, sizeof(co));
+    before = time(NULL);
+    result = parse_cookie_header(data, &co, &okay, headers[i],
+                                 "example.com", "/", FALSE);
+    after = time(NULL);
+    fail_unless(result == CURLE_OK && okay && co.maxage, headers[i]);
+    if((TIME_T_MAX - (400 * 24 * 3600) - 30) > after) {
+      fail_unless(co.expires >= t3308_cap_for(before) &&
+                  co.expires <= t3308_cap_for(after), headers[i]);
+    }
+  }
+}
+
 static void t3308_stop(CURL *easy)
 {
   curl_easy_cleanup(easy);
@@ -650,6 +718,8 @@ static CURLcode test_unit3308(const char *arg)
   t3308_run_table(data, cases, CURL_ARRAYSIZE(cases));
   t3308_test_lengths(data);
   t3308_test_expiry(data);
+  t3308_test_invalid_maxage(data);
+  t3308_test_positive_maxage_overflow(data);
 
   UNITTEST_END(t3308_stop(easy))
 #else
