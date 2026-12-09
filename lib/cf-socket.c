@@ -1123,7 +1123,6 @@ static CURLcode cf_socket_bind_local_port(struct Curl_cfilter *cf,
   struct connectdata *conn = CF_CONN(cf);
   struct sockaddr *psa = NULL;
   curl_socklen_t sa_size = 0;
-  int af = ctx->addr.family;
   char buffer[STRERROR_LEN];
   int sockerr;
   unsigned short port = data->set.localport; /* use this port number, 0 for
@@ -1136,7 +1135,7 @@ static CURLcode cf_socket_bind_local_port(struct Curl_cfilter *cf,
   if(!ctx->sa_local_set) {
     memset(&ctx->sa_local, 0, sizeof(ctx->sa_local));
 #ifdef USE_IPV6
-    if(af == AF_INET6) {
+    if(ctx->addr.family == AF_INET6) {
       struct sockaddr_in6 *si6 = (struct sockaddr_in6 *)&ctx->sa_local;
       si6->sin6_family = AF_INET6;
       si6->sin6_port = htons(port);
@@ -1206,9 +1205,9 @@ static CURLcode cf_socket_bind_local_sa_set(struct Curl_cfilter *cf,
   struct cf_socket_ctx *ctx = cf->ctx;
   struct sockaddr_in *si4 = (struct sockaddr_in *)&ctx->sa_local;
   int af = ctx->addr.family;
-  CURLcode result = CURLE_OK;
 #ifdef USE_IPV6
   struct sockaddr_in6 *si6 = (struct sockaddr_in6 *)&ctx->sa_local;
+
   /* IPv6 address */
   if(af == AF_INET6) {
 #ifdef HAVE_SOCKADDR_IN6_SIN6_SCOPE_ID
@@ -1228,8 +1227,7 @@ static CURLcode cf_socket_bind_local_sa_set(struct Curl_cfilter *cf,
         curl_off_t scope_id;
         if(curlx_str_number((const char **)CURL_UNCONST(&scope_ptr),
                             &scope_id, UINT_MAX)) {
-          result = CURLE_UNSUPPORTED_PROTOCOL;
-          goto out;
+          return CURLE_UNSUPPORTED_PROTOCOL;
         }
         si6->sin6_scope_id = (unsigned int)scope_id;
       }
@@ -1245,8 +1243,7 @@ static CURLcode cf_socket_bind_local_sa_set(struct Curl_cfilter *cf,
   }
 
   ctx->sa_local_set = TRUE;
-out:
-  return result;
+  return CURLE_OK;
 }
 
 static CURLcode cf_socket_bind_local_sa_fail(struct Curl_easy *data,
