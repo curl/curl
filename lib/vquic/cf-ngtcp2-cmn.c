@@ -1212,8 +1212,9 @@ CURLcode Curl_cf_ngtcp2_cmn_connect(struct Curl_cfilter *cf,
 
   if(Curl_ngtcp2_conn_get_handshake_completed(&ctx->qconn)) {
     result = ctx->tls_vrfy_result;
+    CURL_TRC_CF(data, cf, "handshake complete, peer verify result %d",
+                (int)result);
     if(!result) {
-      CURL_TRC_CF(data, cf, "peer verified");
       cf->connected = TRUE;
       *done = TRUE;
     }
