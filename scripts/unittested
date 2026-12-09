@@ -192,6 +192,15 @@ for my $u (sort keys %unit) {
 
         print " - $u was not tagged \@unittest\n";
         system("grep '$u' \"$srcdir\"/tests/unit/unit[0-9]*.c /dev/null");
+
+        for my $file (glob "$srcdir/tests/unit/unit[0-9]*.c") {
+            open my $fh, '<', $file or next;
+            while(my $line = <$fh>) {
+                print "$file:$line" if index($line, $u) >= 0;
+            }
+            close($fh);
+        }
+
         $error++;
     }
 }
