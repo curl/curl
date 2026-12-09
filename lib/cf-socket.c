@@ -758,7 +758,7 @@ typedef enum {
   CF_CTX_ST_SOCK_OPEN,
   CF_CTX_ST_SOCK_CONNECT_STARTED,
   CF_CTX_ST_SOCK_CONNECTED,
-  CF_CTX_ST_SOCK_ERR,
+  CF_CTX_ST_SOCK_ERR
 } cf_ctx_state_t;
 
 struct cf_socket_ctx {
@@ -1356,7 +1356,6 @@ static CURLcode cf_socket_bind_local_sa(struct Curl_cfilter *cf,
     goto out;
   case IF2IP_FOUND:
     /* We now have the numerical IP address in the 'myhost' buffer */
-    host = myhost;
     infof(data, "Local Interface %s is ip %s using address family %d",
           iface, host, af);
     result = cf_socket_bind_local_sa_set(cf, data, myhost);
