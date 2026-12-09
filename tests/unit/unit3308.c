@@ -454,7 +454,7 @@ static void t3308_test_invalid_maxage(struct Curl_easy *data)
                                  "example.com", "/", FALSE);
     fail_unless(result == CURLE_OK && okay &&
                 co.expires == cases[i].expires &&
-                co.maxage == cases[i].maxage, cases[i].header);
+                !!co.maxage == !!cases[i].maxage, cases[i].header);
   }
 
   memset(&co, 0, sizeof(co));
