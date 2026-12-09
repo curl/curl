@@ -90,6 +90,8 @@ struct zlib_writer {
   uInt trailerlen;           /* Remaining trailer byte count. */
   z_stream z;                /* State structure for zlib. */
   zlibStreamState sstate;    /* State of the stream. */
+  Bytef head[2];             /* The zlib header bytes, inflated alone. */
+  unsigned char headlen;     /* Number of header bytes held in head. */
 };
 
 static voidpf zalloc_cb(voidpf opaque, unsigned int items, unsigned int size)
@@ -285,6 +287,26 @@ static CURLcode deflate_do_write(struct Curl_easy *data,
 
   if(!(type & CLIENTWRITE_BODY) || !nbytes)
     return Curl_cwriter_write(data, writer->next, type, buf, nbytes);
+
+  /* Inflate the two zlib header bytes on their own, so that the restart in
+     raw mode depends on the header only, not on how the data is split. */
+  if(zp->zlib_init == ZLIB_INIT) {
+    CURLcode result;
+
+    while(nbytes && zp->headlen < 2) {
+      zp->head[zp->headlen++] = (Bytef)*buf++;
+      nbytes--;
+    }
+    if(zp->headlen < 2) {
+      zp->sstate = SSTATE_PROCESSING;
+      return CURLE_OK;
+    }
+    z->next_in = zp->head;
+    z->avail_in = 2;
+    result = inflate_stream(data, writer, type, ZLIB_INFLATING);
+    if(result || !nbytes)
+      return result;
+  }
 
   /* Set the compressed input when this function is called */
   z->next_in = (z_const Bytef *)buf;
