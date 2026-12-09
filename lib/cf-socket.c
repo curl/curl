@@ -1184,10 +1184,10 @@ static CURLcode cf_socket_bind_local_port(struct Curl_cfilter *cf,
       infof(data, "Bind to local port %d failed, trying next", port - 1);
       /* We reuse/clobber the port variable here below */
       if(psa->sa_family == AF_INET)
-        ((struct sockaddr_in *)psa)->sin_port = htons(port);
+        ((struct sockaddr_in *)&ctx->sa_local)->sin_port = htons(port);
 #ifdef USE_IPV6
       else
-        ((struct sockaddr_in6 *)psa)->sin6_port = htons(port);
+        ((struct sockaddr_in6 *)&ctx->sa_local)->sin6_port = htons(port);
 #endif
     }
     else
