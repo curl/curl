@@ -355,7 +355,7 @@ static size_t content_disposition(const char *str, const char *end,
       if(p > end - 9)
         break;
 
-      if(memcmp(p, "filename=", 9)) {
+      if(!curl_strnequal(p, "filename=", 9)) {
         /* no match, find next parameter */
         while((p < end) && *p && (*p != ';'))
           p++;
