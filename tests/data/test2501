@@ -36,7 +36,7 @@ HTTP/3 POST
 <setenv>
 </setenv>
 <command>
---insecure --http3 "https://%HOSTIP:%HTTP3PORT/%TESTNUMBER" -d "moo"
+--insecure --http3-only "https://%HOSTIP:%HTTP3PORT/%TESTNUMBER" -d "moo"
 </command>
 
 </client>
