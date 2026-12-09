@@ -231,7 +231,7 @@ static CURLcode ssh_setopts(struct OperationConfig *config, CURL *curl)
       char *found = findfile(".ssh/known_hosts", FALSE);
       if(found) {
         known = curlx_strdup(found);
-        curl_free(found);
+        curlx_free(found);
         if(!known)
           return CURLE_OUT_OF_MEMORY;
       }
