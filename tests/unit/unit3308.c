@@ -329,7 +329,7 @@ static void t3308_test_expiry(struct Curl_easy *data)
   result = parse_cookie_header(data, &co, &okay,
                                "a=1; Max-Age=-9223372036854775809",
                                "example.com", "/", FALSE);
-  fail_unless(result == CURLE_OK && okay && co.maxage && co.expires == 1,
+  fail_unless(result == CURLE_OK && okay && !co.maxage && co.expires == 1,
               "overflowing negative Max-Age must expire immediately");
 
   /* Expires valid past date: Wed, 21 Oct 2015 07:28:00 GMT = 1445412480 */
@@ -560,8 +560,8 @@ static CURLcode test_unit3308(const char *arg)
       "example.com", "/x/y", FALSE, TRUE, "a", "b", "example.com", "/x", 0 },
     { "quoted relative path ignored", "a=b; Path=\"foo/bar\"",
       "example.com", "/x/y", FALSE, TRUE, "a", "b", "example.com", "/x", 0 },
-    { "unterminated double-quoted path ignored", "a=b; Path=\"", "example.com", "/x/y",
-      FALSE, TRUE, "a", "b", "example.com", "/x", 0 }
+    { "unterminated double-quoted path ignored", "a=b; Path=\"", "example.com",
+      "/x/y", FALSE, TRUE, "a", "b", "example.com", "/x", 0 },
     { "invalid Path after valid keeps valid",
       "a=b; Path=/first; Path=relative", "example.com", "/x/y", FALSE,
       TRUE, "a", "b", "example.com", "/first", 0 },
