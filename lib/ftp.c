@@ -4460,13 +4460,16 @@ static CURLcode cf_ftp_adjust_pollset(struct Curl_cfilter *cf,
 {
   struct cf_ftp_ctx *ftpc = cf->ctx;
   CURLcode result = CURLE_OK;
-  bool want_recv, want_send;
+  bool want_recv, want_send, transferring;
 
   if(!ftpc)
     return CURLE_OK;
 
+  transferring = (ftpc->state == FTP_STOP) &&
+                 Curl_cfchain_is_connected(&ftpc->chain_data);
+
   if(ftpc->chain_data.cf) {
-    if(ftpc->chain_data.cf->connected) {
+    if(transferring) {
       Curl_pollset_check(data, ps, cf->chain->sock, &want_recv, &want_send);
       if(ftpc->chain_data.sock != CURL_SOCKET_BAD) {
         if(want_send)
@@ -4487,6 +4490,12 @@ static CURLcode cf_ftp_adjust_pollset(struct Curl_cfilter *cf,
   else if(ftpc->pp.sendleft)
     return Curl_pollset_change(data, ps, cf->chain->sock,
       CURL_POLL_IN | CURL_POLL_OUT, 0);
+  else if(transferring) {
+    /* Nothing reads CONTROL during a transfer. Polling it would busy
+     * loop once the server sends a response there. */
+    Curl_pollset_remove(ps, cf->chain->sock);
+    return CURLE_OK;
+  }
   else
     return Curl_pollset_set_in_only(data, ps, cf->chain->sock);
 }
