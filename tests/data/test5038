@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+FILE
+UPLOAD
+</keywords>
+</info>
+
+# A directory is not a valid upload source. Reject it before file:// opens
+# the destination with truncation.
+<client>
+<server>
+file
+</server>
+<name>
+file:// directory upload keeps existing destination
+</name>
+<command option="no-output">
+file://localhost%FILE_PWD/%LOGDIR/result%TESTNUMBER.txt -T %LOGDIR
+</command>
+<file2 name="%LOGDIR/result%TESTNUMBER.txt">
+existing destination contents
+</file2>
+</client>
+
+<verify>
+<errorcode>
+26
+</errorcode>
+<file name="%LOGDIR/result%TESTNUMBER.txt">
+existing destination contents
+</file>
+</verify>
+</testcase>
