@@ -41,6 +41,9 @@ file, one URL per line. It is done with `--url @filename`: so instead of a
 URL, you specify a filename prefixed with the `@` symbol. It can be told to
 load the list of URLs from stdin by providing an argument like `@-`.
 
+The `@` prefix is only recognized in the argument to --url. A URL provided on
+the command line without this option is always used as a URL.
+
 When downloading URLs given in a file, it implies using --remote-name for each
 provided URL. The URLs are full, there is no globbing applied or done on
 these. Features such as --skip-existing work fine in combination with this.
