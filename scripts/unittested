@@ -26,6 +26,8 @@
 use strict;
 use warnings;
 
+use File::Find;
+
 my $srcdir = $ARGV[0] || ".";
 my $builddir = $ARGV[1] || ".";
 
@@ -119,13 +121,18 @@ while(<U>) {
 }
 close(U);
 
-#
 # Find all function declarations with @unittest tags
-my @cfiles = `find "$srcdir/lib" -type f -name '*.c'`;
-for my $f (@cfiles) {
-    chomp $f;
-    check($f);
-}
+File::Find::find(
+    {
+        no_chdir => 1,
+        wanted => sub {
+            return if -l $_;
+            return unless -f $_ && /\.c\z/;
+            check($_);
+        },
+    },
+    "$srcdir/lib",
+);
 
 # Scan all tags, check if they were found in unit tests
 for my $k (sort keys %tagged) {
