@@ -80,29 +80,33 @@ sub check {
 #
 # Find all Curl_ and curlx_ functions used in unit tests
 my %seen;
-open(F, "grep -E '(Curl|curlx)_[A-Za-z_0-9]*[(,]' \"$srcdir\"/tests/unit/unit[0-9]*.c /dev/null |");
-while(<F>) {
-    if(/^([^:]+):(.*)$/) {
-        my ($file, $text) = ($1, $2);
-        while($text =~ /\b((?:Curl|curlx)_[A-Za-z_0-9]*[(,])/g) {
-            my $f = $1;
-            next if($seen{"$file:$f"}++);
-            if($f =~ s/\(\z//) {
-                $unit{$f} = "func";
+
+my $re = qr/(?:Curl|curlx)_[A-Za-z_0-9]*[(,]/;
+for my $file (glob "$srcdir/tests/unit/unit[0-9]*.c") {
+    open(my $in, '<', $file) or next;
+    while(my $text = <$in>) {
+        chomp $text;
+        if($text =~ $re) {
+            while($text =~ /\b((?:Curl|curlx)_[A-Za-z_0-9]*[(,])/g) {
+                my $f = $1;
+                next if($seen{"$file:$f"}++);
+                if($f =~ s/\(\z//) {
+                    $unit{$f} = "func";
+                }
+                elsif($f =~ s/,\z//) {
+                    # this may not be a function, can be a variable
+                    $unit{$f} = "comma" unless($unit{$f});
+                }
+                my $num = 0;
+                if($file =~ /unit(\d+)/) {
+                    $num = $1;
+                }
+                $unitnum{$f} .= "$num,";
             }
-            elsif($f =~ s/,\z//) {
-                # this may not be a function, can be a variable
-                $unit{$f} = "comma" unless($unit{$f});
-            }
-            my $num = 0;
-            if($file =~ /unit(\d+)/) {
-                $num = $1;
-            }
-            $unitnum{$f} .= "$num,";
         }
     }
+    close($in);
 }
-close(F);
 
 # Find all UNITTEST functions used in unit tests
 open(U, "<", "$builddir/lib/unitprotos.h") ||
