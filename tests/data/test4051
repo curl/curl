@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+tunittest
+</keywords>
+</info>
+
+<client>
+<features>
+unittest
+</features>
+<setenv>
+COLUMNS=22
+</setenv>
+<name>
+Render a progress bar after the terminal shrinks
+</name>
+<command>
+%LOGDIR/progress%TESTNUMBER
+</command>
+</client>
+
+<verify>
+<stdout mode="text">
+</stdout>
+</verify>
+</testcase>

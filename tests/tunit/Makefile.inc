@@ -36,4 +36,5 @@ TESTS_C = \
   tool1622.c \
   tool1623.c \
   tool1720.c \
-  tool2155.c
+  tool2155.c \
+  tool4051.c
