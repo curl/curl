@@ -166,10 +166,28 @@ for my $u (sort keys %unit) {
     if(!$tagged{$u} && ($unit{$u} eq "func")) {
 
         # check if the name is a define
-        my $declared = system("find \"$srcdir/lib\" -type f \\( -name '*.c' -o -name '*.h' \\) -exec grep -l '#define *$u' {} + | grep -q .");
-        if(!$declared) {
-            # we don't count macros
-            next;
+        my $declared = 0;
+        File::Find::find(
+            {
+                no_chdir => 1,
+                wanted => sub {
+                    return if $declared || -l $_ || !-f $_;
+                    return unless /\.(c|h)\z/;
+
+                    open my $fh, '<', $_ or return;
+                    while(my $line = <$fh>) {
+                        if($line =~ /#define *$u/) {
+                            $declared = 1;
+                            last;
+                        }
+                    }
+                    close($fh);
+                },
+            },
+            "$srcdir/lib",
+        );
+        if($declared) {
+            next;  # we don't count macros
         }
 
         print " - $u was not tagged \@unittest\n";
