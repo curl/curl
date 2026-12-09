@@ -40,6 +40,7 @@ const char *proto_ftps = NULL;
 const char *proto_http = NULL;
 const char *proto_https = NULL;
 const char *proto_rtsp = NULL;
+const char *proto_rtsps = NULL;
 const char *proto_scp = NULL;
 const char *proto_sftp = NULL;
 const char *proto_tftp = NULL;
@@ -58,6 +59,7 @@ static struct proto_name_tokenp {
   { "http",     &proto_http  },
   { "https",    &proto_https },
   { "rtsp",     &proto_rtsp  },
+  { "rtsps",    &proto_rtsps },
   { "scp",      &proto_scp   },
   { "sftp",     &proto_sftp  },
   { "tftp",     &proto_tftp  },
