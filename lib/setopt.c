@@ -2361,9 +2361,15 @@ static CURLcode setopt_cptr_misc(struct Curl_easy *data, CURLoption option,
       result = CURL_EASY_STR_SETN(data, STRING_PASSWORD, p);
       p = NULL;
     }
-    /* CURL_EASY_STR_SETN() takes ownership of the string also when it
-       fails (frees it on the grow failure path), so there is nothing
-       left to free here. */
+    else {
+      /* The username store failed and CURL_EASY_STR_SETN() has already
+         freed `u` (it takes ownership even on failure). `p` was never
+         handed over and is still owned here, so free it. When
+         setstropt_userpwd() itself failed, both are NULL and this is a
+         no-op. */
+      curlx_free(p);
+      p = NULL;
+    }
     return result;
   }
 
