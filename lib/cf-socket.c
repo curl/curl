@@ -753,7 +753,7 @@ typedef enum {
   CF_CTX_ST_INIT,
   CF_CTX_ST_SOCK_CREATED,
   CF_CTX_ST_SOCK_BIND_SOCKET,
-  CF_CTX_ST_SOCK_BIND_RESOLVE,
+  CF_CTX_ST_SOCK_BIND_RESOLVED,
   CF_CTX_ST_SOCK_BIND_PORT,
   CF_CTX_ST_SOCK_OPEN,
   CF_CTX_ST_SOCK_CONNECT_STARTED,
@@ -1055,7 +1055,7 @@ static CURLcode cf_socket_open_create(struct Curl_cfilter *cf,
     */
     int on = 0;
     (void)setsockopt(ctx->sock, IPPROTO_IPV6, IPV6_V6ONLY,
-                    (void *)&on, sizeof(on));
+                     (void *)&on, sizeof(on));
 #endif
 #ifdef HAVE_SOCKADDR_IN6_SIN6_SCOPE_ID
     {
@@ -1099,8 +1099,8 @@ static CURLcode cf_socket_open_create(struct Curl_cfilter *cf,
     struct Curl_mapi_guard guard;
     CURL_CBAPI_START(&guard, data, easy_fsockopt);
     error = data->set.fsockopt(data->set.sockopt_client,
-                              ctx->sock,
-                              CURLSOCKTYPE_IPCXN);
+                               ctx->sock,
+                               CURLSOCKTYPE_IPCXN);
     CURL_CBAPI_END(&guard);
 
     if(error == CURL_SOCKOPT_ALREADY_CONNECTED)
@@ -1440,20 +1440,15 @@ static CURLcode cf_socket_open(struct Curl_cfilter *cf,
                                struct Curl_easy *data)
 {
   struct cf_socket_ctx *ctx = cf->ctx;
-  bool isconnected = FALSE;
   int error = 0;
   CURLcode result = CURLE_COULDNT_CONNECT;
 
   if(ctx->state < CF_CTX_ST_SOCK_CREATED) {
+    bool isconnected = FALSE;
     result = cf_socket_open_create(cf, data, &isconnected);
     if(result)
       goto out;
-    cf->chain->sock = ctx->sock;
-#ifdef USE_IPV6
-    cf->chain->ipv6 = (ctx->addr.family == AF_INET6);
-#endif
     ctx->state = CF_CTX_ST_SOCK_CREATED;
-
     if(isconnected) {
       set_local_ip(cf, data);
       ctx->connected_at = *Curl_pgrs_now(data);
@@ -1483,13 +1478,13 @@ static CURLcode cf_socket_open(struct Curl_cfilter *cf,
         ctx->state = CF_CTX_ST_SOCK_BIND_SOCKET;
       }
 
-      if(ctx->state < CF_CTX_ST_SOCK_BIND_RESOLVE) {
+      if(ctx->state < CF_CTX_ST_SOCK_BIND_RESOLVED) {
         if(!ctx->sa_local_set && ctx->bind_peer) {
           result = cf_socket_open_bind_local_resolve(cf, data);
           if(result)
             goto out;
         }
-        ctx->state = CF_CTX_ST_SOCK_BIND_RESOLVE;
+        ctx->state = CF_CTX_ST_SOCK_BIND_RESOLVED;
       }
 
       if(ctx->state < CF_CTX_ST_SOCK_BIND_PORT) {
@@ -1539,6 +1534,12 @@ out:
       socket_close(data, CF_CONN(cf), TRUE, ctx->sock);
       ctx->sock = CURL_SOCKET_BAD;
     }
+  }
+  else {
+    cf->chain->sock = ctx->sock;
+#ifdef USE_IPV6
+    cf->chain->ipv6 = (ctx->addr.family == AF_INET6);
+#endif
   }
   CURL_TRC_CF(data, cf, "cf_socket_open() -> %d, fd=%" FMT_SOCKET_T,
               (int)result, ctx->sock);
