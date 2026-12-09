@@ -9,7 +9,7 @@ RTSPS
 </info>
 
 <reply>
-<data crlf="headers">
+<data crlf="yes">
 RTSP/1.0 200 OK
 Server: RTSPD/libcurl-test
 CSeq: 1
