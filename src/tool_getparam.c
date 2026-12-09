@@ -3171,10 +3171,12 @@ ParameterError parse_args(int argc, argv_item_t argv[])
       }
     }
     else {
-      bool used;
-
-      /* add the URL please */
-      err = getparameter("--url", orig_opt, &used, config, 0);
+      /* add the URL please. Used as-is: the @file syntax is only supported
+         for the argument to --url */
+      if(has_leading_unicode((const unsigned char *)orig_opt))
+        warnf("The argument '%s' starts with a Unicode character. "
+              "Maybe ASCII was intended?", orig_opt);
+      err = add_url(config, orig_opt, FALSE);
     }
 
     if(!err) {
