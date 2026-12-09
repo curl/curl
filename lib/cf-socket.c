@@ -1640,7 +1640,8 @@ static CURLcode cf_tcp_connect(struct Curl_cfilter *cf,
     if(rc == -1) {
       ctx->sockerr = sockerr;
       result = socket_connect_result(data, ctx->ip.remote_ip, sockerr);
-      goto out;
+      if(result)
+        goto out;
     }
     ctx->state = CF_CTX_ST_SOCK_CONNECT_STARTED;
   }
