@@ -36,9 +36,6 @@ http/3
 <name>
 HTTP/3 GET:
 </name>
-<setenv>
-CURL_DEBUG=all
-</setenv>
 <command>
 --cacert %CERTDIR/certs/test-ca.crt --http3-only --resolve localhost:%HTTP3PORT:%HOSTIP https://localhost:%HTTP3PORT/%TESTNUMBER
 </command>
