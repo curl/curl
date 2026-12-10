@@ -754,10 +754,12 @@ typedef enum {
   CF_CTX_ST_SOCK_CREATED,
   CF_CTX_ST_SOCK_BIND_SOCKET,
   CF_CTX_ST_SOCK_BIND_RESOLVED,
-  CF_CTX_ST_SOCK_BIND_PORT,
-  CF_CTX_ST_SOCK_OPEN,
+  CF_CTX_ST_SOCK_PORT_BOUND,
+  CF_CTX_ST_SOCK_UNBLOCKED,
+  CF_CTX_ST_SOCK_OPENED,
   CF_CTX_ST_SOCK_CONNECT_STARTED,
   CF_CTX_ST_SOCK_CONNECTED,
+  CF_CTX_ST_SOCK_DONE,
   CF_CTX_ST_SOCK_ERR
 } cf_ctx_state_t;
 
@@ -1393,7 +1395,7 @@ out:
   return result;
 }
 
-static CURLcode cf_socket_open_bind_local_resolve(struct Curl_cfilter *cf,
+static CURLcode cf_socket_bind_local_resolve(struct Curl_cfilter *cf,
                                                   struct Curl_easy *data)
 {
   struct cf_socket_ctx *ctx = cf->ctx;
@@ -1401,6 +1403,9 @@ static CURLcode cf_socket_open_bind_local_resolve(struct Curl_cfilter *cf,
   int af = ctx->addr.family;
   char myhost[256] = "";
   CURLcode result;
+
+  if(ctx->sa_local_set || !ctx->bind_peer) /* nothing to resolve */
+    return CURLE_OK;
 
   result = Curl_dns_cf_addr_result(cf, ctx->bind_peer);
   if(result == CURLE_AGAIN)
@@ -1436,11 +1441,38 @@ out:
 
 #endif
 
+static CURLcode cf_socket_open_unblock(struct Curl_cfilter *cf,
+                                       struct Curl_easy *data)
+{
+  struct cf_socket_ctx *ctx = cf->ctx;
+  int error = 0;
+#ifndef CURL_USE_SOCK_NONBLOCK
+  /* Set socket non-blocking, must be a non-blocking socket for
+   * a non-blocking connect. */
+  error = curlx_nonblock(ctx->sock, TRUE);
+  if(error < 0) {
+    ctx->sockerr = SOCKERRNO;
+    return CURLE_UNSUPPORTED_PROTOCOL;
+  }
+#else
+  if(data->set.fopensocket) {
+    /* Set socket non-blocking, must be a non-blocking socket for
+    * a non-blocking connect. */
+    error = curlx_nonblock(ctx->sock, TRUE);
+    if(error < 0) {
+      ctx->sockerr = SOCKERRNO;
+      return CURLE_UNSUPPORTED_PROTOCOL;
+    }
+  }
+#endif
+  ctx->sock_connected = (cf_socktype(ctx->addr.socktype) != SOCK_DGRAM);
+  return CURLE_OK;
+}
+
 static CURLcode cf_socket_open(struct Curl_cfilter *cf,
                                struct Curl_easy *data)
 {
   struct cf_socket_ctx *ctx = cf->ctx;
-  int error = 0;
   CURLcode result = CURLE_COULDNT_CONNECT;
 
   if(ctx->state < CF_CTX_ST_SOCK_CREATED) {
@@ -1450,10 +1482,10 @@ static CURLcode cf_socket_open(struct Curl_cfilter *cf,
       goto out;
     ctx->state = CF_CTX_ST_SOCK_CREATED;
     if(isconnected) {
-      set_local_ip(cf, data);
-      ctx->connected_at = *Curl_pgrs_now(data);
-      cf->connected = TRUE;
-      ctx->state = CF_CTX_ST_SOCK_BIND_PORT;
+      result = cf_socket_open_unblock(cf, data);
+      if(result)
+        goto out;
+      ctx->state = CF_CTX_ST_SOCK_CONNECTED;
     }
   }
 
@@ -1479,53 +1511,29 @@ static CURLcode cf_socket_open(struct Curl_cfilter *cf,
       }
 
       if(ctx->state < CF_CTX_ST_SOCK_BIND_RESOLVED) {
-        if(!ctx->sa_local_set && ctx->bind_peer) {
-          result = cf_socket_open_bind_local_resolve(cf, data);
-          if(result)
-            goto out;
-        }
+        result = cf_socket_bind_local_resolve(cf, data);
+        if(result)
+          goto out;
         ctx->state = CF_CTX_ST_SOCK_BIND_RESOLVED;
       }
 
-      if(ctx->state < CF_CTX_ST_SOCK_BIND_PORT) {
+      if(ctx->state < CF_CTX_ST_SOCK_PORT_BOUND) {
         result = cf_socket_bind_local_port(cf, data);
         if(result)
           goto out;
-        ctx->state = CF_CTX_ST_SOCK_BIND_PORT;
+        ctx->state = CF_CTX_ST_SOCK_PORT_BOUND;
       }
   }
 #endif
 
-  if(ctx->state < CF_CTX_ST_SOCK_OPEN) {
-#ifndef CURL_USE_SOCK_NONBLOCK
-    /* Set socket non-blocking, must be a non-blocking socket for
-    * a non-blocking connect. */
-    error = curlx_nonblock(ctx->sock, TRUE);
-    if(error < 0) {
-      result = CURLE_UNSUPPORTED_PROTOCOL;
-      ctx->sockerr = SOCKERRNO;
+  if(ctx->state < CF_CTX_ST_SOCK_UNBLOCKED) {
+    result = cf_socket_open_unblock(cf, data);
+    if(result)
       goto out;
-    }
-#else
-    if(data->set.fopensocket) {
-      /* Set socket non-blocking, must be a non-blocking socket for
-      * a non-blocking connect. */
-      error = curlx_nonblock(ctx->sock, TRUE);
-      if(error < 0) {
-        result = CURLE_UNSUPPORTED_PROTOCOL;
-        ctx->sockerr = SOCKERRNO;
-        goto out;
-      }
-    }
-#endif
-    ctx->sock_connected = (cf_socktype(ctx->addr.socktype) != SOCK_DGRAM);
-    ctx->state = CF_CTX_ST_SOCK_OPEN;
+    ctx->state = CF_CTX_ST_SOCK_UNBLOCKED;
   }
 
   result = CURLE_OK;
-  if(cf->connected && (ctx->state < CF_CTX_ST_SOCK_CONNECTED)) {
-    ctx->state = CF_CTX_ST_SOCK_CONNECTED;
-  }
 
 out:
   if(result && (result != CURLE_AGAIN)) {
@@ -1616,13 +1624,20 @@ static CURLcode cf_tcp_connect(struct Curl_cfilter *cf,
   }
 
   *done = FALSE; /* a negative world view is best */
-  if(ctx->state < CF_CTX_ST_SOCK_OPEN) {
+  if(ctx->state == CF_CTX_ST_SOCK_ERR)
+    return CURLE_COULDNT_CONNECT;
+
+  if(ctx->state < CF_CTX_ST_SOCK_OPENED) {
     result = cf_socket_open(cf, data);
     if(result) {
       if(result == CURLE_AGAIN)
         return CURLE_OK;
       goto out;
     }
+    /* A socket may become "connected" via a callback, in which
+     * case the state has already jumped ahead. */
+    if(ctx->state < CF_CTX_ST_SOCK_OPENED)
+      ctx->state = CF_CTX_ST_SOCK_OPENED;
   }
 
   if(ctx->state < CF_CTX_ST_SOCK_CONNECT_STARTED) {
@@ -1661,7 +1676,8 @@ static CURLcode cf_tcp_connect(struct Curl_cfilter *cf,
     if(rc == 0) { /* no connection yet */
       CURL_TRC_CF(data, cf, "not connected yet on fd=%" FMT_SOCKET_T,
                   ctx->sock);
-      return CURLE_OK;
+      result = CURLE_OK;
+      goto out;
     }
     else if(rc == CURL_CSELECT_OUT ||
 #ifdef __APPLE__
@@ -1675,9 +1691,8 @@ static CURLcode cf_tcp_connect(struct Curl_cfilter *cf,
         result = CURLE_COULDNT_CONNECT;
         goto out;
       }
+
       /* we are connected with TCP, awesome! */
-      ctx->connected_at = *Curl_pgrs_now(data);
-      set_local_ip(cf, data);
       result = CURLE_OK;
       ctx->state = CF_CTX_ST_SOCK_CONNECTED;
     }
@@ -1690,17 +1705,21 @@ static CURLcode cf_tcp_connect(struct Curl_cfilter *cf,
     }
   }
 
-  if(ctx->state == CF_CTX_ST_SOCK_CONNECTED) {
-    *done = TRUE;
-    cf->connected = TRUE;
+  if(ctx->state < CF_CTX_ST_SOCK_DONE) {
+    ctx->connected_at = *Curl_pgrs_now(data);
+    set_local_ip(cf, data);
     CURL_TRC_CF(data, cf, "connected on fd=%" FMT_SOCKET_T, ctx->sock);
-    return CURLE_OK;
+    ctx->state = CF_CTX_ST_SOCK_DONE;
   }
+
+  *done = TRUE;
+  cf->connected = TRUE;
+  result = CURLE_OK;
 
 out:
   if(result) {
     VERBOSE(char buffer[STRERROR_LEN]);
-    set_local_ip(cf, data);
+    set_local_ip(cf, data); /* useful for analysis */
     if(ctx->sockerr) {
       data->state.os_errno = ctx->sockerr;
       SET_SOCKERRNO(ctx->sockerr);
@@ -1717,6 +1736,7 @@ out:
           ctx->ip.remote_ip, ctx->ip.remote_port,
           ctx->ip.local_ip, ctx->ip.local_port,
           curlx_strerror(ctx->sockerr, buffer, sizeof(buffer)));
+    ctx->state = CF_CTX_ST_SOCK_ERR;
     *done = FALSE;
   }
   return result;
@@ -2235,7 +2255,7 @@ static CURLcode cf_udp_connect(struct Curl_cfilter *cf,
   }
 
   *done = FALSE;
-  if(ctx->state < CF_CTX_ST_SOCK_OPEN) {
+  if(ctx->state < CF_CTX_ST_SOCK_UNBLOCKED) {
     result = cf_socket_open(cf, data);
     if(result) {
       if(result == CURLE_AGAIN)
