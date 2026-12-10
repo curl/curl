@@ -301,6 +301,7 @@ TESTS_C = \
   lib1977.c \
   lib1978.c \
   lib1985.c \
+  lib1988.c \
   lib1989.c \
   lib1990.c \
   lib1991.c \

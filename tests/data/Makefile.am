@@ -1803,6 +1803,7 @@ TESTCASES = \
   test1983 \
   test1984 \
   test1985 \
+  test1988 \
   test1989 \
   test1990 \
   test1991 \
