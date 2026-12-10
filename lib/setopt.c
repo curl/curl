@@ -1227,17 +1227,20 @@ static CURLcode setopt_long_misc(struct Curl_easy *data, CURLoption option,
         if(!data->hsts)
           return CURLE_OUT_OF_MEMORY;
       }
-      data->hsts->flags = (unsigned int)arg;
+      data->hsts->flags = (uint8_t)arg;
+      data->state.hsts_flags = (uint8_t)arg;
     }
-    else if(!data->share || !data->share->hsts) {
-      /* throw away the HSTS cache unless shared */
-      Curl_hsts_cleanup(&data->hsts);
+    else {
+      if(!data->share || !data->share->hsts)
+        /* throw away the HSTS cache unless shared */
+        Curl_hsts_cleanup(&data->hsts);
+      else
+        /* detach from shared HSTS cache without freeing it */
+        data->hsts = NULL;
       /* flush all the entries */
       Curl_frzn_strs_safefree(&data->set.a.hsts_files);
+      data->state.hsts_flags = 0;
     }
-    else
-      /* detach from shared HSTS cache without freeing it */
-      data->hsts = NULL;
     break;
 #endif
 #ifndef CURL_DISABLE_ALTSVC
@@ -1449,6 +1452,19 @@ static CURLcode setopt_share(struct Curl_easy *data, struct Curl_share *set)
 
     /* use new share if it set */
     result = Curl_share_easy_link(data, set);
+#ifndef CURL_DISABLE_HSTS
+    if(!result && !data->hsts && data->state.hsts_flags) {
+      /* HSTS is enabled on this handle and it no longer uses a shared cache:
+         give it a cache of its own again */
+      data->hsts = Curl_hsts_init();
+      if(!data->hsts)
+        return CURLE_OUT_OF_MEMORY;
+      data->hsts->flags = data->state.hsts_flags;
+      /* load the files now, as closing the handle before its next transfer
+         would otherwise save an empty cache over the file */
+      result = Curl_hsts_loadfiles(data, data->set.a.hsts_files);
+    }
+#endif
   }
   return result;
 }
@@ -2483,13 +2499,11 @@ static CURLcode setopt_cptr_misc(struct Curl_easy *data, CURLoption option,
       if(!nfiles)
         return CURLE_OUT_OF_MEMORY;
       data->set.a.hsts_files = nfiles;
+      data->state.hsts_flags |= CURLHSTS_ENABLE;
     }
     else {
-      /* clear the list of HSTS files */
+      /* clear the list of HSTS files, leave the cache untouched */
       Curl_frzn_strs_safefree(&data->set.a.hsts_files);
-      if(!data->share || !data->share->hsts)
-        /* throw away the HSTS cache unless shared */
-        Curl_hsts_cleanup(&data->hsts);
     }
     break;
 #endif /* !CURL_DISABLE_HSTS */
