@@ -406,7 +406,7 @@ depending on what protocol is used.
 ## Unprotected data connections
 
 Unencrypted connections and unauthenticated endpoints (lacking TLS or SSH) are
-inherently vulnerable to spoofing and man-in-the-middle (MitM) interception.
+inherently vulnerable to spoofing and man-in-the-middle (MITM) interception.
 Therefore, data leaks occurring over insecure transport are generally excluded
 from vulnerability classification.
 
