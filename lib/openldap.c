@@ -1353,6 +1353,10 @@ static CURLcode oldap_recv(struct Curl_easy *data,
     if(!result)
       result = CURLE_AGAIN;
     break;
+  case LDAP_RES_SEARCH_REFERENCE:
+    /* Referrals are disabled; ignore and keep reading */
+    result = CURLE_AGAIN;
+    break;
   }
 
   ber_free(ber, 0);
