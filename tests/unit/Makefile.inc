@@ -77,6 +77,7 @@ TESTS_C = \
   unit1693.c \
   unit1694.c \
   unit1699.c \
+  unit1731.c \
   unit1961.c \
   unit1979.c \
   unit1980.c \
