@@ -26,7 +26,7 @@
 use strict;
 use warnings;
 
-use File::Find;
+use File::Find qw(find);
 
 my $srcdir = $ARGV[0] || ".";
 my $builddir = $ARGV[1] || ".";
@@ -122,7 +122,7 @@ while(<U>) {
 close(U);
 
 # Find all function declarations with @unittest tags
-File::Find::find(
+find(
     {
         no_chdir => 1,
         wanted => sub {
@@ -167,7 +167,7 @@ for my $u (sort keys %unit) {
 
         # check if the name is a define
         my $declared = 0;
-        File::Find::find(
+        find(
             {
                 no_chdir => 1,
                 wanted => sub {
