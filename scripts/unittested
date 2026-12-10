@@ -85,7 +85,7 @@ my $re = qr/(?:Curl|curlx)_[A-Za-z_0-9]*[(,]/;
 my $dir = "$srcdir/tests/unit";
 opendir(my $dh, $dir) || die "missing directory $dir";
 while(my $file = readdir($dh)) {
-    next if($file !~ /^unit[0-9]*.c$/);
+    next if($file !~ /^unit[0-9]+\.c$/);
     open(my $in, '<', "$dir/$file") or next;
     while(my $text = <$in>) {
         chomp $text;
@@ -195,7 +195,7 @@ for my $u (sort keys %unit) {
         print " - $u was not tagged \@unittest\n";
         opendir(my $dh, $dir) || die "missing directory $dir";
         while(my $file = readdir($dh)) {
-            next if($file !~ /^unit[0-9]*.c$/);
+            next if($file !~ /^unit[0-9]+\.c$/);
             $file = "$dir/$file";
             open my $fh, '<', $file or next;
             while(my $line = <$fh>) {
