@@ -40,6 +40,13 @@ CURLcode curl_easy_setopt(CURL *handle, CURLOPT_SSL_CTX_FUNCTION,
 Pass a pointer to your callback function, which should match the prototype
 shown above.
 
+This callback is a serious footgun. You should not use it. You should do
+everything you can to rather use another option. There should be little real
+use for this API. We strongly discourage using it.
+
+If you use this option, restrict its use to non-reused connections using the
+easy interface only to limit the risk for damage and scary surprises.
+
 This callback function gets called by libcurl immediately before the
 initialization of an SSL connection after having processed all other SSL
 related options to give a last chance to an application to modify the behavior
