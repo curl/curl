@@ -218,6 +218,8 @@ char *curl_easy_escape(CURL *curl, const char *string, int length)
  *
  * The values for the enum starts at 2, to make the assert detect legacy
  * invokes that used TRUE/FALSE (0 and 1).
+ *
+ * @unittest 1731
  */
 
 CURLcode Curl_urldecode(const char *string, size_t length,
