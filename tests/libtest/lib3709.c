@@ -69,7 +69,15 @@ static curl_socket_t t3709_opensocket(void *clientp, curlsocktype purpose,
     const struct sockaddr_in6 *sa6 = clientp;
     addr->family = AF_INET6;
     addr->addrlen = (unsigned int)sizeof(*sa6);
+#if defined(CURL_HAVE_DIAG) && !defined(__clang__)
+/* GCC sometimes gets confused about the ftp_state_names[] access */
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Warray-bounds"
+#endif
     memcpy((void *)&addr->addr, sa6, sizeof(*sa6));
+#if defined(CURL_HAVE_DIAG) && !defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
   }
   return CURL_SOCKET(addr->family, addr->socktype, addr->protocol);
 }
