@@ -75,6 +75,9 @@
 #include "curlx/multibyte.h"
 #include "curlx/base64.h"
 #include "connect.h"
+#include "url.h"
+#include "curl_sasl.h"
+#include "strcase.h"
 
 #ifdef USE_WIN32_LDAP
 #define FREE_ON_WINLDAP(x) curlx_free(x)
@@ -264,6 +267,216 @@ static BOOLEAN bypass_cert_verify(PLDAP Connection,
 }
 #endif
 
+static CURLcode ldap_map_error(curl_ldap_num_t rc, CURLcode result)
+{
+  switch(rc) {
+  case LDAP_NO_MEMORY:
+    return CURLE_OUT_OF_MEMORY;
+  case LDAP_INVALID_CREDENTIALS:
+    return CURLE_LOGIN_DENIED;
+  case LDAP_PROTOCOL_ERROR:
+    return CURLE_UNSUPPORTED_PROTOCOL;
+  case LDAP_INSUFFICIENT_ACCESS:
+    return CURLE_REMOTE_ACCESS_DENIED;
+#ifdef LDAP_SERVER_DOWN
+  case LDAP_SERVER_DOWN:
+    return CURLE_RECV_ERROR;
+#endif
+#ifdef LDAP_TIMEOUT
+  case LDAP_TIMEOUT:
+    return CURLE_OPERATION_TIMEDOUT;
+#endif
+  default:
+    break;
+  }
+  return result;
+}
+
+#if !defined(USE_WIN32_LDAP) && defined(LDAP_SASL_BIND_IN_PROGRESS)
+#define CURL_META_LDAP_SASL "meta:proto:ldap:sasl"
+
+struct ldap_sasl_ctx {
+  LDAP *server;
+  struct berval *servercred;
+  int rc;
+};
+
+static void ldap_sasl_ctx_dtor(const void *key, size_t klen, void *entry)
+{
+  struct ldap_sasl_ctx *ctx = entry;
+  (void)key;
+  (void)klen;
+  if(ctx->servercred)
+    ber_bvfree(ctx->servercred);
+  curlx_free(ctx);
+}
+
+static CURLcode ldap_sasl_parse_options(struct SASL *sasl, const char *ptr)
+{
+  CURLcode result = CURLE_OK;
+
+  while(!result && ptr && *ptr) {
+    const char *key = ptr;
+    const char *value;
+
+    while(*ptr && *ptr != '=')
+      ptr++;
+
+    value = ptr + 1;
+
+    while(*ptr && *ptr != ';')
+      ptr++;
+
+    if(checkprefix("AUTH=", key))
+      result = Curl_sasl_parse_url_auth_option(sasl, value, ptr - value);
+    else
+      result = CURLE_SETOPT_OPTION_SYNTAX;
+
+    if(*ptr == ';')
+      ptr++;
+  }
+
+  return result == CURLE_URL_MALFORMAT ? CURLE_SETOPT_OPTION_SYNTAX : result;
+}
+
+static CURLcode ldap_sasl_get_message(struct Curl_easy *data,
+                                      struct bufref *out)
+{
+  struct ldap_sasl_ctx *ctx = Curl_meta_get(data, CURL_META_LDAP_SASL);
+  if(!ctx)
+    return CURLE_FAILED_INIT;
+  if(!ctx->servercred || !ctx->servercred->bv_val)
+    return CURLE_WEIRD_SERVER_REPLY;
+  Curl_bufref_set(out, ctx->servercred->bv_val, ctx->servercred->bv_len, NULL);
+  return CURLE_OK;
+}
+
+static CURLcode ldap_sasl_send(struct Curl_easy *data, const char *mech,
+                               const struct bufref *resp)
+{
+  struct ldap_sasl_ctx *ctx = Curl_meta_get(data, CURL_META_LDAP_SASL);
+  struct berval cred;
+  struct berval *pcred = &cred;
+
+  if(!ctx)
+    return CURLE_FAILED_INIT;
+  if(ctx->servercred) {
+    ber_bvfree(ctx->servercred);
+    ctx->servercred = NULL;
+  }
+  cred.bv_val = (char *)CURL_UNCONST(Curl_bufref_ptr(resp));
+  cred.bv_len = Curl_bufref_len(resp);
+  if(!cred.bv_val)
+    pcred = NULL;
+  ctx->rc = ldap_sasl_bind_s(ctx->server, NULL, mech, pcred,
+                             NULL, NULL, &ctx->servercred);
+  data->info.httpcode = ctx->rc;
+  if(ctx->rc != LDAP_SUCCESS && ctx->rc != LDAP_SASL_BIND_IN_PROGRESS)
+    return ldap_map_error(ctx->rc, CURLE_LOGIN_DENIED);
+  return CURLE_OK;
+}
+
+static CURLcode ldap_sasl_cancel(struct Curl_easy *data, const char *mech)
+{
+  struct ldap_sasl_ctx *ctx = Curl_meta_get(data, CURL_META_LDAP_SASL);
+  (void)mech;
+  if(!ctx)
+    return CURLE_FAILED_INIT;
+  if(ctx->servercred) {
+    ber_bvfree(ctx->servercred);
+    ctx->servercred = NULL;
+  }
+  ctx->rc = ldap_sasl_bind_s(ctx->server, NULL, LDAP_SASL_NULL, NULL,
+                             NULL, NULL, &ctx->servercred);
+  return CURLE_OK;
+}
+
+static const struct SASLproto saslldap_legacy = {
+  "ldap",
+  ldap_sasl_send,
+  ldap_sasl_send,
+  ldap_sasl_cancel,
+  ldap_sasl_get_message,
+  0,
+  LDAP_SASL_BIND_IN_PROGRESS,
+  LDAP_SUCCESS,
+  SASL_AUTH_NONE,
+  0
+};
+
+static CURLcode ldap_perform_sasl(struct Curl_easy *data, LDAP *server,
+                                  struct SASL *sasl)
+{
+  static const char * const attrs[] = { "supportedSASLMechanisms", NULL };
+  LDAPMessage *res = NULL;
+  LDAPMessage *entry;
+  struct ldap_sasl_ctx *ctx;
+  saslprogress progress = SASL_IDLE;
+  CURLcode result = CURLE_OK;
+  int rc;
+
+  rc = ldap_search_s(server, "", LDAP_SCOPE_BASE, "(objectclass=*)",
+                     (char **)CURL_UNCONST(attrs), 0, &res);
+  data->info.httpcode = rc;
+  if(rc != LDAP_SUCCESS && rc != LDAP_SIZELIMIT_EXCEEDED &&
+     rc != LDAP_NO_RESULTS_RETURNED) {
+    if(res)
+      ldap_msgfree(res);
+    return ldap_map_error(rc, CURLE_LOGIN_DENIED);
+  }
+
+  for(entry = ldap_first_entry(server, res); entry;
+      entry = ldap_next_entry(server, entry)) {
+    BerElement *ber = NULL;
+    char *attr;
+    for(attr = ldap_first_attribute(server, entry, &ber); attr;
+        attr = ldap_next_attribute(server, entry, ber)) {
+      BerValue **vals = ldap_get_values_len(server, entry, attr);
+      if(vals) {
+        int i;
+        for(i = 0; vals[i]; i++) {
+          size_t llen;
+          unsigned short mech =
+            Curl_sasl_decode_mech(vals[i]->bv_val, vals[i]->bv_len, &llen);
+          if(vals[i]->bv_len == llen)
+            sasl->authmechs |= mech;
+        }
+        ldap_value_free_len(vals);
+      }
+      ldap_memfree(attr);
+    }
+    if(ber)
+      ber_free(ber, 0);
+  }
+  if(res)
+    ldap_msgfree(res);
+
+  if(!Curl_sasl_can_authenticate(sasl, data))
+    return CURLE_LOGIN_DENIED;
+
+  ctx = curlx_calloc(1, sizeof(*ctx));
+  if(!ctx)
+    return CURLE_OUT_OF_MEMORY;
+  ctx->server = server;
+  result = Curl_meta_set(data, CURL_META_LDAP_SASL, ctx, ldap_sasl_ctx_dtor);
+  if(result)
+    return result;
+
+  result = Curl_sasl_start(sasl, data, TRUE, &progress);
+  if(!result && progress != SASL_INPROGRESS)
+    result = Curl_sasl_is_blocked(sasl, data);
+
+  while(!result && progress == SASL_INPROGRESS)
+    result = Curl_sasl_continue(sasl, data, ctx->rc, &progress);
+
+  if(!result && progress == SASL_IDLE)
+    result = CURLE_LOGIN_DENIED;
+
+  Curl_meta_remove(data, CURL_META_LDAP_SASL);
+  return result;
+}
+#endif
+
 static CURLcode show_vals(struct Curl_easy *data, BerValue **vals,
                           const char *attr)
 {
@@ -330,8 +543,16 @@ static CURLcode ldap_do(struct Curl_easy *data, bool *done)
   struct connectdata *conn = data->conn;
   int ldap_proto = LDAP_VERSION3;
   bool ldap_ssl = FALSE;
-#ifdef LDAP_OPT_NETWORK_TIMEOUT
+  timediff_t timeout_ms;
+#ifdef USE_WIN32_LDAP
+  struct l_timeval ldap_timeout = { 10, 0 };
+  ULONG msgid;
+#else
   struct timeval ldap_timeout = { 10, 0 }; /* 10s connection/search timeout */
+  int msgid;
+#endif
+#if !defined(USE_WIN32_LDAP) && defined(LDAP_SASL_BIND_IN_PROGRESS)
+  struct SASL sasl;
 #endif
 #ifdef USE_WIN32_LDAP
   TCHAR *host = NULL;
@@ -348,6 +569,28 @@ static CURLcode ldap_do(struct Curl_easy *data, bool *done)
   infof(data, "LDAP local: LDAP Vendor = %s ; LDAP Version = %d",
         LDAP_VENDOR_NAME, LDAP_VENDOR_VERSION);
   infof(data, "LDAP local: %s", Curl_bufref_ptr(&data->state.url));
+
+  timeout_ms = Curl_timeleft_ms(data);
+  if(timeout_ms < 0) {
+    result = CURLE_OPERATION_TIMEDOUT;
+    goto quit;
+  }
+  else if(timeout_ms > 0) {
+#ifdef USE_WIN32_LDAP
+    ldap_timeout.tv_sec = (long)(timeout_ms / 1000);
+    ldap_timeout.tv_usec = (long)((timeout_ms % 1000) * 1000);
+#else
+    ldap_timeout.tv_sec = (time_t)(timeout_ms / 1000);
+    ldap_timeout.tv_usec = (suseconds_t)((timeout_ms % 1000) * 1000);
+#endif
+  }
+
+#if !defined(USE_WIN32_LDAP) && defined(LDAP_SASL_BIND_IN_PROGRESS)
+  Curl_sasl_init(&sasl, data, &saslldap_legacy);
+  result = ldap_sasl_parse_options(&sasl, conn->options);
+  if(result)
+    goto quit;
+#endif
 
 #ifdef HAVE_LDAP_URL_PARSE
   rc = ldap_url_parse(Curl_bufref_ptr(&data->state.url), &ludp);
@@ -393,13 +636,27 @@ static CURLcode ldap_do(struct Curl_easy *data, bool *done)
     goto quit;
   }
 
-#ifdef LDAP_OPT_NETWORK_TIMEOUT
+#if !defined(USE_WIN32_LDAP) && defined(LDAP_OPT_NETWORK_TIMEOUT)
   ldap_set_option(server, LDAP_OPT_NETWORK_TIMEOUT, &ldap_timeout);
+#endif
+#if !defined(USE_WIN32_LDAP) && defined(LDAP_OPT_TIMEOUT)
+  if(timeout_ms > 0)
+    ldap_set_option(server, LDAP_OPT_TIMEOUT, &ldap_timeout);
 #endif
   ldap_set_option(server, LDAP_OPT_PROTOCOL_VERSION, &ldap_proto);
 
   /* Do not chase referrals. */
   ldap_set_option(server, LDAP_OPT_REFERRALS, LDAP_OPT_OFF);
+
+#if defined(LDAP_OPT_SOCKBUF) && defined(LBER_SB_OPT_SET_MAX_INCOMING)
+  {
+    ber_len_t max = 256 * 1024;
+    Sockbuf *sb = NULL;
+    if((ldap_get_option(server, LDAP_OPT_SOCKBUF, &sb) == LDAP_OPT_SUCCESS) &&
+       sb)
+      (void)ber_sockbuf_ctrl(sb, LBER_SB_OPT_SET_MAX_INCOMING, &max);
+  }
+#endif
 
   if(ldap_ssl) {
 #ifdef HAVE_LDAP_SSL
@@ -460,6 +717,16 @@ static CURLcode ldap_do(struct Curl_easy *data, bool *done)
       result = CURLE_SSL_CERTPROBLEM;
       goto quit;
     }
+#ifdef LDAP_OPT_X_TLS_NEWCTX
+    ldap_option = 0;
+    rc = ldap_set_option(server, LDAP_OPT_X_TLS_NEWCTX, &ldap_option);
+    if(rc != LDAP_SUCCESS) {
+      failf(data, "LDAP local: ERROR creating TLS context: %s",
+            ldap_err2string(rc));
+      result = CURLE_SSL_CERTPROBLEM;
+      goto quit;
+    }
+#endif
 #else /* !USE_WIN32_LDAP && !LDAP_OPT_X_TLS */
     /* we should probably never come up to here since configure
        should check in first place if we can support LDAP SSL/TLS */
@@ -470,147 +737,280 @@ static CURLcode ldap_do(struct Curl_easy *data, bool *done)
 #endif
 #endif /* HAVE_LDAP_SSL */
   }
-  else if(data->set.use_ssl > CURLUSESSL_TRY) {
-    failf(data, "LDAP local: explicit TLS not supported");
-    result = CURLE_NOT_BUILT_IN;
-    goto quit;
+  else if(data->set.use_ssl) {
+#if !defined(USE_WIN32_LDAP) && defined(LDAP_OPT_X_TLS)
+    int ldap_option;
+    const char *ldap_ca = conn->ssl_config.CAfile;
+    if(conn->ssl_config.verifypeer) {
+      if(ldap_ca)
+        (void)ldap_set_option(server, LDAP_OPT_X_TLS_CACERTFILE, ldap_ca);
+      ldap_option = LDAP_OPT_X_TLS_DEMAND;
+    }
+    else
+      ldap_option = LDAP_OPT_X_TLS_NEVER;
+    (void)ldap_set_option(server, LDAP_OPT_X_TLS_REQUIRE_CERT, &ldap_option);
+#ifdef LDAP_OPT_X_TLS_NEWCTX
+    ldap_option = 0;
+    (void)ldap_set_option(server, LDAP_OPT_X_TLS_NEWCTX, &ldap_option);
+#endif
+    rc = ldap_start_tls_s(server, NULL, NULL);
+    data->info.httpcode = (int)rc;
+    if(rc != LDAP_SUCCESS) {
+      if(data->set.use_ssl != CURLUSESSL_TRY) {
+        failf(data, "LDAP local: StartTLS failed: %s", ldap_err2string(rc));
+        result = ldap_map_error(rc, CURLE_USE_SSL_FAILED);
+        goto quit;
+      }
+    }
+#else
+    if(data->set.use_ssl > CURLUSESSL_TRY) {
+      failf(data, "LDAP local: explicit TLS not supported");
+      result = CURLE_NOT_BUILT_IN;
+      goto quit;
+    }
+#endif
   }
 
-#ifdef USE_WIN32_LDAP
-  rc = ldap_win_bind(data, server, user, passwd);
-#else
-  rc = ldap_simple_bind_s(server, user, passwd);
+#if !defined(USE_WIN32_LDAP) && defined(LDAP_SASL_BIND_IN_PROGRESS)
+  if(sasl.prefmech != SASL_AUTH_NONE) {
+    result = ldap_perform_sasl(data, server, &sasl);
+    if(result)
+      goto quit;
+  }
+  else
 #endif
-  if(!ldap_ssl && rc != LDAP_SUCCESS) {
-    ldap_proto = LDAP_VERSION2;
-    ldap_set_option(server, LDAP_OPT_PROTOCOL_VERSION, &ldap_proto);
+  {
 #ifdef USE_WIN32_LDAP
     rc = ldap_win_bind(data, server, user, passwd);
 #else
     rc = ldap_simple_bind_s(server, user, passwd);
 #endif
-  }
-  if(rc != LDAP_SUCCESS) {
+    data->info.httpcode = (int)rc;
+    if(!ldap_ssl && rc == LDAP_PROTOCOL_ERROR) {
+      ldap_proto = LDAP_VERSION2;
+      ldap_set_option(server, LDAP_OPT_PROTOCOL_VERSION, &ldap_proto);
 #ifdef USE_WIN32_LDAP
-    failf(data, "LDAP local: bind via ldap_win_bind %s",
-          ldap_err2string(rc));
+      rc = ldap_win_bind(data, server, user, passwd);
 #else
-    failf(data, "LDAP local: bind via ldap_simple_bind_s %s",
-          ldap_err2string(rc));
+      rc = ldap_simple_bind_s(server, user, passwd);
 #endif
-    result = CURLE_LDAP_CANNOT_BIND;
-    goto quit;
+      data->info.httpcode = (int)rc;
+    }
+    if(rc != LDAP_SUCCESS) {
+#ifdef USE_WIN32_LDAP
+      failf(data, "LDAP local: bind via ldap_win_bind %s",
+            ldap_err2string(rc));
+#else
+      {
+        char *diag = NULL;
+#ifdef LDAP_OPT_DIAGNOSTIC_MESSAGE
+        (void)ldap_get_option(server, LDAP_OPT_DIAGNOSTIC_MESSAGE, &diag);
+#endif
+        failf(data, "LDAP local: bind via ldap_simple_bind_s %s%s%s",
+              ldap_err2string(rc), diag ? ": " : "", diag ? diag : "");
+        if(diag)
+          ldap_memfree(diag);
+      }
+#endif
+      result = ldap_map_error(rc,
+                              data->state.creds ?
+                              CURLE_LOGIN_DENIED : CURLE_LDAP_CANNOT_BIND);
+      goto quit;
+    }
   }
 
   Curl_pgrsReset(data);
-  rc = ldap_search_s(server, ludp->lud_dn,
-                     ludp->lud_scope,
-                     ludp->lud_filter, ludp->lud_attrs, 0, &ldapmsg);
-
-  if(rc != LDAP_SUCCESS && rc != LDAP_SIZELIMIT_EXCEEDED) {
-    failf(data, "LDAP remote: %s", ldap_err2string(rc));
-    result = CURLE_LDAP_SEARCH_FAILED;
+  msgid = ldap_search(server, ludp->lud_dn,
+                      ludp->lud_scope,
+                      ludp->lud_filter, ludp->lud_attrs, 0);
+  if(msgid == (curl_ldap_num_t)-1) {
+#ifdef LDAP_OPT_RESULT_CODE
+    (void)ldap_get_option(server, LDAP_OPT_RESULT_CODE, &rc);
+#else
+    rc = LDAP_OTHER;
+#endif
+    failf(data, "LDAP local: ldap_search %s", ldap_err2string(rc));
+    result = ldap_map_error(rc, CURLE_LDAP_SEARCH_FAILED);
     goto quit;
   }
 
   num = 0;
-  for(entryIterator = ldap_first_entry(server, ldapmsg);
-      entryIterator;
-      entryIterator = ldap_next_entry(server, entryIterator), num++) {
+  for(;;) {
+    curl_ldap_num_t msgtype;
+    timeout_ms = Curl_timeleft_ms(data);
+    if(timeout_ms < 0) {
+      (void)ldap_abandon(server, msgid);
+      result = CURLE_OPERATION_TIMEDOUT;
+      goto quit;
+    }
+    else if(timeout_ms > 0) {
 #ifdef USE_WIN32_LDAP
-    TCHAR *attribute;
+      ldap_timeout.tv_sec = (long)(timeout_ms / 1000);
+      ldap_timeout.tv_usec = (long)((timeout_ms % 1000) * 1000);
 #else
-    char *attribute;
+      ldap_timeout.tv_sec = (time_t)(timeout_ms / 1000);
+      ldap_timeout.tv_usec = (suseconds_t)((timeout_ms % 1000) * 1000);
+#endif
+    }
+    msgtype = ldap_result(server, msgid, LDAP_MSG_ONE,
+                          timeout_ms > 0 ? &ldap_timeout : NULL, &ldapmsg);
+#if !defined(USE_WIN32_LDAP) && defined(LDAP_RES_UNSOLICITED)
+    ldap_msgdelete(server, LDAP_RES_UNSOLICITED);
+#endif
+    if(msgtype == 0) {
+      (void)ldap_abandon(server, msgid);
+      result = CURLE_OPERATION_TIMEDOUT;
+      goto quit;
+    }
+    if(msgtype == (curl_ldap_num_t)-1 || !ldapmsg) {
+#ifdef LDAP_OPT_RESULT_CODE
+      (void)ldap_get_option(server, LDAP_OPT_RESULT_CODE, &rc);
+#else
+      rc = LDAP_OTHER;
+#endif
+      failf(data, "LDAP remote: %s", ldap_err2string(rc));
+      result = ldap_map_error(rc, CURLE_RECV_ERROR);
+      goto quit;
+    }
+
+#ifdef LDAP_RES_SEARCH_REFERENCE
+    if(msgtype == LDAP_RES_SEARCH_REFERENCE) {
+      ldap_msgfree(ldapmsg);
+      ldapmsg = NULL;
+      continue;
+    }
 #endif
 
-    /* Get the DN and write it to the client */
-    {
-      char *name = NULL;
-      size_t name_len = 0;
-#ifdef USE_WIN32_LDAP
-      TCHAR *dn = ldap_get_dn(server, entryIterator);
-      if(dn)
-        name = curlx_convert_tchar_to_UTF8(dn);
-#else
-      char *dn = name = ldap_get_dn(server, entryIterator);
-#endif
-      if(!name)
-        result = dn ? CURLE_OUT_OF_MEMORY : CURLE_FAILED_INIT;
-      else {
-        name_len = strlen(name);
-        if(ldap_str_needs_base64(name, name_len)) {
-          char *dn_b64 = NULL;
-          size_t dn_b64_sz = 0;
+    if(msgtype == LDAP_RES_SEARCH_RESULT) {
+      rc = ldap_result2error(server, ldapmsg, 0);
+      data->info.httpcode = (int)rc;
+      ldap_msgfree(ldapmsg);
+      ldapmsg = NULL;
+      if(rc != LDAP_SUCCESS && rc != LDAP_SIZELIMIT_EXCEEDED) {
+        failf(data, "LDAP remote: %s", ldap_err2string(rc));
+        result = ldap_map_error(rc, CURLE_LDAP_SEARCH_FAILED);
+      }
+      goto quit;
+    }
 
-          /* A DN with e.g. CR/LF would inject LDIF lines, so encode it */
-          result = curlx_base64_encode((uint8_t *)name, name_len,
-                                       &dn_b64, &dn_b64_sz);
-          if(!result)
-            result = Curl_client_write(data, CLIENTWRITE_BODY, "DN:: ", 5);
-          if(!result)
-            result = Curl_client_write(data, CLIENTWRITE_BODY, dn_b64,
-                                       dn_b64_sz);
-          curlx_free(dn_b64);
-        }
+    if(msgtype != LDAP_RES_SEARCH_ENTRY) {
+      ldap_msgfree(ldapmsg);
+      ldapmsg = NULL;
+      continue;
+    }
+
+    for(entryIterator = ldap_first_entry(server, ldapmsg);
+        entryIterator;
+        entryIterator = ldap_next_entry(server, entryIterator), num++) {
+#ifdef USE_WIN32_LDAP
+      TCHAR *attribute;
+#else
+      char *attribute;
+#endif
+
+      /* Get the DN and write it to the client */
+      {
+        char *name = NULL;
+        size_t name_len = 0;
+#ifdef USE_WIN32_LDAP
+        TCHAR *dn = ldap_get_dn(server, entryIterator);
+        if(dn)
+          name = curlx_convert_tchar_to_UTF8(dn);
+#else
+        char *dn = name = ldap_get_dn(server, entryIterator);
+#endif
+        if(!name)
+          result = dn ? CURLE_OUT_OF_MEMORY : CURLE_FAILED_INIT;
         else {
-          result = Curl_client_write(data, CLIENTWRITE_BODY, "DN: ", 4);
+          name_len = strlen(name);
+          if(ldap_str_needs_base64(name, name_len)) {
+            char *dn_b64 = NULL;
+            size_t dn_b64_sz = 0;
+
+            /* A DN with e.g. CR/LF would inject LDIF lines, so encode it */
+            result = curlx_base64_encode((uint8_t *)name, name_len,
+                                         &dn_b64, &dn_b64_sz);
+            if(!result)
+              result = Curl_client_write(data, CLIENTWRITE_BODY, "DN:: ", 5);
+            if(!result)
+              result = Curl_client_write(data, CLIENTWRITE_BODY, dn_b64,
+                                         dn_b64_sz);
+            curlx_free(dn_b64);
+          }
+          else {
+            result = Curl_client_write(data, CLIENTWRITE_BODY, "DN: ", 4);
+            if(!result)
+              result = Curl_client_write(data, CLIENTWRITE_BODY, name,
+                                         name_len);
+          }
           if(!result)
-            result = Curl_client_write(data, CLIENTWRITE_BODY, name, name_len);
+            result = Curl_client_write(data, CLIENTWRITE_BODY, "\n", 1);
         }
+        FREE_ON_WINLDAP(name);
+        ldap_memfree(dn);
+        if(result) {
+          (void)ldap_abandon(server, msgid);
+          goto quit;
+        }
+      }
+
+      /* Get the attributes and write them to the client */
+      for(attribute = ldap_first_attribute(server, entryIterator, &ber);
+          attribute;
+          attribute = ldap_next_attribute(server, entryIterator, ber)) {
+        BerValue **vals;
+#ifdef USE_WIN32_LDAP
+        char *attr = curlx_convert_tchar_to_UTF8(attribute);
+        if(!attr) {
+          ldap_memfree(attribute);
+          result = CURLE_OUT_OF_MEMORY;
+          (void)ldap_abandon(server, msgid);
+          goto quit;
+        }
+#else
+        char *attr = attribute;
+#endif
+        vals = ldap_get_values_len(server, entryIterator, attribute);
+        if(vals) {
+          result = show_vals(data, vals, attr);
+          /* Free memory used to store values */
+          ldap_value_free_len(vals);
+        }
+
+        /* Free the attribute as we are done with it */
+        FREE_ON_WINLDAP(attr);
+        ldap_memfree(attribute);
+
         if(!result)
           result = Curl_client_write(data, CLIENTWRITE_BODY, "\n", 1);
-      }
-      FREE_ON_WINLDAP(name);
-      ldap_memfree(dn);
-      if(result)
-        goto quit;
-    }
-
-    /* Get the attributes and write them to the client */
-    for(attribute = ldap_first_attribute(server, entryIterator, &ber);
-        attribute;
-        attribute = ldap_next_attribute(server, entryIterator, ber)) {
-      BerValue **vals;
-#ifdef USE_WIN32_LDAP
-      char *attr = curlx_convert_tchar_to_UTF8(attribute);
-      if(!attr) {
-        ldap_memfree(attribute);
-        result = CURLE_OUT_OF_MEMORY;
-        goto quit;
-      }
-#else
-      char *attr = attribute;
-#endif
-      vals = ldap_get_values_len(server, entryIterator, attribute);
-      if(vals) {
-        result = show_vals(data, vals, attr);
-        /* Free memory used to store values */
-        ldap_value_free_len(vals);
+        if(result) {
+          (void)ldap_abandon(server, msgid);
+          goto quit;
+        }
       }
 
-      /* Free the attribute as we are done with it */
-      FREE_ON_WINLDAP(attr);
-      ldap_memfree(attribute);
+      if(ber) {
+        ber_free(ber, 0);
+        ber = NULL;
+      }
 
-      if(!result)
-        result = Curl_client_write(data, CLIENTWRITE_BODY, "\n", 1);
-      if(result)
+      result = Curl_client_write(data, CLIENTWRITE_BODY, "\n", 1);
+      if(result) {
+        (void)ldap_abandon(server, msgid);
         goto quit;
+      }
     }
 
-    if(ber) {
-      ber_free(ber, 0);
-      ber = NULL;
-    }
+    ldap_msgfree(ldapmsg);
+    ldapmsg = NULL;
   }
 
 quit:
   if(ber)
     ber_free(ber, 0);
-  if(ldapmsg) {
+  if(ldapmsg)
     ldap_msgfree(ldapmsg);
-    LDAP_TRACE(("Received %d entries\n", num));
-  }
+  LDAP_TRACE(("Received %d entries\n", num));
   if(rc == LDAP_SIZELIMIT_EXCEEDED)
     infof(data, "There are more than %d entries", num);
   if(ludp)
