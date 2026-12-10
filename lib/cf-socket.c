@@ -1695,7 +1695,6 @@ static CURLcode cf_tcp_connect(struct Curl_cfilter *cf,
       }
 
       /* we are connected with TCP, awesome! */
-      result = CURLE_OK;
       ctx->state = CF_CTX_ST_SOCK_CONNECTED;
     }
     else if(rc & CURL_CSELECT_ERR) {
