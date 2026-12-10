@@ -84,8 +84,11 @@ sub check {
 my %seen;
 
 my $re = qr/(?:Curl|curlx)_[A-Za-z_0-9]*[(,]/;
-for my $file (glob "$srcdir/tests/unit/unit[0-9]*.c") {
-    open(my $in, '<', $file) or next;
+my $dir = "$srcdir/tests/unit";
+opendir(my $dh, $dir) || die "missing directory $dir";
+while(my $file = readdir($dh)) {
+    next if($file !~ /^unit[0-9]*.c$/);
+    open(my $in, '<', "$dir/$file") or next;
     while(my $text = <$in>) {
         chomp $text;
         if($text =~ $re) {
@@ -109,6 +112,7 @@ for my $file (glob "$srcdir/tests/unit/unit[0-9]*.c") {
     }
     close($in);
 }
+closedir($dh);
 
 # Find all UNITTEST functions used in unit tests
 open(U, "<", "$builddir/lib/unitprotos.h") ||
