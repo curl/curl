@@ -601,7 +601,9 @@ struct UrlState {
                                CONN_MAX_RETRIES */
   uint8_t httpreq; /* Curl_HttpReq; what kind of HTTP request (if any)
                             is this */
-
+#ifndef CURL_DISABLE_HSTS
+  uint8_t hsts_flags; /* CURLHSTS_* bits for this handle */
+#endif
   BIT(really_alive); /* transfer is really alive in multi, passed INIT */
   BIT(this_is_a_follow); /* this is a followed Location: request */
   BIT(errorbuf); /* Set to TRUE if the error buffer is already filled in.
