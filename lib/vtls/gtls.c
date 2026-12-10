@@ -342,7 +342,8 @@ static CURLcode gnutls_set_ssl_version_min_max(
      * as last resort. */
     *prioritylist = GNUTLS_CIPHERS ":-VERS-SSL3.0:-VERS-TLS-ALL:"
       "+VERS-TLS1.3:%DISABLE_TLS13_COMPAT_MODE:"
-      "-GROUP-SECP256R1:+GROUP-SECP256R1";
+      "-CIPHER-ALL:+AES-128-GCM:+AES-256-GCM:+CHACHA20-POLY1305:"
+      "+AES-128-CCM:-GROUP-SECP256R1:+GROUP-SECP256R1";
     return CURLE_OK;
   }
 
