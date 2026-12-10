@@ -323,7 +323,7 @@ static CURLcode http_output_bearer(struct Curl_easy *data)
 static bool pickoneauth(struct auth *pick, unsigned long mask,
                         struct Curl_creds *creds)
 {
-  bool picked;
+  bool picked = TRUE;
   /* only deal with authentication we want */
   unsigned long avail = pick->avail & pick->want & mask;
 #if !defined(CURL_DISABLE_DIGEST_AUTH) || !defined(CURL_DISABLE_BASIC_AUTH)
@@ -331,7 +331,6 @@ static bool pickoneauth(struct auth *pick, unsigned long mask,
 #elif defined(CURL_DISABLE_BEARER_AUTH)
   (void)creds;
 #endif
-  picked = TRUE;
 
   /* The order of these checks is highly relevant, as this will be the order
      of preference in case of the existence of multiple accepted types. */
