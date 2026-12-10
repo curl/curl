@@ -4,3 +4,6 @@
 
 tunits
 tunits.c
+tool[0-9]*
+bundle
+bundle.c
