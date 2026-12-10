@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+LDAP
+</keywords>
+</info>
+
+<reply>
+<data nocheck="yes">
+dn: cn=Reused,dc=example,dc=com
+cn: Reused
+</data>
+</reply>
+
+<client>
+<features>
+ldap
+</features>
+<server>
+ldap
+</server>
+<name>
+LDAP sequential searches across two URLs in one invocation
+</name>
+<command>
+"ldap://%HOSTIP:%LDAPPORT/dc=first,dc=example??base?(cn=one)" "ldap://%HOSTIP:%LDAPPORT/dc=second,dc=example??sub?(cn=two)"
+</command>
+</client>
+
+<verify>
+<protocol>
+BIND v3 dn="" auth=simple pass=""
+SEARCH base="dc=first,dc=example" scope=base filter="(cn=one)" attrs=*
+UNBIND
+BIND v3 dn="" auth=simple pass=""
+SEARCH base="dc=second,dc=example" scope=sub filter="(cn=two)" attrs=*
+UNBIND
+</protocol>
+<stdout>
+DN: cn=Reused,dc=example,dc=com
+	cn: Reused
+
+
+DN: cn=Reused,dc=example,dc=com
+	cn: Reused
+
+
+</stdout>
+</verify>
+</testcase>

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+LDAPS
+</keywords>
+</info>
+
+<reply>
+<data nocheck="yes">
+dn: cn=Secure,dc=example,dc=com
+cn: Secure
+</data>
+</reply>
+
+<client>
+<features>
+ldaps
+</features>
+<server>
+ldaps
+</server>
+<name>
+LDAPS search
+</name>
+<command>
+--insecure "ldaps://%HOSTIP:%LDAPSPORT/dc=example,dc=com??base"
+</command>
+</client>
+
+<verify>
+<protocol>
+BIND v3 dn="" auth=simple pass=""
+SEARCH base="dc=example,dc=com" scope=base filter="(objectclass=*)" attrs=*
+UNBIND
+</protocol>
+<stdout>
+DN: cn=Secure,dc=example,dc=com
+	cn: Secure
+
+
+</stdout>
+</verify>
+</testcase>

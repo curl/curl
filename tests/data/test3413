@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+LDAP
+</keywords>
+</info>
+
+<reply>
+<servercmd>
+search-result 4 sizeLimitExceeded
+</servercmd>
+<data nocheck="yes">
+dn: cn=Partial,dc=example,dc=com
+cn: Partial
+</data>
+</reply>
+
+<client>
+<features>
+ldap
+</features>
+<server>
+ldap
+</server>
+<name>
+LDAP search with SIZELIMIT_EXCEEDED returns partial entry and code 4
+</name>
+<command>
+-w "CODE:%{response_code}\n" "ldap://%HOSTIP:%LDAPPORT/dc=example,dc=com??sub?(objectClass=*)"
+</command>
+</client>
+
+<verify>
+<protocol>
+BIND v3 dn="" auth=simple pass=""
+SEARCH base="dc=example,dc=com" scope=sub filter="(objectClass=*)" attrs=*
+UNBIND
+</protocol>
+<stdout>
+DN: cn=Partial,dc=example,dc=com
+	cn: Partial
+
+
+CODE:004
+</stdout>
+</verify>
+</testcase>

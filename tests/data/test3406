@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+LDAP
+</keywords>
+</info>
+
+<reply>
+<data nocheck="yes">
+</data>
+</reply>
+
+<client>
+<features>
+ldap
+</features>
+<server>
+ldap
+</server>
+<name>
+LDAP search returning zero entries
+</name>
+<command>
+"ldap://%HOSTIP:%LDAPPORT/dc=example,dc=com??sub?(cn=nobody)"
+</command>
+</client>
+
+<verify>
+<protocol>
+BIND v3 dn="" auth=simple pass=""
+SEARCH base="dc=example,dc=com" scope=sub filter="(cn=nobody)" attrs=*
+UNBIND
+</protocol>
+<stdout>
+</stdout>
+</verify>
+</testcase>

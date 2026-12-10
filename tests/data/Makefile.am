@@ -2149,6 +2149,32 @@ TESTCASES = \
   \
   test3400 \
   test3401 \
+  test3402 \
+  test3403 \
+  test3404 \
+  test3405 \
+  test3406 \
+  test3407 \
+  test3408 \
+  test3409 \
+  test3410 \
+  test3411 \
+  test3412 \
+  test3413 \
+  test3414 \
+  test3415 \
+  test3416 \
+  test3417 \
+  test3418 \
+  test3419 \
+  test3420 \
+  test3421 \
+  test3422 \
+  test3423 \
+  test3424 \
+  test3425 \
+  test3426 \
+  test3427 \
   test3500 \
   test3555 \
   test3595 \
