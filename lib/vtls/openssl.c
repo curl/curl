@@ -4860,6 +4860,20 @@ CURLcode Curl_ossl_check_peer_cert(struct Curl_cfilter *cf,
       infof(data, "SSL certificate verified via Apple SecTrust.");
       ssl_config->certverifyresult = X509_V_OK;
       verified = TRUE;
+      /* If we have a TLSv1.2 or earlier session, it was delivered by
+       * OpenSSL before the SecTrust verification and carries the wrong
+       * verify properties.
+       * Add it again, replacing it with the correct values. */
+       f(!octx->reused_session && (SSL_version(octx->ssl) < TLS1_3_VERSION)) {
+        SSL_SESSION *session = SSL_get1_session(octx->ssl);
+        if(session) {
+          struct ssl_connect_data *connssl = cf->ctx;
+          Curl_ossl_add_session(cf, data, octx, peer->scache_key,
+                                session, connssl->negotiated.alpn,
+                                NULL, 0, NULL);
+          SSL_SESSION_free(session);
+        }
+      }
     }
   }
 #endif
