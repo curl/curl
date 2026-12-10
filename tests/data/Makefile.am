@@ -1757,6 +1757,9 @@ TESTCASES = \
   test1923 \
   test1924 \
   test1925 \
+  test1927 \
+  test1928 \
+  test1929 \
   \
   test1933 \
   test1934 \
