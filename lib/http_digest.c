@@ -99,7 +99,15 @@ CURLcode Curl_input_digest(struct Curl_easy *data,
   header += CURL_CSTRLEN("Digest");
   curlx_str_passblanks(&header);
 
-  /* This resets the digest struct before decoding */
+  /* Flush state that was created for a different origin. The SSPI decoder
+     takes a challenge that arrives while it holds one as the rejection of
+     its response and keeps that state, which then must not get tied to this
+     origin below. */
+  if(!digest->origin || !Curl_peer_equal(origin, digest->origin))
+    Curl_auth_digest_cleanup(digest);
+
+  /* This resets the digest struct before decoding, except with SSPI when it
+     already holds a challenge and this one is not marked stale */
   result = Curl_auth_decode_digest_http_message(header, digest);
   /* Remember only the peer, the data we take in has no relation to creds
    * at this time. We can use it even if creds change. */

@@ -1604,6 +1604,7 @@ static CURLcode cookiefile(struct Curl_easy *data, const char *ptr)
     }
     /* disable the cookie engine */
     data->cookies = NULL;
+    data->state.cookie_engine = FALSE;
   }
   return CURLE_OK;
 }
