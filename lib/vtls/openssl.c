@@ -4868,9 +4868,14 @@ CURLcode Curl_ossl_check_peer_cert(struct Curl_cfilter *cf,
         SSL_SESSION *session = SSL_get1_session(octx->ssl);
         if(session) {
           struct ssl_connect_data *connssl = cf->ctx;
+          struct Curl_ssl_session *our_session = NULL;
           Curl_ossl_add_session(cf, data, octx, peer->scache_key,
                                 session, connssl->negotiated.alpn,
-                                NULL, 0, NULL);
+                                NULL, 0, &our_session);
+          if(our_session) { /* remember current TLS session */
+            Curl_ssl_session_destroy(connssl->session);
+            connssl->session = our_session;
+          }
           SSL_SESSION_free(session);
         }
       }
