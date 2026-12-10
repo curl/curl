@@ -69,7 +69,7 @@ static curl_socket_t t3709_opensocket(void *clientp, curlsocktype purpose,
     const struct sockaddr_in6 *sa6 = clientp;
     addr->family = AF_INET6;
     addr->addrlen = (unsigned int)sizeof(*sa6);
-    memcpy(&addr->addr, sa6, sizeof(*sa6));
+    memcpy((void *)&addr->addr, sa6, sizeof(*sa6));
   }
   return CURL_SOCKET(addr->family, addr->socktype, addr->protocol);
 }
