@@ -113,7 +113,7 @@ while(my $file = readdir($dh)) {
 closedir($dh);
 
 # Find all UNITTEST functions used in unit tests
-open(U, "<", "$builddir/lib/unitprotos.h") ||
+open(U, '<', "$builddir/lib/unitprotos.h") ||
     die "missing $builddir/lib/unitprotos.h";
 while(<U>) {
     if(/^UNITTEST.*[ *!]([a-z_0-9]*)\(/i) {
