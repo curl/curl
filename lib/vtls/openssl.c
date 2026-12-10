@@ -4864,7 +4864,7 @@ CURLcode Curl_ossl_check_peer_cert(struct Curl_cfilter *cf,
        * OpenSSL before the SecTrust verification and carries the wrong
        * verify properties.
        * Add it again, replacing it with the correct values. */
-       f(!octx->reused_session && (SSL_version(octx->ssl) < TLS1_3_VERSION)) {
+      if(!octx->reused_session && (SSL_version(octx->ssl) < TLS1_3_VERSION)) {
         SSL_SESSION *session = SSL_get1_session(octx->ssl);
         if(session) {
           struct ssl_connect_data *connssl = cf->ctx;
