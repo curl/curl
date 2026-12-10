@@ -1570,8 +1570,9 @@ CURLcode Curl_ws_accept(struct Curl_easy *data,
     }
 #endif
     CURL_TRC_WS(data, "WS, using chunk size %zu", chunk_size);
+    /* recvbuf is only filled when empty: a hard limit bounds each fill */
     Curl_bufq_init2(&ws->recvbuf, chunk_size, WS_CHUNK_COUNT,
-                    BUFQ_OPT_SOFT_LIMIT);
+                    BUFQ_OPT_NONE);
     Curl_bufq_init2(&ws->sendbuf, chunk_size, WS_CHUNK_COUNT,
                     BUFQ_OPT_SOFT_LIMIT);
     ws_dec_init(&ws->dec);
@@ -1767,6 +1768,7 @@ CURLcode curl_ws_recv(CURL *curl, void *buffer,
     struct connectdata *conn;
     struct websocket *ws;
     struct ws_collect ctx;
+    size_t nread = 0;
 
     if(!recv || !metap || (buflen && !buffer)) {
       result = CURLE_BAD_FUNCTION_ARGUMENT;
@@ -1814,6 +1816,15 @@ CURLcode curl_ws_recv(CURL *curl, void *buffer,
       /* receive more when our buffer is empty */
       if(Curl_bufq_is_empty(&ws->recvbuf)) {
         size_t n;
+        if(nread >= ws->recvbuf.chunk_size * WS_CHUNK_COUNT) {
+          /* A full receive buffer held only frames answered automatically,
+           * like PING. Return instead of going on for as long as the server
+           * keeps sending them. */
+          CURL_TRC_WS(data, "curl_ws_recv, nothing to return after %zu "
+                      "bytes, returning CURLE_AGAIN", nread);
+          result = CURLE_AGAIN;
+          goto flush;
+        }
         result = Curl_bufq_slurp(&ws->recvbuf, nw_in_recv, data, &n);
         if(result == CURLE_AGAIN)
           goto flush;
@@ -1825,6 +1836,7 @@ CURLcode curl_ws_recv(CURL *curl, void *buffer,
           result = CURLE_GOT_NOTHING;
           goto out;
         }
+        nread += n;
         CURL_TRC_WS(data, "curl_ws_recv, added %zu bytes from network",
                     Curl_bufq_len(&ws->recvbuf));
       }

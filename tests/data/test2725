@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+WebSockets
+libtest
+</keywords>
+</info>
+
+<client>
+<name>
+ws: curl_ws_recv() returns CURLE_AGAIN during a run of PING frames
+</name>
+<features>
+Debug
+ws
+</features>
+<server>
+http
+</server>
+<tool>
+lib%TESTNUMBER
+</tool>
+<command>
+ws://%HOSTIP:%HTTPPORT/%TESTNUMBER
+</command>
+<setenv>
+CURL_WS_CHUNK_SIZE=16
+</setenv>
+</client>
+
+<reply>
+<servercmd>
+upgrade
+</servercmd>
+
+# 200 PING, TEXT "hello", CLOSE
+<data nocheck="yes" nonewline="yes">
+HTTP/1.1 101 Switching to WebSockets
+Server: server/%TESTNUMBER
+Upgrade: Websocket
+Connection: Upgrade
+Sec-WebSocket-Accept: HkPsVga7+8LuxM4RGQ5p9tZHeYs=
+
+%repeat[200 x %hex[%89%00]hex%]%%hex[%81%05hello%88%00]hex%
+</data>
+</reply>
+
+<verify>
+# The PING frames are answered by libcurl and never given to the
+# application. With a 32 byte receive buffer, curl_ws_recv() must return
+# CURLE_AGAIN before it has answered all of them.
+<stdout>
+text: hello
+CURLE_AGAIN before the text: yes
+close
+</stdout>
+
+# CURLE_OK
+<errorcode>
+0
+</errorcode>
+</verify>
+</testcase>
