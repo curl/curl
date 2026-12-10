@@ -278,13 +278,19 @@ static CURLcode ldap_map_error(curl_ldap_num_t rc, CURLcode result)
     return CURLE_LOGIN_DENIED;
   case LDAP_PROTOCOL_ERROR:
     return CURLE_UNSUPPORTED_PROTOCOL;
+#if defined(LDAP_INSUFFICIENT_RIGHTS) || defined(USE_WIN32_LDAP)
+  case LDAP_INSUFFICIENT_RIGHTS:
+    return CURLE_REMOTE_ACCESS_DENIED;
+#endif
+#ifdef LDAP_INSUFFICIENT_ACCESS
   case LDAP_INSUFFICIENT_ACCESS:
     return CURLE_REMOTE_ACCESS_DENIED;
-#ifdef LDAP_SERVER_DOWN
+#endif
+#if defined(LDAP_SERVER_DOWN) || defined(USE_WIN32_LDAP)
   case LDAP_SERVER_DOWN:
     return CURLE_RECV_ERROR;
 #endif
-#ifdef LDAP_TIMEOUT
+#if defined(LDAP_TIMEOUT) || defined(USE_WIN32_LDAP)
   case LDAP_TIMEOUT:
     return CURLE_OPERATION_TIMEDOUT;
 #endif
@@ -1054,7 +1060,9 @@ static CURLcode ldap_do(struct Curl_easy *data, bool *done)
                       ludp->lud_scope,
                       ludp->lud_filter, ludp->lud_attrs, 0);
   if(msgid == (curl_ldap_num_t)-1) {
-#ifdef LDAP_OPT_RESULT_CODE
+#ifdef USE_WIN32_LDAP
+    rc = LdapGetLastError();
+#elif defined(LDAP_OPT_RESULT_CODE)
     (void)ldap_get_option(server, LDAP_OPT_RESULT_CODE, &rc);
 #else
     rc = LDAP_OTHER;

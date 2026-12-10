@@ -292,6 +292,20 @@ static const char * const disabled[] = {
 #else
   "OFF"
 #endif
+  ,
+  "openldap: "
+#if !defined(CURL_DISABLE_LDAP) && defined(USE_OPENLDAP)
+  "ON"
+#else
+  "OFF"
+#endif
+  ,
+  "winldap: "
+#if !defined(CURL_DISABLE_LDAP) && defined(USE_WIN32_LDAP)
+  "ON"
+#else
+  "OFF"
+#endif
 };
 
 int main(void)

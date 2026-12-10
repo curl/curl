@@ -235,7 +235,7 @@ sub init_serverpidfile_hash {
         }
     }
     for my $proto (('tftp', 'sftp', 'socks', 'ssh', 'rtsp',
-                    'dict', 'telnet', 'mqtt', 'mqtts',
+                    'dict', 'telnet', 'ldap', 'ldaps', 'mqtt', 'mqtts',
                     'https-mtls', 'dns')) {
         for my $ipvnum ((4, 6)) {
             for my $idnum ((1, 2)) {
@@ -885,6 +885,8 @@ my %protofunc = ('http' => \&verifyhttp,
                  'ftps' => \&verifyftp,
                  'pop3s' => \&verifyftp,
                  'imaps' => \&verifyftp,
+                 'ldap' => \&verifypid,
+                 'ldaps' => \&verifypid,
                  'mqtt' => \&verifypid,
                  'mqtts' => \&verifypid,
                  'smtps' => \&verifyftp,
@@ -1194,6 +1196,9 @@ sub runhttpsserver {
     }
     if($proto eq "gophers") {
         $flags .= "--connect " . protoport("gopher");
+    }
+    elsif($proto eq "ldaps") {
+        $flags .= "--connect " . protoport("ldap");
     }
     elsif($proto eq "mqtts") {
         $flags .= "--connect " . protoport("mqtt");
@@ -1789,6 +1794,68 @@ sub runmqttserver {
 }
 
 #######################################################################
+# Start the ldap server
+#
+sub runldapserver {
+    my ($id, $verb, $ipv6) = @_;
+    my $proto = 'ldap';
+    my $ipvnum = ($ipv6 && ($ipv6 =~ /6$/)) ? 6 : 4;
+    my $idnum = ($id && ($id =~ /^(\d+)$/) && ($id > 1)) ? $id : 1;
+    my $server = servername_id($proto, $ipvnum, $idnum);
+
+    my $pidfile = $serverpidfile{$server};
+    my $portfile = $serverportfile{$server};
+
+    # do not retry if the server does not work
+    if($doesntrun{$pidfile}) {
+        return (2, 0, 0, 0);
+    }
+
+    my $pid = processexists($pidfile);
+    if($pid > 0) {
+        stopserver($server, $pid);
+    }
+    unlink($pidfile) if(-f $pidfile);
+
+    my $srvrname = servername_str($proto, $ipvnum, $idnum);
+    my $logfile = server_logfilename($LOGDIR, $proto, $ipvnum, $idnum);
+
+    unlink($portfile); # need to see a new one
+    # start our LDAP server - on a random port!
+    my $cmd = server_exe('ldapd') .
+        " --port 0" .
+        " --pidfile $pidfile" .
+        " --portfile $portfile" .
+        " --config $LOGDIR/$SERVERCMD" .
+        " --logfile $logfile" .
+        " --logdir $LOGDIR" .
+        ($ipvnum == 6 ? " --ipv6" : "");
+    my ($ldappid, $pid2) = startnew($cmd, $pidfile, 30, 0);
+
+    if($ldappid <= 0 || !pidexists($ldappid)) {
+        # it is NOT alive
+        logmsg "RUN: failed to start the $srvrname server\n";
+        stopserver($server, $pid2);
+        $doesntrun{$pidfile} = 1;
+        return (1, 0, 0, 0);
+    }
+
+    my $ldapport = pidfromfile($portfile, $SERVER_TIMEOUT_SEC);
+    if(!$ldapport) {
+        logmsg "RUN: timeout for $srvrname to produce port file $portfile\n";
+        stopserver($server, $pid2);
+        $doesntrun{$pidfile} = 1;
+        return (1, 0, 0, 0);
+    }
+
+    if($verb) {
+        logmsg "RUN: $srvrname server is now running PID $pid2 on PORT $ldapport\n";
+    }
+
+    return (0, $pid2, $ldappid, $ldapport);
+}
+
+#######################################################################
 # Start the socks server
 #
 sub runsocksserver {
@@ -2027,6 +2094,19 @@ sub responsive_mqtt_server {
 }
 
 #######################################################################
+# Single shot ldap server responsiveness test. This should only
+# be used to verify that a server present in %run hash is still functional
+#
+sub responsive_ldap_server {
+    my ($proto, $id, $verb, $ipv6) = @_;
+    my $ip = ($ipv6 && ($ipv6 =~ /6$/)) ? $HOST6IP : $HOSTIP;
+    my $ipvnum = ($ipv6 && ($ipv6 =~ /6$/)) ? 6 : 4;
+    my $idnum = ($id && ($id =~ /^(\d+)$/) && ($id > 1)) ? $id : 1;
+
+    return &responsiveserver($proto, $ipvnum, $idnum, $ip);
+}
+
+#######################################################################
 # Single shot pingpong server responsiveness test. This should only be
 # used to verify that a server present in %run hash is still functional
 #
@@ -2135,7 +2215,7 @@ sub startservers {
         $what =~ s/[^a-z0-9\/-]//g;
 
         my $certfile;
-        if($what =~ /^(ftp|gopher|http|imap|pop3|smtp)s|https-mtls((\d*)(-ipv6|-unix|))$/) {
+        if($what =~ /^(ftp|gopher|http|imap|ldap|pop3|smtp)s|https-mtls((\d*)(-ipv6|-unix|))$/) {
             $certfile = ($whatlist[1]) ? $whatlist[1] : 'certs/test-localhost.pem';
         }
 
@@ -2634,6 +2714,75 @@ sub startservers {
                 $run{'socks5unix'} = "$pid $pid2";
             }
         }
+        elsif($what eq "ldap" ) {
+            if($run{'ldap'} &&
+               !responsive_ldap_server("ldap", "", $verbose)) {
+                if(stopserver('ldap')) {
+                    return ("failed stopping unresponsive LDAP server", 3);
+                }
+            }
+            if(!$run{'ldap'}) {
+                ($serr, $pid, $pid2, $PORT{"ldap"}) = runldapserver("", $verbose);
+                if($pid <= 0) {
+                    return ("failed starting ldap server", $serr);
+                }
+                logmsg sprintf("* pid ldap => %d %d\n", $pid, $pid2) if($verbose);
+                $run{'ldap'} = "$pid $pid2";
+            }
+        }
+        elsif($what eq "ldap-ipv6" ) {
+            if($run{'ldap-ipv6'} &&
+               !responsive_ldap_server("ldap", "", $verbose, "ipv6")) {
+                if(stopserver('ldap-ipv6')) {
+                    return ("failed stopping unresponsive LDAP-IPv6 server", 3);
+                }
+            }
+            if(!$run{'ldap-ipv6'}) {
+                ($serr, $pid, $pid2, $PORT{"ldap6"}) =
+                    runldapserver("", $verbose, "ipv6");
+                if($pid <= 0) {
+                    return ("failed starting ldap-ipv6 server", $serr);
+                }
+                logmsg sprintf("* pid ldap-ipv6 => %d %d\n", $pid, $pid2) if($verbose);
+                $run{'ldap-ipv6'} = "$pid $pid2";
+            }
+        }
+        elsif($what eq "ldaps" ) {
+            if(!$stunnel) {
+                # we cannot run ldaps tests without stunnel
+                return ("no stunnel", 4);
+            }
+            if($runcert{'ldaps'} && ($runcert{'ldaps'} ne $certfile)) {
+                # stop server when running and using a different cert
+                if(stopserver('ldaps')) {
+                    return ("failed stopping LDAPS server with different cert", 3);
+                }
+            }
+            if($run{'ldap'} &&
+               !responsive_ldap_server("ldap", "", $verbose)) {
+                if(stopserver('ldap')) {
+                    return ("failed stopping unresponsive LDAP server", 3);
+                }
+            }
+            if(!$run{'ldap'}) {
+                ($serr, $pid, $pid2, $PORT{"ldap"}) = runldapserver("", $verbose);
+                if($pid <= 0) {
+                    return ("failed starting ldap server", $serr);
+                }
+                logmsg sprintf("* pid ldap => %d %d\n", $pid, $pid2) if($verbose);
+                $run{'ldap'} = "$pid $pid2";
+            }
+            if(!$run{$what}) {
+                ($serr, $pid, $pid2, $PORT{$what}) =
+                    runhttpsserver($verbose, $what, "", $certfile);
+                if($pid <= 0) {
+                    return ("failed starting LDAPS server (stunnel)", $serr);
+                }
+                logmsg sprintf("* pid $what => %d %d\n", $pid, $pid2)
+                    if($verbose);
+                $run{$what} = "$pid $pid2";
+            }
+        }
         elsif($what eq "mqtt" ) {
             if($run{'mqtt'} &&
                !responsive_mqtt_server("mqtt", "", $verbose)) {
@@ -2808,6 +2957,7 @@ sub subvariables {
                        'HTTP2', 'HTTP2TLS',
                        'HTTP3',
                        'IMAP', 'IMAP6', 'IMAPS',
+                       'LDAP', 'LDAP6', 'LDAPS',
                        'MQTT', 'MQTTS',
                        'NOLISTEN',
                        'POP3', 'POP36', 'POP3S',
