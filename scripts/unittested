@@ -79,10 +79,8 @@ sub check {
     close(D);
 }
 
-#
 # Find all Curl_ and curlx_ functions used in unit tests
 my %seen;
-
 my $re = qr/(?:Curl|curlx)_[A-Za-z_0-9]*[(,]/;
 my $dir = "$srcdir/tests/unit";
 opendir(my $dh, $dir) || die "missing directory $dir";
