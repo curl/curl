@@ -1413,7 +1413,7 @@ static CURLcode cf_socket_bind_local_resolve(struct Curl_cfilter *cf,
   else if(result) {
     if(result == CURLE_COULDNT_RESOLVE_HOST)
       result = CURLE_INTERFACE_FAILED;
-    failf(data, "error resolving bind name '%s': %s",
+    failf(data, "Could not resolve bind name '%s': %s",
           ctx->bind_peer->hostname, curl_easy_strerror(result));
     goto out;
   }
@@ -1736,7 +1736,10 @@ out:
     infof(data, "connect to %s port %u from %s port %d failed: %s",
           ctx->ip.remote_ip, ctx->ip.remote_port,
           ctx->ip.local_ip, ctx->ip.local_port,
-          curlx_strerror(ctx->sockerr, buffer, sizeof(buffer)));
+          ctx->sockerr ?
+          curlx_strerror(ctx->sockerr, buffer, sizeof(buffer)) :
+          curl_easy_strerror(result)
+          );
     ctx->state = CF_CTX_ST_SOCK_ERR;
     *done = FALSE;
   }

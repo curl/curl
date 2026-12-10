@@ -267,7 +267,8 @@ CURLcode Curl_async_failed(struct Curl_easy *data,
 #endif
 
   if(async->dns_queries & (CURL_DNSQ_A | CURL_DNSQ_AAAA))
-    failf(data, "Could not resolve %s: %s%s%s%s",
+    failf(data, "Could not resolve [%s] for %s: %s%s%s%s",
+          Curl_resolv_query_str(async->dns_queries),
           host_or_proxy, async->peer->hostname,
           detail ? " (" : "", detail ? detail : "", detail ? ")" : "");
   return result;
