@@ -231,8 +231,8 @@ static void sanitize_cookie_path(struct Curl_str *dest,
     /* Let cookie-path be the default-path. */
     curlx_str_assign(dest, "/", 1);
   else {
-    /* remove trailing slash when path is non-empty */
-    if(len > 1 && cookie_path[len - 1] == '/')
+    /* remove all trailing slashes when path is non-empty */
+    while(len > 1 && cookie_path[len - 1] == '/')
       len--;
 
     curlx_str_assign(dest, cookie_path, len);
