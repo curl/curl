@@ -42,10 +42,13 @@ Pass a pointer to your callback function, which should match the prototype
 shown above.
 
 This function gets called by libcurl after a connection has been established
-or a connection has been reused (including any SSL handshaking), but before any
-request is actually made on the connection. For example, for HTTP, this
+or a connection has been reused (including any SSL handshaking), but before
+any request is actually made on the connection. For example, for HTTP, this
 callback is called once a connection has been established to the server, but
 before a GET/HEAD/POST/etc request has been sent.
+
+Note that for some protocols (like FTP, IMAP, POP3, SMTP, SFTP, SCP and LDAP),
+this callback gets called after the authentication process has completed.
 
 This function may be called multiple times if redirections are enabled and are
 being followed (see CURLOPT_FOLLOWLOCATION(3)).
