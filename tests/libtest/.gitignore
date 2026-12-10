@@ -4,7 +4,8 @@
 
 libtests
 libtests.c
-lib1521.c
 lib[0-9]*
+!lib[0-9]*.c
+lib1521.c
 bundle.c
 bundle

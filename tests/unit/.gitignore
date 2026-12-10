@@ -5,3 +5,4 @@
 units
 units.c
 unit[0-9]*
+!unit[0-9]*.c
