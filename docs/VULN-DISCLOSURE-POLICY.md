@@ -403,6 +403,13 @@ For example, a user might pass in a username that looks like
 `Mr[CR][LF]Smith`. It may cause some minor havoc in the protocol handling,
 depending on what protocol is used.
 
+## Unprotected data connections
+
+Unencrypted connections and unauthenticated endpoints (lacking TLS or SSH) are
+inherently vulnerable to spoofing and man-in-the-middle (MitM) interception.
+Therefore, data leaks occurring over insecure transport are generally excluded
+from vulnerability classification.
+
 ## Non-released code
 
 Only curl releases are ever considered *secure*. Between releases, we are
