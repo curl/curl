@@ -198,6 +198,9 @@ Available substitute variables include:
 - `%HTTPUNIXPATH` - Path to the Unix socket of the HTTP server
 - `%IMAP6PORT` - IPv6 port number of the IMAP server
 - `%IMAPPORT` - Port number of the IMAP server
+- `%LDAP6PORT` - IPv6 port number of the LDAP server
+- `%LDAPPORT` - Port number of the LDAP server
+- `%LDAPSPORT` - Port number of the LDAPS server
 - `%LOGDIR` - Log directory relative to %PWD
 - `%MQTTPORT` - Port number of the MQTT server
 - `%MQTTSPORT` - Port number of the MQTTS server
@@ -465,6 +468,9 @@ What server(s) this test case requires/uses. Available servers:
 - `https-mtls`
 - `http-unix`
 - `imap`
+- `ldap`
+- `ldap-ipv6`
+- `ldaps`
 - `mqtt`
 - `pop3`
 - `rtsp`

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+LDAP
+</keywords>
+</info>
+
+<reply>
+<servercmd>
+search-result 32 noSuchObject
+</servercmd>
+<data nocheck="yes">
+</data>
+</reply>
+
+<client>
+<features>
+ldap
+</features>
+<server>
+ldap
+</server>
+<name>
+LDAP search returning LDAP_NO_SUCH_OBJECT error
+</name>
+<command>
+"ldap://%HOSTIP:%LDAPPORT/dc=missing,dc=example,dc=com??base?(objectClass=*)"
+</command>
+</client>
+
+<verify>
+# 39 is CURLE_LDAP_SEARCH_FAILED
+<errorcode>
+39
+</errorcode>
+<protocol>
+BIND v3 dn="" auth=simple pass=""
+SEARCH base="dc=missing,dc=example,dc=com" scope=base filter="(objectClass=*)" attrs=*
+UNBIND
+</protocol>
+</verify>
+</testcase>

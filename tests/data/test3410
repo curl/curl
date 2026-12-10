@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+LDAP
+</keywords>
+</info>
+
+<reply>
+<data nocheck="yes">
+dn:: Y249Qm9iCkV2aWw6IHllcw==
+safe: plain-value
+colon:: OmxlYWRpbmctY29sb24=
+lt:: PGxlYWRpbmctbHQ=
+leadsp:: IGxlYWRpbmctc3BhY2U=
+trailsp:: dHJhaWxpbmctc3BhY2Ug
+binval:: YmluAQJkYXRh
+</data>
+</reply>
+
+<client>
+<features>
+ldap
+</features>
+<server>
+ldap
+</server>
+<name>
+LDAP LDIF base64 encoding for unsafe DN and attribute values
+</name>
+<command>
+"ldap://%HOSTIP:%LDAPPORT/dc=example,dc=com??base?(objectClass=*)"
+</command>
+</client>
+
+<verify>
+<protocol>
+BIND v3 dn="" auth=simple pass=""
+SEARCH base="dc=example,dc=com" scope=base filter="(objectClass=*)" attrs=*
+UNBIND
+</protocol>
+<stdout>
+DN:: Y249Qm9iCkV2aWw6IHllcw==
+	safe: plain-value
+
+	colon:: OmxlYWRpbmctY29sb24=
+
+	lt:: PGxlYWRpbmctbHQ=
+
+	leadsp:: IGxlYWRpbmctc3BhY2U=
+
+	trailsp:: dHJhaWxpbmctc3BhY2Ug
+
+	binval:: YmluAQJkYXRh
+
+
+</stdout>
+</verify>
+</testcase>
