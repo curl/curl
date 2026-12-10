@@ -2031,8 +2031,12 @@ static CURLcode check_finished(struct parastate *s)
       CURLcode tres = add_parallel_transfers(s->multi, s->share,
                                              &s->more_transfers,
                                              &s->added_transfers);
-      if(tres)
+      if(tres) {
+        /* setting up a transfer failed. Stop here, so that an incompletely
+           set up transfer is never started */
         result = tres;
+        s->wrapitup = TRUE;
+      }
       if(s->added_transfers)
         /* we added new ones, make sure the loop does not exit yet */
         s->still_running = 1;
