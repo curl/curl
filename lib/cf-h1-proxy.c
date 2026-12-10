@@ -744,6 +744,11 @@ static CURLcode H1_CONNECT(struct Curl_cfilter *cf,
            */
           CURL_TRC_CF(data, cf, "CONNECT need to close+open");
           infof(data, "Connect me again please");
+          /* The newurl is set by authentication to indicate a retry,
+           * which we use in our loop here. BUT, we now leave and close this
+           * connection. Remove newurl, since it otherwise can confuse
+           * request follow handling. */
+          curlx_safefree(data->req.newurl);
           return CURLE_AGAIN;
         }
         else {
