@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP GET
+HTTP Digest auth
+libtest
+</keywords>
+</info>
+
+<reply>
+<data crlf="headers" nocheck="yes">
+HTTP/1.1 401 Authorization Required
+Server: test-server/fake
+WWW-Authenticate: Digest realm="host-a-realm", nonce="1053604144", qop="auth"
+Content-Length: 0
+
+</data>
+<data1000 crlf="headers">
+HTTP/1.1 200 OK
+Server: test-server/fake
+Content-Length: 0
+
+</data1000>
+<data1 crlf="headers">
+HTTP/1.1 401 Authorization Required
+Server: test-server/fake
+WWW-Authenticate: Digest realm="host-b-realm", nonce="2053604145", qop="auth"
+Content-Length: 0
+
+</data1>
+<data1001 crlf="headers">
+HTTP/1.1 200 OK
+Server: test-server/fake
+Content-Length: 0
+
+</data1001>
+</reply>
+
+<client>
+<server>
+http
+</server>
+<features>
+crypto
+digest
+md5
+</features>
+<name>
+Digest challenge of one host is not used to respond to another host
+</name>
+<command>
+http://firsthost:%HTTPPORT/%TESTNUMBER http://secondhost:%HTTPPORT/%TESTNUMBER0001 %HTTPPORT %HOSTIP
+</command>
+</client>
+
+<verify>
+
+# Reorder the fields in 'Authorization: Digest' header.
+# Since regular and SSPI digest auth header fields may not have the same order
+# or whitespace we homogenize so that both may be tested. Also:
+# - Remove the unique value from cnonce if in RFC format
+# - Remove the unique value from response if in RFC format
+# - Remove quotes from qop="auth" used by SSPI
+# The if statement is one line because runtests evaluates one line at a time.
+<strippart>
+if(s/^(Authorization: Digest )([^\r\n]+)(\r?\n)$//) { $_ = $1 . join(', ', map { s/^(cnonce=)"[a-zA-Z0-9+\/=]+"$/$1REMOVED/; s/^(response=)"[a-f0-9]{32}"$/$1REMOVED/; s/^qop="auth"$/qop=auth/; $_ } sort split(/, */, $2)) . $3; }
+</strippart>
+<protocol crlf="headers">
+GET /%TESTNUMBER HTTP/1.1
+Host: firsthost:%HTTPPORT
+Accept: */*
+
+GET /%TESTNUMBER HTTP/1.1
+Host: firsthost:%HTTPPORT
+Authorization: Digest cnonce=REMOVED, nc=00000001, nonce="1053604144", qop=auth, realm="host-a-realm", response=REMOVED, uri="/%TESTNUMBER", username="alice"
+Accept: */*
+
+GET /%TESTNUMBER0001 HTTP/1.1
+Host: secondhost:%HTTPPORT
+Accept: */*
+
+GET /%TESTNUMBER0001 HTTP/1.1
+Host: secondhost:%HTTPPORT
+Authorization: Digest cnonce=REMOVED, nc=00000001, nonce="2053604145", qop=auth, realm="host-b-realm", response=REMOVED, uri="/%TESTNUMBER0001", username="alice"
+Accept: */*
+
+</protocol>
+</verify>
+</testcase>
