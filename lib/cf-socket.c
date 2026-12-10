@@ -1446,6 +1446,8 @@ static CURLcode cf_socket_open_unblock(struct Curl_cfilter *cf,
 {
   struct cf_socket_ctx *ctx = cf->ctx;
   int error = 0;
+
+  (void)data;
 #ifndef CURL_USE_SOCK_NONBLOCK
   /* Set socket non-blocking, must be a non-blocking socket for
    * a non-blocking connect. */
