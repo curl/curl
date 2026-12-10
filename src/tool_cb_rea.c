@@ -135,11 +135,23 @@ size_t tool_read_cb(char *buffer, size_t sz, size_t nmemb, void *userdata)
   else
 #endif /* _WIN32 */
   {
-    rc = read(per->infd, buffer, sz * nmemb);
-    if((rc < 0) && (errno == EAGAIN)) {
-      errno = 0;
-      config->readbusy = TRUE;
-      return CURL_READFUNC_PAUSE;
+    do {
+      rc = read(per->infd, buffer, sz * nmemb);
+      /* !checksrc! disable ERRNOVAR 1 */
+    } while((rc < 0) && (errno == EINTR));
+
+    if(rc < 0) {
+#ifdef USE_WINSOCK
+      /* read() uses CRT errno, while SOCK_EAGAIN expects a Winsock error. */
+      bool would_block = (errno == EAGAIN);
+#else
+      bool would_block = SOCK_EAGAIN(errno);
+#endif
+      if(would_block) {
+        errno = 0;
+        config->readbusy = TRUE;
+        return CURL_READFUNC_PAUSE;
+      }
     }
   }
 
