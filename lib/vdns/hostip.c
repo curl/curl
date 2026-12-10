@@ -138,7 +138,6 @@ uint8_t Curl_resolv_dns_queries(struct Curl_easy *data, uint8_t ip_version)
   }
 }
 
-#ifdef CURLVERBOSE
 const char *Curl_resolv_query_str(uint8_t dns_queries)
 {
   switch(dns_queries) {
@@ -163,7 +162,6 @@ const char *Curl_resolv_query_str(uint8_t dns_queries)
     return "???";
   }
 }
-#endif
 
 /*
  * Curl_printable_address() stores a printable version of the 1st address

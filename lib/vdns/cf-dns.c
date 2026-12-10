@@ -284,6 +284,14 @@ static bool cf_dns_ready_to_connect(struct Curl_cfilter *cf,
 #endif /* USE_CURL_ASYNC */
 }
 
+static bool cf_dns_vital_query(struct Curl_cfilter *cf)
+{
+  struct cf_dns_ctx *ctx = cf->ctx;
+  bool ip_query = (ctx->dns_queries & (CURL_DNSQ_A | CURL_DNSQ_AAAA));
+  return ip_query &&
+    Curl_peer_same_destination(ctx->peer, Curl_cf_get_first_peer(cf));
+}
+
 static CURLcode cf_dns_connect(struct Curl_cfilter *cf,
                                struct Curl_easy *data,
                                bool *done)
@@ -308,7 +316,8 @@ static CURLcode cf_dns_connect(struct Curl_cfilter *cf,
   }
 
   if(ctx->resolv_result &&
-     (ip_query || (ctx->resolv_result == CURLE_ABORTED_BY_CALLBACK))) {
+     (cf_dns_vital_query(cf) ||
+      (ctx->resolv_result == CURLE_ABORTED_BY_CALLBACK))) {
     /* a failed A|AAAA resolve, or an application-aborted HTTPS-RR
        resolve, is a hard failure. Other HTTPS-RR errors are optional. */
     CURL_TRC_CF(data, cf, "[%s] error resolving: %d",
