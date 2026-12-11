@@ -49,6 +49,7 @@ static void cl_reset_writer(struct Curl_easy *data)
     writer = data->req.writer.stack;
   }
   data->req.writer.paused = FALSE;
+  data->req.writer.needs_flush = FALSE;
 }
 
 static void cl_reset_reader(struct Curl_easy *data)
@@ -459,6 +460,7 @@ CURLcode Curl_client_flush(struct Curl_easy *data, bool eos)
     DEBUGASSERT(data->req.writer.stack);
   }
 
+  data->req.writer.needs_flush = FALSE;
   result = Curl_cwriter_flush(data, data->req.writer.stack, eos);
   CURL_TRC_WRITE(data, "client_flush(eos=%d) -> %d", eos, (int)result);
   return result;
@@ -573,13 +575,6 @@ struct Curl_cwriter *Curl_cwriter_get_by_type(struct Curl_easy *data,
       return writer;
   }
   return NULL;
-}
-
-CURLcode Curl_cwriter_unpause(struct Curl_easy *data, bool flush)
-{
-  data->req.writer.paused = FALSE;
-  return (flush && data->req.writer.stack) ?
-    Curl_cwriter_flush(data, data->req.writer.stack, FALSE) : CURLE_OK;
 }
 
 /* @unittest 3307 */

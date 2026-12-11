@@ -767,8 +767,12 @@ CURLcode Curl_xfer_write_resp_hd(struct Curl_easy *data,
 
 CURLcode Curl_xfer_write_done(struct Curl_easy *data, bool premature)
 {
-  (void)premature;
-  return Curl_cw_out_done(data);
+  CURLcode result = CURLE_OK;
+  if(!premature && data->req.writer.needs_flush && !data->req.writer.paused)
+    result = Curl_client_flush(data, FALSE);
+  if(!result)
+    result = Curl_cw_out_done(data);
+  return result;
 }
 
 bool Curl_xfer_needs_flush(struct Curl_easy *data)
@@ -861,14 +865,14 @@ CURLcode Curl_xfer_pause_send(struct Curl_easy *data, bool enable)
   return result;
 }
 
-CURLcode Curl_xfer_pause_recv(struct Curl_easy *data, bool enable, bool flush)
+CURLcode Curl_xfer_pause_recv(struct Curl_easy *data, bool enable)
 {
   CURLcode result = CURLE_OK;
   Curl_rlimit_block(&data->progress.dl.rlimit, enable, Curl_pgrs_now(data));
-  if(enable)
-    data->req.writer.paused = TRUE;
-  else if(Curl_cwriter_is_paused(data))
-    result = Curl_cwriter_unpause(data, flush);
+  data->req.writer.paused = enable;
+  data->req.writer.needs_flush = !enable;
+  if(!enable)
+    Curl_multi_mark_dirty(data); /* make it run */
   Curl_conn_ev_data_pause(data, enable);
   Curl_pgrsRecvPause(data, enable);
   return result;
