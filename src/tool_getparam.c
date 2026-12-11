@@ -398,9 +398,9 @@ UNITTEST ParameterError parse_cert_parameter(const char *cert_parameter,
   *certname = NULL;
   *passphrase = NULL;
 
-  /* most trivial assumption: cert_parameter is empty */
+  /* if cert_parameter is empty, nothing is set */
   if(param_length == 0)
-    return PARAM_BLANK_STRING;
+    return PARAM_OK;
 
   /* next less trivial: cert_parameter starts 'pkcs11:' and thus
    * looks like a RFC7512 PKCS#11 URI which can be used as-is.
