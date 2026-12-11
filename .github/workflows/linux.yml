@@ -193,6 +193,12 @@ jobs:
             PKG_CONFIG_PATH: /home/runner/rustls/lib/pkgconfig
             configure: --with-rustls --enable-ech --enable-debug
 
+          - name: 'schannel-mockup'
+            install_packages: libssl-dev
+            install_steps: schannel-mockup
+            LDFLAGS: -Wl,-rpath,/home/runner/pkg/schannel-mockup/lib
+            generate: -DCURL_USE_SCHANNEL=ON -DCURL_USE_SCHANNEL_MOCKUP=/home/runner/pkg/schannel-mockup -DENABLE_DEBUG=ON
+
           - name: 'wolfssl-all'
             image: ubuntu-26.04-arm
             install_steps: wolfssl-all
@@ -832,6 +838,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: 'build schannel-mockup'
+        if: ${{ contains(matrix.build.install_steps, 'schannel-mockup') }}
+        run: |
+          cmake -S tests/schannel-mockup -B /tmp/bld-schannel-mockup -G Ninja \
+            -DCMAKE_INSTALL_PREFIX=/home/runner/pkg/schannel-mockup \
+            -DCMAKE_INSTALL_LIBDIR=lib \
+            -DENABLE_WERROR=ON
+          cmake --build /tmp/bld-schannel-mockup --verbose
+          ctest --test-dir /tmp/bld-schannel-mockup --output-on-failure
+          cmake --install /tmp/bld-schannel-mockup
 
       - name: 'autoreconf'
         if: ${{ matrix.build.configure }}
