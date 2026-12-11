@@ -381,15 +381,14 @@ CURLSHcode Curl_share_unlock(struct Curl_easy *data, curl_lock_data type)
   return Curl_share_unlock_share(data->share, data, type);
 }
 
-CURLcode Curl_share_easy_unlink(struct Curl_easy *data)
+void Curl_share_easy_unlink(struct Curl_easy *data)
 {
   struct Curl_share *share = data->share;
 
   if(share) {
     bool locked;
 
-    if(!GOOD_SHARE_HANDLE(share))
-      return CURLE_BAD_FUNCTION_ARGUMENT;
+    DEBUGASSERT(GOOD_SHARE_HANDLE(share));
 
     locked = share_lock_acquire(share, data);
     /* If share caches connections, detach any existing connection and
@@ -418,7 +417,6 @@ CURLcode Curl_share_easy_unlink(struct Curl_easy *data)
     share_lock_release(data->share, data, locked);
     share_unlink(&data->share);
   }
-  return CURLE_OK;
 }
 
 CURLcode Curl_share_easy_link(struct Curl_easy *data,
