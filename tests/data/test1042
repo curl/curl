@@ -16,31 +16,17 @@ Connection: close
 Content-Length: 100
 Content-Type: text/plain
 
+%for c 1:10
 012345678
-012345678
-012345678
-012345678
-012345678
-012345678
-012345678
-012345678
-012345678
-012345678
+%endfor
 </data>
 
 # The file data that exists at the start of the test must be included in
 # the verification.
 <datacheck>
+%for c 1:10
 012345678
-012345678
-012345678
-012345678
-012345678
-012345678
-012345678
-012345678
-012345678
-012345678
+%endfor
 HTTP/1.1 200 OK%CR
 Connection: close%CR
 Content-Length: 100%CR
@@ -60,16 +46,9 @@ HTTP GET beyond end of entirely-downloaded file, no server resume
 http://%HOSTIP:%HTTPPORT/%TESTNUMBER -C 200
 </command>
 <file name="%LOGDIR/curl%TESTNUMBER.out">
+%for c 1:10
 012345678
-012345678
-012345678
-012345678
-012345678
-012345678
-012345678
-012345678
-012345678
-012345678
+%endfor
 </file>
 </client>
 
