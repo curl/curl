@@ -182,8 +182,8 @@ bool Curl_resolv_knows_https(struct Curl_easy *data, uint32_t resolv_id);
 #define Curl_resolv_elapsed_ms(x, y, z)  CURL_TIMEOUT_RESOLVE_MS
 #define Curl_resolv_has_answers(x, y, z) TRUE
 #define Curl_resolv_get_ai(x, y, z, a)   NULL
-#define Curl_resolv_get_https(x, y)      NULL
-#define Curl_resolv_knows_https(x, y)    TRUE
+#define Curl_resolv_get_https(x, y)      ((void)(x), (void)(y), NULL)
+#define Curl_resolv_knows_https(x, y)    ((void)(x), (void)(y), TRUE)
 #define Curl_resolv_pollset(x, y)        CURLE_OK
 #define Curl_resolv_destroy(x, y)        Curl_nop_stmt
 #endif /* USE_CURL_ASYNC */
