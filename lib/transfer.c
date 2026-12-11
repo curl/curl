@@ -419,6 +419,9 @@ CURLcode Curl_pretransfer(struct Curl_easy *data)
 {
   CURLcode result = CURLE_OK;
 
+  /* Even a setup error starts a new perform for EFFECTIVE_METHOD. */
+  Curl_info_clear_method(data);
+
   /* Reset the retry count at the start of each request.
    * If the retry count is not reset, when the connection drops,
    * it will not enter the retry mechanism on CONN_MAX_RETRIES + 1 attempts

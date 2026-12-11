@@ -27,22 +27,46 @@ static const char t1576_data[] = "request indicates that the client, "
                                  "which made";
 static const size_t t1576_datalen = CURL_CSTRLEN(t1576_data);
 
+struct t1576_upload {
+  CURL *easy;
+  long sent_at_rewind;
+  bool checked_method;
+};
+
 static size_t t1576_read_cb(char *ptr, size_t size, size_t nmemb, void *stream)
 {
+  struct t1576_upload *upload = stream;
   size_t amount = nmemb * size; /* Total bytes curl wants */
   if(amount < t1576_datalen) {
     return t1576_datalen;
   }
-  (void)stream;
+  if(upload->sent_at_rewind) {
+    long sent;
+    char *method = NULL;
+    if(curl_easy_getinfo(upload->easy, CURLINFO_REQUEST_SIZE, &sent))
+      return CURL_READFUNC_ABORT;
+    /* Until bytes of the redirected request are sent, the first request's
+       custom method is still the effective method. */
+    if(sent == upload->sent_at_rewind) {
+      if(curl_easy_getinfo(upload->easy, CURLINFO_EFFECTIVE_METHOD, &method) ||
+         !method || strcmp(method, "CURL")) {
+        curl_mfprintf(stderr, "Expected CURL before redirected request\n");
+        return CURL_READFUNC_ABORT;
+      }
+      upload->checked_method = TRUE;
+    }
+  }
   memcpy(ptr, t1576_data, t1576_datalen);
   return t1576_datalen;
 }
 
 static int t1576_seek_callback(void *ptr, curl_off_t offset, int origin)
 {
-  (void)ptr;
+  struct t1576_upload *upload = ptr;
   (void)offset;
-  if(origin != SEEK_SET)
+  if(origin != SEEK_SET ||
+     curl_easy_getinfo(upload->easy, CURLINFO_REQUEST_SIZE,
+                       &upload->sent_at_rewind))
     return CURL_SEEKFUNC_FAIL;
   return CURL_SEEKFUNC_OK;
 }
@@ -51,6 +75,7 @@ static CURLcode test_lib1576(const char *URL)
 {
   CURLcode result;
   CURL *curl;
+  struct t1576_upload upload = { NULL, 0, FALSE };
   struct curl_slist *pHeaderList = NULL;
 
   if(curl_global_init(CURL_GLOBAL_ALL) != CURLE_OK) {
@@ -70,7 +95,10 @@ static CURLcode test_lib1576(const char *URL)
   easy_setopt(curl, CURLOPT_URL, URL);
   easy_setopt(curl, CURLOPT_UPLOAD, 1L);
   easy_setopt(curl, CURLOPT_READFUNCTION, t1576_read_cb);
+  upload.easy = curl;
+  easy_setopt(curl, CURLOPT_READDATA, &upload);
   easy_setopt(curl, CURLOPT_SEEKFUNCTION, t1576_seek_callback);
+  easy_setopt(curl, CURLOPT_SEEKDATA, &upload);
   easy_setopt(curl, CURLOPT_INFILESIZE, (long)t1576_datalen);
 
   easy_setopt(curl, CURLOPT_CUSTOMREQUEST, "CURL");
@@ -85,6 +113,25 @@ static CURLcode test_lib1576(const char *URL)
 
   curl_easy_setopt(curl, CURLOPT_HTTPHEADER, pHeaderList);
   result = curl_easy_perform(curl);
+  if(!result) {
+    /* the method of the redirected request */
+    const char *expected = "CURL";
+    char *method = NULL;
+    if(testnum == 1578 || testnum == 1580)
+      expected = "PUT";
+    else if(testnum == 1579)
+      expected = "GET";
+    result = curl_easy_getinfo(curl, CURLINFO_EFFECTIVE_METHOD, &method);
+    /* the read callback checks the method again before a redirected request
+       with a body is sent, which a GET does not have */
+    if(!result && (!method || strcmp(method, expected) ||
+                   (testnum != 1579 && !upload.checked_method))) {
+      curl_mfprintf(stderr, "Expected %s, got %s, checked before send: %d\n",
+                    expected, method ? method : "(null)",
+                    (int)upload.checked_method);
+      result = TEST_ERR_FAILURE;
+    }
+  }
 
 test_cleanup:
   curl_easy_cleanup(curl);

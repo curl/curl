@@ -383,6 +383,9 @@ struct PureInfo {
   char *contenttype; /* the content type of the object */
   char *wouldredirect; /* URL this would have been redirected to if asked to */
   char *effective_url; /* when needed */
+#ifndef CURL_DISABLE_HTTP
+  const char *effective_method; /* last HTTP method sent */
+#endif
   curl_off_t retry_after; /* info from Retry-After: header */
   const char *conn_scheme;
   int httpcode;  /* Recent HTTP, FTP, RTSP or SMTP response code */
@@ -398,6 +401,9 @@ struct PureInfo {
   BIT(timecond);  /* set to TRUE if the time condition did not match, which
                      thus made the document NOT get fetched */
   BIT(used_proxy); /* the transfer used a proxy */
+#ifndef CURL_DISABLE_HTTP
+  BIT(effective_method_owned); /* effective_method is an allocated copy */
+#endif
 };
 
 struct pgrs_dir {

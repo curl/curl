@@ -33,11 +33,13 @@ Pass in a pointer to a char pointer and get the last used effective HTTP
 method.
 
 In cases when you have asked libcurl to follow redirects, the method may not be
-the same method the first request would use.
+the same method the first request would use. If connecting to the redirect
+target fails before another HTTP request is sent, this returns the method
+from the preceding request.
 
-The **methodp** pointer is NULL or points to private memory. You
-**must not** free it. The memory gets freed automatically when you call
-curl_easy_cleanup(3) on the corresponding curl handle.
+The **methodp** pointer is NULL or points to private memory. You **must not**
+free it. Copy the string if you need to keep it across requests or transfers,
+or after changing options, resetting the handle or calling curl_easy_cleanup(3).
 
 # %PROTOCOLS%
 

@@ -26,6 +26,7 @@
 #include "urldata.h"
 #include "cfilters.h"
 #include "curlx/dynbuf.h"
+#include "getinfo.h"
 #include "progress.h"
 #include "request.h"
 #include "sendf.h"
@@ -38,6 +39,32 @@ void Curl_req_init(struct SingleRequest *req)
 {
   memset(req, 0, sizeof(*req));
 }
+
+#ifndef CURL_DISABLE_HTTP
+void Curl_req_clear_http_method(struct SingleRequest *req)
+{
+  if(req->http_method_owned) {
+    curlx_free(CURL_UNCONST(req->http_method));
+    req->http_method_owned = FALSE;
+  }
+  req->http_method = NULL;
+}
+
+static void req_record_http_method(struct Curl_easy *data)
+{
+  struct SingleRequest *req = &data->req;
+  if(req->http_method) {
+    /* the info struct takes over the method and its ownership */
+    Curl_info_clear_method(data);
+    data->info.effective_method = req->http_method;
+    data->info.effective_method_owned = req->http_method_owned;
+    req->http_method = NULL;
+    req->http_method_owned = FALSE;
+  }
+}
+#else
+#define req_record_http_method(data) Curl_nop_stmt
+#endif
 
 CURLcode Curl_req_soft_reset(struct SingleRequest *req,
                              struct Curl_easy *data)
@@ -60,6 +87,7 @@ CURLcode Curl_req_soft_reset(struct SingleRequest *req,
   req->headerbytecount = 0;
   req->allheadercount = 0;
   req->deductheadercount = 0;
+  Curl_req_clear_http_method(req);
   req->httpversion_sent = 0;
   req->httpversion = 0;
   req->sendbuf_hds_len = 0;
@@ -105,6 +133,7 @@ CURLcode Curl_req_done(struct SingleRequest *req,
   (void)req;
   if(!aborted)
     (void)req_flush(data);
+  Curl_req_clear_http_method(req);
   Curl_client_reset(data);
   return CURLE_OK;
 }
@@ -113,6 +142,7 @@ void Curl_req_hard_reset(struct SingleRequest *req, struct Curl_easy *data)
 {
   struct curltime t0 = { 0, 0 };
 
+  Curl_req_clear_http_method(req);
   curlx_safefree(req->newurl);
   curlx_safefree(req->hd_auth);
 #ifndef CURL_DISABLE_PROXY
@@ -173,6 +203,7 @@ void Curl_req_hard_reset(struct SingleRequest *req, struct Curl_easy *data)
 
 void Curl_req_free(struct SingleRequest *req, struct Curl_easy *data)
 {
+  Curl_req_clear_http_method(req);
   curlx_safefree(req->newurl);
   curlx_safefree(req->hd_auth);
 #ifndef CURL_DISABLE_PROXY
@@ -226,9 +257,11 @@ static CURLcode xfer_send(struct Curl_easy *data,
     if(eos && (blen == *pnwritten))
       data->req.eos_sent = TRUE;
     if(*pnwritten) {
-      if(hds_len)
+      if(hds_len) {
+        req_record_http_method(data);
         Curl_debug(data, CURLINFO_HEADER_OUT, buf,
                    CURLMIN(hds_len, *pnwritten));
+      }
       if(*pnwritten > hds_len) {
         size_t body_len = *pnwritten - hds_len;
         Curl_debug(data, CURLINFO_DATA_OUT, buf + hds_len, body_len);

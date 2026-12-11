@@ -29,6 +29,13 @@ Content-Type: text/plain; charset=us-ascii
 
 bigger monster
 </data1>
+<data2 crlf="headers" nocheck="yes">
+HTTP/1.1 302 OK
+Location: http://%HOSTIP:%NOLISTENPORT/%TESTNUMBER0003
+Content-Length: 0
+Connection: close
+
+</data2>
 
 </reply>
 
@@ -37,10 +44,11 @@ bigger monster
 http
 </server>
 <name>
-HTTP POST redirected to GET and --write-out method
+HTTP POST redirected to GET or a refused port, --write-out method
 </name>
 <command>
 http://%HOSTIP:%HTTPPORT/%TESTNUMBER -w "%{method}\n" -L -d "twinkle twinkle little star"
+--next http://%HOSTIP:%HTTPPORT/%TESTNUMBER0002 -w "%{method} %{exitcode}\n" -L -d ""
 </command>
 </client>
 
@@ -57,6 +65,13 @@ twinkle twinkle little starGET /%TESTNUMBER0001 HTTP/1.1
 Host: %HOSTIP:%HTTPPORT
 User-Agent: curl/%VERSION
 Accept: */*
+
+POST /%TESTNUMBER0002 HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+User-Agent: curl/%VERSION
+Accept: */*
+Content-Length: 0
+Content-Type: application/x-www-form-urlencoded
 
 </protocol>
 
@@ -76,7 +91,11 @@ Content-Type: text/plain; charset=us-ascii
 
 bigger monster
 GET
+POST 7
 </stdout>
+<errorcode>
+7
+</errorcode>
 
 </verify>
 </testcase>
