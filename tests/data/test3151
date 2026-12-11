@@ -33,6 +33,7 @@ done
 <client>
 <features>
 Mime
+file
 </features>
 <server>
 http
