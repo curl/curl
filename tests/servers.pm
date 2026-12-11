@@ -235,7 +235,7 @@ sub init_serverpidfile_hash {
         }
     }
     for my $proto (('tftp', 'sftp', 'socks', 'ssh', 'rtsp',
-                    'dict', 'telnet', 'mqtt', 'mqtts',
+                    'rtsps', 'dict', 'telnet', 'mqtt', 'mqtts',
                     'https-mtls', 'dns')) {
         for my $ipvnum ((4, 6)) {
             for my $idnum ((1, 2)) {
@@ -887,6 +887,7 @@ my %protofunc = ('http' => \&verifyhttp,
                  'imaps' => \&verifyftp,
                  'mqtt' => \&verifypid,
                  'mqtts' => \&verifypid,
+                 'rtsps' => \&verifypid,
                  'smtps' => \&verifyftp,
                  'tftp' => \&verifyftp,
                  'ssh' => \&verifyssh,
@@ -1197,6 +1198,9 @@ sub runhttpsserver {
     }
     elsif($proto eq "mqtts") {
         $flags .= "--connect " . protoport("mqtt");
+    }
+    elsif($proto eq "rtsps") {
+        $flags .= "--connect " . protoport("rtsp");
     }
     elsif(!$proxy) {
         $flags .= "--connect " . protoport("http");
@@ -2286,6 +2290,36 @@ sub startservers {
                 $run{'rtsp'} = "$pid $pid2";
             }
         }
+        elsif($what eq "rtsps") {
+            if(!$stunnel) {
+                # we cannot run rtsps tests without stunnel
+                return ("no stunnel", 4);
+            }
+            if($run{'rtsp'} &&
+               !responsive_rtsp_server($verbose)) {
+                if(stopserver('rtsp')) {
+                    return ("failed stopping unresponsive RTSP server", 3);
+                }
+            }
+            if(!$run{'rtsp'}) {
+                ($serr, $pid, $pid2, $PORT{'rtsp'}) = runrtspserver($verbose);
+                if($pid <= 0) {
+                    return ("failed starting RTSP server", $serr);
+                }
+                logmsg sprintf("* pid rtsp => %d %d\n", $pid, $pid2) if($verbose);
+                $run{'rtsp'} = "$pid $pid2";
+            }
+            if(!$run{$what}) {
+                ($serr, $pid, $pid2, $PORT{$what}) =
+                    runhttpsserver($verbose, $what, "", $certfile);
+                if($pid <= 0) {
+                    return ("failed starting RTSPS server (stunnel)", $serr);
+                }
+                logmsg sprintf("* pid $what => %d %d\n", $pid, $pid2)
+                    if($verbose);
+                $run{$what} = "$pid $pid2";
+            }
+        }
         elsif($what eq "rtsp-ipv6") {
             if($run{'rtsp-ipv6'} &&
                !responsive_rtsp_server($verbose, "ipv6")) {
@@ -2811,7 +2845,7 @@ sub subvariables {
                        'MQTT', 'MQTTS',
                        'NOLISTEN',
                        'POP3', 'POP36', 'POP3S',
-                       'RTSP', 'RTSP6',
+                       'RTSP', 'RTSP6', 'RTSPS',
                        'SMTP', 'SMTP6', 'SMTPS',
                        'SOCKS',
                        'SSH',

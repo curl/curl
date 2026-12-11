@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+RTSP
+RTSPS
+--include
+</keywords>
+</info>
+
+<reply>
+<data crlf="yes">
+RTSP/1.0 200 OK
+Server: RTSPD/libcurl-test
+CSeq: 1
+Public: DESCRIBE, OPTIONS, SETUP, TEARDOWN, PLAY, PAUSE
+
+</data>
+</reply>
+
+<client>
+<features>
+rtsps
+</features>
+<server>
+rtsps
+</server>
+<name>
+RTSPS OPTIONS with --include
+</name>
+<command>
+--include --insecure rtsps://%HOSTIP:%RTSPSPORT/%TESTNUMBER
+</command>
+</client>
+
+<verify>
+<protocol crlf="headers">
+OPTIONS * RTSP/1.0
+CSeq: 1
+User-Agent: curl/%VERSION
+
+</protocol>
+</verify>
+</testcase>

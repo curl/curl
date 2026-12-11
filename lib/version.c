@@ -342,6 +342,9 @@ static const char * const supported_protocols[] = {
 #ifndef CURL_DISABLE_RTSP
   "rtsp",
 #endif
+#if defined(USE_SSL) && !defined(CURL_DISABLE_RTSP)
+  "rtsps",
+#endif
 #ifdef USE_SSH
   "scp",
   "sftp",
