@@ -115,7 +115,7 @@ def danted(env, httpd) -> Generator[Union[Dante, bool], None, None]:
         yield False
 
 
-@pytest.fixture(scope='session', autouse=True)
+@pytest.fixture(scope='session', autouse=False)
 def dnsd(env) -> Generator[Dnsd, None, None]:
     dnsd = Dnsd(env=env)
     assert dnsd.initial_start()

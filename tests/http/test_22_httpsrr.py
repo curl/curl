@@ -41,14 +41,6 @@ log = logging.getLogger(__name__)
 @pytest.mark.skipif(condition=not Env.curl_has_feature('HTTPSRR'), reason="no HTTPSRR support")
 class TestHTTPSRR:
 
-    @pytest.fixture(scope='class')
-    @classmethod
-    def dnsd(cls, env: Env) -> Generator[Dnsd, None, None]:
-        dnsd = Dnsd(env=env)
-        assert dnsd.initial_start()
-        yield dnsd
-        dnsd.stop()
-
     def dns_settings(self, dns_method, dnsd):
         run_env = os.environ.copy()
         run_env['CURL_QUICK_EXIT'] = '1'
