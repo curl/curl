@@ -209,7 +209,10 @@ static ULONG ldap_win_bind(struct Curl_easy *data, LDAP *server,
     inuser = curlx_convert_UTF8_to_tchar(user);
     inpass = curlx_convert_UTF8_to_tchar(passwd);
 
-    rc = ldap_simple_bind_s(server, inuser, inpass);
+    if(inuser && inpass)
+      rc = ldap_simple_bind_s(server, inuser, inpass);
+    else
+      rc = LDAP_NO_MEMORY;
 
     curlx_free(inuser);
     curlx_free(inpass);
