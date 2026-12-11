@@ -372,11 +372,6 @@ void single_transfer_cleanup(void)
   curlx_safefree(state->uploadfile);
   /* Free list of globbed upload files */
   glob_cleanup(&state->inglob);
-  state->urlnode = NULL;
-  state->upnum = 0;
-  state->upidx = 0;
-  state->urlnum = 0;
-  state->urlidx = 0;
 }
 
 /* Helper function for retrycheck.
@@ -1543,8 +1538,8 @@ static CURLcode create_single(struct OperationConfig *config,
       per->uploadfile = curlx_strdup(state->uploadfile);
       if(!per->uploadfile ||
          SetHTTPrequest(TOOL_HTTPREQ_PUT, &config->httpreq)) {
-        result = CURLE_FAILED_INIT;
-        goto fail;
+        (void)discard_per_transfer(per);
+        return CURLE_FAILED_INIT;
       }
     }
 
@@ -2545,10 +2540,17 @@ static CURLcode create_transfer(CURLSH *share,
       global->current = global->current->next;
       continue;
     }
-    if(result)
-      /* this config failed and was cleaned up; advance past it so it is not
-         retried if other parallel transfers continue */
+    if(result) {
+      /* this config failed and was cleaned up; reset state and advance past
+         it so it is not retried if other parallel transfers continue */
+      struct State *state = &global->state;
+      state->urlnode = NULL;
+      state->upnum = 0;
+      state->upidx = 0;
+      state->urlnum = 0;
+      state->urlidx = 0;
       global->current = global->current->next;
+    }
     break;
   }
   return result;
