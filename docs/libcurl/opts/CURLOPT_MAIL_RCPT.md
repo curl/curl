@@ -54,6 +54,9 @@ When performing a mailing list expand (**EXPN** command), each recipient
 should be specified using the mailing list name, such as `Friends` or
 `London-Office`.
 
+A recipient must not contain a carriage return or a line feed. The call
+returns CURLE_BAD_FUNCTION_ARGUMENT if one does.
+
 Using this option multiple times makes the last set list override the previous
 ones. Set it to NULL to disable its use again.
 
