@@ -23,11 +23,6 @@
  ***************************************************************************/
 #include "curl_setup.h"
 
-/***********************************************************************
- * Only for plain IPv4 builds
- **********************************************************************/
-#ifdef CURLRES_IPV4 /* plain IPv4 code coming up */
-
 #ifdef HAVE_NETINET_IN_H
 #include <netinet/in.h>
 #endif
@@ -42,63 +37,120 @@
 #include <inet.h>
 #endif
 
-#include "urldata.h"
 #include "curl_addrinfo.h"
-#include "curl_trc.h"
+#include "cfilters.h"
 #include "vdns/hostip.h"
-#include "url.h"
+#include "vdns/resolv-base.h"
 
+#if !defined(CURLRES_IPV4) && defined(HAVE_GETADDRINFO)
 
-#ifdef CURLRES_SYNCH
-
-/*
- * Curl_sync_getaddrinfo() - the IPv4 synchronous version.
- *
- * The original code to this function was from the Dancer source code, written
- * by Bjorn Reese, it has since been patched and modified considerably.
- *
- * gethostbyname_r() is the thread-safe version of the gethostbyname()
- * function. When we build for plain IPv4, we attempt to use this
- * function. There are _three_ different gethostbyname_r() versions, and we
- * detect which one this platform supports in the configure script and set up
- * the HAVE_GETHOSTBYNAME_R_3, HAVE_GETHOSTBYNAME_R_5 or
- * HAVE_GETHOSTBYNAME_R_6 defines accordingly. Note that HAVE_GETADDRBYNAME
- * has the corresponding rules. This is primarily on *nix. Note that some Unix
- * flavors have thread-safe versions of the plain gethostbyname() etc.
- *
- */
-struct Curl_addrinfo *Curl_sync_getaddrinfo(struct Curl_easy *data,
-                                            uint8_t dns_queries,
-                                            const char *hostname,
-                                            uint16_t port,
-                                            uint8_t transport)
+/* Was the getaddrinfo() failure an authoritative negative answer,
+   i.e. the resolver responded that the name (or its data) does not
+   exist? Transient failures like EAI_AGAIN and local troubles must
+   not count as negative answers. */
+static bool gai_negative(int rc)
 {
-  struct Curl_addrinfo *ai = NULL;
+  switch(rc) {
+#ifdef EAI_NONAME
+  case EAI_NONAME:
+#endif
+#if defined(EAI_NODATA) && \
+  (!defined(EAI_NONAME) || (EAI_NODATA != EAI_NONAME))
+  case EAI_NODATA:
+#endif
+    return TRUE;
+  default:
+    return FALSE;
+  }
+}
 
-  (void)dns_queries;
+/* Process the item, using Curl_getaddrinfo_ex() */
+void Curl_resolv_base_do(struct resolv_base_result *r,
+                         const char *hostname,
+                         uint16_t port,
+                         uint8_t dns_queries,
+                         uint8_t transport)
+{
+  struct addrinfo hints;
+  char service[12];
+  int pf = PF_INET;
+  int rc;
+
+  memset(r, 0, sizeof(*r));
+  memset(&hints, 0, sizeof(hints));
+#ifdef CURLRES_IPV6
+  if(dns_queries & CURL_DNSQ_AAAA) {
+    pf = (dns_queries & CURL_DNSQ_A) ? PF_UNSPEC : PF_INET6;
+  }
+#endif
+  hints.ai_family = pf;
+  hints.ai_socktype = Curl_socktype_for_transport(transport);
+  hints.ai_protocol = Curl_protocol_for_transport(transport);
+#ifdef __APPLE__
+  /* If we leave `ai_flags == 0` then macOS is looking for IPV4MAPPED
+   * when doing AAAA queries. We do not want this "help". */
+  hints.ai_flags = AI_ADDRCONFIG;
+#endif
+
+  curl_msnprintf(service, sizeof(service), "%u", port);
+#ifdef AI_NUMERICSERV
+  hints.ai_flags |= AI_NUMERICSERV;
+#endif
+
+  rc = Curl_getaddrinfo_ex(hostname, service, &hints, &r->res);
+  if(rc) {
+    r->sockerr = SOCKERRNO ? SOCKERRNO : rc;
+    if(r->sockerr == 0)
+      r->sockerr = RESOLVER_ENOMEM;
+    r->negative = gai_negative(rc);
+  }
+  else {
+    Curl_addrinfo_set_port(r->res, port);
+  }
+}
+
+#else /* !CURLRES_IPV4 && HAVE_GETADDRINFO */
+
+static struct Curl_addrinfo *
+resolve_base_ipv4(const char *hostname, uint16_t port);
+
+void Curl_resolv_base_do(struct resolv_base_result *r,
+                         const char *hostname,
+                         uint16_t port,
+                         uint8_t dns_queries,
+                         uint8_t transport)
+{
+  (void)dns_queries; /* can only do ipv4 here */
   (void)transport;
 
-  ai = Curl_ipv4_resolve_r(hostname, port);
-  if(!ai)
-    infof(data, "Curl_ipv4_resolve_r failed for %s", hostname);
-
-  return ai;
+  memset(r, 0, sizeof(*r));
+  r->res = resolve_base_ipv4(hostname, port);
+  if(!r->res) {
+    r->sockerr = SOCKERRNO;
+    if(r->sockerr == 0)
+      r->sockerr = RESOLVER_ENOMEM;
+    /* this resolver cannot tell a transient failure from an
+       authoritative negative answer, assume it is negative */
+    r->negative = TRUE;
+  }
 }
-#endif /* CURLRES_SYNCH */
-#endif /* CURLRES_IPV4 */
 
-#if defined(CURLRES_IPV4) && !defined(USE_RESOLV_ARES) && \
-  !defined(CURLRES_AMIGA)
+#ifdef CURLRES_AMIGA
+static struct Curl_addrinfo *
+resolve_base_ipv4(const char *hostname, uint16_t port)
+{
+  return Curl_amiga_resolve(hostname, port);
+}
+
+#else /* CURLRES_AMIGA */
 
 /*
- * Curl_ipv4_resolve_r() - IPv4 thread-safe resolver function.
- *
  * This is used for both synchronous and asynchronous resolver builds,
  * implying that only thread-safe code and function calls may be used.
  *
  */
-struct Curl_addrinfo *Curl_ipv4_resolve_r(const char *hostname,
-                                          uint16_t port)
+static struct Curl_addrinfo *
+resolve_base_ipv4(const char *hostname, uint16_t port)
 {
 #if !(defined(HAVE_GETADDRINFO) && defined(HAVE_GETADDRINFO_THREADSAFE)) && \
   defined(HAVE_GETHOSTBYNAME_R_3)
@@ -280,4 +332,7 @@ struct Curl_addrinfo *Curl_ipv4_resolve_r(const char *hostname,
 
   return ai;
 }
-#endif /* CURLRES_IPV4 && !USE_RESOLV_ARES && !CURLRES_AMIGA */
+
+#endif /* !CURLRES_AMIGA */
+
+#endif /* CURLRES_IPV4 || !HAVE_GETADDRINFO */

@@ -34,6 +34,7 @@
 #include "vdns/cf-dns.h"
 #include "vdns/dnscache.h"
 #include "vdns/httpsrr.h"
+#include "curlx/inet_pton.h"
 #include "curlx/strparse.h"
 
 /* Max time to wait for AAAA before connecting sub-filters, e.g.
@@ -135,7 +136,7 @@ static void cf_dns_report(struct Curl_cfilter *cf,
 
   if(!Curl_trc_is_verbose(data) ||
      /* ignore no name or numerical IP addresses */
-     !dns->hostname[0] || Curl_is_ipaddr(dns->hostname))
+     !dns->hostname[0] || curlx_inet_is_ipaddr(dns->hostname))
     return;
 
   if(ctx->peer->unix_socket) {
@@ -522,7 +523,7 @@ static CURLcode cf_dns_add_resolve(struct Curl_easy *data,
   bool is_addr = CURL_DNSQ_IS_ADDR(dns_queries);
 
   if((dns_queries & CURL_DNSQ_HTTPS) &&
-     Curl_is_ipaddr(peer->hostname)) {
+     curlx_inet_is_ipaddr(peer->hostname)) {
     dns_queries = (uint8_t)(dns_queries & ~CURL_DNSQ_HTTPS);
   }
 

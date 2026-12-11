@@ -62,33 +62,6 @@ const char *Curl_resolv_query_str(uint8_t dns_queries);
 /* Return CURL_DNSQ_* bits for the transfer and ip_version. */
 uint8_t Curl_resolv_dns_queries(struct Curl_easy *data, uint8_t ip_version);
 
-enum alpnid {
-  ALPN_none = 0,
-  ALPN_h1 = CURLALTSVC_H1,
-  ALPN_h2 = CURLALTSVC_H2,
-  ALPN_h3 = CURLALTSVC_H3
-};
-
-bool Curl_is_ipaddr(const char *address);
-
-#ifdef USE_IPV6
-/* probe if it seems to work */
-CURLcode Curl_probeipv6(struct Curl_multi *multi);
-#else
-#define Curl_probeipv6(x) CURLE_OK
-#endif
-
-/* IPv4 thread-safe resolve function used for synch and asynch builds */
-struct Curl_addrinfo *Curl_ipv4_resolve_r(const char *hostname, uint16_t port);
-
-/*
- * Curl_printable_address() returns a printable version of the 1st address
- * given in the 'ai' argument. The result will be stored in the buf that is
- * bufsize bytes big.
- */
-void Curl_printable_address(const struct Curl_addrinfo *ai,
-                            char *buf, size_t bufsize);
-
 /* Start DNS resolving for the given parameters. Returns
  * - CURLE_OK: `*pdns` is the resolved DNS entry (needs to be unlinked).
     *          `*presolv_id` is 0.
@@ -188,18 +161,5 @@ bool Curl_resolv_knows_https(struct Curl_easy *data, uint32_t resolv_id);
 #define Curl_resolv_knows_https(x, y)       ((void)(x), (void)(y), TRUE)
 #endif /* USE_HTTPSRR */
 #endif /* USE_CURL_ASYNC */
-
-#ifdef CURLRES_SYNCH
-/*
- * Curl_sync_getaddrinfo() is the non-async low-level name resolve API.
- * There are several versions of this function - depending on IPV6
- * support and platform.
- */
-struct Curl_addrinfo *Curl_sync_getaddrinfo(struct Curl_easy *data,
-                                            uint8_t dns_queries,
-                                            const char *hostname,
-                                            uint16_t port,
-                                            uint8_t transport);
-#endif
 
 #endif /* HEADER_CURL_HOSTIP_H */

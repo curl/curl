@@ -90,9 +90,8 @@ LIB_VDNS_CFILES =           \
   vdns/dnscache.c           \
   vdns/doh.c                \
   vdns/hostip.c             \
-  vdns/hostip4.c            \
-  vdns/hostip6.c            \
-  vdns/httpsrr.c
+  vdns/httpsrr.c            \
+  vdns/resolv-base.c
 
 LIB_VDNS_HFILES =           \
   vdns/asyn.h               \
@@ -100,7 +99,8 @@ LIB_VDNS_HFILES =           \
   vdns/dnscache.h           \
   vdns/doh.h                \
   vdns/hostip.h             \
-  vdns/httpsrr.h
+  vdns/httpsrr.h            \
+  vdns/resolv-base.h
 
 LIB_VTLS_CFILES =           \
   vtls/apple.c              \
