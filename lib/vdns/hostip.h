@@ -154,7 +154,27 @@ const struct Curl_addrinfo *Curl_resolv_get_ai(struct Curl_easy *data,
                                                int ai_family,
                                                unsigned int index);
 #ifdef USE_HTTPSRR
+const struct Curl_https_rrinfo *Curl_resolv_get_https(struct Curl_easy *data,
+                                                      uint32_t resolv_id);
+bool Curl_resolv_knows_https(struct Curl_easy *data, uint32_t resolv_id);
+#endif /* USE_HTTPSRR */
 
+#else /* !USE_CURL_ASYNC */
+#define Curl_resolv_shutdown_all(x)      Curl_nop_stmt
+#define Curl_resolv_destroy_all(x)       Curl_nop_stmt
+#define Curl_resolv_take_result(x, y, z) CURLE_NOT_BUILT_IN
+#define Curl_resolv_elapsed_ms(x, y, z)  CURL_TIMEOUT_RESOLVE_MS
+#define Curl_resolv_has_answers(x, y, z) TRUE
+#define Curl_resolv_get_ai(x, y, z, a)   NULL
+#define Curl_resolv_pollset(x, y)        CURLE_OK
+#define Curl_resolv_destroy(x, y)        Curl_nop_stmt
+#ifdef USE_HTTPSRR
+#define Curl_resolv_get_https(x, y)      ((void)(x), (void)(y), NULL)
+#define Curl_resolv_knows_https(x, y)    ((void)(x), (void)(y), TRUE)
+#endif
+#endif /* USE_CURL_ASYNC */
+
+#ifdef USE_HTTPSRR
 /* Start DNS resolving for HTTPS records. Returns
  * - CURLE_OK: `*pdns` is the resolved DNS entry (needs to be unlinked).
     *          `*presolv_id` is 0.
@@ -168,25 +188,7 @@ CURLcode Curl_resolv_https(struct Curl_easy *data,
                            timediff_t timeout_ms,
                            uint32_t *presolv_id,
                            struct Curl_dns_entry **pdns);
-
-
-const struct Curl_https_rrinfo *Curl_resolv_get_https(struct Curl_easy *data,
-                                                      uint32_t resolv_id);
-bool Curl_resolv_knows_https(struct Curl_easy *data, uint32_t resolv_id);
 #endif /* USE_HTTPSRR */
-
-#else /* !USE_CURL_ASYNC */
-#define Curl_resolv_shutdown_all(x)      Curl_nop_stmt
-#define Curl_resolv_destroy_all(x)       Curl_nop_stmt
-#define Curl_resolv_take_result(x, y, z) CURLE_NOT_BUILT_IN
-#define Curl_resolv_elapsed_ms(x, y, z)  CURL_TIMEOUT_RESOLVE_MS
-#define Curl_resolv_has_answers(x, y, z) TRUE
-#define Curl_resolv_get_ai(x, y, z, a)   NULL
-#define Curl_resolv_get_https(x, y)      ((void)(x), (void)(y), NULL)
-#define Curl_resolv_knows_https(x, y)    ((void)(x), (void)(y), TRUE)
-#define Curl_resolv_pollset(x, y)        CURLE_OK
-#define Curl_resolv_destroy(x, y)        Curl_nop_stmt
-#endif /* USE_CURL_ASYNC */
 
 #ifdef CURLRES_SYNCH
 /*

@@ -508,17 +508,6 @@ const struct Curl_addrinfo *Curl_resolv_get_ai(struct Curl_easy *data,
 
 #ifdef USE_HTTPSRR
 
-CURLcode Curl_resolv_https(struct Curl_easy *data,
-                           struct Curl_peer *peer,
-                           bool for_proxy,
-                           timediff_t timeout_ms,
-                           uint32_t *presolv_id,
-                           struct Curl_dns_entry **pdns)
-{
-  return Curl_resolv(data, peer, CURL_DNSQ_HTTPS, TRNSPRT_TCP,
-                     for_proxy, timeout_ms, presolv_id, pdns);
-}
-
 const struct Curl_https_rrinfo *
 Curl_resolv_get_https(struct Curl_easy *data, uint32_t resolv_id)
 {
@@ -541,6 +530,19 @@ bool Curl_resolv_knows_https(struct Curl_easy *data, uint32_t resolv_id)
 #endif /* USE_HTTPSRR */
 
 #endif /* USE_CURL_ASYNC */
+
+#ifdef USE_HTTPSRR
+CURLcode Curl_resolv_https(struct Curl_easy *data,
+                           struct Curl_peer *peer,
+                           bool for_proxy,
+                           timediff_t timeout_ms,
+                           uint32_t *presolv_id,
+                           struct Curl_dns_entry **pdns)
+{
+  return Curl_resolv(data, peer, CURL_DNSQ_HTTPS, TRNSPRT_TCP,
+                     for_proxy, timeout_ms, presolv_id, pdns);
+}
+#endif /* USE_HTTPSRR */
 
 /* Start resolving. `*pnegative` is only meaningful when this returns
    a CURLE_COULDNT_RESOLVE_* failure: TRUE when the resolver answered
