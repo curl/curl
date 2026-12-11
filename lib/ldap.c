@@ -278,8 +278,14 @@ static CURLcode ldap_map_error(curl_ldap_num_t rc, CURLcode result)
     return CURLE_LOGIN_DENIED;
   case LDAP_PROTOCOL_ERROR:
     return CURLE_UNSUPPORTED_PROTOCOL;
+#ifdef LDAP_INSUFFICIENT_RIGHTS
+  case LDAP_INSUFFICIENT_RIGHTS:
+    return CURLE_REMOTE_ACCESS_DENIED;
+#endif
+#ifdef LDAP_INSUFFICIENT_ACCESS
   case LDAP_INSUFFICIENT_ACCESS:
     return CURLE_REMOTE_ACCESS_DENIED;
+#endif
 #ifdef LDAP_SERVER_DOWN
   case LDAP_SERVER_DOWN:
     return CURLE_RECV_ERROR;
