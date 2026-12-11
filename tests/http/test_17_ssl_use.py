@@ -411,6 +411,27 @@ class TestSSLUse:
                 reused_session = True
         assert reused_session, f'{r}\n{r.dump_logs()}'
 
+    # all session tickets of a QUIC connection get stored
+    @pytest.mark.skipif(condition=not Env.curl_is_debug(), reason="needs curl debug")
+    @pytest.mark.skipif(condition=not Env.curl_is_verbose(), reason="needs curl verbose strings")
+    def test_17_10b_h3_session_tickets(self, env: Env, httpd, nghttpx):
+        if not env.have_h3():
+            pytest.skip("h3 not supported")
+        if not env.curl_uses_lib('ngtcp2') or \
+           (not env.curl_uses_lib('quictls') and
+            not env.curl_uses_lib('openssl')):
+            pytest.skip("test is for ngtcp2 with OpenSSL")
+        curl = CurlClient(env=env)
+        url = f'https://{env.authority_for(env.domain1, "h3")}/data.json'
+        r = curl.http_download(urls=[url], alpn_proto='h3', extra_args=[
+            '--trace-config', 'ssls'
+        ])
+        r.check_response(count=1, http_status=200)
+        # server sends 2 tickets by default
+        added = [line for line in r.trace_lines
+                 if re.match(r'.*\[SSLS\] added session for .*h3.*', line)]
+        assert len(added) >= 2, f'{r.dump_logs()}'
+
     # use hostname server has no certificate for
     @pytest.mark.parametrize("proto", Env.http_protos())
     def test_17_11_wrong_host(self, env: Env, proto, httpd, nghttpx):
