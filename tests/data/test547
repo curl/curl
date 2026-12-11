@@ -1,0 +1,207 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+# perl:
+# for(1 .. 150) {
+#    print join("\t",
+#               "localhost", "FALSE", "/", "FALSE", "0",
+#               "name$_", "cleartext-$_")."\n";
+# }
+<info>
+<keywords>
+HTTP
+cookies
+secure
+</keywords>
+</info>
+
+<reply>
+<data>
+HTTP/1.1 200 OK
+Date: Tue, 09 Nov 2010 14:49:00 GMT
+Server: test-server/fake
+Content-Length: 6
+
+-foo-
+</data>
+</reply>
+
+<client>
+<server>
+http
+</server>
+<name>
+Capped number of cookies keeps the secure cookie
+</name>
+<command>
+-4 http://localhost:%HTTPPORT/%TESTNUMBER -b %LOGDIR/cookie%TESTNUMBER
+</command>
+<file name="%LOGDIR/cookie%TESTNUMBER" mode="text">
+localhost	FALSE	/	FALSE	0	name1	cleartext-1
+localhost	FALSE	/	FALSE	0	name2	cleartext-2
+localhost	FALSE	/	FALSE	0	name3	cleartext-3
+localhost	FALSE	/	FALSE	0	name4	cleartext-4
+localhost	FALSE	/	FALSE	0	name5	cleartext-5
+localhost	FALSE	/	FALSE	0	name6	cleartext-6
+localhost	FALSE	/	FALSE	0	name7	cleartext-7
+localhost	FALSE	/	FALSE	0	name8	cleartext-8
+localhost	FALSE	/	FALSE	0	name9	cleartext-9
+localhost	FALSE	/	FALSE	0	name10	cleartext-10
+localhost	FALSE	/	FALSE	0	name11	cleartext-11
+localhost	FALSE	/	FALSE	0	name12	cleartext-12
+localhost	FALSE	/	FALSE	0	name13	cleartext-13
+localhost	FALSE	/	FALSE	0	name14	cleartext-14
+localhost	FALSE	/	FALSE	0	name15	cleartext-15
+localhost	FALSE	/	FALSE	0	name16	cleartext-16
+localhost	FALSE	/	FALSE	0	name17	cleartext-17
+localhost	FALSE	/	FALSE	0	name18	cleartext-18
+localhost	FALSE	/	FALSE	0	name19	cleartext-19
+localhost	FALSE	/	FALSE	0	name20	cleartext-20
+localhost	FALSE	/	FALSE	0	name21	cleartext-21
+localhost	FALSE	/	FALSE	0	name22	cleartext-22
+localhost	FALSE	/	FALSE	0	name23	cleartext-23
+localhost	FALSE	/	FALSE	0	name24	cleartext-24
+localhost	FALSE	/	FALSE	0	name25	cleartext-25
+localhost	FALSE	/	FALSE	0	name26	cleartext-26
+localhost	FALSE	/	FALSE	0	name27	cleartext-27
+localhost	FALSE	/	FALSE	0	name28	cleartext-28
+localhost	FALSE	/	FALSE	0	name29	cleartext-29
+localhost	FALSE	/	FALSE	0	name30	cleartext-30
+localhost	FALSE	/	FALSE	0	name31	cleartext-31
+localhost	FALSE	/	FALSE	0	name32	cleartext-32
+localhost	FALSE	/	FALSE	0	name33	cleartext-33
+localhost	FALSE	/	FALSE	0	name34	cleartext-34
+localhost	FALSE	/	FALSE	0	name35	cleartext-35
+localhost	FALSE	/	FALSE	0	name36	cleartext-36
+localhost	FALSE	/	FALSE	0	name37	cleartext-37
+localhost	FALSE	/	FALSE	0	name38	cleartext-38
+localhost	FALSE	/	FALSE	0	name39	cleartext-39
+localhost	FALSE	/	FALSE	0	name40	cleartext-40
+localhost	FALSE	/	FALSE	0	name41	cleartext-41
+localhost	FALSE	/	FALSE	0	name42	cleartext-42
+localhost	FALSE	/	FALSE	0	name43	cleartext-43
+localhost	FALSE	/	FALSE	0	name44	cleartext-44
+localhost	FALSE	/	FALSE	0	name45	cleartext-45
+localhost	FALSE	/	FALSE	0	name46	cleartext-46
+localhost	FALSE	/	FALSE	0	name47	cleartext-47
+localhost	FALSE	/	FALSE	0	name48	cleartext-48
+localhost	FALSE	/	FALSE	0	name49	cleartext-49
+localhost	FALSE	/	FALSE	0	name50	cleartext-50
+localhost	FALSE	/	FALSE	0	name51	cleartext-51
+localhost	FALSE	/	FALSE	0	name52	cleartext-52
+localhost	FALSE	/	FALSE	0	name53	cleartext-53
+localhost	FALSE	/	FALSE	0	name54	cleartext-54
+localhost	FALSE	/	FALSE	0	name55	cleartext-55
+localhost	FALSE	/	FALSE	0	name56	cleartext-56
+localhost	FALSE	/	FALSE	0	name57	cleartext-57
+localhost	FALSE	/	FALSE	0	name58	cleartext-58
+localhost	FALSE	/	FALSE	0	name59	cleartext-59
+localhost	FALSE	/	FALSE	0	name60	cleartext-60
+localhost	FALSE	/	FALSE	0	name61	cleartext-61
+localhost	FALSE	/	FALSE	0	name62	cleartext-62
+localhost	FALSE	/	FALSE	0	name63	cleartext-63
+localhost	FALSE	/	FALSE	0	name64	cleartext-64
+localhost	FALSE	/	FALSE	0	name65	cleartext-65
+localhost	FALSE	/	FALSE	0	name66	cleartext-66
+localhost	FALSE	/	FALSE	0	name67	cleartext-67
+localhost	FALSE	/	FALSE	0	name68	cleartext-68
+localhost	FALSE	/	FALSE	0	name69	cleartext-69
+localhost	FALSE	/	FALSE	0	name70	cleartext-70
+localhost	FALSE	/	FALSE	0	name71	cleartext-71
+localhost	FALSE	/	FALSE	0	name72	cleartext-72
+localhost	FALSE	/	FALSE	0	name73	cleartext-73
+localhost	FALSE	/	FALSE	0	name74	cleartext-74
+localhost	FALSE	/	FALSE	0	name75	cleartext-75
+localhost	FALSE	/	FALSE	0	name76	cleartext-76
+localhost	FALSE	/	FALSE	0	name77	cleartext-77
+localhost	FALSE	/	FALSE	0	name78	cleartext-78
+localhost	FALSE	/	FALSE	0	name79	cleartext-79
+localhost	FALSE	/	FALSE	0	name80	cleartext-80
+localhost	FALSE	/	FALSE	0	name81	cleartext-81
+localhost	FALSE	/	FALSE	0	name82	cleartext-82
+localhost	FALSE	/	FALSE	0	name83	cleartext-83
+localhost	FALSE	/	FALSE	0	name84	cleartext-84
+localhost	FALSE	/	FALSE	0	name85	cleartext-85
+localhost	FALSE	/	FALSE	0	name86	cleartext-86
+localhost	FALSE	/	FALSE	0	name87	cleartext-87
+localhost	FALSE	/	FALSE	0	name88	cleartext-88
+localhost	FALSE	/	FALSE	0	name89	cleartext-89
+localhost	FALSE	/	FALSE	0	name90	cleartext-90
+localhost	FALSE	/	FALSE	0	name91	cleartext-91
+localhost	FALSE	/	FALSE	0	name92	cleartext-92
+localhost	FALSE	/	FALSE	0	name93	cleartext-93
+localhost	FALSE	/	FALSE	0	name94	cleartext-94
+localhost	FALSE	/	FALSE	0	name95	cleartext-95
+localhost	FALSE	/	FALSE	0	name96	cleartext-96
+localhost	FALSE	/	FALSE	0	name97	cleartext-97
+localhost	FALSE	/	FALSE	0	name98	cleartext-98
+localhost	FALSE	/	FALSE	0	name99	cleartext-99
+localhost	FALSE	/	FALSE	0	name100	cleartext-100
+localhost	FALSE	/	FALSE	0	name101	cleartext-101
+localhost	FALSE	/	FALSE	0	name102	cleartext-102
+localhost	FALSE	/	FALSE	0	name103	cleartext-103
+localhost	FALSE	/	FALSE	0	name104	cleartext-104
+localhost	FALSE	/	FALSE	0	name105	cleartext-105
+localhost	FALSE	/	FALSE	0	name106	cleartext-106
+localhost	FALSE	/	FALSE	0	name107	cleartext-107
+localhost	FALSE	/	FALSE	0	name108	cleartext-108
+localhost	FALSE	/	FALSE	0	name109	cleartext-109
+localhost	FALSE	/	FALSE	0	name110	cleartext-110
+localhost	FALSE	/	FALSE	0	name111	cleartext-111
+localhost	FALSE	/	FALSE	0	name112	cleartext-112
+localhost	FALSE	/	FALSE	0	name113	cleartext-113
+localhost	FALSE	/	FALSE	0	name114	cleartext-114
+localhost	FALSE	/	FALSE	0	name115	cleartext-115
+localhost	FALSE	/	FALSE	0	name116	cleartext-116
+localhost	FALSE	/	FALSE	0	name117	cleartext-117
+localhost	FALSE	/	FALSE	0	name118	cleartext-118
+localhost	FALSE	/	FALSE	0	name119	cleartext-119
+localhost	FALSE	/	FALSE	0	name120	cleartext-120
+localhost	FALSE	/	FALSE	0	name121	cleartext-121
+localhost	FALSE	/	FALSE	0	name122	cleartext-122
+localhost	FALSE	/	FALSE	0	name123	cleartext-123
+localhost	FALSE	/	FALSE	0	name124	cleartext-124
+localhost	FALSE	/	FALSE	0	name125	cleartext-125
+localhost	FALSE	/	FALSE	0	name126	cleartext-126
+localhost	FALSE	/	FALSE	0	name127	cleartext-127
+localhost	FALSE	/	FALSE	0	name128	cleartext-128
+localhost	FALSE	/	FALSE	0	name129	cleartext-129
+localhost	FALSE	/	FALSE	0	name130	cleartext-130
+localhost	FALSE	/	FALSE	0	name131	cleartext-131
+localhost	FALSE	/	FALSE	0	name132	cleartext-132
+localhost	FALSE	/	FALSE	0	name133	cleartext-133
+localhost	FALSE	/	FALSE	0	name134	cleartext-134
+localhost	FALSE	/	FALSE	0	name135	cleartext-135
+localhost	FALSE	/	FALSE	0	name136	cleartext-136
+localhost	FALSE	/	FALSE	0	name137	cleartext-137
+localhost	FALSE	/	FALSE	0	name138	cleartext-138
+localhost	FALSE	/	FALSE	0	name139	cleartext-139
+localhost	FALSE	/	FALSE	0	name140	cleartext-140
+localhost	FALSE	/	FALSE	0	name141	cleartext-141
+localhost	FALSE	/	FALSE	0	name142	cleartext-142
+localhost	FALSE	/	FALSE	0	name143	cleartext-143
+localhost	FALSE	/	FALSE	0	name144	cleartext-144
+localhost	FALSE	/	FALSE	0	name145	cleartext-145
+localhost	FALSE	/	FALSE	0	name146	cleartext-146
+localhost	FALSE	/	FALSE	0	name147	cleartext-147
+localhost	FALSE	/	FALSE	0	name148	cleartext-148
+localhost	FALSE	/	FALSE	0	name149	cleartext-149
+localhost	FALSE	/	FALSE	0	name150	cleartext-150
+localhost	FALSE	/	TRUE	0	sid	secure-session
+</file>
+<features>
+cookies
+local-http
+</features>
+</client>
+
+<verify>
+<protocol crlf="headers">
+GET /%TESTNUMBER HTTP/1.1
+Host: localhost:%HTTPPORT
+User-Agent: curl/%VERSION
+Accept: */*
+Cookie: name150=cleartext-150; name149=cleartext-149; name148=cleartext-148; name147=cleartext-147; name146=cleartext-146; name145=cleartext-145; name144=cleartext-144; name143=cleartext-143; name142=cleartext-142; name141=cleartext-141; name140=cleartext-140; name139=cleartext-139; name138=cleartext-138; name137=cleartext-137; name136=cleartext-136; name135=cleartext-135; name134=cleartext-134; name133=cleartext-133; name132=cleartext-132; name131=cleartext-131; name130=cleartext-130; name129=cleartext-129; name128=cleartext-128; name127=cleartext-127; name126=cleartext-126; name125=cleartext-125; name124=cleartext-124; name123=cleartext-123; name122=cleartext-122; name121=cleartext-121; name120=cleartext-120; name119=cleartext-119; name118=cleartext-118; name117=cleartext-117; name116=cleartext-116; name115=cleartext-115; name114=cleartext-114; name113=cleartext-113; name112=cleartext-112; name111=cleartext-111; name110=cleartext-110; name109=cleartext-109; name108=cleartext-108; name107=cleartext-107; name106=cleartext-106; name105=cleartext-105; name104=cleartext-104; name103=cleartext-103; name102=cleartext-102; name101=cleartext-101; name100=cleartext-100; name99=cleartext-99; name98=cleartext-98; name97=cleartext-97; name96=cleartext-96; name95=cleartext-95; name94=cleartext-94; name93=cleartext-93; name92=cleartext-92; name91=cleartext-91; name90=cleartext-90; name89=cleartext-89; name88=cleartext-88; name87=cleartext-87; name86=cleartext-86; name85=cleartext-85; name84=cleartext-84; name83=cleartext-83; name82=cleartext-82; name81=cleartext-81; name80=cleartext-80; name79=cleartext-79; name78=cleartext-78; name77=cleartext-77; name76=cleartext-76; name75=cleartext-75; name74=cleartext-74; name73=cleartext-73; name72=cleartext-72; name71=cleartext-71; name70=cleartext-70; name69=cleartext-69; name68=cleartext-68; name67=cleartext-67; name66=cleartext-66; name65=cleartext-65; name64=cleartext-64; name63=cleartext-63; name62=cleartext-62; name61=cleartext-61; name60=cleartext-60; name59=cleartext-59; name58=cleartext-58; name57=cleartext-57; name56=cleartext-56; name55=cleartext-55; name54=cleartext-54; name53=cleartext-53; name52=cleartext-52; name51=cleartext-51; name50=cleartext-50; name49=cleartext-49; name48=cleartext-48; name47=cleartext-47; name46=cleartext-46; name45=cleartext-45; name44=cleartext-44; name43=cleartext-43; name42=cleartext-42; name41=cleartext-41; name40=cleartext-40; name39=cleartext-39; name38=cleartext-38; name37=cleartext-37; name36=cleartext-36; name35=cleartext-35; name34=cleartext-34; name33=cleartext-33; name32=cleartext-32; name31=cleartext-31; name30=cleartext-30; name29=cleartext-29; name28=cleartext-28; name27=cleartext-27; name26=cleartext-26; name25=cleartext-25; name24=cleartext-24; name23=cleartext-23; name22=cleartext-22; name21=cleartext-21; name20=cleartext-20; name19=cleartext-19; name18=cleartext-18; name17=cleartext-17; name16=cleartext-16; name15=cleartext-15; name14=cleartext-14; name13=cleartext-13; name12=cleartext-12; name11=cleartext-11; name10=cleartext-10; name9=cleartext-9; name8=cleartext-8; name7=cleartext-7; name6=cleartext-6; name5=cleartext-5; name4=cleartext-4; name3=cleartext-3; name2=cleartext-2; sid=secure-session
+
+</protocol>
+</verify>
+</testcase>

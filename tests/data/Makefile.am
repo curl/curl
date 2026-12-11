@@ -472,6 +472,7 @@ TESTCASES = \
   test463 \
   test464 \
   test465 \
+  test466 \
   test467 \
   test468 \
   test469 \
@@ -552,6 +553,7 @@ TESTCASES = \
   test544 \
   test545 \
   test546 \
+  test547 \
   test549 \
   test550 \
   test551 \
