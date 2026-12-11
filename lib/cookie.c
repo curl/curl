@@ -1798,7 +1798,6 @@ error:
 static struct curl_slist *cookie_list(const struct Curl_easy *data)
 {
   struct curl_slist *list = NULL;
-  struct curl_slist *beg;
   struct curl_slist **tail = &list;
   unsigned int i;
   struct Curl_llist_node *n;
@@ -1818,17 +1817,15 @@ static struct curl_slist *cookie_list(const struct Curl_easy *data)
         continue;
       line = get_netscape_format(c);
       if(!line) {
-        curl_slist_free_all(list);
+        Curl_slist_safefree(&list);
         return NULL;
       }
-      beg = Curl_slist_append_nodup(NULL, line);
-      if(!beg) {
+      if(Curl_slist_add_nodup(tail, line)) {
         curlx_free(line);
-        curl_slist_free_all(list);
+        Curl_slist_safefree(&list);
         return NULL;
       }
-      *tail = beg;
-      tail = &beg->next;
+      tail = &(*tail)->next;
     }
   }
 

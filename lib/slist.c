@@ -138,3 +138,30 @@ void curl_slist_free_all(struct curl_slist *list)
     item = next;
   } while(next);
 }
+
+void Curl_slist_safefree(struct curl_slist **plist)
+{
+  if(*plist) {
+    curl_slist_free_all(*plist);
+    *plist = NULL;
+  }
+}
+
+CURLcode Curl_slist_add(struct curl_slist **plist, const char *str)
+{
+  struct curl_slist *sl = curl_slist_append(*plist, str);
+  if(!sl)
+    return CURLE_OUT_OF_MEMORY;
+  *plist = sl;
+  return CURLE_OK;
+}
+
+CURLcode Curl_slist_add_nodup(struct curl_slist **plist,
+                              const char *str)
+{
+  struct curl_slist *sl = Curl_slist_append_nodup(*plist, str);
+  if(!sl)
+    return CURLE_OUT_OF_MEMORY;
+  *plist = sl;
+  return CURLE_OK;
+}
