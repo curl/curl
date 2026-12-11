@@ -10,6 +10,7 @@ Category: tls
 Multi: single
 See-also:
   - ciphers
+  - proxy-curves
 Example:
   - --curves X25519 $URL
 ---

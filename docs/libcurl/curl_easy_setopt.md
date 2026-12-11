@@ -861,6 +861,10 @@ Proxy SSL version to use. See CURLOPT_PROXY_SSLVERSION(3)
 
 Proxy ciphers to use. See CURLOPT_PROXY_SSL_CIPHER_LIST(3)
 
+## CURLOPT_PROXY_SSL_EC_CURVES
+
+Set proxy key exchange curves. See CURLOPT_PROXY_SSL_EC_CURVES(3)
+
 ## CURLOPT_PROXY_SSL_OPTIONS
 
 Control proxy SSL behavior. See CURLOPT_PROXY_SSL_OPTIONS(3)
