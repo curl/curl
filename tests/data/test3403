@@ -33,7 +33,7 @@ LDAP base search with explicit attributes, filter, and binary value
 <verify>
 <protocol>
 BIND v3 dn="" auth=simple pass=""
-SEARCH base="cn=Alice Smith,dc=example,dc=com" scope=base filter="(&(objectClass=person)(cn=Alice*))" attrs=cn,mail,userCertificate;binary
+SEARCH base="cn=Alice Smith,dc=example,dc=com" scope=base filter="(%AMP(objectClass=person)(cn=Alice*))" attrs=cn,mail,userCertificate;binary
 UNBIND
 </protocol>
 <stdout>
