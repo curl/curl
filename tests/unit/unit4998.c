@@ -166,6 +166,7 @@ static CURLcode test_unit4998(const char *arg)
   t4998.nchunks = CURL_ARRAYSIZE(chunks);
 
   Curl_hash_init(&conn.meta_hash, 23, CURL_HASH_TYPE_BYTES, t4998_hash_dtor);
+  conn.scheme = &Curl_scheme_mqtt;
   conn.do_send = t4998_send;
   conn.do_recv = t4998_recv;
 
