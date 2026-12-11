@@ -2145,7 +2145,10 @@ static CURLcode gtls_shutdown(struct Curl_cfilter *cf,
     /* do this only once */
     backend->gtls.sent_shutdown = TRUE;
     if(send_shutdown) {
-      int ret = gnutls_bye(backend->gtls.session, GNUTLS_SHUT_RDWR);
+      /* Only send our close notify. With GNUTLS_SHUT_RDWR, gnutls_bye()
+       * also reads until the peer's close notify arrives and stores all
+       * application data it receives on the way, without any limit. */
+      int ret = gnutls_bye(backend->gtls.session, GNUTLS_SHUT_WR);
       if((ret == GNUTLS_E_AGAIN) || (ret == GNUTLS_E_INTERRUPTED)) {
         CURL_TRC_CF(data, cf, "SSL shutdown, gnutls_bye EAGAIN");
         connssl->io_need = gnutls_record_get_direction(backend->gtls.session) ?
@@ -2171,7 +2174,8 @@ static CURLcode gtls_shutdown(struct Curl_cfilter *cf,
       break;
   }
   if(nread > 0) {
-    /* still data coming in? */
+    /* still data coming in, look for the close notify again later */
+    connssl->io_need = CURL_SSL_IO_NEED_RECV;
   }
   else if(nread == 0) {
     /* We got the close notify alert and are done. */
