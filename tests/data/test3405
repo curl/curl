@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+LDAP
+</keywords>
+</info>
+
+<reply>
+<servercmd>
+require-bind cn=admin,dc=example,dc=com secret
+</servercmd>
+<data nocheck="yes">
+</data>
+</reply>
+
+<client>
+<features>
+ldap
+</features>
+<server>
+ldap
+</server>
+<name>
+LDAP simple bind authentication failure (invalid credentials)
+</name>
+<command>
+-u "cn=admin,dc=example,dc=com:wrongpass" "ldap://%HOSTIP:%LDAPPORT/dc=example,dc=com??base"
+</command>
+</client>
+
+<verify>
+# 67 is CURLE_LOGIN_DENIED
+<errorcode>
+67
+</errorcode>
+<protocol>
+BIND v3 dn="cn=admin,dc=example,dc=com" auth=simple pass="wrongpass"
+UNBIND
+</protocol>
+</verify>
+</testcase>

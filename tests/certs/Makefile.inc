@@ -31,6 +31,7 @@ CERTCONFIGS = \
   test-client-cert.prm \
   test-client-eku-only.prm \
   test-localhost.prm \
+  test-localhost-ip.prm \
   test-localhost.nn.prm \
   test-localhost0h.prm \
   test-localhost-san-first.prm \
@@ -67,6 +68,12 @@ GENERATEDCERTS = \
   test-localhost.crl \
   test-localhost.crt \
   test-localhost.key \
+  test-localhost-ip.crl \
+  test-localhost-ip.crt \
+  test-localhost-ip.key \
+  test-localhost-ip.pem \
+  test-localhost-ip.pub.der \
+  test-localhost-ip.pub.pem \
   test-localhost.nn.crl \
   test-localhost.nn.crt \
   test-localhost.nn.key \

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+LDAP
+</keywords>
+</info>
+
+<reply>
+<servercmd>
+close-after-bind
+</servercmd>
+<data nocheck="yes">
+</data>
+</reply>
+
+<client>
+<features>
+ldap
+</features>
+<server>
+ldap
+</server>
+<name>
+LDAP server closes connection right after BindResponse
+</name>
+<command>
+"ldap://%HOSTIP:%LDAPPORT/dc=example,dc=com??base?(objectClass=*)"
+</command>
+</client>
+
+<verify>
+# 56 is CURLE_RECV_ERROR
+<errorcode>
+56
+</errorcode>
+<protocol>
+BIND v3 dn="" auth=simple pass=""
+</protocol>
+</verify>
+</testcase>

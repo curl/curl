@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+LDAP
+</keywords>
+</info>
+
+<reply>
+<servercmd>
+close-mid-search
+</servercmd>
+<data nocheck="yes">
+dn: cn=PartialEOF,dc=example,dc=com
+cn: PartialEOF
+</data>
+</reply>
+
+<client>
+<features>
+ldap
+</features>
+<server>
+ldap
+</server>
+<name>
+LDAP server closes connection mid-search before SearchResultDone
+</name>
+<command>
+"ldap://%HOSTIP:%LDAPPORT/dc=example,dc=com??sub?(objectClass=*)"
+</command>
+</client>
+
+<verify>
+# 56 is CURLE_RECV_ERROR
+<errorcode>
+56
+</errorcode>
+<protocol>
+BIND v3 dn="" auth=simple pass=""
+SEARCH base="dc=example,dc=com" scope=sub filter="(objectClass=*)" attrs=*
+</protocol>
+<stdout>
+DN: cn=PartialEOF,dc=example,dc=com
+	cn: PartialEOF
+
+
+</stdout>
+</verify>
+</testcase>

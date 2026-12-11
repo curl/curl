@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+LDAP
+IPv6
+</keywords>
+</info>
+
+<reply>
+<data nocheck="yes">
+dn: cn=IPv6,dc=example,dc=com
+cn: IPv6
+</data>
+</reply>
+
+<client>
+<features>
+ldap
+IPv6
+</features>
+<server>
+ldap-ipv6
+</server>
+<name>
+LDAP search over IPv6
+</name>
+<command>
+-g "ldap://%HOST6IP:%LDAP6PORT/dc=example,dc=com??base?(objectClass=*)"
+</command>
+</client>
+
+<verify>
+<protocol>
+BIND v3 dn="" auth=simple pass=""
+SEARCH base="dc=example,dc=com" scope=base filter="(objectClass=*)" attrs=*
+UNBIND
+</protocol>
+<stdout>
+DN: cn=IPv6,dc=example,dc=com
+	cn: IPv6
+
+
+</stdout>
+</verify>
+</testcase>

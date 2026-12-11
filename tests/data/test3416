@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+LDAP
+SASL
+SASL AUTH PLAIN
+</keywords>
+</info>
+
+<reply>
+<servercmd>
+sasl-mechs PLAIN LOGIN
+sasl-step 0
+</servercmd>
+<data nocheck="yes">
+dn: cn=SaslPlain,dc=example,dc=com
+cn: SaslPlain
+</data>
+</reply>
+
+<client>
+<features>
+ldap
+</features>
+<server>
+ldap
+</server>
+<name>
+LDAP SASL PLAIN authentication with RootDSE mechanism discovery
+</name>
+<command>
+-u "alice:secret" --login-options "AUTH=PLAIN" "ldap://%HOSTIP:%LDAPPORT/dc=example,dc=com??base?(objectClass=*)"
+</command>
+</client>
+
+<verify>
+<protocol>
+SEARCH base="" scope=base filter="(objectclass=*)" attrs=supportedSASLMechanisms
+BIND v3 dn="" auth=sasl mech="PLAIN" cred="AGFsaWNlAHNlY3JldA=="
+SEARCH base="dc=example,dc=com" scope=base filter="(objectClass=*)" attrs=*
+UNBIND
+</protocol>
+<stdout>
+DN: cn=SaslPlain,dc=example,dc=com
+	cn: SaslPlain
+
+
+</stdout>
+</verify>
+</testcase>
