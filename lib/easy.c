@@ -1269,8 +1269,7 @@ CURLcode curl_easy_pause(CURL *curl, int action)
     if(recv_paused != recv_paused_new) {
       changed = TRUE;
       result = Curl_1st_fatal(
-        result, Curl_xfer_pause_recv(data, recv_paused_new,
-                                     !Curl_api_is_in_callback(data)));
+        result, Curl_xfer_pause_recv(data, recv_paused_new));
     }
 
     /* If not completely pausing both directions, run again in any case. */
