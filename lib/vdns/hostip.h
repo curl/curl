@@ -55,9 +55,7 @@ struct Curl_peer;
 #define CURL_DNSQ_ADDR        (uint8_t)(CURL_DNSQ_A | CURL_DNSQ_AAAA)
 #define CURL_DNSQ_IS_ADDR(x)  (uint8_t)((x)&(CURL_DNSQ_ADDR))
 
-#ifdef CURLVERBOSE
 const char *Curl_resolv_query_str(uint8_t dns_queries);
-#endif
 
 /* Return CURL_DNSQ_* bits for the transfer and ip_version. */
 uint8_t Curl_resolv_dns_queries(struct Curl_easy *data, uint8_t ip_version);
