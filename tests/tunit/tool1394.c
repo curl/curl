@@ -52,6 +52,7 @@ static CURLcode test_tool1394(const char *arg)
     {"pkcs11:foobar",          "pkcs11:foobar",      NULL},
     {"PKCS11:foobar",          "PKCS11:foobar",      NULL},
     {"PkCs11:foobar",          "PkCs11:foobar",      NULL},
+    {"",                        NULL,                NULL},
 #ifdef _WIN32
     {"c:\\foo:bar:baz",        "c:\\foo",            "bar:baz"},
     {"c:\\foo\\:bar:baz",      "c:\\foo:bar",        "baz"},
@@ -82,7 +83,7 @@ static CURLcode test_tool1394(const char *arg)
           fail("assertion failure");
         }
       }
-      else {
+      else if(p->cert) {
         curl_mprintf("expected certname '%s' but got NULL "
                      "for -E param '%s'\n", p->cert, p->param);
         fail("assertion failure");
