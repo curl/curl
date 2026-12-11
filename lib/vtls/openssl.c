@@ -4043,15 +4043,14 @@ void Curl_ossl_report_handshake(struct Curl_easy *data, struct ossl_ctx *octx)
       OBJ_nid2sn(SSL_get_negotiated_group(octx->ssl) & 0x0000FFFF);
 #endif
 #elif defined(OPENSSL_IS_AWSLC)
+    SSL_get_peer_signature_type_nid(octx->ssl, &psigtype_nid);
     negotiated_group_name =
       SSL_get_group_name(SSL_get_group_id(octx->ssl));
     {
       uint16_t sigalg = SSL_get_peer_signature_algorithm(octx->ssl);
-      if(sigalg) {
-        psigtype_nid = SSL_is_signature_algorithm_rsa_pss(sigalg)
-                         ? EVP_PKEY_RSA_PSS
-                         : SSL_get_signature_algorithm_key_type(sigalg);
-      }
+      /* RSA-PSS: AWS-LC reports the key type, OpenSSL the signature type. */
+      if(sigalg && SSL_is_signature_algorithm_rsa_pss(sigalg))
+        psigtype_nid = EVP_PKEY_RSA_PSS;
     }
 #elif defined(OPENSSL_IS_BORINGSSL)
     negotiated_group_name =
