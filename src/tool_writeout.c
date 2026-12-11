@@ -82,7 +82,7 @@ static CURLUcode set_writeout_url(CURLU *uh, const char *url,
                                   unsigned int flags, const char *proto)
 {
   CURLUcode uc = curl_url_set(uh, CURLUPART_URL, url, flags);
-  if(proto && url) {
+  if(proto) {
     char *full;
     if(!uc) {
       char *scheme = NULL;
