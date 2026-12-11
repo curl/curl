@@ -311,6 +311,9 @@ Select the user's inbox and fetch the first message in the mail box:
 
     imap://user:password@mail.example.com/INBOX/;MAILINDEX=1
 
+`UID` and `MAILINDEX` each name a single message: a number, or `*` for the
+last message in the mailbox. curl rejects a range or a list of messages.
+
 Select the user's inbox, check the `UIDVALIDITY` of the mailbox is 50 and
 fetch message 2 if it is:
 

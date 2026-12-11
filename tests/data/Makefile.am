@@ -824,6 +824,7 @@ TESTCASES = \
   test819 \
   test820 \
   test821 \
+  test822 \
   test823 \
   test824 \
   test825 \

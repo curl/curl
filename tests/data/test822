@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+IMAP
+Clear Text
+FETCH
+</keywords>
+</info>
+
+<reply>
+<data crlf="yes">
+body
+
+--
+  yours sincerely
+</data>
+</reply>
+
+<client>
+<server>
+imap
+</server>
+<name>
+IMAP FETCH with UID and MAILINDEX that are not a single message
+</name>
+<command>
+'imap://%HOSTIP:%IMAPPORT/%TESTNUMBER/;UID=*' 'imap://%HOSTIP:%IMAPPORT/%TESTNUMBER/;MAILINDEX=1,2' 'imap://%HOSTIP:%IMAPPORT/%TESTNUMBER/;UID=1%3A*' -u user:secret
+</command>
+</client>
+
+<verify>
+# 3 - CURLE_URL_MALFORMAT
+<errorcode>
+3
+</errorcode>
+<protocol crlf="yes">
+A001 CAPABILITY
+A002 LOGIN user secret
+A003 SELECT %TESTNUMBER
+A004 UID FETCH * BODY[]
+A005 LOGOUT
+B001 CAPABILITY
+B002 LOGIN user secret
+B003 LOGOUT
+</protocol>
+</verify>
+</testcase>
