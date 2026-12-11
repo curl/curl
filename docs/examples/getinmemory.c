@@ -23,7 +23,7 @@
  ***************************************************************************/
 /* <DESC>
  * Shows how the write callback function can be used to download data into a
- * chunk of memory, with an application-defined limit of 1 MiB.
+ * chunk of memory.
  * </DESC>
  */
 #include <stdio.h>
