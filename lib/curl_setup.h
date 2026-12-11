@@ -667,10 +667,6 @@
 #  define CURLRES_SYNCH
 #endif
 
-#if defined(CURLRES_ASYNCH) || !defined(CURL_DISABLE_DOH)
-#define USE_CURL_ASYNC
-#endif
-
 /* ---------------------------------------------------------------- */
 
 #if defined(HAVE_LIBIDN2) && defined(HAVE_IDN2_H) && \
