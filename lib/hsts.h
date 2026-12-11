@@ -50,7 +50,6 @@ struct stsentry {
 struct hsts {
   struct Curl_llist list;
   char *filename;
-  uint8_t flags;
 };
 
 struct hsts *Curl_hsts_init(void);

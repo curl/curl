@@ -1227,8 +1227,8 @@ static CURLcode setopt_long_misc(struct Curl_easy *data, CURLoption option,
         if(!data->hsts)
           return CURLE_OUT_OF_MEMORY;
       }
-      data->hsts->flags = (uint8_t)arg;
-      data->state.hsts_flags = (uint8_t)arg;
+      data->state.hsts_flags =
+        (uint8_t)(arg & (CURLHSTS_ENABLE | CURLHSTS_READONLYFILE));
     }
     else {
       if(!data->share || !data->share->hsts)
@@ -1453,16 +1453,21 @@ static CURLcode setopt_share(struct Curl_easy *data, struct Curl_share *set)
     /* use new share if it set */
     result = Curl_share_easy_link(data, set);
 #ifndef CURL_DISABLE_HSTS
-    if(!result && !data->hsts && data->state.hsts_flags) {
+    if(!data->hsts && data->state.hsts_flags) {
+      CURLcode hres;
       /* HSTS is enabled on this handle and it no longer uses a shared cache:
          give it a cache of its own again */
       data->hsts = Curl_hsts_init();
       if(!data->hsts)
-        return CURLE_OUT_OF_MEMORY;
-      data->hsts->flags = data->state.hsts_flags;
+        return result ? result : CURLE_OUT_OF_MEMORY;
       /* load the files now, as closing the handle before its next transfer
          would otherwise save an empty cache over the file */
-      result = Curl_hsts_loadfiles(data, data->set.a.hsts_files);
+      hres = Curl_hsts_loadfiles(data, data->set.a.hsts_files);
+      if(hres) {
+        Curl_hsts_cleanup(&data->hsts);
+        if(!result)
+          result = hres;
+      }
     }
 #endif
   }
@@ -2486,11 +2491,11 @@ static CURLcode setopt_cptr_misc(struct Curl_easy *data, CURLoption option,
       if(!data->hsts)
         return CURLE_OUT_OF_MEMORY;
     }
+    result = Curl_setstropt(data, STRING_HSTS, ptr);
+    if(result)
+      return result;
     if(ptr) {
       struct Curl_frzn_strs *nfiles;
-      result = Curl_setstropt(data, STRING_HSTS, ptr);
-      if(result)
-        return result;
       /* this needs to build a list of filenames to read from, so that it can
          read them later, as we might get a shared HSTS handle to load them
          into */
@@ -2499,12 +2504,14 @@ static CURLcode setopt_cptr_misc(struct Curl_easy *data, CURLoption option,
       if(!nfiles)
         return CURLE_OUT_OF_MEMORY;
       data->set.a.hsts_files = nfiles;
-      data->state.hsts_flags |= CURLHSTS_ENABLE;
     }
     else {
       /* clear the list of HSTS files, leave the cache untouched */
       Curl_frzn_strs_safefree(&data->set.a.hsts_files);
+      if(!data->share || !data->share->hsts)
+        curlx_safefree(data->hsts->filename);
     }
+    data->state.hsts_flags |= CURLHSTS_ENABLE;
     break;
 #endif /* !CURL_DISABLE_HSTS */
 #ifndef CURL_DISABLE_ALTSVC

@@ -85,6 +85,61 @@ static CURLcode test_lib1926(const char *URL)
   rc = curl_easy_perform(curl);
   curl_mprintf("share without HSTS: %d\n", (int)rc);
 
+  /* use the shared HSTS cache, then try switching to an invalid share:
+     the error must not leave HSTS disabled */
+  easy_setopt(curl, CURLOPT_SHARE, share);
+  rc = curl_easy_setopt(curl, CURLOPT_SHARE, (CURLSH *)curl);
+  curl_mprintf("invalid share setopt: %d\n", (int)rc);
+  given = 0;
+  rc = curl_easy_perform(curl);
+  curl_mprintf("invalid share perform: %d\n", (int)rc);
+
+  /* curl_easy_reset() must preserve the private HSTS cache */
+  curl_easy_reset(curl);
+  easy_setopt(curl, CURLOPT_URL, URL);
+  easy_setopt(curl, CURLOPT_PROXY, libtest_arg2);
+  easy_setopt(curl, CURLOPT_PROTOCOLS_STR, "http");
+  rc = curl_easy_perform(curl);
+  curl_mprintf("after reset: %d\n", (int)rc);
+
+  curl_easy_cleanup(curl);
+  curl = NULL;
+
+  /* CURLHSTS_READONLYFILE must stay effective while attached to an HSTS
+     share (whether set before or after CURLOPT_SHARE) and must not leak onto
+     the shared cache for other handles */
+  easy_init(curl);
+  easy_setopt(curl, CURLOPT_HSTS, libtest_arg4);
+  easy_setopt(curl, CURLOPT_HSTS_CTRL,
+              CURLHSTS_ENABLE | CURLHSTS_READONLYFILE);
+  easy_setopt(curl, CURLOPT_SHARE, share);
+  curl_easy_cleanup(curl);
+  curl = NULL;
+
+  easy_init(curl);
+  easy_setopt(curl, CURLOPT_HSTS, libtest_arg4);
+  easy_setopt(curl, CURLOPT_SHARE, share);
+  easy_setopt(curl, CURLOPT_HSTS_CTRL,
+              CURLHSTS_ENABLE | CURLHSTS_READONLYFILE);
+  curl_easy_cleanup(curl);
+  curl = NULL;
+
+  /* CURLOPT_HSTS with NULL clears the file list and save filename, yet
+     keeps HSTS enabled across attaching and dropping an HSTS share */
+  easy_init(curl);
+  easy_setopt(curl, CURLOPT_URL, URL);
+  easy_setopt(curl, CURLOPT_PROXY, libtest_arg2);
+  easy_setopt(curl, CURLOPT_PROTOCOLS_STR, "http");
+  easy_setopt(curl, CURLOPT_HSTS, libtest_arg5);
+  easy_setopt(curl, CURLOPT_HSTS, NULL);
+  easy_setopt(curl, CURLOPT_HSTSREADFUNCTION, t1926_hstsread);
+  easy_setopt(curl, CURLOPT_HSTSREADDATA, &given);
+  easy_setopt(curl, CURLOPT_SHARE, share);
+  easy_setopt(curl, CURLOPT_SHARE, NULL);
+  given = 0;
+  rc = curl_easy_perform(curl);
+  curl_mprintf("HSTS NULL, share unset: %d\n", (int)rc);
+
   curl_easy_cleanup(curl);
   curl = NULL;
 
