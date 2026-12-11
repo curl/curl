@@ -44,9 +44,6 @@ class Dnsd:
         self._port = 0
         self.name = 'dnsd'
         self._port_skey = 'dnsd'
-        self._port_specs = {
-            'dnsd': socket.SOCK_DGRAM,
-        }
         self._dnsd_dir = os.path.join(env.gen_dir, self.name)
         self._log_dir = self._dnsd_dir
         self._lock_dir = os.path.join(self._dnsd_dir, 'lock')
@@ -116,8 +113,7 @@ class Dnsd:
             self._port = int(pf.read())
         if self._port <= 0:
             return False
-        self._port_specs['dnsd'] = self._port
-        self.env.update_ports(self._port_specs)
+        self.env.update_ports({'dnsd': self._port})
         return True
 
     def start(self, wait_live=True):
