@@ -802,27 +802,6 @@ time for the uploaded file.
 
 See [curl issue 5768](https://github.com/curl/curl/issues/5768)
 
-## Use multiple parallel transfers for a single download
-
-To enhance transfer speed, downloading a single URL can be split up into
-multiple separate range downloads that get combined into a single final
-result.
-
-An ideal implementation would not use a specified number of parallel
-transfers, but curl could:
-- First start getting the full file as transfer A
-- If after N seconds have passed and the transfer is expected to continue for
-  M seconds or more, add a new transfer (B) that asks for the second half of
-  A's content (and stop A at the middle).
-- If splitting up the work improves the transfer rate, it could then be done
-  again. Then again, etc up to a limit.
-
-This way, if transfer B fails (because Range: is not supported) it lets
-transfer A remain the single one. N and M could be set to some sensible
-defaults.
-
-See [curl issue 5774](https://github.com/curl/curl/issues/5774)
-
 ## Prevent terminal injection when writing to terminal
 
 curl could offer an option to make escape sequence either non-functional or

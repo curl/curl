@@ -27,6 +27,7 @@
 #include "tool_msgs.h"
 #include "tool_cb_wrt.h"
 #include "tool_operate.h"
+#include "tool_split.h"
 
 #ifdef _WIN32
 #define OPENMODE (_S_IREAD | _S_IWRITE)
@@ -301,6 +302,13 @@ size_t tool_write_cb(char *buffer, size_t sz, size_t nmemb, void *userdata)
   CONSOLE_SCREEN_BUFFER_INFO console_info;
   intptr_t fhnd;
 #endif
+
+  if(per->seg || per->split_ok || per->split_part) {
+    if(per->split_part && !per->seg)
+      return CURL_WRITEFUNC_ERROR; /* its download is gone */
+    if(split_write(per, buffer, bytes, &rc))
+      return rc;
+  }
 
   if(outs->out_null)
     return bytes;

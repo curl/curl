@@ -30,6 +30,7 @@
 #include "tool_cb_wrt.h"
 #include "tool_operate.h"
 #include "tool_libinfo.h"
+#include "tool_split.h"
 
 #ifdef _WIN32
 #define BOLD    "\x1b[1m"
@@ -419,6 +420,10 @@ size_t tool_header_cb(char *ptr, size_t size, size_t nmemb, void *userdata)
 
   if(!per->config)
     return CURL_WRITEFUNC_ERROR;
+
+  /* the transfers added for a split download only bring data */
+  if(per->split_part)
+    return cb;
 
 #ifdef DEBUGBUILD
   if(size * nmemb > (size_t)CURL_MAX_HTTP_HEADER) {

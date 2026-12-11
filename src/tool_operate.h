@@ -29,6 +29,8 @@
 #include "tool_cb_prg.h"
 #include "tool_cfgable.h"
 
+struct split_seg;
+
 struct per_transfer {
   char errorbuffer[CURL_ERROR_SIZE];
   /* double linked */
@@ -67,6 +69,11 @@ struct per_transfer {
   curl_off_t ulnow;
   curl_off_t uploadfilesize; /* expected total amount */
   curl_off_t uploadedsofar; /* amount delivered from the callback */
+  struct split_seg *seg; /* set when part of a --split download */
+  /* for --write-out, the whole of a download that used added transfers */
+  curl_off_t split_size;
+  curl_off_t split_us;
+  long split_connects; /* connections the added transfers made */
   uint32_t retry_sleep_default;
   uint32_t retry_sleep;
   BIT(infdopen); /* TRUE if infd needs closing */
@@ -79,6 +86,10 @@ struct per_transfer {
                  error (eg --fail-early) has occurred in another transfer and
                  this transfer gets aborted in the progress callback */
   BIT(skip);  /* considered already done */
+  BIT(split_allowed); /* the options allow --split for this download */
+  BIT(split_ok); /* may still become a split download */
+  BIT(split_part); /* added to get a part of a split download */
+  BIT(split_stats); /* split_size, split_us and split_connects are set */
 };
 
 CURLcode operate(int argc, argv_item_t argv[]);

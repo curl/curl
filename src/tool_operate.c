@@ -70,6 +70,7 @@
 #include "tool_paramhlp.h"
 #include "tool_parsecfg.h"
 #include "tool_setopt.h"
+#include "tool_split.h"
 #include "tool_ssls.h"
 #include "tool_urlglob.h"
 #include "tool_util.h"
@@ -239,6 +240,7 @@ static struct per_transfer *del_per_transfer(struct per_transfer *per)
   curlx_free(per->url);
   curlx_free(per->etag);
   curl_easy_cleanup(per->curl);
+  split_forget(per);
   curlx_free(per);
 
   return n;
@@ -320,6 +322,8 @@ static CURLcode pre_transfer(struct per_transfer *per)
   if(!per->num_retries)
     /* the retry timer starts with the first attempt */
     per->retrystart = per->start;
+  per->split_ok = per->split_allowed;
+  per->split_stats = FALSE;
   return result;
 }
 
@@ -792,7 +796,7 @@ static CURLcode post_per_transfer(struct per_transfer *per,
     per->infdopen = FALSE;
   }
 
-  if(!per->curl || !config)
+  if(!per->curl || !config || per->split_part)
     return result;
 
 #ifdef _WIN32
@@ -1522,6 +1526,8 @@ static CURLcode create_single(struct OperationConfig *config,
     if(result)
       return result;
 
+    per->split_allowed = split_allowed(config, per);
+
     if(!outs->out_null && output_expected(per->url, per->uploadfile) &&
        outs->stream && stream_isatty(outs->stream))
       /* we send the output to a tty, therefore we switch off the progress
@@ -1604,6 +1610,71 @@ static CURLcode single_transfer(struct OperationConfig *config,
 static long all_added; /* number of easy handles currently added */
 static timediff_t retry_wait_ms; /* until the next delayed retry, or zero */
 
+/* options for every transfer that runs in a multi handle */
+static void multi_setopts(struct per_transfer *per)
+{
+  /* parallel connect means that we do not set PIPEWAIT since pipewait
+     makes libcurl prefer multiplexing */
+  (void)curl_easy_setopt(per->curl, CURLOPT_PIPEWAIT,
+                         global->parallel_connect ? 0L : 1L);
+  (void)curl_easy_setopt(per->curl, CURLOPT_PRIVATE, per);
+  /* curl does not use signals, switching this on saves some system calls */
+  (void)curl_easy_setopt(per->curl, CURLOPT_NOSIGNAL, 1L);
+  (void)curl_easy_setopt(per->curl, CURLOPT_XFERINFOFUNCTION, xferinfo_cb);
+  (void)curl_easy_setopt(per->curl, CURLOPT_XFERINFODATA, per);
+  (void)curl_easy_setopt(per->curl, CURLOPT_NOPROGRESS, 0L);
+  (void)curl_easy_setopt(per->curl, CURLOPT_ERRORBUFFER, per->errorbuffer);
+#ifdef DEBUGBUILD
+  if(getenv("CURL_FORBID_REUSE"))
+    (void)curl_easy_setopt(per->curl, CURLOPT_FORBID_REUSE, 1L);
+#endif
+}
+
+/* Start a transfer for a new part of the split download that 'leader'
+   began, in the given multi handle. */
+static CURLcode split_add(CURLM *multi, CURLSH *share,
+                          struct per_transfer *leader, struct split_seg *seg)
+{
+  struct per_transfer *per;
+  CURLcode result;
+  CURL *curl = curl_easy_init();
+  if(!curl)
+    return CURLE_OUT_OF_MEMORY;
+  result = add_per_transfer(&per);
+  if(result) {
+    curl_easy_cleanup(curl);
+    return result;
+  }
+  per->config = leader->config;
+  per->curl = curl;
+  per->urlnum = leader->urlnum;
+  per->infd = STDIN_FILENO;
+  per->noprogress = leader->noprogress;
+  per->split_part = TRUE;
+  per->url = curlx_strdup(split_url(seg));
+  if(!per->url)
+    result = CURLE_OUT_OF_MEMORY;
+  if(!result)
+    /* the same options as the leader got */
+    result = config2setopts(per->config, per, curl, share);
+  if(!result)
+    result = split_setup(per, seg);
+  if(!result)
+    result = pre_transfer(per);
+  if(!result) {
+    multi_setopts(per);
+    if(curl_multi_add_handle(multi, curl))
+      result = CURLE_OUT_OF_MEMORY;
+  }
+  if(result) {
+    per->seg = NULL; /* the caller drops the part */
+    (void)del_per_transfer(per);
+    return result;
+  }
+  per->added = TRUE;
+  return CURLE_OK;
+}
+
 /*
  * add_parallel_transfers() sets 'morep' to TRUE if there are more transfers
  * to add even after this call returns. sets 'addedp' to TRUE if one or more
@@ -1667,21 +1738,7 @@ static CURLcode add_parallel_transfers(CURLM *multi, CURLSH *share,
     if(result)
       return result;
 
-    /* parallel connect means that we do not set PIPEWAIT since pipewait
-       makes libcurl prefer multiplexing */
-    (void)curl_easy_setopt(per->curl, CURLOPT_PIPEWAIT,
-                           global->parallel_connect ? 0L : 1L);
-    (void)curl_easy_setopt(per->curl, CURLOPT_PRIVATE, per);
-    /* curl does not use signals, switching this on saves some system calls */
-    (void)curl_easy_setopt(per->curl, CURLOPT_NOSIGNAL, 1L);
-    (void)curl_easy_setopt(per->curl, CURLOPT_XFERINFOFUNCTION, xferinfo_cb);
-    (void)curl_easy_setopt(per->curl, CURLOPT_XFERINFODATA, per);
-    (void)curl_easy_setopt(per->curl, CURLOPT_NOPROGRESS, 0L);
-    (void)curl_easy_setopt(per->curl, CURLOPT_ERRORBUFFER, per->errorbuffer);
-#ifdef DEBUGBUILD
-    if(getenv("CURL_FORBID_REUSE"))
-      (void)curl_easy_setopt(per->curl, CURLOPT_FORBID_REUSE, 1L);
-#endif
+    multi_setopts(per);
 
     mcode = curl_multi_add_handle(multi, per->curl);
     if(mcode) {
@@ -1708,6 +1765,29 @@ static CURLcode add_parallel_transfers(CURLM *multi, CURLSH *share,
   }
   *morep = (per || sleeping);
   return CURLE_OK;
+}
+
+/* Let split downloads start transfers for new parts. Returns TRUE if any
+   was added. */
+static bool split_ticks(CURLM *multi, CURLSH *share)
+{
+  struct per_transfer *per;
+  bool added = FALSE;
+  for(per = transfers; per; per = per->next) {
+    struct split_seg *seg;
+    if(!per->seg)
+      continue;
+    seg = split_tick(per, all_added < global->parallel_max);
+    if(seg) {
+      if(split_add(multi, share, per, seg))
+        split_unwanted(seg);
+      else {
+        all_added++;
+        added = TRUE;
+      }
+    }
+  }
+  return added;
 }
 
 struct parastate {
@@ -1760,6 +1840,7 @@ static void on_uv_socket(uv_poll_t *req, int status, int events)
 
   curl_multi_socket_action(c->uv->s->multi, c->sockfd, flags,
                            &c->uv->s->still_running);
+  (void)split_ticks(c->uv->s->multi, c->uv->s->share);
   progress_meter(c->uv->s->multi, &c->uv->s->start, FALSE);
 }
 
@@ -1773,6 +1854,7 @@ static void on_uv_timeout(uv_timer_t *req)
   if(uv && uv->s) {
     curl_multi_socket_action(uv->s->multi, CURL_SOCKET_TIMEOUT, 0,
                              &uv->s->still_running);
+    (void)split_ticks(uv->s->multi, uv->s->share);
     progress_meter(uv->s->multi, &uv->s->start, FALSE);
   }
 }
@@ -1991,6 +2073,25 @@ static CURLcode check_finished(struct parastate *s)
       CURLcode tres = msg->data.result;
       curl_easy_getinfo(easy, CURLINFO_PRIVATE, &ended);
       curl_multi_remove_handle(s->multi, easy);
+      all_added--; /* one fewer added */
+      checkmore = TRUE;
+
+      if(ended->seg || ended->split_part) {
+        struct per_transfer *leader;
+        split_outcome so = split_xfer_done(ended, &tres, &leader);
+        if(so == SPLIT_WAIT)
+          continue; /* the leader waits for the rest of its download */
+        if(so != SPLIT_NORMAL) {
+          if(ended != leader) {
+            /* a transfer added for a split download is done */
+            progress_finalize(ended);
+            (void)del_per_transfer(ended);
+          }
+          if(so == SPLIT_DROP)
+            continue;
+          ended = leader; /* the whole download is done */
+        }
+      }
 
       if(ended->abort && (tres == CURLE_ABORTED_BY_CALLBACK)) {
         curl_msnprintf(ended->errorbuffer, CURL_ERROR_SIZE,
@@ -1998,8 +2099,6 @@ static CURLcode check_finished(struct parastate *s)
                        "in another transfer");
       }
       tres = post_per_transfer(ended, tres, &retry, &delay);
-      all_added--; /* one fewer added */
-      checkmore = TRUE;
       if(retry) {
         progress_reset_retry(ended);
         ended->added = FALSE; /* add it again */
@@ -2148,6 +2247,9 @@ static CURLcode parallel_transfers(CURLSH *share)
       s->mcode = curl_multi_poll(s->multi, NULL, 0, poll_ms, NULL);
       if(!s->mcode)
         s->mcode = curl_multi_perform(s->multi, &s->still_running);
+      /* also when wrapping up: split downloads then end their parts */
+      if(!s->mcode && split_ticks(s->multi, s->share))
+        s->still_running = 1;
 
       progress_meter(s->multi, &s->start, FALSE);
     }
@@ -2168,6 +2270,96 @@ static CURLcode parallel_transfers(CURLSH *share)
 
   curl_multi_cleanup(s->multi);
 
+  return result;
+}
+
+/* The parts of the split download that 'leader' began are given up */
+static void split_abandon(CURLM *multi, struct per_transfer *leader)
+{
+  struct per_transfer *per = leader->next;
+  (void)curl_multi_remove_handle(multi, leader->curl);
+  split_forget(leader);
+  while(per) {
+    /* only parts of this download were added after the leader */
+    (void)curl_multi_remove_handle(multi, per->curl);
+    per = del_per_transfer(per);
+  }
+}
+
+/* Perform a transfer that may be split into several, using a multi handle
+   of its own. Returns the result of the whole download. */
+static CURLcode split_perform(struct per_transfer *per, CURLSH *share)
+{
+  struct curltime start = curlx_now();
+  CURLcode result = CURLE_OK;
+  bool done = FALSE;
+  CURLM *multi = curl_multi_init();
+  if(!multi)
+    return CURLE_OUT_OF_MEMORY;
+  (void)curl_multi_setopt(multi, CURLMOPT_MAX_HOST_CONNECTIONS,
+                          (long)global->parallel_host);
+  multi_setopts(per);
+  if(curl_multi_add_handle(multi, per->curl)) {
+    curl_multi_cleanup(multi);
+    return CURLE_OUT_OF_MEMORY;
+  }
+  while(!done) {
+    int running;
+    int rc;
+    CURLMsg *msg;
+    struct split_seg *seg;
+    CURLMcode mcode = curl_multi_poll(multi, NULL, 0, 1000, NULL);
+    if(!mcode)
+      mcode = curl_multi_perform(multi, &running);
+    if(mcode) {
+      result = (mcode == CURLM_OUT_OF_MEMORY) ? CURLE_OUT_OF_MEMORY :
+        CURLE_BAD_FUNCTION_ARGUMENT;
+      split_abandon(multi, per);
+      break;
+    }
+    /* ended transfers first, as in the parallel loop, so that a part that
+       failed is taken back by a transfer that is paused at its start */
+    while(!done) {
+      struct per_transfer *ended;
+      struct per_transfer *leader;
+      CURLcode tres;
+      msg = curl_multi_info_read(multi, &rc);
+      if(!msg)
+        break;
+      if(msg->msg != CURLMSG_DONE)
+        continue;
+      tres = msg->data.result;
+      curl_easy_getinfo(msg->easy_handle, CURLINFO_PRIVATE, &ended);
+      curl_multi_remove_handle(multi, msg->easy_handle);
+      switch(split_xfer_done(ended, &tres, &leader)) {
+      case SPLIT_NORMAL:
+        result = tres;
+        done = TRUE;
+        break;
+      case SPLIT_WAIT:
+        break;
+      case SPLIT_DROP:
+        progress_finalize(ended);
+        (void)del_per_transfer(ended);
+        break;
+      case SPLIT_FINAL:
+        if(ended != leader) {
+          progress_finalize(ended);
+          (void)del_per_transfer(ended);
+        }
+        result = tres;
+        done = TRUE;
+        break;
+      }
+    }
+    if(!done) {
+      seg = split_tick(per, TRUE);
+      if(seg && split_add(multi, share, per, seg))
+        split_unwanted(seg);
+    }
+    progress_meter(multi, &start, done);
+  }
+  curl_multi_cleanup(multi);
   return result;
 }
 
@@ -2219,10 +2411,14 @@ static CURLcode serial_transfers(CURLSH *share)
         /* a duplicate needs the share re-added */
         (void)curl_easy_setopt(per->curl, CURLOPT_SHARE, share);
       }
-      if(global->test_event_based)
-        result = curl_easy_perform_ev(per->curl);
-      else
 #endif
+      if(per->split_allowed)
+        result = split_perform(per, share);
+#ifdef DEBUGBUILD
+      else if(global->test_event_based)
+        result = curl_easy_perform_ev(per->curl);
+#endif
+      else
         result = curl_easy_perform(per->curl);
     }
 
