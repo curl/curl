@@ -1521,7 +1521,7 @@ static bool ldapd_dispatch_pdu(struct ldapd_client *c,
   struct ldapd_ber outer;
   struct ldapd_ber msg;
   struct ldapd_ber op;
-  unsigned char tag;
+  unsigned char tag = 0;
   unsigned char op_tag;
   long msgid = 0;
 
