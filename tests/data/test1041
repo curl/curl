@@ -30,16 +30,9 @@ http
 HTTP PUT rejects automatic upload resume
 </name>
 <file name="%LOGDIR/test%TESTNUMBER.txt">
+%for c 1:10
 012345678
-012345678
-012345678
-012345678
-012345678
-012345678
-012345678
-012345678
-012345678
-012345678
+%endfor
 </file>
 <command>
 http://%HOSTIP:%HTTPPORT/%TESTNUMBER -T%LOGDIR/test%TESTNUMBER.txt -C - --no-progress-meter

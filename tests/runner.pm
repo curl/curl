@@ -292,6 +292,37 @@ sub normalize_cmdres {
     return ($cmdres, $dumped_core);
 }
 
+sub prepro_line {
+    my ($s, $testnum, $data_crlf_ref) = @_;
+
+    # The processor does CRLF replacements in the <data*> and <connect*>
+    # sections if necessary since those parts might be read by separate
+    # servers.
+    if($s =~ /^ *<(data|connect)(.*)\>/) {
+        if($2 =~ /crlf="yes"/) {
+            $$data_crlf_ref = "yes";
+        }
+        elsif($2 =~ /crlf="headers"/) {
+            $$data_crlf_ref = "headers";
+        }
+    }
+    elsif(($s =~ /^ *<\/(data|connect)/) && $$data_crlf_ref ne "") {
+        $$data_crlf_ref = "";
+    }
+    subvariables(\$s, $testnum, "%");
+    if(subtextfile(\$s)) {
+        subvariables(\$s, $testnum, "%");
+    }
+    subchars(\$s);
+    subfuncs(\$s);
+    subsha256base64file(\$s);
+    substrippemfile(\$s);
+    subnewlines(1, \$s) if($$data_crlf_ref eq "yes");
+    subnewlines(0, \$s) if($$data_crlf_ref eq "headers");
+
+    return $s;
+}
+
 # 'prepro' processes the input array and replaces %-variables in the array
 # etc. Returns the processed version of the array
 sub prepro {
@@ -302,8 +333,14 @@ sub prepro {
     my $data_crlf = "";
     my @pshow;
     my @altshow;
-    my $plvl;
-    my $line;
+    my $plvl = 0;
+    my $line = 0;
+    my $for = "";
+    my $forstart = 0;
+    my $forend = 0;
+    my $for_plvl = 0;
+    my @forout;
+    my $err = 0;
     for my $s (@entiretest) {
         my $f = $s;
         $line++;
@@ -335,6 +372,7 @@ sub prepro {
         elsif($s =~ /^ *%else/) {
             if(!$plvl) {
                 print STDERR "error: test$testnum:$line: %else no %if\n";
+                $err = 1;
                 last;
             }
             $show = pop @altshow;
@@ -344,6 +382,7 @@ sub prepro {
         elsif($s =~ /^ *%endif/) {
             if(!$plvl--) {
                 print STDERR "error: test$testnum:$line: %endif had no %if\n";
+                $err = 1;
                 last;
             }
             $show = pop @pshow;
@@ -351,32 +390,64 @@ sub prepro {
             next;
         }
         if($show) {
-            # The processor does CRLF replacements in the <data*> and <connect*>
-            # sections if necessary since those parts might be read by separate
-            # servers.
-            if($s =~ /^ *<(data|connect)(.*)\>/) {
-                if($2 =~ /crlf="yes"/) {
-                    $data_crlf = "yes";
+            if($s =~ /^ *%for ([A-Za-z_][A-Za-z0-9_]*) (\d+):(\d+)\s*$/) {
+                if($for ne "") {
+                    print STDERR "error: test$testnum:$line: " .
+                        "nested %for not supported\n";
+                    $err = 1;
+                    last;
                 }
-                elsif($2 =~ /crlf="headers"/) {
-                    $data_crlf = "headers";
+                ($for, $forstart, $forend) = ($1, $2, $3);
+                $for_plvl = $plvl;
+                @forout = ();
+                next;
+            }
+            elsif($s =~ /^ *%for\b/) {
+                print STDERR
+                    "error: test$testnum:$line: invalid %for syntax\n";
+                $err = 1;
+                last;
+            }
+            elsif($s =~ /^ *%endfor\b/) {
+                if($for eq "") {
+                    print STDERR
+                        "error: test$testnum:$line: %endfor had no %for\n";
+                    $err = 1;
+                    last;
                 }
+                if($plvl != $for_plvl) {
+                    print STDERR "error: test$testnum:$line: " .
+                        "%if not closed before %endfor\n";
+                    $err = 1;
+                    last;
+                }
+                # time to output this block a number of times and replace
+                # the embedded variable
+                my @range = ($forstart <= $forend) ?
+                    ($forstart .. $forend) :
+                    reverse($forend .. $forstart);
+                for my $i (@range) {
+                    for (@forout) {
+                        my $exp = $_;
+                        $exp =~ s/%\Q$for\E(?![A-Za-z0-9_])/$i/g;
+                        push @out, prepro_line($exp, $testnum, \$data_crlf);
+                    }
+                }
+                $for = ""; # done
+                @forout = ();
+                next;
             }
-            elsif(($s =~ /^ *<\/(data|connect)/) && $data_crlf ne "") {
-                $data_crlf = "";
+
+            if($for ne "") {
+                push @forout, $s;
             }
-            subvariables(\$s, $testnum, "%");
-            if(subtextfile(\$s)) {
-                subvariables(\$s, $testnum, "%");
+            else {
+                push @out, prepro_line($s, $testnum, \$data_crlf);
             }
-            subchars(\$s);
-            subfuncs(\$s);
-            subsha256base64file(\$s);
-            substrippemfile(\$s);
-            subnewlines(1, \$s) if($data_crlf eq "yes");
-            subnewlines(0, \$s) if($data_crlf eq "headers");
-            push @out, $s;
         }
+    }
+    if(!$err && $for ne "") {
+        print STDERR "error: test$testnum:$line: unclosed %for\n";
     }
     return @out;
 }

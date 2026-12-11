@@ -17,12 +17,9 @@ Accept-Ranges: bytes
 Content-Length: 60
 Content-Range: bytes 40-99/100
 
+%for c 1:6
 012345678
-012345678
-012345678
-012345678
-012345678
-012345678
+%endfor
 </data>
 
 # The file data that exists at the start of the test must be included in
@@ -39,12 +36,9 @@ Accept-Ranges: bytes%CR
 Content-Length: 60%CR
 Content-Range: bytes 40-99/100%CR
 %CR
+%for c 1:6
 012345678
-012345678
-012345678
-012345678
-012345678
-012345678
+%endfor
 </datacheck>
 
 </reply>

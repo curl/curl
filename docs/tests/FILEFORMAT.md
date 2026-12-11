@@ -148,6 +148,22 @@ like:
 
 Nested conditions are supported.
 
+## For loop
+
+In order to repeat a section multiple times, `%for` can be used. It iterates
+from the start number to the end number (inclusive), counting down if the
+start number is greater than the end number. The provided variable name
+(letters, digits, and underscores, starting with a letter or underscore) can
+be used as `%name` within the block to get replaced by the loop number
+whenever it is not immediately followed by a word character (`[A-Za-z0-9_]`).
+Nested `%for` loops are not supported.
+
+Example of a loop from 5 to 100 that offers `%name` for the counter:
+
+    %for name 5:100
+    repeat this %name
+    %endfor
+
 # Variables
 
 When the test is preprocessed, a range of "variables" in the test file is
