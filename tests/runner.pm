@@ -448,6 +448,9 @@ sub prepro {
     }
     if(!$err && $for ne "") {
         print STDERR "error: test$testnum:$line: unclosed %for\n";
+        my @o;
+        push @o, "unclosed for loop";
+        return @o;
     }
     return @out;
 }
