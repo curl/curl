@@ -31,12 +31,13 @@ import shutil
 import subprocess
 import sys
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from functools import cmp_to_key
+from pathlib import Path
 from statistics import fmean, mean
 from threading import Thread
 from typing import Any, ClassVar, Dict, List, Optional, Tuple, Union
-from urllib.parse import urlparse
+from urllib.parse import ParseResult, urlparse
 
 import psutil
 
@@ -60,11 +61,11 @@ class RunProfile:
         avg['rss-max'] = mean(vals) if vals else 0
         return avg
 
-    def __init__(self, pid: int, started_at: datetime, run_dir):
+    def __init__(self, pid: int, started_at: datetime, run_dir: Union[str, Path]):
         self._pid = pid
         self._started_at = started_at
         self._duration = timedelta(seconds=0)
-        self._run_dir = run_dir
+        self._run_dir = Path(run_dir)
         self._samples = []
         self._psu = None
         self._stats = None
@@ -78,7 +79,7 @@ class RunProfile:
         return self._stats
 
     def sample(self):
-        elapsed = datetime.now(timezone.utc) - self._started_at
+        elapsed = datetime.now(UTC) - self._started_at
         try:
             if self._psu is None:
                 self._psu = psutil.Process(pid=self._pid)
@@ -94,7 +95,7 @@ class RunProfile:
             pass
 
     def finish(self):
-        self._duration = datetime.now(timezone.utc) - self._started_at
+        self._duration = datetime.now(UTC) - self._started_at
         if len(self._samples) > 0:
             weights = [s['time'].total_seconds() for s in self._samples]
             self._stats = {}
@@ -113,26 +114,25 @@ class RunProfile:
 
 class PerfProfile:
 
-    def __init__(self, pid: int, run_dir):
+    def __init__(self, pid: int, run_dir: Union[str, Path]):
         self._pid = pid
-        self._run_dir = run_dir
+        self._run_dir = Path(run_dir)
         self._proc = None
         self._rc = 0
-        self._fileraw = os.path.join(self._run_dir, 'curl.perf.data')
-        self._file = os.path.join(self._run_dir, 'curl.perf_stacks')
-        self._cout = os.path.join(self._run_dir, 'curl.perf.stdout')
-        self._cerr = os.path.join(self._run_dir, 'curl.perf.stderr')
+        self._fileraw = self._run_dir / 'curl.perf.data'
+        self._file = self._run_dir / 'curl.perf_stacks'
+        self._cout = self._run_dir / 'curl.perf.stdout'
+        self._cerr = self._run_dir / 'curl.perf.stderr'
 
     def start(self):
-        if os.path.exists(self._file):
-            os.remove(self._file)
+        self._file.unlink(missing_ok=True)
         args = [
             'sudo', 'perf', 'script', 'record',
-            '-o', f'{self._fileraw}',
+            '-o', self._fileraw,
             '-p', str(self._pid),
             '-F', '99', '-a', '-g',
         ]
-        with open(self._cout, 'w') as cout, open(self._cerr, 'w') as cerr:
+        with self._cout.open('w') as cout, self._cerr.open('w') as cerr:
             cerr.write(f'args={args}\n')
             self._proc = subprocess.Popen(args, text=True, cwd=self._run_dir,
                 shell=False, stderr=cerr, stdout=cout)
@@ -144,8 +144,8 @@ class PerfProfile:
             stdout, stderr = self._proc.communicate(timeout=5)
             self._proc.terminate()
             self._rc = self._proc.returncode
-        if os.path.exists(self._fileraw):
-            with open(self._file, 'w') as cout:
+        if self._fileraw.exists():
+            with self._file.open('w') as cout:
                 subprocess.run([
                     'sudo', 'perf', 'script', '-i', self._fileraw
                 ], check=True, stdout=cout)
@@ -157,27 +157,26 @@ class PerfProfile:
                 f'stderr={stderr}, stdout={stdout}')
 
     @property
-    def file(self):
+    def file(self) -> Path:
         return self._file
 
 
 class DTraceProfile:
 
-    def __init__(self, pid: int, run_dir):
+    def __init__(self, pid: int, run_dir: Union[str, Path]):
         self._pid = pid
-        self._run_dir = run_dir
+        self._run_dir = Path(run_dir)
         self._proc = None
         self._rc = 0
-        self._file = os.path.join(self._run_dir, 'curl.dtrace_stacks')
+        self._file = self._run_dir / 'curl.dtrace_stacks'
 
     def start(self):
-        if os.path.exists(self._file):
-            os.remove(self._file)
-        args = [
+        self._file.unlink(missing_ok=True)
+        args: List[Union[str, Path]] = [
             'sudo', 'dtrace',
             '-x', 'ustackframes=100',
             '-n', f'profile-97 /pid == {self._pid}/ {{ @[ustack()] = count(); }} tick-60s {{ exit(0); }}',
-            '-o', f'{self._file}'
+            '-o', self._file
         ]
         if sys.platform.startswith('darwin'):
             # macOS seems to like this for producing symbols in user stacks
@@ -191,18 +190,18 @@ class DTraceProfile:
             self._rc = self._proc.returncode
 
     @property
-    def file(self):
+    def file(self) -> Path:
         return self._file
 
 
 class RunTcpDump:
 
-    def __init__(self, env, run_dir):
+    def __init__(self, env: Env, run_dir: Union[str, Path]):
         self._env = env
-        self._run_dir = run_dir
+        self._run_dir = Path(run_dir)
         self._proc = None
-        self._stdoutfile = os.path.join(self._run_dir, 'tcpdump.out')
-        self._stderrfile = os.path.join(self._run_dir, 'tcpdump.err')
+        self._stdoutfile = self._run_dir / 'tcpdump.out'
+        self._stderrfile = self._run_dir / 'tcpdump.err'
 
     def get_rsts(self, ports: Optional[List[int]] = None,
                  port_pairs: Optional[List[Tuple[int, int]]] = None
@@ -218,7 +217,7 @@ class RunTcpDump:
                 pairs.add((p1, p2))
                 pairs.add((p2, p1))
         lines = []
-        with open(self._stdoutfile) as fd:
+        with self._stdoutfile.open() as fd:
             for line in fd:
                 m = re.match(r'.* IP 127\.0\.0\.1\.(\d+) [<>] 127\.0\.0\.1\.(\d+):.*', line)
                 if m:
@@ -239,7 +238,7 @@ class RunTcpDump:
     def stderr(self) -> List[str]:
         if self._proc:
             raise EnvError('tcpdump still running')
-        with open(self._stderrfile) as fd:
+        with self._stderrfile.open() as fd:
             return fd.readlines()
 
     def sample(self):
@@ -251,14 +250,14 @@ class RunTcpDump:
                 raise EnvError('tcpdump not available')
             # look with tcpdump for TCP RST packets which indicate
             # we did not shut down connections cleanly
-            args = []
+            args: Union[List[str], List[Union[str, Path]]] = []
             # at least on Linux, we need root permissions to run tcpdump
             if sys.platform.startswith('linux'):
                 args.append('sudo')
             args.extend([
                 tcpdump, '-i', local_if, '-n', 'tcp[tcpflags] & (tcp-rst)!=0'
             ])
-            with open(self._stdoutfile, 'w') as cout, open(self._stderrfile, 'w') as cerr:
+            with self._stdoutfile.open('w') as cout, self._stderrfile.open('w') as cerr:
                 self._proc = subprocess.Popen(args, stdout=cout, stderr=cerr,
                                               text=True, cwd=self._run_dir,
                                               shell=False)
@@ -286,7 +285,7 @@ class RunTcpDump:
 
 class ExecResult:
 
-    def __init__(self, args: List[str], exit_code: int,
+    def __init__(self, args: Union[List[str], List[Union[str, Path]]], exit_code: int,
                  stdout: List[str], stderr: List[str],
                  duration: Optional[timedelta] = None,
                  with_stats: bool = False,
@@ -336,7 +335,7 @@ class ExecResult:
         return self._exit_code
 
     @property
-    def args(self) -> List[str]:
+    def args(self) -> Union[List[str], List[Union[str, Path]]]:
         return self._args
 
     @property
@@ -643,7 +642,7 @@ class CurlClient:
     }
 
     def __init__(self, env: Env,
-                 run_dir: Optional[str] = None,
+                 run_dir: Optional[Union[str, Path]] = None,
                  timeout: Optional[float] = None,
                  silent: bool = False,
                  run_env: Optional[Dict[str, str]] = None,
@@ -655,21 +654,25 @@ class CurlClient:
                  socks_args: Optional[List[str]] = None):
         self.env = env
         self._timeout = timeout or env.test_timeout
-        self._curl = os.environ.get('CURL', env.curl)
-        self._run_dir = run_dir or os.path.join(env.gen_dir, 'curl')
-        self._stdoutfile = f'{self._run_dir}/curl.stdout'
-        self._stderrfile = f'{self._run_dir}/curl.stderr'
-        self._headerfile = f'{self._run_dir}/curl.headers'
-        self._log_path = f'{self._run_dir}/curl.log'
+        curl = Path(os.environ.get('CURL', env.curl))
+        if curl.parent == Path(".") and not curl.suffix:
+            cmd_path = shutil.which(str(curl))
+            curl = Path(cmd_path) if cmd_path else str(curl)
+        self._curl = curl
+        self._run_dir = Path(run_dir) if run_dir else Path(env.gen_dir) / 'curl'
+        self._stdoutfile = self._run_dir / 'curl.stdout'
+        self._stderrfile = self._run_dir / 'curl.stderr'
+        self._headerfile = self._run_dir / 'curl.headers'
+        self._log_path = self._run_dir / 'curl.log'
         self._with_dtrace = with_dtrace
         self._with_perf = with_perf
         self._with_flame = with_flame
         self._fg_dir = None
         if self._with_flame:
-            self._fg_dir = os.path.join(self.env.project_dir, '../FlameGraph')
+            self._fg_dir = self.env.project_dir.parent / 'FlameGraph'
             if 'FLAMEGRAPH' in os.environ:
-                self._fg_dir = os.environ['FLAMEGRAPH']
-            if not os.path.exists(self._fg_dir):
+                self._fg_dir = Path(os.environ['FLAMEGRAPH'])
+            if not self._fg_dir.exists():
                 raise EnvError(f'FlameGraph checkout not found in {self._fg_dir}, set env variable FLAMEGRAPH')
             if sys.platform.startswith('linux'):
                 self._with_perf = True
@@ -686,23 +689,21 @@ class CurlClient:
         self._mkpath(self._run_dir)
 
     @property
-    def run_dir(self) -> str:
+    def run_dir(self) -> Path:
         return self._run_dir
 
-    def download_file(self, i: int) -> str:
-        return os.path.join(self.run_dir, f'download_{i}.data')
+    def download_file(self, i: int) -> Path:
+        return self.run_dir / f'download_{i}.data'
 
-    def _rmf(self, path):
-        if os.path.exists(path):
-            os.remove(path)
+    def _rmf(self, path: Path):
+        path.unlink(missing_ok=True)
 
-    def _rmrf(self, path):
-        if os.path.exists(path):
+    def _rmrf(self, path: Path):
+        if path.exists():
             shutil.rmtree(path)
 
-    def _mkpath(self, path):
-        if not os.path.exists(path):
-            os.makedirs(path)
+    def _mkpath(self, path: Path):
+        path.mkdir(parents=True, exist_ok=True)
 
     def get_proxy_args(self, proto: str = 'http/1.1',
                        proxys: bool = True, tunnel: bool = False,
@@ -737,7 +738,7 @@ class CurlClient:
             xargs.append('--proxytunnel')
         return xargs
 
-    def http_get(self, url: str, extra_args: Optional[List[str]] = None,
+    def http_get(self, url: str, extra_args: Optional[Union[List[str], List[Union[str, Path]]]] = None,
                  alpn_proto: Optional[str] = None,
                  def_tracing: bool = True,
                  with_stats: bool = False,
@@ -758,7 +759,7 @@ class CurlClient:
                       with_tcpdump: bool = False,
                       no_save: bool = False,
                       limit_rate: Optional[str] = None,
-                      extra_args: Optional[List[str]] = None,
+                      extra_args: Optional[Union[List[str], List[Union[str, Path]]]] = None,
                       url_options: Optional[Dict[str, List[str]]] = None):
         if extra_args is None:
             extra_args = []
@@ -791,7 +792,7 @@ class CurlClient:
                     with_headers: bool = False,
                     with_profile: bool = False,
                     with_tcpdump: bool = False,
-                    extra_args: Optional[List[str]] = None):
+                    extra_args: Optional[Union[List[str], List[Union[str, Path]]]] = None):
         if extra_args is None:
             extra_args = []
         extra_args.extend([
@@ -811,7 +812,7 @@ class CurlClient:
                     alpn_proto: Optional[str] = None,
                     with_stats: bool = True,
                     with_profile: bool = False,
-                    extra_args: Optional[List[str]] = None):
+                    extra_args: Optional[Union[List[str], List[Union[str, Path]]]] = None):
         if extra_args is None:
             extra_args = []
         extra_args.extend([
@@ -826,13 +827,15 @@ class CurlClient:
                          with_headers=False,
                          with_profile=with_profile)
 
-    def http_put(self, urls: List[str], data=None, fdata=None,
+    def http_put(self, urls: List[str],
+                 data: Optional[str] = None,
+                 fdata: Optional[str] = None,
                  alpn_proto: Optional[str] = None,
                  with_stats: bool = True,
                  with_headers: bool = False,
                  with_profile: bool = False,
                  suppress_cl: bool = False,
-                 extra_args: Optional[List[str]] = None):
+                 extra_args: Optional[Union[List[str], List[Union[str, Path]]]] = None):
         if extra_args is None:
             extra_args = []
         if fdata is not None:
@@ -861,7 +864,7 @@ class CurlClient:
                   alpn_proto: Optional[str] = None,
                   with_stats: bool = True,
                   with_headers: bool = False,
-                  extra_args: Optional[List[str]] = None):
+                  extra_args: Optional[Union[List[str], List[Union[str, Path]]]] = None):
         if extra_args is None:
             extra_args = []
         for key, val in form.items():
@@ -882,7 +885,7 @@ class CurlClient:
                 with_profile: bool = False,
                 with_tcpdump: bool = False,
                 no_save: bool = False,
-                extra_args: Optional[List[str]] = None):
+                extra_args: Optional[Union[List[str], List[Union[str, Path]]]] = None):
         if extra_args is None:
             extra_args = []
         if no_save:
@@ -911,7 +914,7 @@ class CurlClient:
                     with_profile: bool = False,
                     with_tcpdump: bool = False,
                     no_save: bool = False,
-                    extra_args: Optional[List[str]] = None):
+                    extra_args: Optional[Union[List[str], List[Union[str, Path]]]] = None):
         if extra_args is None:
             extra_args = []
         extra_args.extend([
@@ -928,7 +931,7 @@ class CurlClient:
                    with_stats: bool = True,
                    with_profile: bool = False,
                    with_tcpdump: bool = False,
-                   extra_args: Optional[List[str]] = None):
+                   extra_args: Optional[Union[List[str], List[Union[str, Path]]]] = None):
         if extra_args is None:
             extra_args = []
         if fupload is not None:
@@ -958,7 +961,7 @@ class CurlClient:
                        with_stats: bool = True,
                        with_profile: bool = False,
                        with_tcpdump: bool = False,
-                       extra_args: Optional[List[str]] = None):
+                       extra_args: Optional[Union[List[str], List[Union[str, Path]]]] = None):
         if extra_args is None:
             extra_args = []
         extra_args.extend([
@@ -974,7 +977,7 @@ class CurlClient:
                      with_profile: bool = False,
                      with_tcpdump: bool = False,
                      no_save: bool = False,
-                     extra_args: Optional[List[str]] = None):
+                     extra_args: Optional[Union[List[str], List[Union[str, Path]]]] = None):
         if extra_args is None:
             extra_args = []
         if no_save:
@@ -1004,7 +1007,7 @@ class CurlClient:
                    with_stats: bool = True,
                    with_profile: bool = False,
                    with_tcpdump: bool = False,
-                   extra_args: Optional[List[str]] = None):
+                   extra_args: Optional[Union[List[str], List[Union[str, Path]]]] = None):
         if extra_args is None:
             extra_args = []
         if fupload is not None:
@@ -1028,10 +1031,11 @@ class CurlClient:
                          with_profile=with_profile,
                          with_tcpdump=with_tcpdump)
 
-    def response_file(self, idx: int):
-        return os.path.join(self._run_dir, f'download_{idx}.data')
+    def response_file(self, idx: int) -> Path:
+        return self._run_dir / f'download_{idx}.data'
 
     def run_direct(self, args, with_stats: bool = False, with_profile: bool = False):
+        my_args: Union[List[str], List[Union[str, Path]]]
         my_args = [self._curl]
         if with_stats:
             my_args.extend([
@@ -1056,9 +1060,9 @@ class CurlClient:
         if with_tcpdump:
             tcpdump = RunTcpDump(self.env, self._run_dir)
             tcpdump.start()
-        started_at = datetime.now(timezone.utc)
+        started_at = datetime.now(UTC)
         try:
-            with open(self._stdoutfile, 'w') as cout, open(self._stderrfile, 'w') as cerr:
+            with self._stdoutfile.open('w') as cout, self._stderrfile.open('w') as cerr:
                 if with_profile:
                     end_at = started_at + timedelta(seconds=self._timeout) \
                         if self._timeout else None
@@ -1079,7 +1083,7 @@ class CurlClient:
                             p.wait(timeout=ptimeout)
                             break
                         except subprocess.TimeoutExpired as e:
-                            if end_at and datetime.now(timezone.utc) >= end_at:
+                            if end_at and datetime.now(UTC) >= end_at:
                                 p.kill()
                                 raise subprocess.TimeoutExpired(cmd=args, timeout=self._timeout) from e
                             profile.sample()
@@ -1095,13 +1099,13 @@ class CurlClient:
                                        env=self._run_env, check=False)
                     exitcode = p.returncode
         except subprocess.TimeoutExpired:
-            now = datetime.now(timezone.utc)
+            now = datetime.now(UTC)
             duration = now - started_at
             log.warning(f'Timeout at {now} after {duration.total_seconds()}s '
                         f'(configured {self._timeout}s): {args}')
             exitcode = -1
             exception = 'TimeoutExpired'
-        ended_at = datetime.now(timezone.utc)
+        ended_at = datetime.now(UTC)
         if tcpdump:
             tcpdump.finish()
         if perf:
@@ -1110,7 +1114,7 @@ class CurlClient:
             dtrace.finish()
         if self._with_flame:
             self._generate_flame(args, dtrace=dtrace, perf=perf)
-        with open(self._stdoutfile) as fout, open(self._stderrfile) as ferr:
+        with self._stdoutfile.open() as fout, self._stderrfile.open() as ferr:
             coutput = fout.readlines()
             cerrput = ferr.readlines()
         return ExecResult(args=args, exit_code=exitcode, exception=exception,
@@ -1119,7 +1123,7 @@ class CurlClient:
                           with_stats=with_stats,
                           profile=profile, tcpdump=tcpdump)
 
-    def _raw(self, urls, intext='', timeout=None, options=None, insecure=False,
+    def _raw(self, urls, intext: Optional[str] = '', timeout=None, options=None, insecure=False,
              alpn_proto: Optional[str] = None,
              url_options=None,
              with_stats=False,
@@ -1127,6 +1131,8 @@ class CurlClient:
              def_tracing=True,
              with_profile=False,
              with_tcpdump=False):
+        if intext is None:
+            intext = ''
         args = self._complete_args(
             urls=urls, timeout=timeout, options=options, insecure=insecure,
             alpn_proto=alpn_proto, with_headers=with_headers,
@@ -1137,7 +1143,7 @@ class CurlClient:
             self._parse_headerfile(self._headerfile, r=r)
         return r
 
-    def _complete_args(self, urls, timeout=None, options=None,
+    def _complete_args(self, urls: List[str], timeout=None, options=None,
                        insecure=False, alpn_proto: Optional[str] = None,
                        url_options=None,
                        with_headers: bool = True,
@@ -1151,6 +1157,7 @@ class CurlClient:
         else:
             force_resolve = self._force_resolv
 
+        args: Union[List[str], List[Union[str, Path]]]
         args = [self._curl, "--disable", "-s", "--path-as-is"]
         if 'CURL_TEST_EVENT' in os.environ:
             args.append('--test-event')
@@ -1174,7 +1181,7 @@ class CurlClient:
             if url_options is not None:
                 url_sep = ['--next']
 
-            u = urlparse(url)
+            u: ParseResult = urlparse(url)
             if url_options is not None and url in url_options:
                 args.extend(url_options[url])
             if options:
@@ -1205,8 +1212,9 @@ class CurlClient:
             args.append(url)
         return args
 
-    def _parse_headerfile(self, headerfile: str, r: Optional[ExecResult] = None) -> ExecResult:
-        with open(headerfile) as fd:
+    def _parse_headerfile(self, headerfile: Union[str, Path], r: Optional[ExecResult] = None) -> ExecResult:
+        headerfile = Path(headerfile)
+        with headerfile.open() as fd:
             lines = fd.readlines()
         if r is None:
             r = ExecResult(args=[], exit_code=0, stdout=[], stderr=[])
@@ -1262,47 +1270,49 @@ class CurlClient:
         fin_response(response)
         return r
 
-    def _perf_collapse(self, perf: PerfProfile, file_err):
-        if not os.path.exists(perf.file):
+    def _perf_collapse(self, perf: PerfProfile, file_err: Union[str, Path]):
+        file_err = Path(file_err)
+        if not perf.file.exists():
             raise EnvError(f'perf output file does not exist: {perf.file}')
         assert self._fg_dir
-        fg_collapse = os.path.join(self._fg_dir, 'stackcollapse-perf.pl')
-        if not os.path.exists(fg_collapse):
+        fg_collapse = self._fg_dir / 'stackcollapse-perf.pl'
+        if not fg_collapse.exists():
             raise EnvError(f'FlameGraph script not found: {fg_collapse}')
-        stacks_collapsed = f'{perf.file}.collapsed'
+        stacks_collapsed = perf.file.with_name(f'{perf.file.name}.collapsed')
         log.info(f'collapsing stacks into {stacks_collapsed}')
-        with open(stacks_collapsed, 'w') as cout, open(file_err, 'w') as cerr:
+        with stacks_collapsed.open('w') as cout, file_err.open('w') as cerr:
             subprocess.run([fg_collapse, perf.file],
                            stdout=cout, stderr=cerr, cwd=self._run_dir, shell=False, check=True)
         return stacks_collapsed
 
-    def _dtrace_collapse(self, dtrace: DTraceProfile, file_err):
-        if not os.path.exists(dtrace.file):
+    def _dtrace_collapse(self, dtrace: DTraceProfile, file_err: Union[str, Path]):
+        file_err = Path(file_err)
+        if not dtrace.file.exists():
             raise EnvError(f'dtrace output file does not exist: {dtrace.file}')
         assert self._fg_dir
-        fg_collapse = os.path.join(self._fg_dir, 'stackcollapse.pl')
-        if not os.path.exists(fg_collapse):
+        fg_collapse = self._fg_dir / 'stackcollapse.pl'
+        if not fg_collapse.exists():
             raise EnvError(f'FlameGraph script not found: {fg_collapse}')
-        stacks_collapsed = f'{dtrace.file}.collapsed'
+        stacks_collapsed = dtrace.file.with_name(f'{dtrace.file.name}.collapsed')
         log.info(f'collapsing stacks into {stacks_collapsed}')
-        with open(stacks_collapsed, 'w') as cout, open(file_err, 'a') as cerr:
+        with stacks_collapsed.open('w') as cout, file_err.open('a') as cerr:
             subprocess.run([fg_collapse, dtrace.file],
                            stdout=cout, stderr=cerr, cwd=self._run_dir, shell=False, check=True)
         return stacks_collapsed
 
-    def _generate_flame(self, curl_args: List[str],
+    def _generate_flame(self, curl_args: Union[List[str], List[Union[str, Path]]],
                         dtrace: Optional[DTraceProfile] = None,
                         perf: Optional[PerfProfile] = None):
         assert self._fg_dir
-        fg_gen_flame = os.path.join(self._fg_dir, 'flamegraph.pl')
-        file_svg = os.path.join(self._run_dir, 'curl.flamegraph.svg')
-        if not os.path.exists(fg_gen_flame):
+        fg_gen_flame = self._fg_dir / 'flamegraph.pl'
+        file_svg = self._run_dir / 'curl.flamegraph.svg'
+        if not fg_gen_flame.exists():
             raise EnvError(f'FlameGraph script not found: {fg_gen_flame}')
 
         log.info('waiting a sec for perf/dtrace to finish flushing')
         time.sleep(2)
         log.info('generating flame graph for this run')
-        file_err = os.path.join(self._run_dir, 'curl.flamegraph.stderr')
+        file_err = self._run_dir / 'curl.flamegraph.stderr'
         if perf:
             stacks_collapsed = self._perf_collapse(perf, file_err)
         elif dtrace:
@@ -1311,23 +1321,23 @@ class CurlClient:
             raise EnvError('no stacks measure given')
 
         log.info(f'generating graph into {file_svg}')
-        cmdline = ' '.join(curl_args)
+        cmdline = ' '.join(list(map(str, curl_args)))
         if len(cmdline) > 80:
             title = f'{cmdline[:80]}...'
             subtitle = f'...{cmdline[-80:]}'
         else:
             title = cmdline
             subtitle = ''
-        with open(file_svg, 'w') as cout, open(file_err, 'a') as cerr:
+        with file_svg.open('w') as cout, file_err.open('a') as cerr:
             subprocess.run([fg_gen_flame, '--colors', 'green', '--title', title, '--subtitle',
                             subtitle, stacks_collapsed],
                            stdout=cout, stderr=cerr, cwd=self._run_dir, shell=False, check=True)
 
     def mk_altsvc_file(self, name, src_alpn, src_host, src_port,
-                       dest_alpn, dest_host, dest_port):
-        fpath = os.path.join(self.run_dir, f'{name}.altsvc')
-        ts = datetime.now(timezone.utc) + timedelta(hours=1)
+                       dest_alpn, dest_host, dest_port) -> Path:
+        fpath = self.run_dir / f'{name}.altsvc'
+        ts = datetime.now(UTC) + timedelta(hours=1)
         ts = ts.strftime('%Y%m%d %H:%M:%S')
-        with open(fpath, 'w') as fd:
+        with fpath.open('w') as fd:
             fd.write(f'{src_alpn} {src_host} {src_port} {dest_alpn} {dest_host} {dest_port} "{ts}" 1 0\n')
         return fpath

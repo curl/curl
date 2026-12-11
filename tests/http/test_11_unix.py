@@ -23,10 +23,11 @@
 ###########################################################################
 #
 import logging
-import os
 import socket
+from collections.abc import Generator
+from pathlib import Path
 from threading import Thread
-from typing import Generator
+from typing import Union
 
 import pytest
 from testenv import CurlClient, Env
@@ -36,8 +37,8 @@ log = logging.getLogger(__name__)
 
 class UDSFaker:
 
-    def __init__(self, path):
-        self._uds_path = path
+    def __init__(self, path: Union[str, Path]):
+        self._uds_path = Path(path)
         self._done = False
         self._socket = None
         self._thread = None
@@ -47,41 +48,44 @@ class UDSFaker:
         return self._uds_path
 
     def start(self):
-        def process(self):
-            self._socket.listen(1)
+        def process():
+            if self._socket is not None:
+                self._socket.listen(1)
             self._process()
 
         try:
-            os.unlink(self._uds_path)
+            self._uds_path.unlink(missing_ok=True)
         except OSError:
-            if os.path.exists(self._uds_path):
+            if self._uds_path.exists():
                 raise
         self._socket = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        self._socket.bind(self._uds_path)
+        self._socket.bind(str(self._uds_path))
         self._thread = Thread(target=process, daemon=True, args=[self])
         self._thread.start()
 
     def stop(self):
         self._done = True
-        self._socket.close()
+        if self._socket is not None:
+            self._socket.close()
 
     def _process(self):
-        while self._done is False:
-            try:
-                c, _client_address = self._socket.accept()
+        if self._socket is not None:
+            while self._done is False:
                 try:
-                    c.recv(16)
-                    c.sendall(b"""HTTP/1.1 200 Ok
+                    c, _client_address = self._socket.accept()
+                    try:
+                        c.recv(16)
+                        c.sendall(b"""HTTP/1.1 200 Ok
 Server: UdsFaker
 Content-Type: application/json
 Content-Length: 19
 
 { "host": "faked" }""")
-                finally:
-                    c.close()
+                    finally:
+                        c.close()
 
-            except OSError:
-                self._done = True
+                except OSError:
+                    self._done = True
 
 
 class TestUnix:
@@ -89,7 +93,7 @@ class TestUnix:
     @pytest.fixture(scope='class')
     @classmethod
     def uds_faker(cls, env: Env) -> Generator[UDSFaker, None, None]:
-        uds_path = os.path.join(env.gen_dir, 'uds_11.sock')
+        uds_path = env.gen_dir / 'uds_11.sock'
         faker = UDSFaker(path=uds_path)
         faker.start()
         yield faker

@@ -25,7 +25,7 @@
 import logging
 
 import pytest
-from testenv import CurlClient, Env
+from testenv import CurlClient, Env, Httpd
 
 log = logging.getLogger(__name__)
 
@@ -35,7 +35,7 @@ class TestReuse:
 
     # check if HTTP/1.1 handles 'Connection: close' correctly
     @pytest.mark.parametrize("proto", ['http/1.1'])
-    def test_12_01_h1_conn_close(self, env: Env, httpd, configures_httpd, nghttpx, proto):
+    def test_12_01_h1_conn_close(self, env: Env, httpd: Httpd, configures_httpd, nghttpx, proto):
         httpd.reset_config()
         httpd.set_extra_config('base', [
             'MaxKeepAliveRequests 1',
@@ -54,7 +54,7 @@ class TestReuse:
     @pytest.mark.skipif(condition=Env.httpd_is_at_least('2.5.0'),
                         reason="httpd 2.5+ handles KeepAlives different")
     @pytest.mark.parametrize("proto", ['http/1.1'])
-    def test_12_02_h1_conn_timeout(self, env: Env, httpd, configures_httpd, nghttpx, proto):
+    def test_12_02_h1_conn_timeout(self, env: Env, httpd: Httpd, configures_httpd, nghttpx, proto):
         httpd.reset_config()
         httpd.set_extra_config('base', [
             'KeepAliveTimeout 1',

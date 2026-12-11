@@ -28,11 +28,12 @@ import asyncio
 import contextlib
 import logging
 
-from websockets import server
+from websockets import ServerConnection
+from websockets.asyncio import server
 from websockets.exceptions import ConnectionClosedError
 
 
-async def echo(websocket):
+async def echo(websocket: ServerConnection):
     # exception when websocket connection closed by client
     with contextlib.suppress(ConnectionClosedError):
         async for message in websocket:

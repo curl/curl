@@ -26,7 +26,7 @@ import logging
 import re
 
 import pytest
-from testenv import CurlClient, Env
+from testenv import CurlClient, Env, Httpd
 
 log = logging.getLogger(__name__)
 
@@ -165,7 +165,7 @@ class TestBasic:
     @pytest.mark.skipif(condition=not Env.httpd_is_at_least('2.4.64'),
                         reason='httpd must be at least 2.4.64')
     @pytest.mark.parametrize("proto", Env.http_h1_h2_protos())
-    def test_01_12_xlarge_resp_headers(self, env: Env, httpd, configures_httpd, proto):
+    def test_01_12_xlarge_resp_headers(self, env: Env, httpd: Httpd, configures_httpd, proto):
         httpd.set_extra_config('base', [
             f'H2MaxHeaderBlockLen {130 * 1024}',
         ])
@@ -182,7 +182,7 @@ class TestBasic:
     @pytest.mark.skipif(condition=not Env.httpd_is_at_least('2.4.64'),
                         reason='httpd must be at least 2.4.64')
     @pytest.mark.parametrize("proto", Env.http_h1_h2_protos())
-    def test_01_13_megalarge_resp_headers(self, env: Env, httpd, configures_httpd, proto):
+    def test_01_13_megalarge_resp_headers(self, env: Env, httpd: Httpd, configures_httpd, proto):
         httpd.set_extra_config('base', [
             'LogLevel http2:trace2',
             f'H2MaxHeaderBlockLen {130 * 1024}',
@@ -202,7 +202,7 @@ class TestBasic:
     @pytest.mark.skipif(condition=not Env.httpd_is_at_least('2.4.64'),
                         reason='httpd must be at least 2.4.64')
     @pytest.mark.parametrize("proto", Env.http_h1_h2_protos())
-    def test_01_14_gigalarge_resp_headers(self, env: Env, httpd, configures_httpd, proto):
+    def test_01_14_gigalarge_resp_headers(self, env: Env, httpd: Httpd, configures_httpd, proto):
         httpd.set_extra_config('base', [
             'LogLevel http2:trace2',
             f'H2MaxHeaderBlockLen {1024 * 1024}',
@@ -221,7 +221,7 @@ class TestBasic:
     @pytest.mark.skipif(condition=not Env.httpd_is_at_least('2.4.64'),
                         reason='httpd must be at least 2.4.64')
     @pytest.mark.parametrize("proto", Env.http_h1_h2_protos())
-    def test_01_15_gigalarge_resp_headers(self, env: Env, httpd, configures_httpd, proto):
+    def test_01_15_gigalarge_resp_headers(self, env: Env, httpd: Httpd, configures_httpd, proto):
         httpd.set_extra_config('base', [
             'LogLevel http2:trace2',
             f'H2MaxHeaderBlockLen {1024 * 1024}',

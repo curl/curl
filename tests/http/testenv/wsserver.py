@@ -23,16 +23,16 @@
 ###########################################################################
 #
 import logging
-import os
 import shutil
 import socket
 import subprocess
 import time
-from datetime import datetime, timedelta, timezone
-from typing import Dict
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Dict, Optional
 
-from testenv import CurlClient, Env
-from testenv.ports import alloc_ports_and_do
+from . import CurlClient, Env
+from .ports import alloc_ports_and_do
 
 log = logging.getLogger(__name__)
 
@@ -43,45 +43,42 @@ class WsServerError(Exception):
 
 class WsServer:
 
-    def __init__(self, name, env):
+    def __init__(self, name: str, env: Env):
         self.name = name
         self.env = env
-        self.run_dir = os.path.join(env.gen_dir, self.name)
-        self.err_file = os.path.join(self.run_dir, 'stderr')
+        self.run_dir = env.gen_dir / self.name
+        self.err_file = self.run_dir / 'stderr'
         self._rmrf(self.run_dir)
         self._mkpath(self.run_dir)
-        self.wsproc = None
+        self.wsproc: Optional[subprocess.Popen] = None
         self.cerr = None
         self.port = 0
+        testenv_subdir = Path('tests/http/testenv')
         if self.name == 'ws_echo':
-            self.cmd = os.path.join(env.project_dir,
-                                    'tests/http/testenv/ws_echo_server.py')
+            self.cmd = env.project_dir / testenv_subdir / 'ws_echo_server.py'
         elif self.name == 'ws_4frames':
-            self.cmd = os.path.join(env.project_dir,
-                                    'tests/http/testenv/ws_4frames_server.py')
+            self.cmd = env.project_dir / testenv_subdir / 'ws_4frames_server.py'
         elif self.name == 'ws_dl':
-            self.cmd = os.path.join(env.project_dir,
-                                    'tests/http/testenv/ws_dl_server.py')
+            self.cmd = env.project_dir / testenv_subdir / 'ws_dl_server.py'
         else:
             raise WsServerError(f'unknown WsServer name {self.name}')
 
-    def check_alive(self, env, port, timeout=Env.SERVER_TIMEOUT):
+    def check_alive(self, env: Env, port, timeout=Env.SERVER_TIMEOUT):
         curl = CurlClient(env=env)
         url = f'http://localhost:{port}/'
-        end = datetime.now(timezone.utc) + timedelta(seconds=timeout)
-        while datetime.now(timezone.utc) < end:
+        end = datetime.now(UTC) + timedelta(seconds=timeout)
+        while datetime.now(UTC) < end:
             r = curl.http_download(urls=[url])
             if r.exit_code == 0:
                 return True
             time.sleep(.1)
         return False
 
-    def _mkpath(self, path):
-        if not os.path.exists(path):
-            os.makedirs(path)
+    def _mkpath(self, path: Path):
+        path.mkdir(parents=True, exist_ok=True)
 
-    def _rmrf(self, path):
-        if os.path.exists(path):
+    def _rmrf(self, path: Path):
+        if path.exists():
             shutil.rmtree(path)
 
     def startup(self):
@@ -102,7 +99,7 @@ class WsServer:
             self.wsproc = None
             return False
 
-        self.cerr = open(self.err_file, 'w')  # noqa: SIM115
+        self.cerr = self.err_file.open('w')  # noqa: SIM115
         port_spec = {
             self.name: socket.SOCK_STREAM
         }
@@ -111,5 +108,7 @@ class WsServer:
         assert self.wsproc
 
     def shutdown(self):
-        self.wsproc.terminate()
-        self.cerr.close()
+        if self.wsproc:
+            self.wsproc.terminate()
+        if self.cerr:
+            self.cerr.close()

@@ -25,10 +25,10 @@
 import difflib
 import filecmp
 import logging
-import os
 import re
 import string
 import sys
+from pathlib import Path
 from typing import List, Union
 
 import pytest
@@ -41,7 +41,7 @@ class TestUpload:
 
     @pytest.fixture(autouse=True, scope='class')
     @classmethod
-    def _class_scope(cls, env, httpd, nghttpx):
+    def _class_scope(cls, env: Env, httpd, nghttpx):
         env.make_data_file(indir=env.gen_dir, fname="data-10k", fsize=10 * 1024)
         env.make_data_file(indir=env.gen_dir, fname="data-63k", fsize=63 * 1024)
         env.make_data_file(indir=env.gen_dir, fname="data-64k", fsize=64 * 1024)
@@ -64,7 +64,7 @@ class TestUpload:
     # upload large data, check that this is what was echoed
     @pytest.mark.parametrize("proto", Env.http_protos())
     def test_07_02_upload_1_large(self, env: Env, httpd, nghttpx, proto):
-        fdata = os.path.join(env.gen_dir, 'data-100k')
+        fdata = env.gen_dir / 'data-100k'
         curl = CurlClient(env=env)
         url = f'https://{env.authority_for(env.domain1, proto)}/curltest/echo?id=[0-0]'
         r = curl.http_upload(urls=[url], data=f'@{fdata}', alpn_proto=proto)
@@ -107,7 +107,7 @@ class TestUpload:
     # upload large data sequentially, check that this is what was echoed
     @pytest.mark.parametrize("proto", Env.http_protos())
     def test_07_12_upload_seq_large(self, env: Env, httpd, nghttpx, proto):
-        fdata = os.path.join(env.gen_dir, 'data-100k')
+        fdata = env.gen_dir / 'data-100k'
         count = 10
         curl = CurlClient(env=env)
         url = f'https://{env.authority_for(env.domain1, proto)}/curltest/echo?id=[0-{count-1}]'
@@ -124,7 +124,7 @@ class TestUpload:
     # upload very large data sequentially, check that this is what was echoed
     @pytest.mark.parametrize("proto", Env.http_protos())
     def test_07_13_upload_seq_large(self, env: Env, httpd, nghttpx, proto):
-        fdata = os.path.join(env.gen_dir, 'data-10m')
+        fdata = env.gen_dir / 'data-10m'
         count = 2
         curl = CurlClient(env=env)
         url = f'https://{env.authority_for(env.domain1, proto)}/curltest/echo?id=[0-{count-1}]'
@@ -214,7 +214,7 @@ class TestUpload:
     # upload large data parallel, check that this is what was echoed
     @pytest.mark.parametrize("proto", Env.http_mplx_protos())
     def test_07_21_upload_parallel_large(self, env: Env, httpd, nghttpx, proto):
-        fdata = os.path.join(env.gen_dir, 'data-100k')
+        fdata = env.gen_dir / 'data-100k'
         # limit since we use a separate connection in h1
         count = 10
         curl = CurlClient(env=env)
@@ -229,7 +229,7 @@ class TestUpload:
     # not reporting a RESET sometimes.
     @pytest.mark.parametrize("proto", Env.http_h1_h2_protos())
     def test_07_22_upload_fail(self, env: Env, httpd, nghttpx, proto):
-        fdata = os.path.join(env.gen_dir, 'data-10m')
+        fdata = env.gen_dir / 'data-10m'
         count = 1
         curl = CurlClient(env=env)
         url = f'https://{env.authority_for(env.domain1, proto)}'\
@@ -243,14 +243,14 @@ class TestUpload:
     # PUT 100k
     @pytest.mark.parametrize("proto", Env.http_protos())
     def test_07_30_put_100k(self, env: Env, httpd, nghttpx, proto):
-        fdata = os.path.join(env.gen_dir, 'data-100k')
+        fdata = env.gen_dir / 'data-100k'
         count = 1
         curl = CurlClient(env=env)
         url = f'https://{env.authority_for(env.domain1, proto)}/curltest/put?id=[0-{count-1}]'
-        r = curl.http_put(urls=[url], fdata=fdata, alpn_proto=proto,
+        r = curl.http_put(urls=[url], fdata=f'@{fdata}', alpn_proto=proto,
                           extra_args=['--parallel'])
         r.check_stats(count=count, http_status=200, exitcode=0)
-        exp_data = [f'{os.path.getsize(fdata)}']
+        exp_data = [f'{fdata.stat().st_size}']
         r.check_response(count=count, http_status=200)
         for i in range(count):
             with open(curl.response_file(i)) as fr:
@@ -260,14 +260,14 @@ class TestUpload:
     # PUT 10m
     @pytest.mark.parametrize("proto", Env.http_protos())
     def test_07_31_put_10m(self, env: Env, httpd, nghttpx, proto):
-        fdata = os.path.join(env.gen_dir, 'data-10m')
+        fdata = env.gen_dir / 'data-10m'
         count = 1
         curl = CurlClient(env=env)
         url = f'https://{env.authority_for(env.domain1, proto)}/curltest/put?id=[0-{count-1}]&chunk_delay=2ms'
-        r = curl.http_put(urls=[url], fdata=fdata, alpn_proto=proto,
+        r = curl.http_put(urls=[url], fdata=f'@{fdata}', alpn_proto=proto,
                           extra_args=['--parallel'])
         r.check_stats(count=count, http_status=200, exitcode=0)
-        exp_data = [f'{os.path.getsize(fdata)}']
+        exp_data = [f'{fdata.stat().st_size}']
         r.check_response(count=count, http_status=200)
         for i in range(count):
             with open(curl.response_file(i)) as fr:
@@ -277,11 +277,11 @@ class TestUpload:
     # issue #10591
     @pytest.mark.parametrize("proto", Env.http_protos())
     def test_07_32_issue_10591(self, env: Env, httpd, nghttpx, proto):
-        fdata = os.path.join(env.gen_dir, 'data-10m')
+        fdata = env.gen_dir / 'data-10m'
         count = 1
         curl = CurlClient(env=env)
         url = f'https://{env.authority_for(env.domain1, proto)}/curltest/put?id=[0-{count-1}]'
-        r = curl.http_put(urls=[url], fdata=fdata, alpn_proto=proto)
+        r = curl.http_put(urls=[url], fdata=f'@{fdata}', alpn_proto=proto)
         r.check_stats(count=count, http_status=200, exitcode=0)
 
     # issue #11157, upload that is 404'ed by server, needs to terminate
@@ -289,7 +289,7 @@ class TestUpload:
     @pytest.mark.skipif(condition=not Env.have_h2_curl(), reason="curl without h2")
     def test_07_33_issue_11157a(self, env: Env, httpd, nghttpx):
         proto = 'h2'
-        fdata = os.path.join(env.gen_dir, 'data-10m')
+        fdata = env.gen_dir / 'data-10m'
         # send a POST to our PUT handler which will send immediately a 404 back
         url = f'https://{env.authority_for(env.domain1, proto)}/curltest/put'
         curl = CurlClient(env=env)
@@ -311,7 +311,7 @@ class TestUpload:
     @pytest.mark.skipif(condition=not Env.have_h2_curl(), reason="curl without h2")
     def test_07_33_issue_11157b(self, env: Env, httpd, nghttpx):
         proto = 'h2'
-        fdata = os.path.join(env.gen_dir, 'data-10m')
+        fdata = env.gen_dir / 'data-10m'
         # tell our test PUT handler to read the upload more slowly, so
         # that the send buffering and transfer loop needs to wait
         url = f'https://{env.authority_for(env.domain1, proto)}/curltest/put?chunk_delay=2ms'
@@ -336,7 +336,7 @@ class TestUpload:
         proto = 'h2'
         # tell our test PUT handler to read the upload more slowly, so
         # that the send buffering and transfer loop needs to wait
-        fdata = os.path.join(env.gen_dir, 'data-100k')
+        fdata = env.gen_dir / 'data-100k'
         url = f'https://{env.authority_for(env.domain1, proto)}/curltest/put'
         curl = CurlClient(env=env)
         r = curl.run_direct(with_stats=True, args=[
@@ -354,7 +354,7 @@ class TestUpload:
     # upload large data on a h1 to h2 upgrade
     @pytest.mark.skipif(condition=not Env.have_h2_curl(), reason="curl without h2")
     def test_07_35_h1_h2_upgrade_upload(self, env: Env, httpd, nghttpx):
-        fdata = os.path.join(env.gen_dir, 'data-100k')
+        fdata = env.gen_dir / 'data-100k'
         curl = CurlClient(env=env)
         url = f'http://{env.domain1}:{env.http_port}/curltest/echo?id=[0-0]'
         r = curl.http_upload(urls=[url], data=f'@{fdata}', extra_args=[
@@ -414,7 +414,7 @@ class TestUpload:
     # POST data urlencoded, small enough to be sent with request headers
     @pytest.mark.parametrize("proto", Env.http_protos())
     def test_07_39_post_urlenc_small(self, env: Env, httpd, nghttpx, proto):
-        fdata = os.path.join(env.gen_dir, 'data-63k')
+        fdata = env.gen_dir / 'data-63k'
         curl = CurlClient(env=env)
         url = f'https://{env.authority_for(env.domain1, proto)}/curltest/echo?id=[0-0]'
         r = curl.http_upload(urls=[url], data=f'@{fdata}', alpn_proto=proto, extra_args=[
@@ -429,7 +429,7 @@ class TestUpload:
     # POST data urlencoded, large enough to be sent separate from request headers
     @pytest.mark.parametrize("proto", Env.http_protos())
     def test_07_40_post_urlenc_large(self, env: Env, httpd, nghttpx, proto):
-        fdata = os.path.join(env.gen_dir, 'data-64k')
+        fdata = env.gen_dir / 'data-64k'
         curl = CurlClient(env=env)
         url = f'https://{env.authority_for(env.domain1, proto)}/curltest/echo?id=[0-0]'
         r = curl.http_upload(urls=[url], data=f'@{fdata}', alpn_proto=proto, extra_args=[
@@ -450,7 +450,7 @@ class TestUpload:
     def test_07_41_post_urlenc_small(self, env: Env, httpd, nghttpx, proto):
         if proto == 'h3' and env.curl_uses_lib('quiche'):
             pytest.skip("quiche has CWND issues with large requests")
-        fdata = os.path.join(env.gen_dir, 'data-63k')
+        fdata = env.gen_dir / 'data-63k'
         curl = CurlClient(env=env)
         extra_args = ['--trace-config', 'http/2,http/3']
         # add enough headers so that the first send chunk is > 64KB
@@ -464,17 +464,17 @@ class TestUpload:
             respdata = fr.readlines()
         assert respdata == indata
 
-    def check_download(self, r: ExecResult, count: int, srcfile: Union[str, os.PathLike], curl: CurlClient):
+    def check_download(self, r: ExecResult, count: int, srcfile: Union[str, Path], curl: CurlClient):
         for i in range(count):
             dfile = curl.download_file(i)
-            assert os.path.exists(dfile), f'download {dfile} missing\n{r.dump_logs()}'
+            assert dfile.exists(), f'download {dfile} missing\n{r.dump_logs()}'
             if not filecmp.cmp(srcfile, dfile, shallow=False):
                 with open(srcfile) as fa, open(dfile) as fb:
                     a = fa.readlines()
                     b = fb.readlines()
                 diff = "".join(difflib.unified_diff(a=a, b=b,
-                                                    fromfile=srcfile,
-                                                    tofile=dfile,
+                                                    fromfile=str(srcfile),
+                                                    tofile=str(dfile),
                                                     n=1))
                 assert False, f'download {dfile} differs:\n{diff}\n{r.dump_logs()}'
 
@@ -525,13 +525,13 @@ class TestUpload:
 
     @pytest.mark.parametrize("proto", Env.http_protos())
     def test_07_43_upload_denied(self, env: Env, httpd, nghttpx, proto):
-        fdata = os.path.join(env.gen_dir, 'data-10m')
+        fdata = env.gen_dir / 'data-10m'
         count = 1
         max_upload = 128 * 1024
         curl = CurlClient(env=env)
         url = f'https://{env.authority_for(env.domain1, proto)}/curltest/put?'\
             f'id=[0-{count-1}]&max_upload={max_upload}'
-        r = curl.http_put(urls=[url], fdata=fdata, alpn_proto=proto,
+        r = curl.http_put(urls=[url], fdata=f'@{fdata}', alpn_proto=proto,
                           extra_args=['--trace-config', 'all'])
         r.check_stats(count=count, http_status=413, exitcode=0)
 
@@ -561,12 +561,12 @@ class TestUpload:
     @pytest.mark.parametrize("proto", Env.http_protos())
     def test_07_50_put_speed_limit(self, env: Env, httpd, nghttpx, proto):
         count = 1
-        fdata = os.path.join(env.gen_dir, 'data-100k')
+        fdata = env.gen_dir / 'data-100k'
         up_len = 100 * 1024
         speed_limit = 50 * 1024
         curl = CurlClient(env=env)
         url = f'https://{env.authority_for(env.domain1, proto)}/curltest/put?id=[0-0]'
-        r = curl.http_put(urls=[url], fdata=fdata, alpn_proto=proto,
+        r = curl.http_put(urls=[url], fdata=f'@{fdata}', alpn_proto=proto,
                           with_headers=True, extra_args=[
                               '--limit-rate', f'{speed_limit}'
                           ])
@@ -579,7 +579,7 @@ class TestUpload:
     @pytest.mark.parametrize("proto", Env.http_protos())
     def test_07_51_echo_speed_limit(self, env: Env, httpd, nghttpx, proto):
         count = 1
-        fdata = os.path.join(env.gen_dir, 'data-100k')
+        fdata = env.gen_dir / 'data-100k'
         speed_limit = 50 * 1024
         curl = CurlClient(env=env)
         url = f'https://{env.authority_for(env.domain1, proto)}/curltest/echo?id=[0-0]'
@@ -594,12 +594,12 @@ class TestUpload:
     # upload larger data, triggering "Expect: 100-continue" code paths
     @pytest.mark.parametrize("proto", ['http/1.1'])
     def test_07_60_upload_exp100(self, env: Env, httpd, nghttpx, proto):
-        fdata = os.path.join(env.gen_dir, 'data-1m+')
+        fdata = env.gen_dir / 'data-1m+'
         read_delay = 1
         curl = CurlClient(env=env)
         url = f'https://{env.authority_for(env.domain1, proto)}/curltest/put?id=[0-0]'\
             f'&read_delay={read_delay}s'
-        r = curl.http_put(urls=[url], fdata=fdata, alpn_proto=proto, extra_args=[
+        r = curl.http_put(urls=[url], fdata=f'@{fdata}', alpn_proto=proto, extra_args=[
             '--expect100-timeout', f'{read_delay+1}'
         ])
         r.check_stats(count=1, http_status=200, exitcode=0)
@@ -607,12 +607,12 @@ class TestUpload:
     # upload larger data, triggering "Expect: 100-continue" code paths
     @pytest.mark.parametrize("proto", ['http/1.1'])
     def test_07_61_upload_exp100_timeout(self, env: Env, httpd, nghttpx, proto):
-        fdata = os.path.join(env.gen_dir, 'data-1m+')
+        fdata = env.gen_dir / 'data-1m+'
         read_delay = 2
         curl = CurlClient(env=env)
         url = f'https://{env.authority_for(env.domain1, proto)}/curltest/put?id=[0-0]'\
             f'&read_delay={read_delay}s'
-        r = curl.http_put(urls=[url], fdata=fdata, alpn_proto=proto, extra_args=[
+        r = curl.http_put(urls=[url], fdata=f'@{fdata}', alpn_proto=proto, extra_args=[
             '--expect100-timeout', f'{read_delay-1}'
         ])
         r.check_stats(count=1, http_status=200, exitcode=0)
@@ -626,7 +626,7 @@ class TestUpload:
         upload_len = 196169
         fname = f'data-{upload_len}'
         env.make_data_file(indir=env.gen_dir, fname=fname, fsize=upload_len)
-        fdata = os.path.join(env.gen_dir, fname)
+        fdata = env.gen_dir / fname
         curl = CurlClient(env=env)
         url = f'https://{env.authority_for(env.domain1, proto)}/curltest/echo?id=[0-0]'
         r = curl.http_form(urls=[url], form={
@@ -713,16 +713,16 @@ class TestUpload:
         # we might send less before the server handshakes.
         assert 0 < earlydata[1] <= (upload_size + 1024), f'{earlydata}\n{r.dump_logs()}'
 
-    def check_downloads(self, client, r, source: List[str], count: int,
+    def check_downloads(self, client: LocalClient, r, source: List[str], count: int,
                         complete: bool = True):
         for i in range(count):
             dfile = client.download_file(i)
-            assert os.path.exists(dfile), f'download {dfile} missing\n{r.dump_logs()}'
+            assert dfile.exists(), f'download {dfile} missing\n{r.dump_logs()}'
             if complete:
                 with open(dfile) as fb:
                     b = fb.readlines()
                 diff = "".join(difflib.unified_diff(a=source, b=b,
                                                     fromfile='-',
-                                                    tofile=dfile,
+                                                    tofile=str(dfile),
                                                     n=1))
                 assert not diff, f'download {dfile} differs:\n{diff}\n{r.dump_logs()}'

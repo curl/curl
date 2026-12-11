@@ -23,17 +23,18 @@
 ###########################################################################
 #
 import logging
-import os
 import socket
-from typing import Callable, Dict
+from collections.abc import Callable
+from pathlib import Path
+from typing import Dict, List, Union
 
 from filelock import FileLock
 
 log = logging.getLogger(__name__)
 
 
-def alloc_port_set(port_specs: Dict[str, int]) -> Dict[str, int]:
-    socks = []
+def alloc_port_set(port_specs: Union[Dict[str, int], Dict[str, socket.SocketKind]]) -> Dict[str, int]:
+    socks: List[socket.socket] = []
     ports = {}
     for name, ptype in port_specs.items():
         s = socket.socket(type=ptype)
@@ -45,10 +46,10 @@ def alloc_port_set(port_specs: Dict[str, int]) -> Dict[str, int]:
     return ports
 
 
-def alloc_ports_and_do(port_spec: Dict[str, int],
+def alloc_ports_and_do(port_spec: Union[Dict[str, int], Dict[str, socket.SocketKind]],
                        do_func: Callable[[Dict[str, int]], bool],
-                       gen_dir, max_tries=1) -> bool:
-    lock_file = os.path.join(gen_dir, 'ports.lock')
+                       gen_dir: Union[str, Path], max_tries=1) -> bool:
+    lock_file = Path(gen_dir) / 'ports.lock'
     with FileLock(lock_file):
         for _ in range(max_tries):
             port_set = alloc_port_set(port_spec)
