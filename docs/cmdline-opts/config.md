@@ -47,11 +47,19 @@ It could look similar to this:
 
     url = "https://curl.se/docs/"
 
+Like on the command line, the options in a config file apply to all URLs in
+it. Another --url line does not start over with a fresh set of options. To give
+a URL its own options, separate it from the previous URL and options with
+--next, written as `next` in the config file.
+
     # --- Example file ---
     # this is a comment
     url = "example.com"
     output = "curlhere.html"
     user-agent = "superagent/1.0"
+
+    # start over: the options above do not apply to the URL below
+    next
 
     # and fetch another URL too
     url = "example.com/docs/manpage.html"
