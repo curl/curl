@@ -557,6 +557,30 @@ class TestUpload:
         else:
             assert httpcodes[0] == httpcode, f'{r}'
 
+    # PUT a file to a resource that, on h2, RSTs the stream with
+    # HTTP_1_1_REQUIRED. The upload is rewound and sent again on HTTP/1.1.
+    @pytest.mark.skipif(condition=not Env.have_h2_curl(), reason="curl without h2")
+    def test_07_45_put_1_1_required(self, env: Env, httpd, nghttpx):
+        proto = 'h2'
+        fdata = os.path.join(env.gen_dir, 'data-100k')
+        curl = CurlClient(env=env)
+        url = f'https://{env.authority_for(env.domain1, proto)}/curltest/1_1'
+        r = curl.http_put(urls=[url], fdata=fdata, alpn_proto=proto,
+                          with_headers=True)
+        r.check_stats(count=1, http_status=200, exitcode=0)
+        assert r.stats[0]['http_version'] == '1.1', r.dump_logs()
+        assert r.responses[0]['header']['received-length'] == f'{100 * 1024}', f'{r.responses[0]}'
+
+    # Same from stdin, which cannot be rewound
+    @pytest.mark.skipif(condition=not Env.have_h2_curl(), reason="curl without h2")
+    def test_07_46_put_stdin_1_1_required(self, env: Env, httpd, nghttpx):
+        proto = 'h2'
+        curl = CurlClient(env=env)
+        url = f'https://{env.authority_for(env.domain1, proto)}/curltest/1_1'
+        r = curl.http_put(urls=[url], data='not seekable', alpn_proto=proto)
+        r.check_stats(count=1, exitcode=65)
+        assert re.search(r'rewind|seek', r.stats[0]['errormsg']), r.dump_logs()
+
     # speed limited on put handler
     @pytest.mark.parametrize("proto", Env.http_protos())
     def test_07_50_put_speed_limit(self, env: Env, httpd, nghttpx, proto):
