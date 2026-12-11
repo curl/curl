@@ -36,7 +36,7 @@ static size_t t2120_write(char *ptr, size_t size, size_t nmemb, void *userdata)
   size_t len = size * nmemb;
   size_t i;
   static const char expected[] = "firstsecondthird";
-  if(ctx->paused) {
+  if(ctx->paused && testnum != 2122) {
     curl_mfprintf(stderr, "write callback invoked while paused\n");
     return CURL_WRITEFUNC_ERROR;
   }
@@ -50,9 +50,9 @@ static size_t t2120_write(char *ptr, size_t size, size_t nmemb, void *userdata)
   if(!ctx->pauses) {
     ctx->paused = 1;
     ctx->pauses++;
-    if(curl_easy_pause(ctx->easy, CURLPAUSE_RECV))
-      return CURL_WRITEFUNC_ERROR;
   }
+  if(ctx->paused && curl_easy_pause(ctx->easy, CURLPAUSE_RECV))
+    return CURL_WRITEFUNC_ERROR;
   return len;
 }
 
@@ -86,8 +86,11 @@ static CURLcode test_lib2120(const char *URL)
         result = TEST_ERR_MAJOR_BAD;
         goto test_cleanup;
       }
-      ctx.paused = 0;
+      /* test 2122 clears its flag after unpausing, like Nix */
+      if(testnum != 2122)
+        ctx.paused = 0;
       result = curl_easy_pause(curl, CURLPAUSE_CONT);
+      ctx.paused = 0;
       if(result) {
         curl_mprintf("easy_pause errored\n");
         goto test_cleanup;
