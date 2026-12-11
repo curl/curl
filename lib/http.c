@@ -706,6 +706,7 @@ static CURLcode output_auth_headers(struct Curl_easy *data,
     (void)method;
     (void)path;
 #endif
+    (void)hd_len;
     break;
   } /* end of switch */
 
