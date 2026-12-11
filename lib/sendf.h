@@ -195,11 +195,6 @@ struct Curl_cwriter *Curl_cwriter_get_by_name(struct Curl_easy *data,
 #define Curl_cwriter_is_paused(d)     ((bool)(d)->req.writer.paused)
 
 /**
- * Unpause client writer and flush any buffered date to the client.
- */
-CURLcode Curl_cwriter_unpause(struct Curl_easy *data, bool flush);
-
-/**
  * Default implementations for do_init, do_write, do_close that
  * do nothing and pass the data through.
  */

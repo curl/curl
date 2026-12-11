@@ -26,12 +26,12 @@ CURLcode curl_easy_pause(CURL *handle, int action);
 
 # DESCRIPTION
 
-Using this function, you can explicitly mark a running connection to get
-paused, and you can unpause a connection that was previously paused. Unlike
+Using this function, you can explicitly mark a running transfer to get
+paused, and you can unpause a transfer that was previously paused. Unlike
 most other libcurl functions, curl_easy_pause(3) can be used from within all
 callbacks except the socket callback set with CURLMOPT_SOCKETFUNCTION(3).
 
-A connection can be paused by using this function or by letting the read or
+A transfer can be paused by using this function or by letting the read or
 the write callbacks return the proper return code (*CURL_READFUNC_PAUSE* and
 *CURL_WRITEFUNC_PAUSE*). A write callback that returns pause signals to the
 library that it could not take care of any data at all, and that data is then
@@ -41,9 +41,10 @@ While it may feel tempting, take care and notice that you cannot call this
 function from another thread. To unpause, you may for example call it from the
 progress callback (CURLOPT_PROGRESSFUNCTION(3)).
 
-When this function is called to unpause receiving, the write callback might
-get called before this function returns to deliver cached content. When
-libcurl delivers such cached data to the write callback, it is delivered as
+When this function is called to unpause receiving, the transfer is scheduled to run again on the next opportunity and then invokes the write callback
+before trying to send or receive more data.
+
+When libcurl delivers such cached data to the write callback, it is delivered as
 fast as possible, which may overstep the boundary set in
 CURLOPT_MAX_RECV_SPEED_LARGE(3) etc.
 
