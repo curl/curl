@@ -33,7 +33,6 @@
 #include "url.h"
 #include "vdns/cf-dns.h"
 #include "vdns/dnscache.h"
-#include "vdns/hostip.h"
 #include "vdns/httpsrr.h"
 #include "curlx/strparse.h"
 
