@@ -334,12 +334,18 @@ CURLcode Curl_hsts_parse(struct hsts *h, const char *hostname,
   return CURLE_OK;
 }
 
+struct hsts_snapshot {
+  curl_off_t expires;
+  BIT(includeSubDomains);
+  char host[1];
+};
+
 /*
  * Send this HSTS entry to the write callback.
  */
 static CURLcode hsts_push(struct Curl_easy *data,
                           struct curl_index *i,
-                          struct stsentry *sts,
+                          struct hsts_snapshot *sts,
                           bool *stop)
 {
   struct curl_hstsentry e;
@@ -347,7 +353,7 @@ static CURLcode hsts_push(struct Curl_easy *data,
   struct tm stamp;
   CURLcode result;
 
-  e.name = (char *)sts->host;
+  e.name = sts->host;
   e.namelen = strlen(sts->host);
   e.includeSubDomains = sts->includeSubDomains;
 
@@ -438,19 +444,43 @@ CURLcode Curl_hsts_save(struct Curl_easy *data, struct hsts *h,
   curlx_free(tempstore);
 skipsave:
   if(data->set.hsts_write) {
-    /* if there is a write callback */
-    struct curl_index i; /* count */
-    i.total = Curl_llist_count(&h->list);
-    i.index = 0;
-    for(e = Curl_llist_head(&h->list); e; e = n) {
-      struct stsentry *sts = Curl_node_elem(e);
-      bool stop;
-      n = Curl_node_next(e);
-      result = hsts_push(data, &i, sts, &stop);
-      if(result || stop)
-        break;
-      i.index++;
+    /* Snapshot the entries before calling application code. The callback can
+       re-enter curl and mutate the shared HSTS list. */
+    size_t total = Curl_llist_count(&h->list);
+    struct hsts_snapshot **entries = NULL;
+    size_t j = 0;
+    if(total) {
+      entries = curlx_calloc(total, sizeof(*entries));
+      if(!entries)
+        return CURLE_OUT_OF_MEMORY;
+      for(e = Curl_llist_head(&h->list); e; e = Curl_node_next(e)) {
+        struct stsentry *sts = Curl_node_elem(e);
+        size_t hostlen = strlen(sts->host);
+        entries[j] = curlx_calloc(1, sizeof(*entries[j]) + hostlen);
+        if(!entries[j]) {
+          result = CURLE_OUT_OF_MEMORY;
+          goto clean_snapshot;
+        }
+        entries[j]->expires = sts->expires;
+        entries[j]->includeSubDomains = sts->includeSubDomains;
+        memcpy(entries[j]->host, sts->host, hostlen + 1);
+        j++;
+      }
     }
+    {
+      struct curl_index i; /* count */
+      bool stop;
+      i.total = total;
+      for(i.index = 0; i.index < total; i.index++) {
+        result = hsts_push(data, &i, entries[i.index], &stop);
+        if(result || stop)
+          break;
+      }
+    }
+clean_snapshot:
+    for(j = 0; j < total; j++)
+      curlx_free(entries ? entries[j] : NULL);
+    curlx_free(entries);
   }
   return result;
 }
