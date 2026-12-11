@@ -29,10 +29,9 @@ import socket
 import socketserver
 import ssl
 import threading
-from typing import Generator
 
 import pytest
-from testenv import CurlClient, Dnsd, Env
+from testenv import CurlClient, Env
 
 log = logging.getLogger(__name__)
 

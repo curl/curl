@@ -28,11 +28,10 @@ import socket
 import subprocess
 import time
 from datetime import datetime, timedelta, timezone
-from typing import Dict, List, Optional
+from typing import List, Optional
 
 from . import CurlClient
 from .env import Env
-from .ports import alloc_ports_and_do
 
 log = logging.getLogger(__name__)
 
