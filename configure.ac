@@ -899,8 +899,9 @@ AS_HELP_STRING([--disable-ldaps],[Disable LDAPS support]),
     CURL_DISABLE_LDAPS=1
     ;;
   *)
-    if test "$CURL_DISABLE_LDAP" = "1"; then
-      AC_MSG_RESULT(LDAP needs to be enabled to support LDAPS)
+    if test "$OPT_SSL" = "no" ||
+       test "$CURL_DISABLE_LDAP" = "1"; then
+      AC_MSG_RESULT(LDAPS requires LDAP and SSL support)
       AC_DEFINE(CURL_DISABLE_LDAPS, 1, [to disable LDAPS])
       CURL_DISABLE_LDAPS=1
     else
@@ -910,7 +911,8 @@ AS_HELP_STRING([--disable-ldaps],[Disable LDAPS support]),
     fi
     ;;
   esac ],[
-    if test "$CURL_DISABLE_LDAP" = "1"; then
+    if test "$OPT_SSL" = "no" ||
+       test "$CURL_DISABLE_LDAP" = "1"; then
       AC_MSG_RESULT(no)
       AC_DEFINE(CURL_DISABLE_LDAPS, 1, [to disable LDAPS])
       CURL_DISABLE_LDAPS=1
