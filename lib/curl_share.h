@@ -94,7 +94,7 @@ CURLSHcode Curl_share_unlock_share(struct Curl_share *share,
   ((data)->share &&                                                \
    ((data)->share->specifier & (1 << CURL_LOCK_DATA_SSL_SESSION)))
 
-CURLcode Curl_share_easy_unlink(struct Curl_easy *data);
+void Curl_share_easy_unlink(struct Curl_easy *data);
 CURLcode Curl_share_easy_link(struct Curl_easy *data,
                               struct Curl_share *share);
 

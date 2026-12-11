@@ -298,8 +298,7 @@ CURLcode Curl_close(struct Curl_easy **datap)
   curlx_safefree(data->info.effective_url);
 
   /* No longer a dirty share, if it exists */
-  if(Curl_share_easy_unlink(data))
-    DEBUGASSERT(0);
+  Curl_share_easy_unlink(data);
 
   Curl_hash_destroy(&data->meta_hash);
   Curl_creds_unlink(&data->state.creds);
