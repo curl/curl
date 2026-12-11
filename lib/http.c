@@ -1282,6 +1282,12 @@ static bool follow_switch_get(struct Curl_easy *data)
   return FALSE;
 }
 
+/* The most times the same URL is requested again since the last redirect, to
+   authenticate or to resend without Expect: after a 417 response. Some
+   authentication methods need a few round trips, but a server must not be
+   able to make us go on forever. */
+#define MAX_REREQUESTS 5
+
 CURLcode Curl_http_follow(struct Curl_easy *data, const char *newurl,
                           followtype type)
 {
@@ -1298,15 +1304,26 @@ CURLcode Curl_http_follow(struct Curl_easy *data, const char *newurl,
   if(type != FOLLOW_FAKE)
     data->state.requests++; /* count all real follows */
   if(type == FOLLOW_REDIR) {
-    if((data->set.maxredirs != -1) &&
-       (data->state.followlocation >= data->set.maxredirs)) {
+    if(data->req.httpcode / 100 != 3) {
+      /* Not a redirect but the same URL again, to authenticate or after a
+         417 response. It does not count as a redirect. this_is_a_follow
+         cannot tell, it stays set for the rest of the transfer. */
+      if(data->state.rerequests >= MAX_REREQUESTS) {
+        failf(data, "Too many requests for the same URL, %d is max",
+              MAX_REREQUESTS);
+        return CURLE_LOGIN_DENIED;
+      }
+      data->state.rerequests++;
+    }
+    else if((data->set.maxredirs != -1) &&
+            (data->state.followlocation >= data->set.maxredirs)) {
       reachedmax = TRUE;
       type = FOLLOW_FAKE; /* switch to fake to store the would-be-redirected
                              to URL */
     }
     else {
-      data->state.followlocation++; /* count redirect-followings, including
-                                       auth reloads */
+      data->state.followlocation++; /* count redirect-followings */
+      data->state.rerequests = 0;
 
       if(data->set.http_auto_referer) {
         result = set_auto_referer(data);
@@ -3907,11 +3924,13 @@ static CURLcode http_handle_send_error(struct Curl_easy *data)
        * mark the connection for closure after we have read the
        * entire response. */
       if(!Curl_req_done_sending(data)) {
-        if((k->httpcode == 417) && http_exp100_is_selected(data)) {
+        if((k->httpcode == 417) && http_exp100_is_selected(data) &&
+           !Curl_checkheaders(data, STRCONST("Expect"))) {
           /* 417 Expectation Failed - try again without the Expect header. The
              announced request body has not been (completely) sent and the
              server may still expect it on this connection, so it cannot be
-             reused for the retry. */
+             reused for the retry. Not when the application set the header
+             itself, the new request would send it again. */
           streamclose(conn);
           if(!k->writebytecount && http_exp100_is_waiting(data)) {
             infof(data, "Got HTTP failure 417 while waiting for a 100");

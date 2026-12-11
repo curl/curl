@@ -597,6 +597,7 @@ struct UrlState {
   int weight; /* shallow copy of data->set */
 #endif
   uint16_t followlocation; /* redirect counter */
+  uint8_t rerequests; /* same URL requested again since the last redirect */
   uint8_t retrycount; /* number of retries on a new connection, up to
                                CONN_MAX_RETRIES */
   uint8_t httpreq; /* Curl_HttpReq; what kind of HTTP request (if any)
