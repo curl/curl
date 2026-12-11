@@ -12,14 +12,14 @@ libtest
 
 <reply>
 %for c 1:4
-<data%c crlf="headers">
+%LTdata%c crlf="headers"%GT
 HTTP/1.1 200 OK
 Date: Tue, 09 Nov 2010 14:49:00 GMT
 Server: server.example.com
 Content-Length: 47
 
 file contents should appear once for each file
-</data%c>
+%LT/data%c%GT
 %endfor
 </reply>
 
