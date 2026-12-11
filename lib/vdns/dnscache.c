@@ -244,6 +244,7 @@ void Curl_dnscache_prune(struct Curl_easy *data, const struct curltime *pnow)
   dnscache_unlock(data, dnscache);
 }
 
+/* @unittest 2608 */
 void Curl_dnscache_clear(struct Curl_easy *data)
 {
   struct Curl_dnscache *dnscache = dnscache_get(data);
@@ -559,6 +560,7 @@ out:
   return dns;
 }
 
+/* @unittest 2608 */
 struct Curl_dns_entry *Curl_dnsc_mk_addr(struct Curl_easy *data,
                                          uint8_t dns_queries,
                                          struct Curl_addrinfo **paddr,
@@ -626,6 +628,7 @@ out:
   return dns;
 }
 
+/* @unittest 2608 */
 struct Curl_dns_entry *Curl_dnsc_mk_https(struct Curl_easy *data,
                                           struct Curl_https_rrinfo **phinfo,
                                           struct Curl_peer *peer)
@@ -725,6 +728,7 @@ static struct Curl_dns_entry *dnsc_add_peer_addr(
   return dns;
 }
 
+/* @unittest 2608 */
 CURLcode Curl_dnscache_add(struct Curl_easy *data,
                            struct Curl_dns_entry *entry)
 {
@@ -809,6 +813,8 @@ CURLcode Curl_dnscache_add_negative(struct Curl_easy *data,
  * that only one unlink is made for each Curl_resolv() call.
  *
  * May be called with 'data' == NULL for global cache.
+ *
+ * @unittest 2608
  */
 void Curl_dns_entry_unlink(struct Curl_easy *data,
                            struct Curl_dns_entry **pdns)
