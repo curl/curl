@@ -4,13 +4,14 @@
 <keywords>
 HTTP
 HTTP GET
+CURLE_PARTIAL_FILE
 </keywords>
 </info>
 
 <reply>
 <data>
 HTTP/1.1 200 OK swsclose
-
+Server: fakeit/0.9
 </data>
 </reply>
 
@@ -19,7 +20,7 @@ HTTP/1.1 200 OK swsclose
 http
 </server>
 <name>
-HTTP GET with no response body or headers
+HTTP GET with response headers closed prematurely
 </name>
 <command>
 http://%HOSTIP:%HTTPPORT/%TESTNUMBER
@@ -34,5 +35,8 @@ User-Agent: curl/%VERSION
 Accept: */*
 
 </protocol>
+<errorcode>
+18
+</errorcode>
 </verify>
 </testcase>
