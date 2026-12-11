@@ -584,7 +584,8 @@ UNITTEST ParameterError GetSizeParameter(const char *arg, curl_off_t *out)
     plen = unit - s;
   }
 
-  if(strlen(unit) > 1)
+  if(unit[0] && unit[1])
+    /* not a single letter */
     return PARAM_BAD_USE;
   else if(!*unit || ((*unit | 0x20) == 'b')) {
     if(plen)
@@ -592,13 +593,14 @@ UNITTEST ParameterError GetSizeParameter(const char *arg, curl_off_t *out)
       return PARAM_BAD_USE;
   }
   else {
+    size_t i;
     mul = getunit(*unit);
     if(!mul)
       return PARAM_BAD_USE;
 
     /* Scale the fraction one digit at a time, from right to left.
        The intermediate sum stays below 10 * mul. */
-    while(plen--) {
+    for(i = 0; i < plen; i++) {
       add = ((prec % 10) * mul + add) / 10;
       prec /= 10;
     }
