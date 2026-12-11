@@ -53,6 +53,9 @@ It could look similar to this:
     output = "curlhere.html"
     user-agent = "superagent/1.0"
 
+    # start over: the options above do not apply to the URL below
+    next
+
     # and fetch another URL too
     url = "example.com/docs/manpage.html"
     -O
