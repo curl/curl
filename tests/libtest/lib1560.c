@@ -1830,7 +1830,7 @@ static const struct idncase set_idn_url[] = {
   /* nor capital sharp s */
   { "https://\xf0\x9f\x98\x80.stra\xe1\xba\x9e" "e.example/",
     NULL, CURLUE_BAD_HOSTNAME},
-  /* nor the final sigma a regular sigma */
+  /* nor let final sigma become a regular sigma */
   { "https://\xf0\x9f\x98\x80.\xce\xb1\xcf\x82.example/",
     NULL, CURLUE_BAD_HOSTNAME},
   /* nor have a zero width non-joiner or joiner removed */
