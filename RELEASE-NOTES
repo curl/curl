@@ -4,8 +4,8 @@ curl and libcurl 8.24.1
  Command line options:         278
  curl_easy_setopt() options:   312
  Public functions in libcurl:  100
- Authors:                      1620
- Contributors:                 3962
+ Authors:                      1623
+ Contributors:                 3966
 
 This release includes the following changes:
 
@@ -13,6 +13,8 @@ This release includes the following changes:
 This release includes the following bugfixes:
 
  o BINDINGS: add Gabriel for Swift [27]
+ o configure: without SSL, disable LDAPS too [52]
+ o content_encoding: make raw deflate detection independent of splits [24]
  o cookie: expire immedately on negative overflow [11]
  o cookie: preserve expiry when ignoring an invalid max-age [9]
  o cookie: remove multiple trailing slashes from the 'path' [25]
@@ -26,26 +28,43 @@ This release includes the following bugfixes:
  o ftp: pollset busy wait fix [44]
  o getinmemory: limit the response body to 1 MiB [23]
  o gnutls: finish a server-initiated renegotiation before reading data [35]
+ o gtls: shutdown without reading from peer [57]
  o h1-proxy: clear newurl on exiting connect loop [32]
  o http: close stream/connection on 417 [40]
+ o http: fix `-Wunused-parameter` in !basic-auth + !bearer-auth builds [59]
  o http: fix unused arg/variable compiler warnings with auth methods disabled [28]
+ o http_aws_sigv4: sign an empty payload after a redirect to GET [18]
+ o http_aws_sigv4: wipe temporary secret and signing keys on exit [37]
  o idn: avoid libidn2 fallback for deviation reasons [14]
+ o lib: slist with less code, DoH with Accept: application/dns-message [30]
+ o libssh2: fix handling with a broken syntax known_hosts file [62]
  o multi: clear transfer timers before detaching in curl_multi_cleanup [2]
+ o multi: rewind the upload when downgrading to HTTP/1.1 [19]
  o openssl+sectrust: handling of tlsv1.2 sessions [26]
+ o openssl: keep SSL_MODE_AUTO_RETRY for QUIC to process all session tickets [47]
+ o openssl: report the negotiated group with BoringSSL and AWS-LC [48]
  o OS400: fix build: ccsidcurl [3]
+ o pytest dnsd: improved reliability [49]
  o setopt: a NULLed COOKIEFILE disables cookie engine proper [39]
  o setopt: HSTS stays enabled when dropping an HSTS share [17]
  o share: destroy connection pool on CURLSHOPT_UNSHARE [5]
  o share: make Curl_share_easy_unlink infallible [22]
  o socks: always resolve A records for SOCKS4 proxies [1]
  o test2500, 2501: replace --http3 with --http3-only [42]
+ o tool: accept long decimal fractions in size limits [43]
+ o tool: allow --cert to set a blank string [58]
+ o tool: free the found known_hosts path with curlx_free() [29]
  o tool: keep --url-query fields when using --get [46]
  o tool: only accept a URL list file after --url [6]
  o tool_cb_hdr: match the Content-Disposition filename= parameter case-insensitively [12]
+ o tool_getparam: tweak GetSizeParameter to avoid size_t overflow [54]
+ o tool_help: show the manual entry for option aliases [21]
  o tool_operate: allow subsequent transfers to continue [15]
  o tool_operate: fail transfer setups properly [16]
+ o tool_writeout: remove superfluous check for non-NULL URL [56]
  o unittested: replace `find` and `grep` commands with Perl code [33]
  o vdns: define `USE_CURL_ASYNC` macro early, from `curl_setup.h` [10]
+ o vdns: fix !doh + https-rr + !threaded-resolver build error [60]
  o vdns: fix !doh + https-rr + !threaded-resolver compiler warnings [13]
  o winldap: check user/password unicode conversion results before auth [20]
  o write-out: honor --proto-default for input URL parts [4]
@@ -68,12 +87,13 @@ Planned upcoming removals include:
 This release would not have looked like this without help, code, reports and
 advice from friends like these:
 
-  Andrew Kirillov, Arsenio Zolotarini, Bob Swanson, Christian Sagstetter,
-  Daniel Stenberg, etipton-splunk on github, freedom-winds, Guido Iaquinti,
-  Kirill Petunin, lingyicute, Mehmet Rıfat Özkal, michael5757 on github,
+  Andrew Hutson, Andrew Kirillov, Arsenio Zolotarini, AYMENJD, Bob Swanson,
+  Christian Sagstetter, Daniel Stenberg, etipton-splunk on github,
+  freedom-winds, Graham Campbell, Guido Iaquinti, Ion Bazan, Kirill Petunin,
+  lingyicute, Mehmet Rıfat Özkal, michael5757 on github, Nikhil Bharti,
   pere-at-pere on github, Rainer Jung, renovate[bot], Stam Kapetanakis,
   Stefan Eissing, Viktor Szakats, whatchamacallem, Zheng Yu
-  (20 contributors)
+  (25 contributors)
 
 References to bug reports and discussions on issues:
 
@@ -94,24 +114,43 @@ References to bug reports and discussions on issues:
  [15] = https://curl.se/bug/?i=24403
  [16] = https://curl.se/bug/?i=24390
  [17] = https://curl.se/bug/?i=24353
+ [18] = https://curl.se/bug/?i=24325
+ [19] = https://curl.se/bug/?i=24331
  [20] = https://curl.se/bug/?i=24419
+ [21] = https://curl.se/bug/?i=24359
  [22] = https://curl.se/bug/?i=24417
  [23] = https://curl.se/bug/?i=24416
+ [24] = https://curl.se/bug/?i=24362
  [25] = https://curl.se/bug/?i=24399
  [26] = https://curl.se/bug/?i=24345
  [27] = https://curl.se/bug/?i=24410
  [28] = https://curl.se/bug/?i=24406
+ [29] = https://curl.se/bug/?i=24366
+ [30] = https://curl.se/bug/?i=24283
  [31] = https://curl.se/bug/?i=24391
  [32] = https://curl.se/bug/?i=24379
  [33] = https://curl.se/bug/?i=24369
  [34] = https://curl.se/bug/?i=24378
  [35] = https://curl.se/bug/?i=24370
  [36] = https://curl.se/bug/?i=23705
+ [37] = https://curl.se/bug/?i=24304
  [38] = https://curl.se/bug/?i=24377
  [39] = https://curl.se/bug/?i=24352
  [40] = https://curl.se/bug/?i=24354
  [41] = https://curl.se/bug/?i=24382
  [42] = https://curl.se/bug/?i=24368
+ [43] = https://curl.se/bug/?i=24358
  [44] = https://curl.se/bug/?i=23940
  [45] = https://curl.se/bug/?i=24360
  [46] = https://curl.se/bug/?i=24270
+ [47] = https://curl.se/bug/?i=24414
+ [48] = https://curl.se/bug/?i=24404
+ [49] = https://curl.se/bug/?i=24440
+ [52] = https://curl.se/bug/?i=24444
+ [54] = https://curl.se/bug/?i=24442
+ [56] = https://curl.se/bug/?i=24441
+ [57] = https://curl.se/bug/?i=24401
+ [58] = https://curl.se/bug/?i=24425
+ [59] = https://curl.se/bug/?i=24437
+ [60] = https://curl.se/bug/?i=24434
+ [62] = https://curl.se/bug/?i=24420
