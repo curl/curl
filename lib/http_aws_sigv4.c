@@ -451,7 +451,7 @@ static CURLcode make_headers(struct Curl_easy *data,
     /* Host: [host]:[port] */
     char *fullhost = curlx_strdup(data->state.http_host);
 
-    if(fullhost && Curl_slist_add_nodup(&head, fullhost)) {
+if(!fullhost || Curl_slist_add_nodup(&head, fullhost)) {
       curlx_free(fullhost);
       goto fail;
     }
