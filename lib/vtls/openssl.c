@@ -4053,8 +4053,7 @@ void Curl_ossl_report_handshake(struct Curl_easy *data, struct ossl_ctx *octx)
 #endif
 #elif defined(OPENSSL_IS_AWSLC)
     SSL_get_peer_signature_type_nid(octx->ssl, &psigtype_nid);
-    negotiated_group_name =
-      SSL_get_group_name(SSL_get_group_id(octx->ssl));
+    negotiated_group_name = SSL_get_group_name(SSL_get_group_id(octx->ssl));
     {
       uint16_t sigalg = SSL_get_peer_signature_algorithm(octx->ssl);
       /* RSA-PSS: AWS-LC reports the key type, OpenSSL the signature type. */
@@ -4062,8 +4061,7 @@ void Curl_ossl_report_handshake(struct Curl_easy *data, struct ossl_ctx *octx)
         psigtype_nid = EVP_PKEY_RSA_PSS;
     }
 #elif defined(OPENSSL_IS_BORINGSSL)
-    negotiated_group_name =
-      SSL_get_group_name(SSL_get_group_id(octx->ssl));
+    negotiated_group_name = SSL_get_group_name(SSL_get_group_id(octx->ssl));
 #endif
 
     /* Informational message */
