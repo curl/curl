@@ -88,7 +88,7 @@ struct MQTT {
   size_t npacket; /* byte counter */
   size_t remaining_length;
   unsigned char pkt_hd[4]; /* for decoding the arriving packet length */
-  struct curltime lastTime; /* last time we sent or received data */
+  struct curltime lastTime; /* last time we sent data */
   unsigned char firstbyte;
   BIT(pingsent); /* 1 while we wait for ping response */
 };
@@ -773,9 +773,6 @@ MQTT_SUBACK_COMING:
       goto end;
     }
 
-    /* we received something */
-    mq->lastTime = *Curl_pgrs_now(data);
-
     /* if QoS is set, message contains packet id */
     result = Curl_client_write(data, CLIENTWRITE_BODY, buffer, nread);
     if(result)
@@ -829,6 +826,16 @@ static CURLcode mqtt_done(struct Curl_easy *data,
   return CURLE_OK;
 }
 
+#ifdef UNITTESTS
+/* @unittest 4998 */
+UNITTEST void mqtt_expire_keepalive(struct Curl_easy *data);
+UNITTEST void mqtt_expire_keepalive(struct Curl_easy *data)
+{
+  struct MQTT *mq = Curl_meta_get(data, CURL_META_MQTT_EASY);
+  mq->lastTime.tv_sec -= (time_t)(data->set.upkeep_interval_ms / 1000 + 1);
+}
+#endif
+
 /* we ping regularly to avoid being disconnected by the server */
 static CURLcode mqtt_ping(struct Curl_easy *data)
 {
@@ -846,7 +853,7 @@ static CURLcode mqtt_ping(struct Curl_easy *data)
     struct curltime t = *Curl_pgrs_now(data);
     timediff_t diff = curlx_ptimediff_ms(&t, &mq->lastTime);
 
-    if(diff > data->set.upkeep_interval_ms) {
+    if(diff >= data->set.upkeep_interval_ms) {
       /* 0xC0 is PINGREQ, and 0x00 is remaining length */
       unsigned char packet[2] = { 0xC0, 0x00 };
       size_t packetlen = sizeof(packet);
@@ -904,9 +911,6 @@ static CURLcode mqtt_doing(struct Curl_easy *data, bool *done)
       break;
     }
     Curl_debug(data, CURLINFO_HEADER_IN, (const char *)&mq->firstbyte, 1);
-
-    /* we received something */
-    mq->lastTime = *Curl_pgrs_now(data);
 
     /* remember the first byte */
     mq->npacket = 0;
