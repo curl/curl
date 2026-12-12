@@ -45,6 +45,7 @@ struct per_transfer {
   struct curltime retrystart;
   char *url;
   curl_off_t urlnum; /* the index of the given URL */
+  curl_off_t resume_from; /* resume offset for this transfer */
   char *outfile;
   const char *out_scheme; /* scheme of current header output */
   int infd;

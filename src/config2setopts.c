@@ -1009,10 +1009,7 @@ static CURLcode transfer_setopts(struct OperationConfig *config,
   my_setopt_offt(curl, CURLOPT_MAX_SEND_SPEED_LARGE, config->sendpersecond);
   my_setopt_offt(curl, CURLOPT_MAX_RECV_SPEED_LARGE, config->recvpersecond);
 
-  if(config->use_resume)
-    my_setopt_offt(curl, CURLOPT_RESUME_FROM_LARGE, config->resume_from);
-  else
-    my_setopt_offt(curl, CURLOPT_RESUME_FROM_LARGE, 0);
+  my_setopt_offt(curl, CURLOPT_RESUME_FROM_LARGE, per->resume_from);
 
   if(config->path_as_is)
     my_setopt_long(curl, CURLOPT_PATH_AS_IS, 1);
@@ -1077,7 +1074,7 @@ static CURLcode dns_and_network_setopts(struct OperationConfig *config,
   CURLcode result = CURLE_OK;
 
   MY_SETOPT_STR(curl, CURLOPT_INTERFACE, config->iface);
-  progressbarinit(&per->progressbar, config);
+  progressbarinit(&per->progressbar);
   MY_SETOPT_STR(curl, CURLOPT_DNS_SERVERS, config->dns_servers);
   MY_SETOPT_STR(curl, CURLOPT_DNS_INTERFACE, config->dns_interface);
   MY_SETOPT_STR(curl, CURLOPT_DNS_LOCAL_IP4, config->dns_ipv4_addr);
