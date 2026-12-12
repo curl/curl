@@ -231,8 +231,8 @@ static void sanitize_cookie_path(struct Curl_str *dest,
     /* Let cookie-path be the default-path. */
     curlx_str_assign(dest, "/", 1);
   else {
-    /* remove trailing slash when path is non-empty */
-    if(len > 1 && cookie_path[len - 1] == '/')
+    /* remove all trailing slashes when path is non-empty */
+    while(len > 1 && cookie_path[len - 1] == '/')
       len--;
 
     curlx_str_assign(dest, cookie_path, len);
@@ -1415,6 +1415,69 @@ static int cookie_sort(const void *p1, const void *p2)
 }
 
 /*
+ * cookie_sort_prio
+ *
+ * Helper function to sort cookies in the order they are picked when all
+ * matches do not fit within the limits for a request. The fewer origins that
+ * can set a cookie, the earlier it goes: a secure cookie can only be set over
+ * a secure connection, a cookie without tailmatch only by the host itself, and
+ * a longer domain by fewer hosts. Cookies that are equal in that respect are
+ * kept in cookie_sort order.
+ */
+static int cookie_sort_prio(const void *p1, const void *p2)
+{
+  const struct Cookie *c1 = *(const struct Cookie * const *)p1;
+  const struct Cookie *c2 = *(const struct Cookie * const *)p2;
+  size_t l1, l2;
+
+  if(c1->secure != c2->secure)
+    return c2->secure ? 1 : -1;
+
+  if(c1->tailmatch != c2->tailmatch)
+    return c1->tailmatch ? 1 : -1;
+
+  l1 = c1->domain ? strlen(c1->domain) : 0;
+  l2 = c2->domain ? strlen(c2->domain) : 0;
+  if(l1 != l2)
+    return (l2 > l1) ? 1 : -1;
+
+  return cookie_sort(p1, p2);
+}
+
+/*
+ * cookie_limit
+ *
+ * Returns how many of the 'num' first cookies in the array that fit within
+ * the limits for a single request, reserving 'extra_len' bytes for any
+ * caller-supplied cookie string appended to the header.
+ */
+static size_t cookie_limit(struct Curl_easy *data, struct Cookie **array,
+                           size_t num, size_t extra_len)
+{
+  size_t clen = (extra_len >= MAX_COOKIE_HEADER_LEN - 8) ?
+    MAX_COOKIE_HEADER_LEN : 8 + extra_len;
+  size_t i;
+  NOVERBOSE((void)data);
+
+  for(i = 0; i < num; i++) {
+    const struct Cookie *co = array[i];
+    size_t add = strlen(co->name) + strlen(co->value) + 1 + (i ? 2 : 0);
+    if(i >= MAX_COOKIE_SEND_AMOUNT) {
+      infof(data, "Included max number of cookies (%zu) in request!", i);
+      break;
+    }
+    if((clen >= MAX_COOKIE_HEADER_LEN) ||
+       (add >= MAX_COOKIE_HEADER_LEN - clen)) {
+      infof(data, "Restricted outgoing cookies due to header size, "
+            "'%s' not sent", co->name);
+      break;
+    }
+    clen += add;
+  }
+  return i;
+}
+
+/*
  * cookie_sort_ct
  *
  * Helper function to sort cookies according to creation time.
@@ -1447,16 +1510,21 @@ bool Curl_secure_context(struct Curl_easy *data, const char *host,
  * function. For example. this function must not expire old cookies, just
  * avoid them.
  *
- * It shall only return cookies that have not expired.
+ * It shall only return cookies that have not expired, and no more of them
+ * than what fit within the limits for a single request.
  *
  * 'okay' is TRUE when there is a list returned.
  */
 CURLcode Curl_cookie_getlist(struct Curl_easy *data,
                              bool *okay,
                              const char *hostp,
+                             size_t extra_len,
                              struct Curl_llist *list)
 {
   size_t matches = 0;
+  /* the most a Cookie: header with all matches can take */
+  size_t len = (extra_len >= MAX_COOKIE_HEADER_LEN - 8) ?
+    MAX_COOKIE_HEADER_LEN : 8 + extra_len;
   bool is_ip = FALSE;
   size_t myhash = 0;
   struct Curl_llist_node *n;
@@ -1513,17 +1581,18 @@ CURLcode Curl_cookie_getlist(struct Curl_easy *data,
            */
           Curl_llist_append(list, co, &co->getnode);
           matches++;
-          if(matches >= MAX_COOKIE_SEND_AMOUNT) {
-            infof(data, "Included max number of cookies (%zu) in request!",
-                  matches);
-            break;
-          }
+          len += strlen(co->name) + strlen(co->value) + 3;
         }
       }
     }
+    if((len >= (MAX_COOKIE_HEADER_LEN * 4)) ||
+       (matches >= MAX_COOKIE_SEND_AMOUNT * 4))
+      /* Cap the search at four times one of the limits, to avoid risking
+         overly large amounts */
+      break;
   }
 
-  if(matches > 1) {
+  if((matches > 1) || (matches && (len >= MAX_COOKIE_HEADER_LEN))) {
 #define NUM_ON_STACK 16
 
     /*
@@ -1546,13 +1615,29 @@ CURLcode Curl_cookie_getlist(struct Curl_easy *data,
     else
       array = arrbuf;
 
+    /* since there was at least one match, there must be a list and there must
+       be a list head */
     n = Curl_llist_head(list);
 
     for(i = 0; n; n = Curl_node_next(n))
       array[i++] = Curl_node_elem(n);
+    DEBUGASSERT(i == matches);
+    matches = i; /* to prevent clang-tidy complaints */
+
+    if((matches > MAX_COOKIE_SEND_AMOUNT) || (len >= MAX_COOKIE_HEADER_LEN)) {
+      /*
+       * All matches might not fit in the request. Let the cookies that
+       * another host or a cleartext response could have set be the first ones
+       * left out, so that they cannot be used to push out the others.
+       */
+      if(matches > 1)
+        qsort(array, matches, sizeof(struct Cookie *), cookie_sort_prio);
+      matches = cookie_limit(data, array, matches, extra_len);
+    }
 
     /* now sort the cookie pointers in path length order */
-    qsort(array, matches, sizeof(struct Cookie *), cookie_sort);
+    if(matches > 1)
+      qsort(array, matches, sizeof(struct Cookie *), cookie_sort);
 
     /* remake the linked list order according to the new order */
     Curl_llist_destroy(list, NULL);

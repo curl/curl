@@ -271,6 +271,7 @@ TESTS_C = \
   lib1923.c \
   lib1924.c \
   lib1925.c \
+  lib1926.c \
   lib1933.c \
   lib1934.c \
   lib1935.c \
@@ -360,5 +361,7 @@ TESTS_C = \
   lib3595.c \
   lib3596.c \
   lib3598.c \
+  lib3709.c \
+  lib3992.c \
   lib5000.c \
   lib5004.c

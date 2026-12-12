@@ -248,6 +248,46 @@ bool Curl_is_ASCII_str(struct Curl_str *s)
 }
 
 #ifdef USE_IDN
+#ifdef USE_LIBIDN2
+/*
+ * idn_has_deviation() tells if the name holds any of the characters that
+ * TR46 Transitional processing converts differently than IDNA 2008 does,
+ * which makes it another hostname. The name is in the encoding that
+ * IDN2_LOOKUP() expects.
+ */
+static bool idn_has_deviation(const char *name)
+{
+  static const char * const deviation[] = { /* UTF-8 encoded */
+    "\xc3\x9f",     /* U+00DF, sharp s */
+    "\xe1\xba\x9e", /* U+1E9E, capital sharp s, maps to U+00DF */
+    "\xcf\x82",     /* U+03C2, final sigma */
+    "\xe2\x80\x8c", /* U+200C, zero width non-joiner */
+    "\xe2\x80\x8d"  /* U+200D, zero width joiner */
+  };
+  size_t i;
+  for(i = 0; i < CURL_ARRAYSIZE(deviation); i++) {
+#if defined(_WIN32) && defined(UNICODE)
+    if(strstr(name, deviation[i]))
+      return TRUE;
+#else
+    /* the name uses the locale's charset, look for the character in that */
+    char *local = NULL;
+    int rc = idn2_to_unicode_8zlz(deviation[i], &local, 0);
+    if(rc == IDN2_OK) {
+      bool found = strstr(name, local) != NULL;
+      idn2_free(local);
+      if(found)
+        return TRUE;
+    }
+    else if(rc != IDN2_ENCODING_ERROR)
+      /* failed for another reason than the charset not having it */
+      return TRUE;
+#endif
+  }
+  return FALSE;
+}
+#endif /* USE_LIBIDN2 */
+
 /*
  * Curl_idn_decode() returns an allocated IDN decoded string if it was
  * possible. NULL on error.
@@ -271,9 +311,10 @@ static CURLcode idn_decode(const char *input, char **output)
 #endif
       ;
     int rc = IDN2_LOOKUP(input, &decoded, flags);
-    if(rc != IDN2_OK)
+    if((rc == IDN2_DISALLOWED) && !idn_has_deviation(input))
       /* fallback to TR46 Transitional mode for better IDNA2003
-         compatibility */
+         compatibility, but not for a name it would turn into another
+         hostname than IDNA 2008 does */
       rc = IDN2_LOOKUP(input, &decoded, IDN2_TRANSITIONAL);
     if(rc != IDN2_OK)
       result = CURLE_URL_MALFORMAT;

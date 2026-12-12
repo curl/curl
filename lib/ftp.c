@@ -3749,8 +3749,10 @@ static CURLcode ftp_done(struct Curl_easy *data, CURLcode status,
 
   result = ftp_done_status(data, ftpc, status, premature);
 
-  ftp_done_wildcard(data, ftpc);
+  /* remember the path before the wildcard handling frees it */
   ftp_done_path(data, ftpc, result);
+  ftp_done_wildcard(data, ftpc);
+
   result = ftp_done_secondary_socket(data, ftpc, result);
   result = ftp_done_control_reply(data, ftpc, ftp, result, premature);
   result = ftp_done_check_partial(data, ftpc, ftp, result, premature);

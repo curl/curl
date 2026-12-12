@@ -4,22 +4,50 @@ curl and libcurl 8.24.1
  Command line options:         278
  curl_easy_setopt() options:   312
  Public functions in libcurl:  100
- Authors:                      1616
- Contributors:                 3955
+ Authors:                      1620
+ Contributors:                 3962
 
 This release includes the following changes:
 
 
 This release includes the following bugfixes:
 
+ o BINDINGS: add Gabriel for Swift [27]
  o cookie: expire immedately on negative overflow [11]
  o cookie: preserve expiry when ignoring an invalid max-age [9]
+ o cookie: remove multiple trailing slashes from the 'path' [25]
+ o cookie: sort cookies on prio when limited [8]
+ o curl_setup: define __APPLE_USE_RFC_3542 for better QUIC [36]
+ o CURLOPT_COOKIEFILE: expand the security concerns [45]
+ o CURLOPT_PREREQFUNCTION: sometimes called after auth is done [34]
+ o CURLOPT_SSL_CTX_FUNCTION.md: discourage use of this [41]
+ o digest: flush state for a different origin [38]
+ o ftp: fix path after wildcard handling [31]
+ o ftp: pollset busy wait fix [44]
+ o getinmemory: limit the response body to 1 MiB [23]
+ o gnutls: finish a server-initiated renegotiation before reading data [35]
+ o h1-proxy: clear newurl on exiting connect loop [32]
+ o http: close stream/connection on 417 [40]
+ o http: fix unused arg/variable compiler warnings with auth methods disabled [28]
+ o idn: avoid libidn2 fallback for deviation reasons [14]
  o multi: clear transfer timers before detaching in curl_multi_cleanup [2]
+ o openssl+sectrust: handling of tlsv1.2 sessions [26]
  o OS400: fix build: ccsidcurl [3]
+ o setopt: a NULLed COOKIEFILE disables cookie engine proper [39]
+ o setopt: HSTS stays enabled when dropping an HSTS share [17]
  o share: destroy connection pool on CURLSHOPT_UNSHARE [5]
+ o share: make Curl_share_easy_unlink infallible [22]
  o socks: always resolve A records for SOCKS4 proxies [1]
+ o test2500, 2501: replace --http3 with --http3-only [42]
+ o tool: keep --url-query fields when using --get [46]
  o tool: only accept a URL list file after --url [6]
  o tool_cb_hdr: match the Content-Disposition filename= parameter case-insensitively [12]
+ o tool_operate: allow subsequent transfers to continue [15]
+ o tool_operate: fail transfer setups properly [16]
+ o unittested: replace `find` and `grep` commands with Perl code [33]
+ o vdns: define `USE_CURL_ASYNC` macro early, from `curl_setup.h` [10]
+ o vdns: fix !doh + https-rr + !threaded-resolver compiler warnings [13]
+ o winldap: check user/password unicode conversion results before auth [20]
  o write-out: honor --proto-default for input URL parts [4]
  o ws: make curl_ws_recv() fail after a decode error [7]
 
@@ -40,9 +68,12 @@ Planned upcoming removals include:
 This release would not have looked like this without help, code, reports and
 advice from friends like these:
 
-  Andrew Kirillov, Christian Sagstetter, Daniel Stenberg, freedom-winds,
-  Guido Iaquinti, Kirill Petunin, lingyicute, Zheng Yu
-  (8 contributors)
+  Andrew Kirillov, Arsenio Zolotarini, Bob Swanson, Christian Sagstetter,
+  Daniel Stenberg, etipton-splunk on github, freedom-winds, Guido Iaquinti,
+  Kirill Petunin, lingyicute, Mehmet Rıfat Özkal, michael5757 on github,
+  pere-at-pere on github, Rainer Jung, renovate[bot], Stam Kapetanakis,
+  Stefan Eissing, Viktor Szakats, whatchamacallem, Zheng Yu
+  (20 contributors)
 
 References to bug reports and discussions on issues:
 
@@ -53,6 +84,34 @@ References to bug reports and discussions on issues:
  [5] = https://curl.se/bug/?i=24313
  [6] = https://curl.se/bug/?i=24350
  [7] = https://curl.se/bug/?i=24319
+ [8] = https://curl.se/bug/?i=24402
  [9] = https://curl.se/bug/?i=24348
+ [10] = https://curl.se/bug/?i=24432
  [11] = https://curl.se/bug/?i=24324
  [12] = https://curl.se/bug/?i=24346
+ [13] = https://curl.se/bug/?i=24430
+ [14] = https://curl.se/bug/?i=24418
+ [15] = https://curl.se/bug/?i=24403
+ [16] = https://curl.se/bug/?i=24390
+ [17] = https://curl.se/bug/?i=24353
+ [20] = https://curl.se/bug/?i=24419
+ [22] = https://curl.se/bug/?i=24417
+ [23] = https://curl.se/bug/?i=24416
+ [25] = https://curl.se/bug/?i=24399
+ [26] = https://curl.se/bug/?i=24345
+ [27] = https://curl.se/bug/?i=24410
+ [28] = https://curl.se/bug/?i=24406
+ [31] = https://curl.se/bug/?i=24391
+ [32] = https://curl.se/bug/?i=24379
+ [33] = https://curl.se/bug/?i=24369
+ [34] = https://curl.se/bug/?i=24378
+ [35] = https://curl.se/bug/?i=24370
+ [36] = https://curl.se/bug/?i=23705
+ [38] = https://curl.se/bug/?i=24377
+ [39] = https://curl.se/bug/?i=24352
+ [40] = https://curl.se/bug/?i=24354
+ [41] = https://curl.se/bug/?i=24382
+ [42] = https://curl.se/bug/?i=24368
+ [44] = https://curl.se/bug/?i=23940
+ [45] = https://curl.se/bug/?i=24360
+ [46] = https://curl.se/bug/?i=24270

@@ -380,6 +380,16 @@ static CURLcode ssh_knownhost(struct Curl_easy *data,
             (keycheck <= LIBSSH2_KNOWNHOST_CHECK_MISMATCH) ?
             host->key : "<none>");
 
+      if(sshc->kh_partial && (keycheck == LIBSSH2_KNOWNHOST_CHECK_NOTFOUND)) {
+        /* the host might be listed in the part of the file that was not
+           read, so it cannot be told to be missing */
+        failf(data, "SSH: host not found in the part of known hosts file %s "
+              "that could be parsed",
+              CURL_EASY_STR(data, STRING_SSH_KNOWNHOSTS));
+        myssh_to(data, sshc, SSH_SESSION_FREE);
+        return CURLE_PEER_FAILED_VERIFICATION;
+      }
+
       /* setup 'knownkey' */
       if(keycheck <= LIBSSH2_KNOWNHOST_CHECK_MISMATCH) {
         knownkey.key = host->key;
@@ -454,6 +464,10 @@ static CURLcode ssh_knownhost(struct Curl_easy *data,
                                        keybit, NULL);
         if(addrc)
           infof(data, "WARNING: adding the known host %s failed", hostbuf);
+        else if(sshc->kh_partial && (rc != CURLKHSTAT_FINE))
+          /* writing the list would remove the unread hosts from the file */
+          infof(data, "WARNING: not writing %s, it was not read to its end",
+                CURL_EASY_STR(data, STRING_SSH_KNOWNHOSTS));
         else if(rc == CURLKHSTAT_FINE_ADD_TO_FILE ||
                 rc == CURLKHSTAT_FINE_REPLACE) {
           /* now we write the entire in-memory list of known hosts to the
@@ -3559,9 +3573,16 @@ static CURLcode ssh_connect(struct Curl_easy *data, bool *done)
     rc = libssh2_knownhost_readfile(
       sshc->kh, CURL_EASY_STR(data, STRING_SSH_KNOWNHOSTS),
       LIBSSH2_KNOWNHOST_FILE_OPENSSH);
-    if(rc < 0)
+    if(rc == LIBSSH2_ERROR_FILE)
       infof(data, "SSH: failed to read known hosts from %s",
             CURL_EASY_STR(data, STRING_SSH_KNOWNHOSTS));
+    else if(rc < 0) {
+      /* libssh2 stops at the first line it cannot parse and leaves the
+         hosts listed after it unread */
+      infof(data, "SSH: failed to parse known hosts from %s",
+            CURL_EASY_STR(data, STRING_SSH_KNOWNHOSTS));
+      sshc->kh_partial = TRUE;
+    }
   }
 
 #ifdef CURL_LIBSSH2_DEBUG

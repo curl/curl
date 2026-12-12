@@ -323,11 +323,14 @@ static CURLcode http_output_bearer(struct Curl_easy *data)
 static bool pickoneauth(struct auth *pick, unsigned long mask,
                         struct Curl_creds *creds)
 {
-  bool have_user_pass = Curl_creds_has_user_or_pass(creds);
-  bool picked;
+  bool picked = TRUE;
   /* only deal with authentication we want */
   unsigned long avail = pick->avail & pick->want & mask;
-  picked = TRUE;
+#if !defined(CURL_DISABLE_DIGEST_AUTH) || !defined(CURL_DISABLE_BASIC_AUTH)
+  bool have_user_pass = Curl_creds_has_user_or_pass(creds);
+#elif defined(CURL_DISABLE_BEARER_AUTH)
+  (void)creds;
+#endif
 
   /* The order of these checks is highly relevant, as this will be the order
      of preference in case of the existence of multiple accepted types. */
@@ -703,6 +706,7 @@ static CURLcode output_auth_headers(struct Curl_easy *data,
     (void)method;
     (void)path;
 #endif
+    (void)hd_len;
     break;
   } /* end of switch */
 
@@ -2453,7 +2457,6 @@ static CURLcode http_cookies(struct Curl_easy *data,
 {
   CURLcode result = CURLE_OK;
   const char *addcookies = NULL;
-  bool linecap = FALSE;
   if(CURL_EASY_STR(data, STRING_COOKIE) &&
      !Curl_checkheaders(data, STRCONST("Cookie")) &&
      Curl_auth_allowed_to_host(data))
@@ -2467,34 +2470,26 @@ static CURLcode http_cookies(struct Curl_easy *data,
       bool okay;
       const char *host = data->req.cookiehost ?
         data->req.cookiehost : data->state.origin->hostname;
+      size_t addlen = addcookies ? strlen(addcookies) + 2 : 0;
       Curl_share_lock(data, CURL_LOCK_DATA_COOKIE, CURL_LOCK_ACCESS_SINGLE);
-      result = Curl_cookie_getlist(data, &okay, host, &list);
+      result = Curl_cookie_getlist(data, &okay, host, addlen, &list);
       if(!result && okay) {
         struct Curl_llist_node *n;
-        size_t clen = 8; /* hold the size of the generated Cookie: header */
 
-        /* loop through all cookies that matched */
+        /* loop through all cookies that matched, the list holds no more than
+           what fits within the limits for a request */
         for(n = Curl_llist_head(&list); n; n = Curl_node_next(n)) {
           struct Cookie *co = Curl_node_elem(n);
           if(co->value) {
-            size_t add;
             if(!count) {
               result = curlx_dyn_addn(r, STRCONST("Cookie: "));
               if(result)
                 break;
             }
-            add = strlen(co->name) + strlen(co->value) + 1;
-            if(clen + add >= MAX_COOKIE_HEADER_LEN) {
-              infof(data, "Restricted outgoing cookies due to header size, "
-                    "'%s' not sent", co->name);
-              linecap = TRUE;
-              break;
-            }
             result = curlx_dyn_addf(r, "%s%s=%s", count ? "; " : "",
                                     co->name, co->value);
             if(result)
               break;
-            clen += add + (count ? 2 : 0);
             count++;
           }
         }
@@ -2502,7 +2497,7 @@ static CURLcode http_cookies(struct Curl_easy *data,
       }
       Curl_share_unlock(data, CURL_LOCK_DATA_COOKIE);
     }
-    if(addcookies && !result && !linecap) {
+    if(addcookies && !result) {
       if(!count)
         result = curlx_dyn_addn(r, STRCONST("Cookie: "));
       if(!result) {

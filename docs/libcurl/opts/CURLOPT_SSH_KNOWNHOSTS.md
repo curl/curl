@@ -35,6 +35,10 @@ that are known and present in that file, with a matching public key. Use
 CURLOPT_SSH_KEYFUNCTION(3) to alter the default behavior on host and key
 matches and mismatches.
 
+With the libssh2 backend, the hosts listed after a line that cannot be parsed
+are not read. libcurl then refuses a host it does not find, without asking the
+CURLOPT_SSH_KEYFUNCTION(3) callback, and does not write to the file.
+
 We strongly suggest users doing SCP or SFTP transfers to set this option to
 make sure that the network communication is done with the intended server and
 not an impostor.
