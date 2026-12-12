@@ -16,6 +16,7 @@ cn: Verified
 <client>
 <features>
 ldaps
+openldap
 </features>
 <server>
 ldaps test-localhost-ip.pem
