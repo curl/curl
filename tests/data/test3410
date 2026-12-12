@@ -29,6 +29,9 @@ ldap
 LDAP LDIF base64 encoding for unsafe DN and attribute values
 </name>
 <command>
+%if winldap
+-u :
+%endif
 "ldap://%HOSTIP:%LDAPPORT/dc=example,dc=com??base?(objectClass=*)"
 </command>
 </client>

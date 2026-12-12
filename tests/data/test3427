@@ -26,6 +26,9 @@ ldap-ipv6
 LDAP search over IPv6
 </name>
 <command>
+%if winldap
+-u :
+%endif
 -g "ldap://%HOST6IP:%LDAP6PORT/dc=example,dc=com??base?(objectClass=*)"
 </command>
 </client>

@@ -27,6 +27,9 @@ ldap
 LDAP protocol version 3 to version 2 bind fallback
 </name>
 <command>
+%if winldap
+-u :
+%endif
 "ldap://%HOSTIP:%LDAPPORT/dc=example,dc=com??base?(objectClass=*)"
 </command>
 </client>

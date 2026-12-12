@@ -26,6 +26,9 @@ ldap
 LDAP base search with explicit attributes, filter, and binary value
 </name>
 <command>
+%if winldap
+-u :
+%endif
 "ldap://%HOSTIP:%LDAPPORT/cn=Alice%20Smith,dc=example,dc=com?cn,mail,userCertificate;binary?base?(%26(objectClass=person)(cn=Alice*))"
 </command>
 </client>

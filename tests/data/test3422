@@ -27,6 +27,9 @@ ldap
 LDAP early abort via --max-filesize sends AbandonRequest
 </name>
 <command>
+%if winldap
+-u :
+%endif
 --max-filesize 20 "ldap://%HOSTIP:%LDAPPORT/dc=example,dc=com??sub?(objectClass=*)"
 </command>
 </client>

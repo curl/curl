@@ -26,6 +26,9 @@ ldap
 LDAP rejects attribute name containing illegal control bytes
 </name>
 <command>
+%if winldap
+-u :
+%endif
 "ldap://%HOSTIP:%LDAPPORT/dc=example,dc=com??base?(objectClass=*)"
 </command>
 </client>

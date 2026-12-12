@@ -27,6 +27,9 @@ ldap
 LDAP SearchResultReference referral is ignored without chasing
 </name>
 <command>
+%if winldap
+-u :
+%endif
 "ldap://%HOSTIP:%LDAPPORT/dc=example,dc=com??sub?(objectClass=*)"
 </command>
 </client>

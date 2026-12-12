@@ -22,6 +22,9 @@ ldap
 LDAP search returning zero entries
 </name>
 <command>
+%if winldap
+-u :
+%endif
 "ldap://%HOSTIP:%LDAPPORT/dc=example,dc=com??sub?(cn=nobody)"
 </command>
 </client>

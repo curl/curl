@@ -24,6 +24,9 @@ ldap
 LDAP sequential searches across two URLs in one invocation
 </name>
 <command>
+%if winldap
+-u :
+%endif
 "ldap://%HOSTIP:%LDAPPORT/dc=first,dc=example??base?(cn=one)" "ldap://%HOSTIP:%LDAPPORT/dc=second,dc=example??sub?(cn=two)"
 </command>
 </client>

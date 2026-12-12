@@ -25,6 +25,9 @@ ldap
 LDAP search returning LDAP_NO_SUCH_OBJECT error
 </name>
 <command>
+%if winldap
+-u :
+%endif
 "ldap://%HOSTIP:%LDAPPORT/dc=missing,dc=example,dc=com??base?(objectClass=*)"
 </command>
 </client>

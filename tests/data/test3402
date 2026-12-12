@@ -29,6 +29,9 @@ ldap
 LDAP anonymous subtree search with multiple entries and values
 </name>
 <command>
+%if winldap
+-u :
+%endif
 "ldap://%HOSTIP:%LDAPPORT/dc=example,dc=com??sub?(objectClass=person)"
 </command>
 </client>

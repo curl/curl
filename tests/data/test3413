@@ -27,6 +27,9 @@ ldap
 LDAP search with SIZELIMIT_EXCEEDED returns partial entry and code 4
 </name>
 <command>
+%if winldap
+-u :
+%endif
 -w "CODE:%{response_code}\n" "ldap://%HOSTIP:%LDAPPORT/dc=example,dc=com??sub?(objectClass=*)"
 </command>
 </client>
