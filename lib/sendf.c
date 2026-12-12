@@ -742,7 +742,8 @@ static CURLcode cr_in_read(struct Curl_easy *data,
     CURL_CBAPI_START(&guard, data, easy_cr_in_read);
     nread = ctx->read_cb(buf, 1, blen, ctx->cb_user_data);
     CURL_CBAPI_END(&guard);
-    ctx->has_used_cb = TRUE;
+    if(nread != CURL_READFUNC_PAUSE)
+      ctx->has_used_cb = TRUE;
     if(ctx->use_fread && ferror((FILE *)ctx->cb_user_data)) {
       failf(data, "Error reading upload data");
       ctx->errored = TRUE;
