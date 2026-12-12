@@ -28,7 +28,7 @@ ldap
 LDAP server delay triggers --max-time timeout
 </name>
 <command>
---max-time 1 "ldap://%HOSTIP:%LDAPPORT/dc=example,dc=com??base?(objectClass=*)"
+--max-time 2 "ldap://%HOSTIP:%LDAPPORT/dc=example,dc=com??base?(objectClass=*)"
 </command>
 </client>
 
