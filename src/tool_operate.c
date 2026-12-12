@@ -852,6 +852,11 @@ static CURLcode post_per_transfer(struct per_transfer *per,
     per->errorbuffer[0] = 0;
     result = CURLE_OPERATION_TIMEDOUT;
   }
+  else if(per->readfailed) {
+    per->readfailed = FALSE;
+    per->errorbuffer[0] = 0;
+    result = CURLE_READ_ERROR;
+  }
 
   if(!per->skip) {
     result = post_check_result(per, result);
