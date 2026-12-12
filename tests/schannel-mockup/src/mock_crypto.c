@@ -23,7 +23,7 @@
  ***************************************************************************/
 
 /*
- * mock_crypto.c - CryptoAPI certificate store and chain mocks.
+ * CryptoAPI certificate store and chain mocks.
  *
  * Implements:
  *   mock_cert_context_new, mock_cert_context_free_extensions
@@ -324,9 +324,9 @@ BOOL WINAPI CertAddCertificateContextToStore(HCERTSTORE hCertStore,
   return TRUE;
 }
 
-PCCERT_CONTEXT WINAPI
-CertEnumCertificatesInStore(HCERTSTORE hCertStore,
-                            PCCERT_CONTEXT pPrevCertContext)
+PCCERT_CONTEXT WINAPI CertEnumCertificatesInStore(
+  HCERTSTORE hCertStore,
+  PCCERT_CONTEXT pPrevCertContext)
 {
   mock_cert_store_t *store = (mock_cert_store_t *)hCertStore;
   mock_cert_context_t *prev_mc = NULL;
@@ -401,11 +401,11 @@ CertEnumCertificatesInStore(HCERTSTORE hCertStore,
   return (PCCERT_CONTEXT)&mc->public_context;
 }
 
-PCCERT_CONTEXT WINAPI
-CertFindCertificateInStore(HCERTSTORE hCertStore, DWORD dwCertEncodingType,
-                           DWORD dwFindFlags, DWORD dwFindType,
-                           const void *pvFindPara,
-                           PCCERT_CONTEXT pPrevCertContext)
+PCCERT_CONTEXT WINAPI CertFindCertificateInStore(
+  HCERTSTORE hCertStore, DWORD dwCertEncodingType,
+  DWORD dwFindFlags, DWORD dwFindType,
+  const void *pvFindPara,
+  PCCERT_CONTEXT pPrevCertContext)
 {
   mock_cert_store_t *store = (mock_cert_store_t *)hCertStore;
   int n;
@@ -896,7 +896,7 @@ void WINAPI CertFreeCertificateChainEngine(HCERTCHAINENGINE hChainEngine)
 
 /* Note: CERT_CHAIN_REVOCATION_CHECK_CHAIN does nothing here, even while this
    option is used by libcurl.
-*/
+ */
 
 BOOL WINAPI CertGetCertificateChain(HCERTCHAINENGINE hChainEngine,
                                     PCCERT_CONTEXT pCertContext,

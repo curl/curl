@@ -80,8 +80,8 @@ static void do_handshake_loopback(
   SecBuffer out_token;
   SecBufferDesc out_desc;
   unsigned long req_flags = ISC_REQ_ALLOCATE_MEMORY | ISC_REQ_STREAM |
-                           ISC_REQ_CONFIDENTIALITY | ISC_REQ_SEQUENCE_DETECT |
-                           ISC_REQ_REPLAY_DETECT;
+                            ISC_REQ_CONFIDENTIALITY | ISC_REQ_SEQUENCE_DETECT |
+                            ISC_REQ_REPLAY_DETECT;
   unsigned long ret_flags = 0;
   TimeStamp expiry;
   char target_name[] = "localhost";

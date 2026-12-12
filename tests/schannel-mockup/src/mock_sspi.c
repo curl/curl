@@ -335,8 +335,8 @@ static void free_cred_internal(mock_cred_t *cred)
   }
 }
 
-static SECURITY_STATUS WINAPI
-mock_FreeCredentialsHandle(PCredHandle phCredential)
+static SECURITY_STATUS WINAPI mock_FreeCredentialsHandle(
+  PCredHandle phCredential)
 {
   mock_cred_t *cred;
   if(!IS_VALID_CRED(phCredential))
