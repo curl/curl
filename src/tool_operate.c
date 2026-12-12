@@ -390,7 +390,7 @@ static bool is_outfile_auto_resumable(struct OperationConfig *config,
 {
   struct OutStruct *outs = &per->outs;
   return config->use_resume && config->resume_from_current &&
-    config->resume_from >= 0 && outs->init == config->resume_from &&
+    per->resume_from >= 0 && outs->init == per->resume_from &&
     outs->bytes > 0 && outs->filename && outs->regular_file && outs->fopened &&
     outs->stream && !ferror(outs->stream) && !config->encoding &&
     !config->customrequest && !per->uploadfile &&
@@ -583,7 +583,7 @@ static CURLcode retrycheck(struct OperationConfig *config,
 
       if((scheme == proto_http || scheme == proto_https) &&
          method && !strcmp(method, "GET") &&
-         ((response == 206 && config->resume_from) ||
+         ((response == 206 && per->resume_from) ||
           (response == 200 &&
            !curl_easy_header(curl, "Accept-Ranges", 0,
                              CURLH_HEADER, -1, &header) &&
@@ -607,8 +607,8 @@ static CURLcode retrycheck(struct OperationConfig *config,
         outs->init += outs->bytes;
         per->dlretry += outs->bytes;
         outs->bytes = 0;
-        config->resume_from = outs->init;
-        curl_easy_setopt(curl, CURLOPT_RESUME_FROM_LARGE, config->resume_from);
+        per->resume_from = outs->init;
+        curl_easy_setopt(curl, CURLOPT_RESUME_FROM_LARGE, per->resume_from);
       }
     }
 
@@ -1236,14 +1236,10 @@ static CURLcode setup_outfile(struct OperationConfig *config,
     curlx_struct_stat fileinfo;
     /* VMS -- Danger, the filesize is only valid for stream files */
     if(curlx_stat(per->outfile, &fileinfo) == 0)
-      /* set offset to current file size: */
-      config->resume_from = fileinfo.st_size;
-    else
-      /* let offset be 0 */
-      config->resume_from = 0;
+      per->resume_from = fileinfo.st_size;
   }
 
-  if(config->resume_from) {
+  if(per->resume_from) {
 #ifdef __VMS
     /* open file for output, forcing VMS output format into stream
        mode which is needed for stat() call above to always work. */
@@ -1259,7 +1255,7 @@ static CURLcode setup_outfile(struct OperationConfig *config,
     }
     outs->fopened = TRUE;
     outs->stream = file;
-    outs->init = config->resume_from;
+    outs->init = per->resume_from;
   }
   else {
     outs->stream = NULL; /* open when needed */
@@ -1444,7 +1440,7 @@ static CURLcode setup_transfer_upload(struct OperationConfig *config,
     }
 
     if(config->resume_from_current)
-      config->resume_from = -1; /* -1 then forces get-it-yourself */
+      per->resume_from = -1; /* -1 then forces get-it-yourself */
   }
   return result;
 }
@@ -1519,6 +1515,7 @@ static CURLcode create_single(struct OperationConfig *config,
       return result;
     }
     per->config = config;
+    per->resume_from = config->resume_from;
     per->curl = curl;
     per->etag_save = etag_first; /* copy the whole struct */
     per->urlnum = u->num;

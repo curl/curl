@@ -2083,6 +2083,7 @@ TESTCASES = \
   test3040 \
   test3041 \
   test3042 \
+  test3043 \
   test3059 \
   \
   test3100 \

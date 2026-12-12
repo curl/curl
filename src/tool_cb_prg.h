@@ -34,15 +34,12 @@ struct ProgressData {
   struct curltime prevtime;
   int width;
   FILE *out;  /* where to write everything to */
-  curl_off_t initial_size;
   unsigned int tick;
   int bar;
   int barmove;
 };
 
-struct OperationConfig;
-
-void progressbarinit(struct ProgressData *bar, struct OperationConfig *config);
+void progressbarinit(struct ProgressData *bar);
 
 /*
  * callback for CURLOPT_PROGRESSFUNCTION
