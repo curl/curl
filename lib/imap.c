@@ -1734,14 +1734,15 @@ static bool imap_is_bchar(char ch)
  * imap_is_seqnum()
  *
  * Checks that a UID or MAILINDEX value identifies a single message: a number
- * or "*", the "seq-number" of RFC 9051. A range or a list would make the
- * server send several messages while only the first one can be downloaded.
+ * without leading zeroes or "*", the "seq-number" of RFC 9051. A range or a
+ * list would make the server send several messages while only the first one
+ * can be downloaded.
  */
 static bool imap_is_seqnum(const char *str)
 {
   if(!strcmp(str, "*"))
     return TRUE;
-  if(!ISDIGIT(*str))
+  if(!ISDIGIT(*str) || *str == '0')
     return FALSE;
   while(ISDIGIT(*str))
     str++;
@@ -1883,11 +1884,12 @@ static CURLcode imap_parse_url_path(struct Curl_easy *data,
        and PARTIAL) stripping of the trailing slash character if it is
        present.
 
-       Note: Unknown parameters, and a UID or MAILINDEX that is not a single
-       message, trigger a URL_MALFORMAT error. */
+       Note: Unknown parameters, and a UID or MAILINDEX that is empty or not
+       a single message, trigger a URL_MALFORMAT error. */
     if(valuelen > 0 && value[valuelen - 1] == '/')
       value[valuelen - 1] = '\0';
-    if(valuelen) {
+    if(valuelen || curl_strequal(name, "UID") ||
+       curl_strequal(name, "MAILINDEX")) {
       if(curl_strequal(name, "UIDVALIDITY") && !imap->uidvalidity_set) {
         curl_off_t num;
         const char *p = (const char *)value;
