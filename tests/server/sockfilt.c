@@ -200,7 +200,7 @@ static ssize_t fullread(int filedes, void *buffer, size_t nbytes)
 #ifdef _WIN32
       /* On Windows, we sometimes get this for a broken pipe, seemingly
          when the client closed stdin? */
-      if(error == EPIPE) {
+      if(error == ERROR_BROKEN_PIPE) {
         logmsg("got Windows ERROR_BROKEN_PIPE on fd=%d, treating as close",
                filedes);
         return 0;
