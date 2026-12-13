@@ -2073,10 +2073,7 @@ curl_add_if("FTPS"          NOT CURL_DISABLE_FTP AND _ssl_enabled)
 curl_add_if("FILE"          NOT CURL_DISABLE_FILE)
 curl_add_if("TELNET"        NOT CURL_DISABLE_TELNET)
 curl_add_if("LDAP"          NOT CURL_DISABLE_LDAP)
-# CURL_DISABLE_LDAP implies CURL_DISABLE_LDAPS
-curl_add_if("LDAPS"         NOT CURL_DISABLE_LDAPS AND
-                            ((USE_OPENLDAP AND _ssl_enabled) OR
-                            (NOT USE_OPENLDAP AND HAVE_LDAP_SSL)))
+curl_add_if("LDAPS"         NOT CURL_DISABLE_LDAPS)
 curl_add_if("DICT"          NOT CURL_DISABLE_DICT)
 curl_add_if("TFTP"          NOT CURL_DISABLE_TFTP)
 curl_add_if("GOPHER"        NOT CURL_DISABLE_GOPHER)
