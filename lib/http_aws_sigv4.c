@@ -57,13 +57,33 @@ static void sha256_to_hex(char *dst, unsigned char *sha)
                  (unsigned char *)dst, SHA256_HEX_LENGTH);
 }
 
+/* Return TRUE if the value of header line 'hd' is a timestamp like
+   "19700101T000000Z" */
+static bool hdr_is_timestamp(const char *hd)
+{
+  const char *value = strchr(hd, ':');
+  const char *endp;
+
+  if(!value)
+    return FALSE;
+  ++value;
+  curlx_str_passblanks(&value);
+  for(endp = value; ISALNUM(*endp); ++endp)
+    ;
+  return (endp - value) == TIMESTAMP_SIZE - 1;
+}
+
 static const char *find_date_hdr(struct Curl_easy *data, const char *sig_hdr)
 {
   const char *tmp = Curl_checkheaders(data, sig_hdr, strlen(sig_hdr));
 
   if(tmp)
     return tmp;
-  return Curl_checkheaders(data, STRCONST("Date"));
+  tmp = Curl_checkheaders(data, STRCONST("Date"));
+  /* a Date in the HTTP format cannot be signed, use our own timestamp */
+  if(tmp && !hdr_is_timestamp(tmp))
+    return NULL;
+  return tmp;
 }
 
 /* remove whitespace, and lowercase all headers */
