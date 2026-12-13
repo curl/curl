@@ -502,6 +502,10 @@ December 15: the website served 78 TB over the last month.
 
 ## 2026
 
+January: we ended the bug-bounty
+
 April: removed support for RTMP
 
-September: removed support for SMB and NTLM
+June: HTTP/3 proxy and HTTP/2 and HTTP/1 over a HTTP/3 proxy
+
+September: removed support for SMB and NTLM. Added HTTP Message Signatures
