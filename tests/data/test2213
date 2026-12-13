@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP GET
+HTTP proxy
+HTTP Basic auth
+followlocation
+</keywords>
+</info>
+
+<reply>
+<data crlf="headers" nocheck="yes">
+HTTP/1.1 302 go go go
+Content-Length: 0
+Location: http://example.com/%TESTNUMBER0002
+
+</data>
+<data2 crlf="headers" nocheck="yes">
+HTTP/1.1 302 go go go
+Content-Length: 0
+Location: http://EXAMPLE.COM:80/%TESTNUMBER0003
+
+</data2>
+<data3 crlf="headers" nocheck="yes">
+HTTP/1.1 302 go go go
+Content-Length: 0
+Location: //example.com/%TESTNUMBER0004
+
+</data3>
+<data4 crlf="headers">
+HTTP/1.1 200 OK
+Content-Length: 6
+
+final
+</data4>
+</reply>
+
+<client>
+<features>
+proxy
+</features>
+<server>
+http
+</server>
+<name>
+URL userinfo preserved across same-origin redirects
+</name>
+<command>
+-x http://%HOSTIP:%HTTPPORT http://first:secret@example.com/%TESTNUMBER -L
+</command>
+</client>
+
+<verify>
+<protocol crlf="headers">
+GET http://example.com/%TESTNUMBER HTTP/1.1
+Host: example.com
+Authorization: Basic %b64[first:secret]b64%
+User-Agent: curl/%VERSION
+Accept: */*
+Proxy-Connection: Keep-Alive
+
+GET http://example.com/%TESTNUMBER0002 HTTP/1.1
+Host: example.com
+Authorization: Basic %b64[first:secret]b64%
+User-Agent: curl/%VERSION
+Accept: */*
+Proxy-Connection: Keep-Alive
+
+GET http://EXAMPLE.COM/%TESTNUMBER0003 HTTP/1.1
+Host: EXAMPLE.COM
+Authorization: Basic %b64[first:secret]b64%
+User-Agent: curl/%VERSION
+Accept: */*
+Proxy-Connection: Keep-Alive
+
+GET http://example.com/%TESTNUMBER0004 HTTP/1.1
+Host: example.com
+Authorization: Basic %b64[first:secret]b64%
+User-Agent: curl/%VERSION
+Accept: */*
+Proxy-Connection: Keep-Alive
+
+</protocol>
+</verify>
+</testcase>

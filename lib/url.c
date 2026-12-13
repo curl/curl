@@ -1345,7 +1345,8 @@ out:
 }
 #endif /* CURL_DISABLE_NETRC */
 
-static CURLcode url_set_data_creds(struct Curl_easy *data, CURLU *uh)
+static CURLcode url_set_data_creds(struct Curl_easy *data, CURLU *uh,
+                                   bool same_origin)
 {
   struct Curl_creds *newcreds = NULL;
   CURLcode result = CURLE_OK;
@@ -1405,9 +1406,23 @@ static CURLcode url_set_data_creds(struct Curl_easy *data, CURLU *uh)
                                PROTOPT_USERPWDCTRL) ?
                               REJECT_ZERO : REJECT_CTRL);
     }
-    if(!result)
-      result = Curl_creds_merge(udecoded, pdecoded, newcreds,
-                                CREDS_URL, &newcreds);
+    if(!result) {
+      if(!user && !passwd && same_origin &&
+         data->state.creds && (data->state.creds->source == CREDS_URL) &&
+         Curl_creds_has_user_or_pass(data->state.creds)) {
+        /* Same-origin redirect whose target URL carries no userinfo:
+         * preserve the URL credentials from the previous hop. */
+        if(!newcreds)
+          Curl_creds_link(&newcreds, data->state.creds);
+        else
+          result = Curl_creds_merge(data->state.creds->user,
+                                    data->state.creds->passwd,
+                                    newcreds, CREDS_URL, &newcreds);
+      }
+      else
+        result = Curl_creds_merge(udecoded, pdecoded, newcreds,
+                                  CREDS_URL, &newcreds);
+    }
 
     curlx_free(udecoded);
     curlx_free(pdecoded);
@@ -2051,8 +2066,13 @@ static CURLcode url_set_data_origin_and_creds(struct Curl_easy *data)
   CURLU *uh;
   CURLUcode uc = CURLUE_OK;
   bool use_set_uh = (data->set.uh && !data->state.this_is_a_follow);
+  struct Curl_peer *prev_origin = NULL;
+  bool same_origin = FALSE;
   uint16_t port_override = data->state.allow_port ? data->set.use_port : 0;
   uint32_t scope_id = 0;
+
+  if(data->state.this_is_a_follow)
+    Curl_peer_link(&prev_origin, data->state.origin);
 
   /*************************************************************
    * Check input data
@@ -2162,6 +2182,9 @@ static CURLcode url_set_data_origin_and_creds(struct Curl_easy *data)
   if(result)
     goto out;
 
+  same_origin = prev_origin &&
+                Curl_peer_equal(prev_origin, data->state.origin);
+
   /* When the transfers initial_origin is not set, this is the initial
    * request. Remember this starting point. */
   if(!data->state.initial_origin)
@@ -2186,11 +2209,12 @@ static CURLcode url_set_data_origin_and_creds(struct Curl_easy *data)
     goto out;
   }
 
-  result = url_set_data_creds(data, uh);
+  result = url_set_data_creds(data, uh, same_origin);
   if(result)
     goto out;
 
 out:
+  Curl_peer_unlink(&prev_origin);
   return result;
 }
 
