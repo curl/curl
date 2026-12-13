@@ -1336,7 +1336,7 @@ if(NOT CURL_DISABLE_LDAP)
   endif()
 endif()
 
-# No ldap, no ldaps.
+# No LDAP or no TLS, no LDAPS.
 if(NOT CURL_DISABLE_LDAPS)
   if((NOT _ssl_enabled AND NOT USE_WIN32_LDAP) OR CURL_DISABLE_LDAP)
     message(STATUS "LDAPS requires LDAP and SSL support")
