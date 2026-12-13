@@ -1336,10 +1336,12 @@ if(NOT CURL_DISABLE_LDAP)
   endif()
 endif()
 
-# No ldap, no ldaps.
-if(CURL_DISABLE_LDAP)
-  if(NOT CURL_DISABLE_LDAPS)
-    message(STATUS "LDAP needs to be enabled to support LDAPS")
+# No LDAP or no TLS, no LDAPS.
+if(NOT CURL_DISABLE_LDAPS)
+  if(CURL_DISABLE_LDAP OR
+     (USE_OPENLDAP AND NOT _ssl_enabled) OR
+     (NOT USE_OPENLDAP AND NOT HAVE_LDAP_SSL))
+    message(STATUS "LDAPS requires LDAP and SSL support")
     set(CURL_DISABLE_LDAPS ON CACHE BOOL "" FORCE)
   endif()
 endif()
@@ -2073,10 +2075,7 @@ curl_add_if("FTPS"          NOT CURL_DISABLE_FTP AND _ssl_enabled)
 curl_add_if("FILE"          NOT CURL_DISABLE_FILE)
 curl_add_if("TELNET"        NOT CURL_DISABLE_TELNET)
 curl_add_if("LDAP"          NOT CURL_DISABLE_LDAP)
-# CURL_DISABLE_LDAP implies CURL_DISABLE_LDAPS
-curl_add_if("LDAPS"         NOT CURL_DISABLE_LDAPS AND
-                            ((USE_OPENLDAP AND _ssl_enabled) OR
-                            (NOT USE_OPENLDAP AND HAVE_LDAP_SSL)))
+curl_add_if("LDAPS"         NOT CURL_DISABLE_LDAPS)
 curl_add_if("DICT"          NOT CURL_DISABLE_DICT)
 curl_add_if("TFTP"          NOT CURL_DISABLE_TFTP)
 curl_add_if("GOPHER"        NOT CURL_DISABLE_GOPHER)
