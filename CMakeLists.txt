@@ -1324,13 +1324,9 @@ if(NOT CURL_DISABLE_LDAP)
 
       if(HAVE_LDAP_INIT_FD)
         set(USE_OPENLDAP ON)
-        if(NOT CURL_DISABLE_LDAPS AND _ssl_enabled)
-          set(HAVE_LDAP_SSL ON)
-        endif
-      else()
-        if(NOT CURL_DISABLE_LDAPS)
-          set(HAVE_LDAP_SSL ON)
-        endif()
+      endif()
+      if(NOT CURL_DISABLE_LDAPS)
+        set(HAVE_LDAP_SSL ON)
       endif()
     else()
       message(STATUS "LDAP not found. CURL_DISABLE_LDAP set ON")
@@ -1341,9 +1337,13 @@ if(NOT CURL_DISABLE_LDAP)
 endif()
 
 # No LDAP or no TLS, no LDAPS.
-if(NOT CURL_DISABLE_LDAPS AND (CURL_DISABLE_LDAP OR NOT HAVE_LDAP_SSL))
-  message(STATUS "LDAPS requires LDAP and SSL support")
-  set(CURL_DISABLE_LDAPS ON CACHE BOOL "" FORCE)
+if(NOT CURL_DISABLE_LDAPS)
+  if(CURL_DISABLE_LDAP OR
+     (USE_OPENLDAP AND NOT _ssl_enabled) OR
+     (NOT USE_OPENLDAP AND NOT HAVE_LDAP_SSL))
+    message(STATUS "LDAPS requires LDAP and SSL support")
+    set(CURL_DISABLE_LDAPS ON CACHE BOOL "" FORCE)
+  endif()
 endif()
 
 if(WIN32)
