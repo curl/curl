@@ -676,17 +676,16 @@ static int compare_func(const void *a, const void *b)
 
   /* If one element is empty, the other is always sorted higher */
 
-  /* Compare keys */
-  if((aa_key_len == 0) && (bb_key_len == 0))
-    return 0;
-  if(aa_key_len == 0)
-    return -1;
-  if(bb_key_len == 0)
-    return 1;
-  compare = strcmp(curlx_dyn_ptr(&aa->key), curlx_dyn_ptr(&bb->key));
-  if(compare) {
-    return compare;
+  /* Compare keys, two empty keys are equal */
+  if(aa_key_len && bb_key_len) {
+    compare = strcmp(curlx_dyn_ptr(&aa->key), curlx_dyn_ptr(&bb->key));
+    if(compare)
+      return compare;
   }
+  else if(aa_key_len)
+    return 1;
+  else if(bb_key_len)
+    return -1;
 
   /* Compare values */
   if((aa_value_len == 0) && (bb_value_len == 0))
@@ -814,6 +813,8 @@ UNITTEST CURLcode canon_query(const char *query, struct dynbuf *dq)
       const char *key_ptr = curlx_dyn_ptr(&encoded_query_array[index].key);
       const char *value_ptr = curlx_dyn_ptr(&encoded_query_array[index].value);
       size_t vlen = curlx_dyn_len(&encoded_query_array[index].value);
+      if(!key_ptr) /* an empty key */
+        key_ptr = "";
       if(value_ptr && vlen) {
         result = curlx_dyn_addf(dq, "%s=%s", key_ptr, value_ptr);
       }

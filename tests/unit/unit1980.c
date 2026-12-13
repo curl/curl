@@ -83,6 +83,16 @@ static CURLcode test_unit1980(const char *arg)
       "p3=%2b&p1=+",
       "p1=%20&p3=%2B"
     },
+    {
+      "empty-key",
+      "=x",
+      "=x"
+    },
+    {
+      "empty-keys",
+      "b=1&=y&a&=x",
+      "=x&=y&a=&b=1"
+    },
   };
 
   size_t i;
