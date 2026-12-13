@@ -1948,6 +1948,10 @@ TESTCASES = \
   test2210 \
   test2211 \
   test2212 \
+  test2213 \
+  test2214 \
+  test2215 \
+  test2216 \
   test2267 \
   test2270 \
   test2271 \

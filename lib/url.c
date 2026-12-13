@@ -1339,9 +1339,90 @@ out:
 }
 #endif /* CURL_DISABLE_NETRC */
 
+static CURLcode url_set_data_creds_from_url(struct Curl_easy *data,
+                                            CURLU *uh,
+                                            struct Curl_creds **pcreds,
+                                            bool *pkeep_initial)
+{
+  char *user = NULL;
+  char *passwd = NULL;
+  char *udecoded = NULL;
+  char *pdecoded = NULL;
+  CURLcode result = CURLE_OK;
+  CURLUcode uc;
+
+  uc = curl_url_get(uh, CURLUPART_USER, &user, 0);
+  if(uc && (uc != CURLUE_NO_USER))
+    result = Curl_uc_to_curlcode(uc);
+  if(!result) {
+    uc = curl_url_get(uh, CURLUPART_PASSWORD, &passwd, 0);
+    if(uc && (uc != CURLUE_NO_PASSWORD))
+      result = Curl_uc_to_curlcode(uc);
+  }
+  if(!result && user) {
+    result = Curl_urldecode(user, 0, &udecoded, NULL,
+                            (data->state.origin->scheme->flags &
+                             PROTOPT_USERPWDCTRL) ?
+                            REJECT_ZERO : REJECT_CTRL);
+  }
+  if(!result && passwd) {
+    result = Curl_urldecode(passwd, 0, &pdecoded, NULL,
+                            (data->state.origin->scheme->flags &
+                             PROTOPT_USERPWDCTRL) ?
+                            REJECT_ZERO : REJECT_CTRL);
+  }
+  if(!result) {
+    if(!data->state.this_is_a_follow) {
+      result = Curl_creds_merge(udecoded, pdecoded, *pcreds,
+                                CREDS_URL, pcreds);
+      if(!result && (user || passwd) &&
+         Curl_creds_has_user_or_pass(*pcreds))
+        *pkeep_initial = TRUE;
+    }
+    else {
+      bool on_initial = data->state.creds_from_initial_url &&
+        data->state.creds && (data->state.creds->source == CREDS_URL) &&
+        Curl_peer_equal(data->state.initial_origin, data->state.origin);
+
+      if(!user && !passwd && on_initial &&
+         Curl_creds_has_user_or_pass(data->state.creds)) {
+        /* Same-origin redirect to the initial origin whose target URL carries
+         * no userinfo: preserve caller's initial URL credentials. */
+        if(!*pcreds)
+          Curl_creds_link(pcreds, data->state.creds);
+        else
+          result = Curl_creds_merge(data->state.creds->user,
+                                    data->state.creds->passwd,
+                                    *pcreds, CREDS_URL, pcreds);
+        if(!result)
+          *pkeep_initial = TRUE;
+      }
+      else {
+        result = Curl_creds_merge(udecoded, pdecoded, *pcreds,
+                                  CREDS_URL, pcreds);
+        /* Relative redirects retain the previous URL's userinfo in `uh`; keep
+         * tracking if it still matches caller's initial URL credentials on the
+         * initial origin. */
+        if(!result && (user || passwd) && on_initial &&
+           Curl_creds_same(data->state.creds, *pcreds))
+          *pkeep_initial = TRUE;
+      }
+    }
+  }
+
+  curlx_free(udecoded);
+  curlx_free(pdecoded);
+  curlx_free(passwd);
+  curlx_free(user);
+  if(result)
+    failf(data, "error extracting credentials from URL");
+  return result;
+}
+
 static CURLcode url_set_data_creds(struct Curl_easy *data, CURLU *uh)
 {
   struct Curl_creds *newcreds = NULL;
+  bool keep_initial_url_creds = FALSE;
   CURLcode result = CURLE_OK;
 
   if((CURL_EASY_STR(data, STRING_USERNAME) ||
@@ -1373,44 +1454,10 @@ static CURLcode url_set_data_creds(struct Curl_easy *data, CURLU *uh)
   /* Extract credentials from the URL only if there are none OR
    * if no CURLOPT_USER was set. */
   if(!newcreds || !Curl_creds_has_user(newcreds)) {
-    char *user = NULL;
-    char *passwd = NULL;
-    char *udecoded = NULL;
-    char *pdecoded = NULL;
-    CURLUcode uc;
-
-    uc = curl_url_get(uh, CURLUPART_USER, &user, 0);
-    if(uc && (uc != CURLUE_NO_USER))
-      result = Curl_uc_to_curlcode(uc);
-    if(!result) {
-      uc = curl_url_get(uh, CURLUPART_PASSWORD, &passwd, 0);
-      if(uc && (uc != CURLUE_NO_PASSWORD))
-        result = Curl_uc_to_curlcode(uc);
-    }
-    if(!result && user) {
-      result = Curl_urldecode(user, 0, &udecoded, NULL,
-                              (data->state.origin->scheme->flags &
-                               PROTOPT_USERPWDCTRL) ?
-                              REJECT_ZERO : REJECT_CTRL);
-    }
-    if(!result && passwd) {
-      result = Curl_urldecode(passwd, 0, &pdecoded, NULL,
-                              (data->state.origin->scheme->flags &
-                               PROTOPT_USERPWDCTRL) ?
-                              REJECT_ZERO : REJECT_CTRL);
-    }
-    if(!result)
-      result = Curl_creds_merge(udecoded, pdecoded, newcreds,
-                                CREDS_URL, &newcreds);
-
-    curlx_free(udecoded);
-    curlx_free(pdecoded);
-    curlx_free(passwd);
-    curlx_free(user);
-    if(result) {
-      failf(data, "error extracting credentials from URL");
+    result = url_set_data_creds_from_url(data, uh, &newcreds,
+                                         &keep_initial_url_creds);
+    if(result)
       goto out;
-    }
   }
 
 #ifndef CURL_DISABLE_NETRC
@@ -1420,9 +1467,13 @@ static CURLcode url_set_data_creds(struct Curl_easy *data, CURLU *uh)
 #endif /* CURL_DISABLE_NETRC */
 
 out:
-  if(!result && !Curl_creds_equal(data->state.creds, newcreds)) {
-    /* Do we have more things to trigger on credentials change? */
-    Curl_creds_link(&data->state.creds, newcreds);
+  if(!result) {
+    data->state.creds_from_initial_url =
+      keep_initial_url_creds && newcreds && (newcreds->source == CREDS_URL);
+    if(!Curl_creds_equal(data->state.creds, newcreds)) {
+      /* Do we have more things to trigger on credentials change? */
+      Curl_creds_link(&data->state.creds, newcreds);
+    }
   }
   Curl_creds_unlink(&newcreds);
   return result;
