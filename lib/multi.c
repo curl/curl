@@ -2133,7 +2133,9 @@ static CURLMcode multistate_performing(struct Curl_easy *data,
      * connection.
      */
 
-    if(!(data->conn->scheme->flags & PROTOPT_DUAL) &&
+    if(result == CURLE_OPERATION_TIMEDOUT)
+      connclose(data->conn);
+    else if(!(data->conn->scheme->flags & PROTOPT_DUAL) &&
        result != CURLE_HTTP2_STREAM)
       streamclose(data->conn);
 
@@ -2345,7 +2347,9 @@ static CURLMcode multistate_ratelimiting(struct Curl_easy *data,
   result = Curl_pgrsCheck(data);
 
   if(result) {
-    if(!(data->conn->scheme->flags & PROTOPT_DUAL) &&
+    if(result == CURLE_OPERATION_TIMEDOUT)
+      connclose(data->conn);
+    else if(!(data->conn->scheme->flags & PROTOPT_DUAL) &&
        result != CURLE_HTTP2_STREAM)
       streamclose(data->conn);
 
