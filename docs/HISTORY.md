@@ -506,6 +506,6 @@ January: we ended the bug-bounty
 
 April: removed support for RTMP
 
-June: HTTP/3 proxy and HTTP/2 and HTTP/1 over a HTTP/3 proxy
+June: HTTP/3 proxy and HTTP/2 and HTTP/1 over an HTTP/3 proxy
 
 September: removed support for SMB and NTLM. Added HTTP Message Signatures
