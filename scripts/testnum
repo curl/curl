@@ -25,10 +25,17 @@
 use strict;
 use warnings;
 
+# Usage: provide an optional argument for how many consecutive available test
+# numbers you would like. No argument means one.
+
 my $num = 10; # provide (at least) this many proposals
 
 my @all;
+my @num;
 my $expect = 0;
+
+# try to find this many available numbers
+my $range = $ARGV[0] || 1;
 
 open(F, "<tests/data/Makefile.am");
 while(<F>) {
@@ -46,11 +53,13 @@ while(<F>) {
                     # a range
                     for my $t ($expect .. ($f - 1)) {
                         push @all, $t;
+                        $num[$t] = 1;
                     }
                 }
                 else {
                     # single value
                     push @all, $expect;
+                    $num[$expect] = 1;
                 }
             }
             $expect = $f + 1;
@@ -61,7 +70,25 @@ while(<F>) {
 use List::Util qw(shuffle);
 
 for my $t (shuffle @all) {
-    print "test$t\n";
+    if($range > 1) {
+        my $fine = 1;
+        #printf STDERR "candidate: %d\n", $t;
+        for my $e (1 .. ($range - 1)) {
+            #printf STDERR "check %d\n", $t + $e;
+            if(!$num[$t + $e]) {
+                $fine = 0;
+                last;
+            }
+        }
+        if(!$fine) {
+            next;
+        }
+    }
+    print "test$t";
+    if($range > 1) {
+        printf " - test%d", $t + $range - 1;
+    }
+    print "\n";
     if(!--$num) {
         last;
     }
