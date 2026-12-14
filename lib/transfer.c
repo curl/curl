@@ -469,6 +469,7 @@ CURLcode Curl_pretransfer(struct Curl_easy *data)
    * from a previous perform() on this handle. */
   Curl_peer_unlink(&data->state.initial_origin);
   Curl_peer_unlink(&data->state.origin);
+  Curl_netrc_cleanup(&data->state.netrc);
   data->state.requests = 0;
   data->state.still_connecting = FALSE;
   data->state.followlocation = 0; /* reset the location-follow counter */
