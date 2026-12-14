@@ -2565,6 +2565,8 @@ static CURLcode http_firstwrite(struct Curl_easy *data)
   struct SingleRequest *k = &data->req;
 
   if(data->req.newurl) {
+    /* the body of this response is not for the application */
+    k->ignorebody = TRUE;
     if(conn->bits.close) {
       /* Abort after the headers if "follow Location" is set
          and we are set to close anyway. */
@@ -2574,7 +2576,6 @@ static CURLcode http_firstwrite(struct Curl_easy *data)
     }
     /* We have a new URL to load, but since we want to be able to reuse this
        connection properly, we read the full response in "ignore more" */
-    k->ignorebody = TRUE;
     infof(data, "Ignoring the response-body");
   }
   if(data->state.resume_from && !k->content_range &&

@@ -384,6 +384,7 @@ TESTCASES = \
   test374 \
   test375 \
   test376 \
+  test377 \
   test378 \
   test379 \
   test380 \
