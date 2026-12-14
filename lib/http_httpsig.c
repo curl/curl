@@ -168,7 +168,8 @@ static CURLcode sf_append_quoted(struct dynbuf *buf, const char *str)
   if(result)
     return result;
   while(*str) {
-    if(ISCNTRL(*str))
+    /* RFC 8941 Section 3.3.3: printable ASCII only */
+    if(!ISPRINT(*str))
       return CURLE_BAD_FUNCTION_ARGUMENT;
     if(*str == '\\' || *str == '"') {
       result = curlx_dyn_addn(buf, "\\", 1);
@@ -205,7 +206,8 @@ static CURLcode sf_encode_byte_seq(const unsigned char *raw, size_t rawlen,
   return result;
 }
 
-static CURLcode build_sig_params(struct dynbuf *params,
+static CURLcode build_sig_params(struct Curl_easy *data,
+                                 struct dynbuf *params,
                                  const char **components, size_t count,
                                  time_t created, const char *keyid,
                                  enum httpsig_alg alg)
@@ -224,8 +226,11 @@ static CURLcode build_sig_params(struct dynbuf *params,
         return result;
     }
     result = sf_append_quoted(params, components[i]);
-    if(result)
+    if(result) {
+      if(result == CURLE_BAD_FUNCTION_ARGUMENT)
+        failf(data, "httpsig: component name must be printable ASCII");
       return result;
+    }
   }
 
   result = curlx_dyn_addn(params, ")", 1);
@@ -241,8 +246,11 @@ static CURLcode build_sig_params(struct dynbuf *params,
     if(result)
       return result;
     result = sf_append_quoted(params, keyid);
-    if(result)
+    if(result) {
+      if(result == CURLE_BAD_FUNCTION_ARGUMENT)
+        failf(data, "httpsig: keyid must be printable ASCII");
       return result;
+    }
   }
 
   result = curlx_dyn_addf(params, ";alg=\"%s\"", alg_to_str(alg));
@@ -618,7 +626,7 @@ CURLcode Curl_output_httpsig(struct Curl_easy *data)
 
   created = httpsig_get_created();
 
-  result = build_sig_params(&sig_params, components, ncomp,
+  result = build_sig_params(data, &sig_params, components, ncomp,
                             created, keyid, alg);
   if(result)
     goto fail;
