@@ -17,6 +17,7 @@ starttls-result 52 unavailable
 
 <client>
 <features>
+!winldap
 ldap
 SSL
 </features>

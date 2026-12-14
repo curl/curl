@@ -19,6 +19,7 @@ cn: Fallback
 
 <client>
 <features>
+!winldap
 ldap
 SSL
 </features>

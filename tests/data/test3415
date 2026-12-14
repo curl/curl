@@ -18,6 +18,7 @@ cn: Clean
 
 <client>
 <features>
+!winldap
 ldap
 </features>
 <server>

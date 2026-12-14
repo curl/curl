@@ -18,6 +18,7 @@ cn: PartialEOF
 
 <client>
 <features>
+!winldap
 ldap
 </features>
 <server>

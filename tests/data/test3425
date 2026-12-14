@@ -16,6 +16,7 @@ send-raw-hex 30 83 05 00 00 02 01 02
 
 <client>
 <features>
+!winldap
 ldap
 </features>
 <server>

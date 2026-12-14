@@ -16,6 +16,7 @@ close-after-bind
 
 <client>
 <features>
+!winldap
 ldap
 </features>
 <server>

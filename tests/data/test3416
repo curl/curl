@@ -21,6 +21,7 @@ cn: SaslPlain
 
 <client>
 <features>
+!winldap
 ldap
 </features>
 <server>

@@ -24,14 +24,17 @@ ldaps
 LDAPS search
 </name>
 <command>
---insecure "ldaps://%HOSTIP:%LDAPSPORT/dc=example,dc=com??base"
+%if winldap
+-u :
+%endif
+--insecure "ldaps://%HOSTIP:%LDAPSPORT/dc=example,dc=com??base?(objectClass=*)"
 </command>
 </client>
 
 <verify>
 <protocol>
 BIND v3 dn="" auth=simple pass=""
-SEARCH base="dc=example,dc=com" scope=base filter="(objectclass=*)" attrs=*
+SEARCH base="dc=example,dc=com" scope=base filter="(objectClass=*)" attrs=*
 UNBIND
 </protocol>
 <stdout>

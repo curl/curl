@@ -19,6 +19,7 @@ cn: Slow
 
 <client>
 <features>
+!winldap
 ldap
 </features>
 <server>

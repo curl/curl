@@ -19,6 +19,7 @@ sasl-step 49
 
 <client>
 <features>
+!winldap
 ldap
 </features>
 <server>
