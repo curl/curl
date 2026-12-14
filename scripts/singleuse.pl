@@ -58,6 +58,7 @@ my %wl = (
     'curlx_base64url_encode' => 'internal api',
     'Curl_multi_clear_dirty' => 'internal api',
     'Curl_pp_set_io' => 'internal api',
+    'Curl_ngh2_submit_priority' => 'internal api',
 );
 
 my %api = (

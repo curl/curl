@@ -280,6 +280,19 @@ int32_t Curl_ngh2_submit_request(struct curl_ngh2 *ngh2,
                                              data_prd, stream_user_data));
 }
 
+#if NGHTTP2_HAS_PRIORITY_UPDATE
+int Curl_ngh2_submit_priority_update(
+  struct curl_ngh2 *ngh2, uint8_t flags, int32_t stream_id,
+  const uint8_t *field_value, size_t field_value_len)
+{
+  if(ngh2->fatal_rv)
+    return ngh2->fatal_rv;
+  return ngh2_check(ngh2,
+    nghttp2_submit_priority_update(ngh2->s, flags, stream_id,
+                                   field_value, field_value_len));
+}
+#endif
+
 int Curl_ngh2_session_upgrade2(struct curl_ngh2 *ngh2,
                                const uint8_t *settings_payload,
                                size_t settings_payloadlen, int head_request,
