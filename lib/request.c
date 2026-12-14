@@ -57,6 +57,7 @@ CURLcode Curl_req_soft_reset(struct SingleRequest *req,
   req->writebytecount = 0;
   req->header = FALSE;
   req->headerline = 0;
+  req->hsts_header_seen = FALSE;
   req->resp_all_hds_len = 0;
   req->connect_hds_len = 0;
   req->resp_1xx_hds_len = 0;
@@ -162,6 +163,7 @@ void Curl_req_hard_reset(struct SingleRequest *req, struct Curl_easy *data)
   req->http_bodyless = FALSE;
   req->chunk = FALSE;
   req->resp_trailer = FALSE;
+  req->hsts_header_seen = FALSE;
   req->ignore_cl = FALSE;
   req->upload_chunky = FALSE;
   req->no_body = data->set.opt_no_body;
