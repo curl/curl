@@ -29,7 +29,6 @@ import socket
 import subprocess
 import time
 from datetime import datetime, timedelta, timezone
-from typing import Dict
 
 from testenv import CurlClient, Env
 from testenv.ports import alloc_ports_and_do
@@ -86,7 +85,7 @@ class WsServer:
 
     def startup(self):
 
-        def startup(ports: Dict[str, int]) -> bool:
+        def startup(ports: dict[str, int]) -> bool:
             self.port = ports[self.name]
             wargs = [self.cmd, '--port', str(self.port)]
             log.info(f'start_ {wargs}')

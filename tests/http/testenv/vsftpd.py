@@ -30,7 +30,6 @@ import socket
 import subprocess
 import time
 from datetime import datetime, timedelta, timezone
-from typing import Dict, List, Tuple
 
 from .curl import CurlClient, ExecResult
 from .env import Env
@@ -123,7 +122,7 @@ class VsFTPD:
 
     def initial_start(self):
 
-        def startup(ports: Dict[str, int]) -> bool:
+        def startup(ports: dict[str, int]) -> bool:
             self._port = ports[self._port_skey]
             if self.start():
                 self.env.update_ports(ports)
@@ -233,7 +232,7 @@ class VsFTPD:
         with open(self._conf_file, 'w') as fd:
             fd.write("\n".join(conf))
 
-    def get_data_ports(self, r: ExecResult) -> List[Tuple[int, int]]:
+    def get_data_ports(self, r: ExecResult) -> list[tuple[int, int]]:
         return [(int(m.group(1)), int(m.group(2))) for line in r.trace_lines if
                 (m := re.match(r'.*Established 2nd connection to .* '
                                r'\(\S+ port (\d+)\) from \S+ port (\d+)', line))]

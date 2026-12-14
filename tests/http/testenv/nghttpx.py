@@ -30,7 +30,7 @@ import subprocess
 import textwrap
 import time
 from datetime import datetime, timedelta, timezone
-from typing import ClassVar, Dict, Optional
+from typing import ClassVar
 
 from .curl import CurlClient
 from .env import Env, NghttpxUtil
@@ -55,7 +55,7 @@ class Nghttpx:
         self._stderr = os.path.join(self._run_dir, 'nghttpx.stderr')
         self._tmp_dir = os.path.join(self._run_dir, 'tmp')
         self._error_fd = None
-        self._process: Optional[subprocess.Popen] = None
+        self._process: subprocess.Popen | None = None
         self._cred_name = self._def_cred_name = cred_name
         self._loaded_cred_name = ''
         self._version = NghttpxUtil.version(self._cmd)
@@ -218,7 +218,7 @@ class Nghttpx:
 
 class NghttpxQuic(Nghttpx):
 
-    PORT_SPECS: ClassVar[Dict[str, int]] = {
+    PORT_SPECS: ClassVar[dict[str, int]] = {
         'nghttpx_https': socket.SOCK_STREAM,
     }
 
@@ -234,7 +234,7 @@ class NghttpxQuic(Nghttpx):
     def initial_start(self):
         super().initial_start()
 
-        def startup(ports: Dict[str, int]) -> bool:
+        def startup(ports: dict[str, int]) -> bool:
             self._https_port = ports['nghttpx_https']
             if self.supports_h3() and self.env.have_h3_curl():
                 self._port = self.env.h3_port
@@ -295,7 +295,7 @@ class NghttpxQuic(Nghttpx):
 
 class NghttpxTcp(Nghttpx):
 
-    PORT_SPECS: ClassVar[Dict[str, int]] = {
+    PORT_SPECS: ClassVar[dict[str, int]] = {
         'nghttpx_tcp': socket.SOCK_STREAM,
     }
 
@@ -306,7 +306,7 @@ class NghttpxTcp(Nghttpx):
     def initial_start(self):
         super().initial_start()
 
-        def startup(ports: Dict[str, int]) -> bool:
+        def startup(ports: dict[str, int]) -> bool:
             self._port = ports['nghttpx_tcp']
             if self.start():
                 self.env.update_ports(ports)
@@ -364,7 +364,7 @@ class NghttpxFwd(Nghttpx):
     def initial_start(self):
         super().initial_start()
 
-        def startup(ports: Dict[str, int]) -> bool:
+        def startup(ports: dict[str, int]) -> bool:
             self._port = ports['h2proxys']
             if self.start():
                 self.env.update_ports(ports)

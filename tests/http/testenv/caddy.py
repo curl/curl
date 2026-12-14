@@ -29,7 +29,7 @@ import subprocess
 import time
 from datetime import datetime, timedelta, timezone
 from json import JSONEncoder
-from typing import ClassVar, Dict
+from typing import ClassVar
 
 from .curl import CurlClient
 from .env import Env
@@ -40,7 +40,7 @@ log = logging.getLogger(__name__)
 
 class Caddy:
 
-    PORT_SPECS: ClassVar[Dict[str, int]] = {
+    PORT_SPECS: ClassVar[dict[str, int]] = {
         'caddy': socket.SOCK_STREAM,
         'caddys': socket.SOCK_STREAM,
     }
@@ -88,7 +88,7 @@ class Caddy:
 
     def initial_start(self):
 
-        def startup(ports: Dict[str, int]) -> bool:
+        def startup(ports: dict[str, int]) -> bool:
             self._http_port = ports['caddy']
             self._https_port = ports['caddys']
             if self.start():

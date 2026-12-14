@@ -27,7 +27,6 @@ import os
 import subprocess
 import time
 from datetime import datetime, timedelta, timezone
-from typing import List, Optional
 
 from . import CurlClient
 from .env import Env
@@ -168,9 +167,9 @@ class Dnsd:
         if not os.path.exists(path):
             os.makedirs(path)
 
-    def set_answers(self, addr_a: Optional[List[str]] = None,
-                    addr_aaaa: Optional[List[str]] = None,
-                    https: Optional[List[str]] = None,
+    def set_answers(self, addr_a: list[str] | None = None,
+                    addr_aaaa: list[str] | None = None,
+                    https: list[str] | None = None,
                     delay_a_ms: int = 0,
                     delay_aaaa_ms: int = 0,
                     delay_https_ms: int = 0,
