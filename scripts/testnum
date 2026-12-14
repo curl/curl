@@ -35,7 +35,8 @@ my @num;
 my $expect = 0;
 
 # try to find this many available numbers
-my $range = $ARGV[0] || 1;
+my $range = $ARGV[0] // 1;
+die "range must be a positive integer\n" unless $range =~ /^[1-9]\d*$/;
 
 open(F, "<tests/data/Makefile.am");
 while(<F>) {
