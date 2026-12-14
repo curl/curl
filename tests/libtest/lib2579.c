@@ -41,7 +41,6 @@ static int xfer2579(void *clientp,
   return 0;
 }
 
-
 static CURLcode test_lib2579(const char *URL)
 {
   static char *testbuf;
