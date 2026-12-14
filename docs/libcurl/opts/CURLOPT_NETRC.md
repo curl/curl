@@ -90,12 +90,16 @@ and end with double quotes and support the escaped special letters ", n,
 r, and t. Quoted strings are the only way a space character can be used in
 a username or password.
 
+A `#` where a keyword is expected starts a comment that lasts to the end of
+the line.
+
 ## machine \<name\>
 
 Provides credentials for a host called **name**. libcurl searches the .netrc
 file for a machine token that matches the hostname specified in the URL. Once
-a match is made, the subsequent tokens are processed, stopping when the end of
-file is reached or another "machine" is encountered.
+a match is made, the subsequent tokens are processed, stopping when a matching
+login and password have been found, the end of file is reached or another
+"machine" is encountered.
 
 ## default
 
