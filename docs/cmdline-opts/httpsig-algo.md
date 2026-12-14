@@ -13,6 +13,9 @@ See-also:
   - httpsig-key
   - httpsig-keyid
   - httpsig-headers
+  - httpsig-expires
+  - httpsig-nonce
+  - httpsig-tag
 Example:
   - --httpsig-key @key.hex --httpsig-keyid "my-key" $URL
   - --httpsig-algo hmac-sha256 --httpsig-key @secret.hex --httpsig-keyid "shared" $URL
@@ -27,7 +30,8 @@ This option specifies which signing algorithm to use. Supported values are
 other value causes curl to exit with an error.
 
 HTTP Message Signatures are enabled when any of --httpsig-algo,
---httpsig-key, --httpsig-keyid or --httpsig-headers is given. When enabled,
+--httpsig-key, --httpsig-keyid, --httpsig-headers, --httpsig-nonce,
+--httpsig-tag or a non-zero --httpsig-expires is given. When enabled,
 --httpsig-key and --httpsig-keyid are required. Without any of these options
 no signing is performed.
 

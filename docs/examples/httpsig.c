@@ -61,6 +61,15 @@ int main(void)
       curl_easy_setopt(curl, CURLOPT_HTTPSIG_HEADERS,
                        "method authority path content-type:");
 
+      /* The signature expires five minutes after it is created */
+      curl_easy_setopt(curl, CURLOPT_HTTPSIG_EXPIRES, 300L);
+
+      /* Add a new random nonce to each signature */
+      curl_easy_setopt(curl, CURLOPT_HTTPSIG_NONCE, 1L);
+
+      /* Name the application this signature is for */
+      curl_easy_setopt(curl, CURLOPT_HTTPSIG_TAG, "my-app");
+
       result = curl_easy_perform(curl);
       if(result != CURLE_OK)
         fprintf(stderr, "curl_easy_perform() failed: %s\n",

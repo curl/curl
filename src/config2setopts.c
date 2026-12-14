@@ -587,7 +587,9 @@ static CURLcode httpsig_setopts(struct OperationConfig *config, CURL *curl)
      is given. --httpsig-key and --httpsig-keyid are then required, while
      --httpsig-algo is optional and defaults to ed25519. */
   if(config->httpsig_algorithm || config->httpsig_key ||
-     config->httpsig_keyid || config->httpsig_headers) {
+     config->httpsig_keyid || config->httpsig_headers ||
+     config->httpsig_expires || config->httpsig_nonce ||
+     config->httpsig_tag) {
     long httpsig_alg = CURLHTTPSIG_NONE;
 
     if(!config->httpsig_key) {
@@ -612,6 +614,11 @@ static CURLcode httpsig_setopts(struct OperationConfig *config, CURL *curl)
     my_setopt_long(curl, CURLOPT_HTTPSIG_ALGORITHM, httpsig_alg);
     MY_SETOPT_STR(curl, CURLOPT_HTTPSIG_HEADERS, config->httpsig_headers);
     MY_SETOPT_STR(curl, CURLOPT_HTTPSIG_KEYID, config->httpsig_keyid);
+    MY_SETOPT_STR(curl, CURLOPT_HTTPSIG_TAG, config->httpsig_tag);
+    if(config->httpsig_expires)
+      my_setopt_long(curl, CURLOPT_HTTPSIG_EXPIRES, config->httpsig_expires);
+    if(config->httpsig_nonce)
+      my_setopt_long(curl, CURLOPT_HTTPSIG_NONCE, 1L);
 
     if(config->httpsig_key[0] == '@') {
       FILE *keyf = curlx_fopen(&config->httpsig_key[1], FOPEN_READTEXT);
