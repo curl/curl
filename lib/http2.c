@@ -49,6 +49,12 @@
 #include "headers.h"
 #include "curl_share.h"
 
+#if NGHTTP2_VERSION_NUM < 0x010f00
+#error "nghttp2 1.15.0 or greater required"
+#endif
+
+#define NGHTTP2_HAS_SET_LOCAL_WINDOW_SIZE 1
+
 /* buffer dimensioning:
  * use 16K as chunk size, as that fits H2 DATA frames well */
 #define H2_CHUNK_SIZE           (16 * 1024)
