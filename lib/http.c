@@ -2833,6 +2833,10 @@ static CURLcode http_add_hd(struct Curl_easy *data,
 
   case H1_HD_UPGRADE:
     if(!Curl_conn_is_ssl(conn) && (httpversion < 20) &&
+#ifndef CURL_DISABLE_PROXY
+       /* not via a forwarding HTTP proxy */
+       !conn->bits.origin_is_proxy &&
+#endif
        (data->state.http_neg.wanted & CURL_HTTP_V2x) &&
        data->state.http_neg.h2_upgrade) {
       /* append HTTP2 upgrade magic stuff to the HTTP request if it is not done
