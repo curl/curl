@@ -665,8 +665,10 @@ CURLcode Curl_output_httpsig(struct Curl_easy *data)
                                "Signature: %s\r\n",
                                curlx_dyn_ptr(&input_hdr),
                                curlx_dyn_ptr(&sig_hdr));
-  if(!auth_headers)
+  if(!auth_headers) {
+    result = CURLE_OUT_OF_MEMORY;
     goto fail;
+  }
 
   infof(data, "httpsig: Signature-Input: %s", curlx_dyn_ptr(&input_hdr));
   infof(data, "httpsig: Signature: %s", curlx_dyn_ptr(&sig_hdr));
