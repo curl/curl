@@ -2571,6 +2571,166 @@ static CURLcode ossl_set_ssl_version_min_max(struct Curl_cfilter *cf,
   return CURLE_OK;
 }
 
+/* Clamp *pvalid_until so a cached session does not outlive the certificate's
+ * validity period. Uses 1 (never 0) when already invalid so scache treats it
+ * as expired instead of substituting its default lifetime. */
+static void ossl_clamp_cert_expiry(X509 *cert, curl_off_t now,
+                                   curl_off_t *pvalid_until)
+{
+  const ASN1_TIME *not_before;
+  const ASN1_TIME *not_after;
+
+  if(!cert)
+    return;
+  not_before = X509_get0_notBefore(cert);
+  not_after = X509_get0_notAfter(cert);
+  if(!not_after) {
+    *pvalid_until = 1;
+    return;
+  }
+#if defined(LIBRESSL_VERSION_NUMBER) && LIBRESSL_VERSION_NUMBER < 0x3050000fL
+  /* LibreSSL < 3.5 has no ASN1_TIME_diff(). Use X509_cmp_time() to check
+   * validity and narrow *pvalid_until to notAfter - 1. */
+  {
+    curl_off_t limit;
+    time_t lo;
+    time_t hi;
+    int cmp;
+
+    if((now < 0) || ((curl_off_t)(time_t)now != now)) {
+      *pvalid_until = 1;
+      return;
+    }
+    lo = (time_t)now;
+    /* X509_cmp_time() returns 0 on error, -1 for <= t, 1 for > t. */
+    if((not_before && (X509_cmp_time(not_before, &lo) >= 0)) ||
+       (X509_cmp_time(not_after, &lo) <= 0)) {
+      *pvalid_until = 1;
+      return;
+    }
+    if(*pvalid_until <= now)
+      return;
+    limit = *pvalid_until;
+    if(limit - now > CURL_SCACHE_MAX_13_LIFETIME_SEC)
+      limit = now + CURL_SCACHE_MAX_13_LIFETIME_SEC;
+    if((curl_off_t)(time_t)limit != limit) {
+      *pvalid_until = 1;
+      return;
+    }
+    hi = (time_t)limit;
+    cmp = X509_cmp_time(not_after, &hi);
+    if(!cmp) {
+      *pvalid_until = 1;
+      return;
+    }
+    if(cmp > 0) {
+      if(limit < *pvalid_until)
+        *pvalid_until = limit;
+      return;
+    }
+    while((hi - lo) > 1) {
+      time_t mid = lo + (hi - lo) / 2;
+      cmp = X509_cmp_time(not_after, &mid);
+      if(!cmp) {
+        *pvalid_until = 1;
+        return;
+      }
+      if(cmp > 0)
+        lo = mid;
+      else
+        hi = mid;
+    }
+    /* cf_scache_session_expired() checks valid_until < now, and lo is
+     * notAfter - 1 so the session is expired once time reaches notAfter. */
+    if((curl_off_t)lo < *pvalid_until)
+      *pvalid_until = ((curl_off_t)lo >= 1) ? (curl_off_t)lo : 1;
+  }
+#else
+  {
+    int days, secs;
+
+    if(not_before) {
+      if(!ASN1_TIME_diff(&days, &secs, NULL, not_before) ||
+         (days > 0) || (secs > 0)) {
+        *pvalid_until = 1;
+        return;
+      }
+    }
+    if(!ASN1_TIME_diff(&days, &secs, NULL, not_after) ||
+       ((days <= 0) && (secs <= 0))) {
+      *pvalid_until = 1;
+      return;
+    }
+    /* cf_scache_session_expired() checks valid_until < now, so subtract 1
+     * second so the session is expired once time reaches notAfter. */
+    if((now >= 0) && (secs >= 0) &&
+       ((curl_off_t)secs <= CURL_OFF_T_MAX - now) &&
+       ((curl_off_t)days < (CURL_OFF_T_MAX - now - secs) / 86400)) {
+      curl_off_t until = now + ((curl_off_t)days * 86400) + secs - 1;
+      if(until < 1)
+        until = 1;
+      if(until < *pvalid_until)
+        *pvalid_until = until;
+    }
+  }
+#endif
+}
+
+/* Compute the session's validity upper bound, clamped to the earliest
+ * expiry across the complete validated certificate chain. */
+static curl_off_t
+ossl_session_valid_until(struct Curl_cfilter *cf,
+                         struct ossl_ctx *octx,
+                         SSL_SESSION *session,
+                         curl_off_t now)
+{
+  long timeout = SSL_SESSION_get_timeout(session);
+  curl_off_t valid_until = now;
+  struct ssl_filter_config *conn_config = Curl_ssl_cf_get_filter_config(cf);
+  bool verified = conn_config->verifypeer &&
+    (SSL_get_verify_result(octx->ssl) == X509_V_OK);
+#ifdef USE_APPLE_SECTRUST
+  if(octx->sectrust_verified || octx->sectrust_session)
+    verified = TRUE;
+#endif
+
+  if(timeout > 0) {
+    if((now >= 0) && ((curl_off_t)timeout < CURL_OFF_T_MAX - now))
+      valid_until = now + (curl_off_t)timeout;
+    else
+      valid_until = CURL_OFF_T_MAX;
+  }
+
+  if(!verified)
+    return valid_until;
+
+  if(SSL_session_reused(octx->ssl)) {
+    /* On a resumed handshake OpenSSL does not keep the verified chain, so
+     * carry forward the upper bound computed during the full handshake. */
+    if((octx->session_valid_until > 0) &&
+       (octx->session_valid_until < valid_until))
+      valid_until = octx->session_valid_until;
+  }
+  else {
+    STACK_OF(X509) *chain = NULL;
+#if !defined(HAVE_BORINGSSL_LIKE) && \
+  !(defined(LIBRESSL_VERSION_NUMBER) && LIBRESSL_VERSION_NUMBER < 0x3060000fL)
+    chain = SSL_get0_verified_chain(octx->ssl);
+#endif
+    if(!chain || (int)sk_X509_num(chain) <= 0)
+      chain = SSL_get_peer_cert_chain(octx->ssl);
+    if(chain) {
+      int i, count = (int)sk_X509_num(chain);
+      for(i = 0; i < count && (valid_until > 1); i++)
+        ossl_clamp_cert_expiry(sk_X509_value(chain, (ossl_valsize_t)i),
+                               now, &valid_until);
+    }
+  }
+
+  ossl_clamp_cert_expiry(SSL_SESSION_get0_peer(session), now, &valid_until);
+  return valid_until;
+}
+
 CURLcode Curl_ossl_add_session(struct Curl_cfilter *cf,
                                struct Curl_easy *data,
                                struct ossl_ctx *octx,
@@ -2596,6 +2756,7 @@ CURLcode Curl_ossl_add_session(struct Curl_cfilter *cf,
     unsigned char *der_session_ptr;
     size_t earlydata_max = 0;
     int ietf_tls_id = SSL_version(octx->ssl);
+    curl_off_t valid_until;
 
     der_session_size = i2d_SSL_SESSION(session, NULL);
     if(der_session_size == 0) {
@@ -2626,10 +2787,10 @@ CURLcode Curl_ossl_add_session(struct Curl_cfilter *cf,
       }
     }
 
+    valid_until = ossl_session_valid_until(cf, octx, session,
+                                           (curl_off_t)time(NULL));
     result = Curl_ssl_session_create2(der_session_buf, der_session_size,
-                                      ietf_tls_id, alpn,
-                                      (curl_off_t)time(NULL) +
-                                        SSL_SESSION_get_timeout(session),
+                                      ietf_tls_id, alpn, valid_until,
                                       earlydata_max, qtp_clone, quic_tp_len,
                                       &sc_session);
     der_session_buf = NULL;  /* took ownership of sdata */
@@ -3351,6 +3512,22 @@ CURLcode Curl_ssl_setup_x509_store(struct Curl_cfilter *cf,
   return result;
 }
 
+/* A resumed handshake does not verify the peer certificate again, the
+ * verify result is the one kept in the session. The validity period of
+ * that certificate may have ended since. */
+static bool ossl_session_cert_expired(SSL_SESSION *ssl_session)
+{
+  X509 *cert = SSL_SESSION_get0_peer(ssl_session);
+  curl_off_t now;
+  curl_off_t valid_until = CURL_OFF_T_MAX;
+
+  if(!cert)
+    return FALSE;
+  now = (curl_off_t)time(NULL);
+  ossl_clamp_cert_expiry(cert, now, &valid_until);
+  return valid_until < now;
+}
+
 static bool ossl_apply_session(
   struct ossl_ctx *octx,
   struct Curl_cfilter *cf,
@@ -3388,10 +3565,22 @@ static bool ossl_apply_session(
         SSL_set_session(octx->ssl, NULL);
         infof(data, "SSL session not peer verified, not reusing");
       }
+      else if((scs->valid_until > 0) &&
+              (scs->valid_until < (curl_off_t)time(NULL))) {
+        /* Session or a certificate in its validated chain has expired */
+        SSL_set_session(octx->ssl, NULL);
+        infof(data, "SSL session expired, not reusing");
+      }
+      else if(conn_cfg->verifypeer && ossl_session_cert_expired(ssl_session)) {
+        /* Do a full handshake, verifying the certificate the peer has now */
+        SSL_set_session(octx->ssl, NULL);
+        infof(data, "SSL session peer certificate expired, not reusing");
+      }
       else {
         infof(data, "SSL reusing session with ALPN '%s'",
               scs->alpn ? scs->alpn : "-");
         octx->reused_session = TRUE;
+        octx->session_valid_until = scs->valid_until;
 #ifdef USE_APPLE_SECTRUST
         octx->sectrust_session = scs->sectrust_verified;
 #endif
@@ -3441,6 +3630,7 @@ static CURLcode ossl_init_session_and_alpns(
   Curl_alpn_copy(&alpns, alpns_requested);
 
   octx->reused_session = FALSE;
+  octx->session_valid_until = 0;
 
   if(!CF_IS_PRIMARY(cf) && !(cf->cft->flags & CF_TYPE_PROXY)) {
     /* FTP is a bitch. On TLS secured transfers, it is a common server
@@ -4817,6 +5007,7 @@ CURLcode Curl_ossl_check_peer_cert(struct Curl_cfilter *cf,
   if(octx->reused_session && !SSL_session_reused(octx->ssl)) {
     infof(data, "SSL session not resumed by server, doing full checks");
     octx->reused_session = FALSE;
+    octx->session_valid_until = 0;
   }
 
   if(data->set.ssl.certinfo && !octx->reused_session) {

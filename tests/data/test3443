@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTPS
+libtest
+</keywords>
+</info>
+
+<client>
+<features>
+SSL
+OpenSSL
+!torture
+</features>
+<name>
+HTTPS session with an expiring server certificate is not resumed
+</name>
+<command>
+leaf
+</command>
+</client>
+
+<verify>
+<errorcode>
+0
+</errorcode>
+</verify>
+</testcase>

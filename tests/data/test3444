@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTPS
+libtest
+</keywords>
+</info>
+
+<client>
+<features>
+SSL
+OpenSSL
+!torture
+</features>
+<tool>
+lib3443
+</tool>
+<name>
+HTTPS session with an expiring intermediate certificate is not resumed
+</name>
+<command>
+inter
+</command>
+</client>
+
+<verify>
+<errorcode>
+0
+</errorcode>
+</verify>
+</testcase>
