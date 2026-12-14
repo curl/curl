@@ -163,7 +163,6 @@ class TestECH:
     @pytest.mark.skipif(condition=not Env.curl_has_feature('SSLS-EXPORT'),
                         reason='curl lacks SSL session export support')
     def test_23_08_ech_session_reuse(self, env: Env, httpd, nghttpx_tcp):
-        proto = 'http/1.1'
         if env.curl_uses_lib('libressl'):
             pytest.skip('LibreSSL resumption does not work in TLSv1.3')
         if env.curl_uses_lib('rustls-ffi'):
@@ -178,9 +177,6 @@ class TestECH:
         if os.path.exists(session_file):
             os.remove(session_file)
         curl = CurlClient(env=env, run_env=run_env)
-        xargs = [
-          '--tls-max', '1.3', '--tlsv1.3', '--ssl-sessions', session_file
-        ]
         url = f'https://{env.domain1}:{nghttpx_tcp.port}/data.json'
         ech_config = env.get_echconfig_arg(env.domain1)
         r = curl.http_download(urls=[url], with_stats=True, extra_args=[
@@ -195,7 +191,7 @@ class TestECH:
         ])
         r.check_exit_code(0)
         if Env.curl_uses_lib('openssl'):
-          ech_result, inner, outer = self._get_ech_result(r)
+          ech_result, _, _ = self._get_ech_result(r)
           assert ech_result == 'succeeded', f'{r.dump_logs()}'
 
     def _get_ech_result(self, r):
