@@ -13,7 +13,7 @@ See-also:
   - httpsig-algo
   - httpsig-key
 Example:
-  - --httpsig-algo ed25519 --httpsig-key key.hex --httpsig-keyid "my-key" $URL
+  - --httpsig-algo ed25519 --httpsig-key @key.hex --httpsig-keyid "my-key" $URL
 ---
 
 # `--httpsig-keyid`
