@@ -333,6 +333,7 @@ TESTS_C = \
   lib2504.c \
   lib2505.c \
   lib2506.c \
+  lib2579.c \
   lib2700.c \
   lib2786.c \
   lib2805.c \
