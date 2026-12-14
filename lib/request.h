@@ -147,6 +147,7 @@ struct SingleRequest {
                          204 or 304 */
   BIT(chunk);         /* if set, this is a chunked transfer-encoding */
   BIT(resp_trailer);  /* response carried 'Trailer:' header field */
+  BIT(hsts_header_seen); /* first STS header in this response was seen */
   BIT(ignore_cl);     /* ignore content-length */
   BIT(upload_chunky); /* set TRUE if we are doing chunked transfer-encoding
                          on upload */
