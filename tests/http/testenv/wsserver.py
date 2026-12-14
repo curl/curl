@@ -28,8 +28,7 @@ import shutil
 import socket
 import subprocess
 import time
-from datetime import datetime, timedelta, timezone
-from typing import Dict
+from datetime import UTC, datetime, timedelta
 
 from testenv import CurlClient, Env
 from testenv.ports import alloc_ports_and_do
@@ -68,8 +67,8 @@ class WsServer:
     def check_alive(self, env, port, timeout=Env.SERVER_TIMEOUT):
         curl = CurlClient(env=env)
         url = f'http://localhost:{port}/'
-        end = datetime.now(timezone.utc) + timedelta(seconds=timeout)
-        while datetime.now(timezone.utc) < end:
+        end = datetime.now(UTC) + timedelta(seconds=timeout)
+        while datetime.now(UTC) < end:
             r = curl.http_download(urls=[url])
             if r.exit_code == 0:
                 return True
@@ -86,7 +85,7 @@ class WsServer:
 
     def startup(self):
 
-        def startup(ports: Dict[str, int]) -> bool:
+        def startup(ports: dict[str, int]) -> bool:
             self.port = ports[self.name]
             wargs = [self.cmd, '--port', str(self.port)]
             log.info(f'start_ {wargs}')

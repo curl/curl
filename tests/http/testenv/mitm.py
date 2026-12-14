@@ -29,7 +29,6 @@ import shutil
 import socket
 import time
 from threading import Thread
-from typing import Dict
 
 from testenv.ports import alloc_ports_and_do
 
@@ -112,7 +111,7 @@ class MitmServer:
 
     def startup(self):
 
-        def startup(ports: Dict[str, int]) -> bool:
+        def startup(ports: dict[str, int]) -> bool:
             self.port = ports[self.name]
 
             def run_server():
