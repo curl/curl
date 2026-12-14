@@ -270,6 +270,8 @@ CURLcode Curl_close(struct Curl_easy **datap)
   Curl_ssl_close_all(data);
   Curl_peer_unlink(&data->state.origin);
   Curl_peer_unlink(&data->state.initial_origin);
+  Curl_peer_unlink(&data->state.authhost_origin);
+  Curl_peer_unlink(&data->state.authproxy_peer);
 #ifndef CURL_DISABLE_RTSP
   Curl_peer_unlink(&data->state.rtsp_session_origin);
 #endif
