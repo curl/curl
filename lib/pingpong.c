@@ -40,7 +40,7 @@
 #include "progress.h"
 
 /* call this to log "activity" from the server, which makes the server
-   resposne timeout count from now */
+   response timeout count from now */
 void Curl_pp_activity(struct Curl_easy *data, struct pingpong *pp)
 {
   pp->response = *Curl_pgrs_now(data);
