@@ -18,7 +18,6 @@ cn: PartialEOF
 
 <client>
 <features>
-!winldap
 ldap
 </features>
 <server>
@@ -28,6 +27,9 @@ ldap
 LDAP server closes connection mid-search before SearchResultDone
 </name>
 <command>
+%if winldap
+-u :
+%endif
 "ldap://%HOSTIP:%LDAPPORT/dc=example,dc=com??sub?(objectClass=*)"
 </command>
 </client>
@@ -37,9 +39,14 @@ LDAP server closes connection mid-search before SearchResultDone
 <errorcode>
 56
 </errorcode>
+# WinLDAP binds again and may retry the search.
 <protocol>
 BIND v3 dn="" auth=simple pass=""
 SEARCH base="dc=example,dc=com" scope=sub filter="(objectClass=*)" attrs=*
+%if winldap
+BIND v3 dn="" auth=simple pass=""
+%alternatives[UNBIND,SEARCH base="dc=example,dc=com" scope=sub filter="(objectClass=*)" attrs=*]
+%endif
 </protocol>
 <stdout>
 DN: cn=PartialEOF,dc=example,dc=com

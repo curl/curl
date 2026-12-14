@@ -16,7 +16,6 @@ close-after-bind
 
 <client>
 <features>
-!winldap
 ldap
 </features>
 <server>
@@ -26,6 +25,9 @@ ldap
 LDAP server closes connection right after BindResponse
 </name>
 <command>
+%if winldap
+-u :
+%endif
 "ldap://%HOSTIP:%LDAPPORT/dc=example,dc=com??base?(objectClass=*)"
 </command>
 </client>
@@ -37,6 +39,9 @@ LDAP server closes connection right after BindResponse
 </errorcode>
 <protocol>
 BIND v3 dn="" auth=simple pass=""
+%if winldap
+BIND v3 dn="" auth=simple pass=""
+%endif
 </protocol>
 </verify>
 </testcase>
