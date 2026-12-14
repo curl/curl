@@ -430,7 +430,6 @@ static CURLcode make_headers(struct Curl_easy *data,
   char date_hdr_key[DATE_HDR_KEY_LEN];
   char date_full_hdr[DATE_FULL_HDR_LEN];
   struct curl_slist *head = NULL;
-  struct curl_slist *tmp_head = NULL;
   CURLcode result = CURLE_OUT_OF_MEMORY;
   struct curl_slist *l;
   const char *hd;
@@ -452,19 +451,15 @@ static CURLcode make_headers(struct Curl_easy *data,
     /* Host: [host]:[port] */
     char *fullhost = curlx_strdup(data->state.http_host);
 
-    if(fullhost)
-      head = Curl_slist_append_nodup(NULL, fullhost);
-    if(!head) {
+    if(!fullhost || Curl_slist_add_nodup(&head, fullhost)) {
       curlx_free(fullhost);
       goto fail;
     }
   }
 
   if(*content_sha256_header) {
-    tmp_head = curl_slist_append(head, content_sha256_header);
-    if(!tmp_head)
+    if(Curl_slist_add(&head, content_sha256_header))
       goto fail;
-    head = tmp_head;
   }
 
   /* copy user headers to our header list. the logic is based on how http.c
@@ -502,12 +497,10 @@ static CURLcode make_headers(struct Curl_easy *data,
     if(!dupdata)
       goto fail;
     dupdata[sep - hd] = ':';
-    tmp_head = Curl_slist_append_nodup(head, dupdata);
-    if(!tmp_head) {
+    if(Curl_slist_add_nodup(&head, dupdata)) {
       curlx_free(dupdata);
       goto fail;
     }
-    head = tmp_head;
   }
 
   trim_headers(head);
@@ -515,10 +508,8 @@ static CURLcode make_headers(struct Curl_easy *data,
   *date_header = NULL;
   hd = find_date_hdr(data, date_hdr_key);
   if(!hd) {
-    tmp_head = curl_slist_append(head, date_full_hdr);
-    if(!tmp_head)
+    if(Curl_slist_add(&head, date_full_hdr))
       goto fail;
-    head = tmp_head;
     *date_header = curl_maprintf("%s: %s\r\n", date_hdr_key, timestamp);
     if(!*date_header)
       goto fail;
@@ -570,7 +561,7 @@ static CURLcode make_headers(struct Curl_easy *data,
 
   result = CURLE_OK;
 fail:
-  curl_slist_free_all(head);
+  Curl_slist_safefree(&head);
 
   return result;
 }
@@ -613,9 +604,12 @@ static const char *parse_content_sha_hdr(struct Curl_easy *data,
 }
 
 static CURLcode calc_payload_hash(struct Curl_easy *data,
+                                  Curl_HttpReq httpreq,
                                   unsigned char *sha_hash, char *sha_hex)
 {
-  const char *post_data = data->set.postfields;
+  /* only a POST sends the postfields, not a GET after a redirect */
+  const char *post_data =
+    (httpreq == HTTPREQ_POST) ? data->set.postfields : NULL;
   size_t post_data_len = 0;
   CURLcode result;
 
@@ -649,7 +643,7 @@ static CURLcode calc_s3_payload_hash(struct Curl_easy *data,
 
   if(empty_payload || post_payload) {
     /* Calculate a real hash when we know the request payload */
-    result = calc_payload_hash(data, sha_hash, sha_hex);
+    result = calc_payload_hash(data, httpreq, sha_hash, sha_hex);
     if(result)
       goto fail;
   }
@@ -682,17 +676,16 @@ static int compare_func(const void *a, const void *b)
 
   /* If one element is empty, the other is always sorted higher */
 
-  /* Compare keys */
-  if((aa_key_len == 0) && (bb_key_len == 0))
-    return 0;
-  if(aa_key_len == 0)
-    return -1;
-  if(bb_key_len == 0)
-    return 1;
-  compare = strcmp(curlx_dyn_ptr(&aa->key), curlx_dyn_ptr(&bb->key));
-  if(compare) {
-    return compare;
+  /* Compare keys, two empty keys are equal */
+  if(aa_key_len && bb_key_len) {
+    compare = strcmp(curlx_dyn_ptr(&aa->key), curlx_dyn_ptr(&bb->key));
+    if(compare)
+      return compare;
   }
+  else if(aa_key_len)
+    return 1;
+  else if(bb_key_len)
+    return -1;
 
   /* Compare values */
   if((aa_value_len == 0) && (bb_value_len == 0))
@@ -820,6 +813,8 @@ UNITTEST CURLcode canon_query(const char *query, struct dynbuf *dq)
       const char *key_ptr = curlx_dyn_ptr(&encoded_query_array[index].key);
       const char *value_ptr = curlx_dyn_ptr(&encoded_query_array[index].value);
       size_t vlen = curlx_dyn_len(&encoded_query_array[index].value);
+      if(!key_ptr) /* an empty key */
+        key_ptr = "";
       if(value_ptr && vlen) {
         result = curlx_dyn_addf(dq, "%s=%s", key_ptr, value_ptr);
       }
@@ -921,7 +916,7 @@ static CURLcode get_payload_hash(struct Curl_easy *data,
                                     curlx_strlen(provider1), sha_hash,
                                     sha_hex, content_sha256_hdr);
     else
-      result = calc_payload_hash(data, sha_hash, sha_hex);
+      result = calc_payload_hash(data, httpreq, sha_hash, sha_hex);
     if(result)
       return result;
 
@@ -1196,6 +1191,9 @@ static CURLcode sign_and_set_auth_headers(struct Curl_easy *data,
   result = CURLE_OK;
 
 fail:
+  curlx_memzero(sign0, sizeof(sign0));
+  curlx_memzero(sign1, sizeof(sign1));
+  curlx_strzero(secret);
   curlx_free(user);
   curlx_free(secret);
   return result;

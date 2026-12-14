@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+--help
+</keywords>
+</info>
+
+<client>
+<features>
+manual
+</features>
+<name>
+Show help for --include under its current name
+</name>
+<command>
+--help --include
+</command>
+</client>
+
+<verify>
+<stripfile>
+$_ = '' unless /^    -/
+</stripfile>
+<stdout mode="text">
+    -i, --show-headers
+</stdout>
+</verify>
+</testcase>

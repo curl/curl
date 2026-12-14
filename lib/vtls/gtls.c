@@ -315,12 +315,6 @@ static gnutls_x509_crt_fmt_t gnutls_do_file_type(const char *type)
 #define GNUTLS_CIPHERS "NORMAL:%PROFILE_MEDIUM:-ARCFOUR-128:" \
   "-CTYPE-ALL:+CTYPE-X509"
 
-#define QUIC_PRIORITY \
-  "NORMAL:%PROFILE_MEDIUM:-VERS-ALL:+VERS-TLS1.3:-CIPHER-ALL:+AES-128-GCM:" \
-  "+AES-256-GCM:+CHACHA20-POLY1305:+AES-128-CCM:-GROUP-ALL:" \
-  "+GROUP-SECP384R1:+GROUP-SECP521R1:+GROUP-X25519:+GROUP-SECP256R1:" \
-  "%DISABLE_TLS13_COMPAT_MODE"
-
 static CURLcode gnutls_set_ssl_version_min_max(
   struct Curl_easy *data,
   struct ssl_peer *peer,
@@ -344,7 +338,13 @@ static CURLcode gnutls_set_ssl_version_min_max(
       failf(data, "QUIC needs at least TLS version 1.3");
       return CURLE_SSL_CONNECT_ERROR;
     }
-    *prioritylist = QUIC_PRIORITY;
+    /* Set TLSv1.3 only, no compat mode allowed, remove and re-add
+     * secp256r1 to put it at the end of the group list, e.g.
+     * as last resort. */
+    *prioritylist = GNUTLS_CIPHERS ":-VERS-SSL3.0:-VERS-TLS-ALL:"
+      "+VERS-TLS1.3:%DISABLE_TLS13_COMPAT_MODE:"
+      "-CIPHER-ALL:+AES-128-GCM:+AES-256-GCM:+CHACHA20-POLY1305:"
+      "+AES-128-CCM:-GROUP-SECP256R1:+GROUP-SECP256R1";
     return CURLE_OK;
   }
 

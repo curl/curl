@@ -48,6 +48,7 @@ struct wssl_ctx {
   CURLcode hs_result;      /* result of handshake */
   BIT(x509_store_setup);   /* x509 store has been set up */
   BIT(shutting_down);      /* TLS is being shut down */
+  BIT(using_ech);          /* TLS is setup of ECH */
 };
 
 size_t Curl_wssl_version(char *buffer, size_t size);

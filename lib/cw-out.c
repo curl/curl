@@ -203,7 +203,7 @@ static CURLcode cw_out_cb_write(struct Curl_easy *data,
       return CURLE_WRITE_ERROR;
     }
     CURL_TRC_WRITE(data, "[OUT] PAUSE requested by client");
-    result = Curl_xfer_pause_recv(data, TRUE, FALSE);
+    result = Curl_xfer_pause_recv(data, TRUE);
     return result ? result : CURLE_AGAIN;
   }
   else if(nwritten == CURL_WRITEFUNC_ERROR) {

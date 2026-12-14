@@ -469,6 +469,7 @@ CURLcode Curl_pretransfer(struct Curl_easy *data)
    * from a previous perform() on this handle. */
   Curl_peer_unlink(&data->state.initial_origin);
   Curl_peer_unlink(&data->state.origin);
+  Curl_netrc_cleanup(&data->state.netrc);
   data->state.requests = 0;
   data->state.still_connecting = FALSE;
   data->state.followlocation = 0; /* reset the location-follow counter */
@@ -574,7 +575,7 @@ CURLcode Curl_pretransfer(struct Curl_easy *data)
     result = Curl_hsts_loadcb(data, data->hsts);
   }
 
-  data->req.headerbytecount = 0;
+  data->req.resp_all_hds_len = 0;
   /* a previous transfer on this handle may have ended with a rewind request
    * still pending (a follow or auth retry that failed). This is a new
    * transfer, so drop those readers now instead of letting a later upload
@@ -605,7 +606,7 @@ CURLcode Curl_retry_request(struct Curl_easy *data, char **url)
     return CURLE_OK;
 
   if(conn->bits.reuse &&
-     (data->req.bytecount + data->req.headerbytecount == 0) &&
+     (data->req.bytecount + data->req.resp_all_hds_len == 0) &&
      ((!data->req.no_body && !data->req.done) ||
       (conn->scheme->protocol & PROTO_FAMILY_HTTP))
 #ifndef CURL_DISABLE_RTSP
@@ -621,7 +622,7 @@ CURLcode Curl_retry_request(struct Curl_easy *data, char **url)
        it again. Bad luck. Retry the same request on a fresh connect! */
     retry = TRUE;
   else if(data->req.refused_stream &&
-          (data->req.bytecount + data->req.headerbytecount == 0)) {
+          (data->req.bytecount + data->req.resp_all_hds_len == 0)) {
     /* This was sent on a refused stream, safe to rerun. A refused stream
        error can only happen on multiplexed protoccols (HTTP/2+3).
        While this *should* imply that the server never processed any
@@ -767,8 +768,12 @@ CURLcode Curl_xfer_write_resp_hd(struct Curl_easy *data,
 
 CURLcode Curl_xfer_write_done(struct Curl_easy *data, bool premature)
 {
-  (void)premature;
-  return Curl_cw_out_done(data);
+  CURLcode result = CURLE_OK;
+  if(!premature && data->req.writer.needs_flush && !data->req.writer.paused)
+    result = Curl_client_flush(data, FALSE);
+  if(!result)
+    result = Curl_cw_out_done(data);
+  return result;
 }
 
 bool Curl_xfer_needs_flush(struct Curl_easy *data)
@@ -861,14 +866,14 @@ CURLcode Curl_xfer_pause_send(struct Curl_easy *data, bool enable)
   return result;
 }
 
-CURLcode Curl_xfer_pause_recv(struct Curl_easy *data, bool enable, bool flush)
+CURLcode Curl_xfer_pause_recv(struct Curl_easy *data, bool enable)
 {
   CURLcode result = CURLE_OK;
   Curl_rlimit_block(&data->progress.dl.rlimit, enable, Curl_pgrs_now(data));
-  if(enable)
-    data->req.writer.paused = TRUE;
-  else if(Curl_cwriter_is_paused(data))
-    result = Curl_cwriter_unpause(data, flush);
+  data->req.writer.paused = enable;
+  data->req.writer.needs_flush = !enable;
+  if(!enable)
+    Curl_multi_mark_dirty(data); /* make it run */
   Curl_conn_ev_data_pause(data, enable);
   Curl_pgrsRecvPause(data, enable);
   return result;

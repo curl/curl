@@ -2066,8 +2066,12 @@ static CURLMcode multistate_performing(struct Curl_easy *data,
   if(mspeed_check(data) == CURLE_AGAIN)
     return CURLM_OK;
 
+  if(data->req.writer.needs_flush)
+    result = Curl_client_flush(data, FALSE);
+
   /* read/write data if it is ready to do so */
-  result = Curl_sendrecv(data);
+  if(!result)
+    result = Curl_sendrecv(data);
 
   if(data->req.done || (result == CURLE_RECV_ERROR)) {
     /* If CURLE_RECV_ERROR happens early enough, we assume it was a race
@@ -2112,6 +2116,7 @@ static CURLMcode multistate_performing(struct Curl_easy *data,
         retry = TRUE;
         result = CURLE_OK;
         data->req.done = TRUE;
+        Curl_creader_set_rewind(data, TRUE);
       }
     }
     else
@@ -2128,7 +2133,9 @@ static CURLMcode multistate_performing(struct Curl_easy *data,
      * connection.
      */
 
-    if(!(data->conn->scheme->flags & PROTOPT_DUAL) &&
+    if(result == CURLE_OPERATION_TIMEDOUT)
+      connclose(data->conn);
+    else if(!(data->conn->scheme->flags & PROTOPT_DUAL) &&
        result != CURLE_HTTP2_STREAM)
       streamclose(data->conn);
 
@@ -2156,7 +2163,8 @@ static CURLMcode multistate_performing(struct Curl_easy *data,
       else
         follow = FOLLOW_RETRY;
       (void)multi_done(data, CURLE_OK, FALSE);
-      /* multi_done() might return CURLE_GOT_NOTHING */
+      /* multi_done() might return CURLE_GOT_NOTHING and store its message */
+      data->state.errorbuf = FALSE;
       result = multi_follow(data, handler, newurl, follow);
       if(!result) {
         multistate(data, MSTATE_SETUP);
@@ -2339,7 +2347,9 @@ static CURLMcode multistate_ratelimiting(struct Curl_easy *data,
   result = Curl_pgrsCheck(data);
 
   if(result) {
-    if(!(data->conn->scheme->flags & PROTOPT_DUAL) &&
+    if(result == CURLE_OPERATION_TIMEDOUT)
+      connclose(data->conn);
+    else if(!(data->conn->scheme->flags & PROTOPT_DUAL) &&
        result != CURLE_HTTP2_STREAM)
       streamclose(data->conn);
 

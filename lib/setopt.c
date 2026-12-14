@@ -42,6 +42,7 @@
 #include "setopt.h"
 #include "altsvc.h"
 #include "hsts.h"
+#include "slist.h"
 #include "tftp.h"
 #include "curlx/strdup.h"
 #include "escape.h"
@@ -1598,24 +1599,17 @@ static CURLcode cookiefile(struct Curl_easy *data, const char *ptr)
    * Set cookie file to read and parse. Can be used multiple times.
    */
   if(ptr) {
-    struct curl_slist *cl;
     /* general protection against mistakes and abuse */
     if(strlen(ptr) > CURL_MAX_INPUT_LENGTH)
       return CURLE_BAD_FUNCTION_ARGUMENT;
     /* append the cookie filename to the list of filenames, and deal with
        them later */
-    cl = curl_slist_append(data->state.cookielist, ptr);
-    if(!cl) {
-      curl_slist_free_all(data->state.cookielist);
-      data->state.cookielist = NULL;
+    if(Curl_slist_add(&data->state.cookielist, ptr))
       return CURLE_OUT_OF_MEMORY;
-    }
-    data->state.cookielist = cl; /* store the list for later use */
   }
   else {
     /* clear the list of cookie files */
-    curl_slist_free_all(data->state.cookielist);
-    data->state.cookielist = NULL;
+    Curl_slist_safefree(&data->state.cookielist);
 
     if(!data->share || !data->share->cookies) {
       /* throw away all existing cookies if this is not a shared cookie

@@ -36,6 +36,47 @@
 #error "libgsasl 1.6.0 or greater required"
 #endif
 
+/* libgsasl runs all the PBKDF2 rounds a SCRAM server asks for within a single
+   blocking gsasl_step() call, so refuse counts that take too long. */
+#define MAX_SCRAM_ITER 1000000
+
+/*
+ * Check the iteration count ("i=" attribute) of a SCRAM challenge. The
+ * challenge is binary data from the server and may hold null bytes, so it is
+ * scanned by length. Returns FALSE for a count that is not a plain decimal
+ * number or that is larger than MAX_SCRAM_ITER.
+ */
+static bool scram_iter_check(const struct bufref *chlg)
+{
+  const char *attr = Curl_bufref_ptr(chlg);
+  size_t len = Curl_bufref_len(chlg);
+
+  while(len) {
+    const char *sep = memchr(attr, ',', len);
+    size_t alen = sep ? (size_t)(sep - attr) : len;
+
+    if((alen >= 2) && (attr[0] == 'i') && (attr[1] == '=')) {
+      unsigned int iter = 0;
+      size_t i;
+
+      if(alen == 2)
+        return FALSE;
+      for(i = 2; i < alen; i++) {
+        if(!ISDIGIT(attr[i]))
+          return FALSE;
+        iter = (iter * 10) + (unsigned int)(attr[i] - '0');
+        if(iter > MAX_SCRAM_ITER)
+          return FALSE;
+      }
+    }
+    if(!sep)
+      break;
+    attr = sep + 1;
+    len -= alen + 1;
+  }
+  return TRUE;
+}
+
 bool Curl_auth_gsasl_is_supported(struct Curl_easy *data,
                                   const char *mech,
                                   struct gsasldata *gsasl)
@@ -98,6 +139,11 @@ CURLcode Curl_auth_gsasl_token(struct Curl_easy *data,
   int res;
   char *response;
   size_t outlen;
+
+  if(!scram_iter_check(chlg)) {
+    failf(data, "SCRAM: bad or too large iteration count");
+    return CURLE_AUTH_ERROR;
+  }
 
   res = gsasl_step(gsasl->client, Curl_bufref_ptr(chlg), Curl_bufref_len(chlg),
                    &response, &outlen);

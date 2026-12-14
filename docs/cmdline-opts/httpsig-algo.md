@@ -14,8 +14,8 @@ See-also:
   - httpsig-keyid
   - httpsig-headers
 Example:
-  - --httpsig-key key.hex --httpsig-keyid "my-key" $URL
-  - --httpsig-algo hmac-sha256 --httpsig-key secret.hex --httpsig-keyid "shared" $URL
+  - --httpsig-key @key.hex --httpsig-keyid "my-key" $URL
+  - --httpsig-algo hmac-sha256 --httpsig-key @secret.hex --httpsig-keyid "shared" $URL
 ---
 
 # `--httpsig-algo`

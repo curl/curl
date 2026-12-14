@@ -56,6 +56,43 @@ static bool t1304_no_passwd(struct Curl_creds *creds)
   return !creds || !creds->passwd[0];
 }
 
+/* scan the given netrc content for example.com and check the outcome */
+static void t1304_scan_content(struct Curl_easy *data, const char *filename,
+                               const char *content, const char *user,
+                               NETRCcode expect, const char *login,
+                               const char *passwd)
+{
+  struct store_netrc store;
+  struct Curl_creds *creds = NULL;
+  CURLcode result;
+  NETRCcode res;
+
+  /* Each cached file starts a fresh lexer, so an empty first literal
+   * cannot rely on an allocation from a previous nonempty literal. */
+  Curl_netrc_init(&store);
+  result = curlx_dyn_add(&store.filebuf, content);
+  fail_unless(result == CURLE_OK, "could not store netrc content");
+  store.filename = curlx_strdup(filename);
+  fail_unless(store.filename, "could not store netrc filename");
+  if(!result && store.filename) {
+    store.loaded = TRUE;
+    res = Curl_netrc_scan(data, &store, "example.com", user, filename,
+                          &creds);
+    fail_unless(res == expect, "unexpected netrc result");
+    if(expect == NETRC_OK) {
+      fail_unless(creds, "credentials should have been found");
+      fail_unless(!strcmp(Curl_creds_user(creds), login),
+                  "unexpected login");
+      fail_unless(!strcmp(Curl_creds_passwd(creds), passwd),
+                  "unexpected password");
+    }
+    else
+      fail_unless(!creds, "credentials should not have been found");
+  }
+  Curl_creds_unlink(&creds);
+  Curl_netrc_cleanup(&store);
+}
+
 static void t1304_empty_literals(struct Curl_easy *data, const char *filename)
 {
   static const struct {
@@ -78,37 +115,142 @@ static void t1304_empty_literals(struct Curl_easy *data, const char *filename)
   };
   size_t i;
 
-  for(i = 0; i < CURL_ARRAYSIZE(tests); ++i) {
-    struct store_netrc store;
-    struct Curl_creds *creds = NULL;
-    CURLcode result;
-    NETRCcode res;
+  for(i = 0; i < CURL_ARRAYSIZE(tests); ++i)
+    t1304_scan_content(data, filename, tests[i].content, NULL,
+                       tests[i].result, tests[i].login, tests[i].passwd);
+}
 
-    /* Each cached file starts a fresh lexer, so an empty first literal
-     * cannot rely on an allocation from a previous nonempty literal. */
-    Curl_netrc_init(&store);
-    result = curlx_dyn_add(&store.filebuf, tests[i].content);
-    fail_unless(result == CURLE_OK, "could not store netrc content");
-    store.filename = curlx_strdup(filename);
-    fail_unless(store.filename, "could not store netrc filename");
-    if(!result && store.filename) {
-      store.loaded = TRUE;
-      res = Curl_netrc_scan(data, &store, "example.com", NULL,
-                            filename, &creds);
-      fail_unless(res == tests[i].result, "unexpected netrc result");
-      if(tests[i].result == NETRC_OK) {
-        fail_unless(creds, "credentials should have been found");
-        fail_unless(!strcmp(Curl_creds_user(creds), tests[i].login),
-                    "unexpected login");
-        fail_unless(!strcmp(Curl_creds_passwd(creds), tests[i].passwd),
-                    "unexpected password");
-      }
-      else
-        fail_unless(!creds, "credentials should not have been found");
-    }
-    Curl_creds_unlink(&creds);
-    Curl_netrc_cleanup(&store);
-  }
+static void t1304_first_pair(struct Curl_easy *data, const char *filename)
+{
+  static const struct {
+    const char *content;
+    const char *user;
+    NETRCcode result;
+    const char *login;
+    const char *passwd;
+  } tests[] = {
+    /* a keyword without value takes the next "machine" as value, the
+     * following entry must not replace what the matching one provided */
+    { "machine example.com login admin password passwd # the account\n"
+      "machine other.example login other password secret",
+      NULL, NETRC_OK, "admin", "passwd" },
+    { "machine example.com login admin password passwd # the login\n"
+      "machine other.example login other password secret",
+      NULL, NETRC_OK, "admin", "passwd" },
+    { "machine example.com login admin password passwd # the password\n"
+      "machine other.example login other password secret",
+      NULL, NETRC_OK, "admin", "passwd" },
+    { "machine example.com login admin password passwd account\n"
+      "machine other.example login other password secret",
+      NULL, NETRC_OK, "admin", "passwd" },
+    { "machine example.com login admin password passwd account\n"
+      "machine other.example login other password secret",
+      "admin", NETRC_OK, "admin", "passwd" },
+    { "machine example.com login admin password passwd account\n"
+      "machine other.example login other password secret",
+      "other", NETRC_NO_MATCH, NULL, NULL },
+    /* an account without a value must not consume the next entry's keyword
+     * or merge the following entry into the current one */
+    { "machine example.com login admin account\n"
+      "machine other.example login other password secret",
+      NULL, NETRC_OK, "admin", "" },
+    { "machine example.com login admin account\n"
+      "machine other.example login other password secret",
+      "admin", NETRC_NO_MATCH, NULL, NULL },
+    { "machine example.com login admin account\n"
+      "machine other.example login other password secret",
+      "other", NETRC_NO_MATCH, NULL, NULL },
+    { "machine example.com password passwd account\n"
+      "machine other.example login other password secret",
+      NULL, NETRC_OK, "", "passwd" },
+    { "machine example.com account\n"
+      "machine other.example login other password secret",
+      NULL, NETRC_NO_MATCH, NULL, NULL },
+    { "machine example.com login admin account\n"
+      "default login other password secret",
+      NULL, NETRC_OK, "admin", "" },
+    { "machine example.com login admin account\n"
+      "macdef init\n"
+      "login other password secret\n\n",
+      NULL, NETRC_OK, "admin", "" },
+    { "machine other.example login other account\n"
+      "machine example.com login admin password secret",
+      NULL, NETRC_OK, "admin", "secret" },
+    { "machine example.com login admin account acct1 password passwd",
+      NULL, NETRC_OK, "admin", "passwd" },
+    { "machine example.com login admin account \"machine\" password passwd",
+      NULL, NETRC_OK, "admin", "passwd" },
+    { "machine example.com login admin account",
+      NULL, NETRC_OK, "admin", "" },
+    { "machine example.com login admin password\n"
+      "machine other.example login other password secret",
+      NULL, NETRC_OK, "admin", "machine" },
+    /* the first login and password pair of an entry is used */
+    { "machine example.com login admin password passwd"
+      " login other password secret",
+      NULL, NETRC_OK, "admin", "passwd" },
+    { "machine example.com password passwd login admin"
+      " password secret login other",
+      NULL, NETRC_OK, "admin", "passwd" },
+    { "machine example.com login admin password passwd"
+      " login bob password secret\n"
+      "machine example.com login other password third",
+      "other", NETRC_OK, "other", "third" },
+    /* a comment ends at the end of the line */
+    { "machine example.com login admin # the account\n"
+      "machine other.example login other password secret",
+      NULL, NETRC_OK, "admin", "" },
+    { "machine example.com login admin # the account\n"
+      "machine other.example login other password secret",
+      "admin", NETRC_NO_MATCH, NULL, NULL },
+    { "machine example.com password passwd # the account\n"
+      "machine other.example login other password secret",
+      NULL, NETRC_OK, "", "passwd" },
+    { "machine example.com # login other password secret\n"
+      "  login admin # password secret\n"
+      "  password passwd",
+      NULL, NETRC_OK, "admin", "passwd" },
+    { "machine other.example login other password secret # machine\n"
+      "example.com login admin password passwd",
+      NULL, NETRC_NO_MATCH, NULL, NULL },
+    { "machine example.com login admin password passwd #",
+      NULL, NETRC_OK, "admin", "passwd" },
+    /* not a comment when it is, or is within, a value */
+    { "machine example.com login #admin password #passwd",
+      NULL, NETRC_OK, "#admin", "#passwd" },
+    { "machine example.com login # password pass#wd",
+      NULL, NETRC_OK, "#", "pass#wd" },
+    { "machine example.com account #foo login admin password pass",
+      NULL, NETRC_OK, "admin", "pass" },
+    { "machine example.com account # login admin password pass",
+      NULL, NETRC_OK, "admin", "pass" },
+    { "machine example.com login admin account #foo password pass",
+      NULL, NETRC_OK, "admin", "pass" },
+    { "machine example.com login admin account #foo\n"
+      "machine other.example login other password secret",
+      NULL, NETRC_OK, "admin", "" },
+    /* two login/password pairs in one entry with a requested URL user */
+    { "machine example.com login admin password first "
+      "login deploy password second",
+      "deploy", NETRC_OK, "deploy", "second" },
+    { "machine example.com login admin password first "
+      "password second login deploy",
+      "deploy", NETRC_OK, "deploy", "second" },
+    { "machine example.com login deploy password first "
+      "login deploy password second",
+      "deploy", NETRC_OK, "deploy", "first" },
+    { "machine example.com login admin password first "
+      "login deploy",
+      "deploy", NETRC_NO_MATCH, NULL, NULL },
+    { "machine example.com login admin password first "
+      "password second",
+      "deploy", NETRC_NO_MATCH, NULL, NULL }
+  };
+  size_t i;
+
+  for(i = 0; i < CURL_ARRAYSIZE(tests); ++i)
+    t1304_scan_content(data, filename, tests[i].content, tests[i].user,
+                       tests[i].result, tests[i].login, tests[i].passwd);
 }
 
 static CURLcode test_unit1304(const char *arg)
@@ -208,6 +350,7 @@ static CURLcode test_unit1304(const char *arg)
   Curl_creds_unlink(&cr_out);
 
   t1304_empty_literals(data, arg);
+  t1304_first_pair(data, arg);
 
   UNITTEST_END(t1304_stop(data))
 }

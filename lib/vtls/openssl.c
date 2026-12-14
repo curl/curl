@@ -43,6 +43,7 @@
 #include "vauth/vauth.h"
 #include "vtls/keylog.h"
 #include "vtls/hostcheck.h"
+#include "slist.h"
 #include "transfer.h"
 #include "multiif.h"
 #include "curlx/strerr.h"
@@ -1726,16 +1727,13 @@ static struct curl_slist *ossl_engines_list(struct Curl_easy *data)
 {
   struct curl_slist *list = NULL;
 #ifdef USE_OPENSSL_ENGINE
-  struct curl_slist *beg;
   ENGINE *e;
 
   for(e = ENGINE_get_first(); e; e = ENGINE_get_next(e)) {
-    beg = curl_slist_append(list, ENGINE_get_id(e));
-    if(!beg) {
-      curl_slist_free_all(list);
+    if(Curl_slist_add(&list, ENGINE_get_id(e))) {
+      Curl_slist_safefree(&list);
       return NULL;
     }
-    list = beg;
   }
 #endif
   (void)data;
@@ -3878,8 +3876,10 @@ CURLcode Curl_ossl_ctx_init(struct ossl_ctx *octx,
   SSL_CTX_set_mode(octx->ssl_ctx, SSL_MODE_ACCEPT_MOVING_WRITE_BUFFER);
   /* Prevent OpenSSL from receiving more records from the BIO when
    * TLS Meta records (like Session Tickets) are encountered. A server
-   * can stall us with only sending tickets and no data, otherwise. */
-  SSL_CTX_clear_mode(octx->ssl_ctx, SSL_MODE_AUTO_RETRY);
+   * can stall us with only sending tickets and no data, otherwise.
+   * Not for QUIC, where all post-handshake messages need processing. */
+  if(peer->transport != TRNSPRT_QUIC)
+    SSL_CTX_clear_mode(octx->ssl_ctx, SSL_MODE_AUTO_RETRY);
 
   ciphers = conn_config->cipher_list;
   if(!ciphers && (peer->transport != TRNSPRT_QUIC))
@@ -4042,6 +4042,19 @@ void Curl_ossl_report_handshake(struct Curl_easy *data, struct ossl_ctx *octx)
     negotiated_group_name =
       OBJ_nid2sn(SSL_get_negotiated_group(octx->ssl) & 0x0000FFFF);
 #endif
+#elif defined(OPENSSL_IS_AWSLC)
+    SSL_get_peer_signature_type_nid(octx->ssl, &psigtype_nid);
+    negotiated_group_name =
+      SSL_get_group_name(SSL_get_group_id(octx->ssl));
+    {
+      uint16_t sigalg = SSL_get_peer_signature_algorithm(octx->ssl);
+      /* RSA-PSS: AWS-LC reports the key type, OpenSSL the signature type. */
+      if(sigalg && SSL_is_signature_algorithm_rsa_pss(sigalg))
+        psigtype_nid = EVP_PKEY_RSA_PSS;
+    }
+#elif defined(OPENSSL_IS_BORINGSSL)
+    negotiated_group_name =
+      SSL_get_group_name(SSL_get_group_id(octx->ssl));
 #endif
 
     /* Informational message */
@@ -4233,7 +4246,7 @@ static CURLcode ossl_connect_step2(struct Curl_cfilter *cf,
 #ifdef SSL_ERROR_WANT_RETRY_VERIFY
     if(detail == SSL_ERROR_WANT_RETRY_VERIFY) {
       CURL_TRC_CF(data, cf, "SSL_connect() -> want retry_verify");
-      Curl_xfer_pause_recv(data, TRUE, FALSE);
+      Curl_xfer_pause_recv(data, TRUE);
       return CURLE_AGAIN;
     }
 #endif
