@@ -852,6 +852,7 @@ static CURLcode auth_create_digest_http_message(
   }
 
   result = hash(hashbuf, hashthis, strlen(hashthis));
+  curlx_strzero(hashthis);
   curlx_free(hashthis);
   if(result)
     goto oom;
@@ -866,6 +867,7 @@ static CURLcode auth_create_digest_http_message(
     }
 
     result = hash(hashbuf, tmp, strlen(tmp));
+    curlx_strzero(tmp);
     curlx_free(tmp);
     if(result)
       goto oom;
@@ -936,6 +938,7 @@ static CURLcode auth_create_digest_http_message(
   }
 
   result = hash(hashbuf, hashthis, strlen(hashthis));
+  curlx_strzero(hashthis);
   curlx_free(hashthis);
   if(result)
     goto oom;
@@ -1047,6 +1050,8 @@ static CURLcode auth_create_digest_http_message(
   result = CURLE_OK;
 
 oom:
+  curlx_memzero(hashbuf, sizeof(hashbuf));
+  curlx_memzero(ha1, sizeof(ha1));
   curlx_free(nonce_quoted);
   curlx_free(realm_quoted);
   curlx_free(uri_quoted);
