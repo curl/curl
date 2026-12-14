@@ -380,4 +380,5 @@ TESTS_C = \
   lib3709.c \
   lib3992.c \
   lib5000.c \
-  lib5004.c
+  lib5004.c \
+  lib5047.c

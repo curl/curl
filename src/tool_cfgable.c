@@ -188,6 +188,7 @@ static void free_config_fields(struct OperationConfig *config)
   curlx_safefree(config->httpsig_headers);
   curlx_safefree(config->httpsig_key);
   curlx_safefree(config->httpsig_keyid);
+  curlx_safefree(config->httpsig_tag);
   curlx_safefree(config->ech);
   curlx_safefree(config->ech_config);
   curlx_safefree(config->ech_public);

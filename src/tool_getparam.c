@@ -172,9 +172,12 @@ static const struct LongShort aliases[] = {
   {"http3-only",                 ARG_NONE|ARG_TLS, ' ', C_HTTP3_ONLY},
 #ifndef CURL_DISABLE_HTTPSIG
   {"httpsig-algo",               ARG_STRG, ' ', C_HTTPSIG_ALGORITHM},
+  {"httpsig-expires",            ARG_UNUM, ' ', C_HTTPSIG_EXPIRES},
   {"httpsig-headers",            ARG_STRG, ' ', C_HTTPSIG_HEADERS},
   {"httpsig-key",                ARG_FILE|ARG_CLEAR, ' ', C_HTTPSIG_KEY},
   {"httpsig-keyid",              ARG_STRG, ' ', C_HTTPSIG_KEYID},
+  {"httpsig-nonce",              ARG_BOOL, ' ', C_HTTPSIG_NONCE},
+  {"httpsig-tag",                ARG_STRG, ' ', C_HTTPSIG_TAG},
 #endif
   {"ignore-content-length",      ARG_BOOL, ' ', C_IGNORE_CONTENT_LENGTH},
   {"include",                    ARG_BOOL, ' ', C_INCLUDE},
@@ -2029,6 +2032,11 @@ static ParameterError opt_bool(struct OperationConfig *config,
   case C_HTTP0_9: /* --http0.9 */
     config->http09_allowed = toggle;
     break;
+  case C_HTTPSIG_NONCE: /* --httpsig-nonce */
+    if(!feature_httpsig)
+      return PARAM_LIBCURL_DOESNT_SUPPORT;
+    config->httpsig_nonce = toggle;
+    break;
   case C_PROXY_HTTP2: /* --proxy-http2 */
     if(!feature_httpsproxy || !feature_http2)
       return PARAM_LIBCURL_DOESNT_SUPPORT;
@@ -2400,6 +2408,13 @@ static ParameterError opt_unum(struct OperationConfig *config,
   case C_KEEPALIVE_CNT: /* --keepalive-cnt */
     config->alivecnt = val;
     break;
+  case C_HTTPSIG_EXPIRES: /* --httpsig-expires */
+    if(!feature_httpsig)
+      return PARAM_LIBCURL_DOESNT_SUPPORT;
+    if(val > 86400) /* one day, the libcurl maximum */
+      return PARAM_NUMBER_TOO_LARGE;
+    config->httpsig_expires = (int)val;
+    break;
   case C_TFTP_BLKSIZE: /* --tftp-blksize */
     config->tftp_blksize = val;
     break;
@@ -2584,6 +2599,12 @@ static ParameterError opt_string(struct OperationConfig *config,
       err = PARAM_LIBCURL_DOESNT_SUPPORT;
     else
       err = getstr(&config->httpsig_headers, nextarg, DENY_BLANK);
+    break;
+  case C_HTTPSIG_TAG: /* --httpsig-tag */
+    if(!feature_httpsig)
+      err = PARAM_LIBCURL_DOESNT_SUPPORT;
+    else
+      err = getstr(&config->httpsig_tag, nextarg, DENY_BLANK);
     break;
   case C_INTERFACE: /* --interface */
     /* interface */

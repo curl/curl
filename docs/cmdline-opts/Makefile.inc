@@ -135,9 +135,12 @@ DPAGES = \
   http3.md \
   http3-only.md \
   httpsig-algo.md \
+  httpsig-expires.md \
   httpsig-headers.md \
   httpsig-key.md \
   httpsig-keyid.md \
+  httpsig-nonce.md \
+  httpsig-tag.md \
   ignore-content-length.md \
   insecure.md \
   interface.md \

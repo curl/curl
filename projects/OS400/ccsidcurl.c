@@ -1105,6 +1105,7 @@ CURLcode curl_easy_setopt_ccsid(CURL *curl, CURLoption tag, ...)
   case CURLOPT_HTTPSIG_HEADERS:
   case CURLOPT_HTTPSIG_KEY:
   case CURLOPT_HTTPSIG_KEYID:
+  case CURLOPT_HTTPSIG_TAG:
   case CURLOPT_INTERFACE:
   case CURLOPT_ISSUERCERT:
   case CURLOPT_KEYPASSWD:

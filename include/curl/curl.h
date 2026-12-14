@@ -2291,6 +2291,15 @@ typedef enum {
   /* HTTP priorities, RFC 9218 */
   CURLOPT(CURLOPT_HTTP_PRIO, CURLOPTTYPE_LONG, 333),
 
+  /* Seconds after creation when an HTTP Message Signature expires */
+  CURLOPT(CURLOPT_HTTPSIG_EXPIRES, CURLOPTTYPE_LONG, 334),
+
+  /* Add a random nonce parameter to HTTP Message Signatures */
+  CURLOPT(CURLOPT_HTTPSIG_NONCE, CURLOPTTYPE_LONG, 335),
+
+  /* Tag parameter for HTTP Message Signatures */
+  CURLOPT(CURLOPT_HTTPSIG_TAG, CURLOPTTYPE_STRINGPOINT, 336),
+
   CURLOPT_LASTENTRY /* the last unused */
 } CURLoption;
 
