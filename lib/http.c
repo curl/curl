@@ -713,6 +713,22 @@ static CURLcode output_auth_headers(struct Curl_easy *data,
   return result;
 }
 
+/* The methods a peer offered and the one picked among them apply to that
+   peer only. Forget them when the request goes to another peer, unless told
+   to keep them, so that the new peer is asked first when more than one
+   method is allowed. */
+static void auth_tie_to_peer(struct auth *auth, struct Curl_peer **pauth_peer,
+                             struct Curl_peer *peer, bool keep)
+{
+  if(!Curl_peer_equal(*pauth_peer, peer)) {
+    if(!keep) {
+      auth->picked = CURLAUTH_NONE;
+      auth->avail = CURLAUTH_NONE;
+    }
+    Curl_peer_link(pauth_peer, peer);
+  }
+}
+
 CURLcode Curl_http_output_auth(struct Curl_easy *data,
                                struct connectdata *conn,
                                Curl_HttpReq httpreq,
@@ -731,6 +747,17 @@ CURLcode Curl_http_output_auth(struct Curl_easy *data,
   DEBUGASSERT(data);
   authhost = &data->state.authhost;
   authproxy = &data->state.authproxy;
+
+  /* With CURLOPT_UNRESTRICTED_AUTH, the method picked for an origin keeps
+     getting used for the origins it redirects to. */
+  auth_tie_to_peer(authhost, &data->state.authhost_origin, data->state.origin,
+                   data->set.allow_auth_to_other_hosts &&
+                   data->state.this_is_a_follow);
+#ifndef CURL_DISABLE_PROXY
+  if(conn->http_proxy.peer)
+    auth_tie_to_peer(authproxy, &data->state.authproxy_peer,
+                     conn->http_proxy.peer, FALSE);
+#endif
 
   if(
 #ifndef CURL_DISABLE_PROXY

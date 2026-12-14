@@ -524,6 +524,10 @@ struct UrlState {
 #endif
   struct auth authhost;  /* auth details for host */
   struct auth authproxy; /* auth details for proxy */
+  struct Curl_peer *authhost_origin; /* origin the authhost methods were
+                                        offered by and picked for */
+  struct Curl_peer *authproxy_peer;  /* proxy the authproxy methods were
+                                        offered by and picked for */
 
 #ifdef USE_CURL_ASYNC
   struct Curl_resolv_async *async;  /* asynchronous name resolver data */
