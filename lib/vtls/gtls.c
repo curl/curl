@@ -80,7 +80,6 @@ static void tls_log_func(int level, const char *str)
 
 struct gtls_ssl_backend_data {
   struct gtls_ctx gtls;
-  BIT(renegotiating); /* a server-initiated renegotiation is in progress */
 };
 
 static ssize_t gtls_push(void *s, const void *buf, size_t blen)
@@ -233,7 +232,7 @@ static void unload_file(gnutls_datum_t data)
   curlx_free(data.data);
 }
 
-/* this function does an SSL/TLS (re-)handshake */
+/* this function does an SSL/TLS handshake */
 static CURLcode cf_gtls_handshake(struct Curl_cfilter *cf,
                                   struct Curl_easy *data)
 {
@@ -2040,25 +2039,6 @@ static bool gtls_data_pending(struct Curl_cfilter *cf,
   return FALSE;
 }
 
-/* Continue a renegotiation that the server started. Returns CURLE_AGAIN
-   while it is not finished, so that no application data is read or sent
-   in the middle of the handshake. */
-static CURLcode gtls_renegotiate(struct Curl_cfilter *cf,
-                                 struct Curl_easy *data)
-{
-  struct ssl_connect_data *connssl = cf->ctx;
-  struct gtls_ssl_backend_data *backend =
-    (struct gtls_ssl_backend_data *)connssl->backend;
-  CURLcode result;
-
-  result = cf_gtls_handshake(cf, data);
-  if(result != CURLE_AGAIN) {
-    backend->renegotiating = FALSE;
-    CURL_TRC_CF(data, cf, "renegotiation done -> %d", (int)result);
-  }
-  return result;
-}
-
 static CURLcode gtls_send(struct Curl_cfilter *cf,
                           struct Curl_easy *data,
                           const void *buf,
@@ -2074,12 +2054,6 @@ static CURLcode gtls_send(struct Curl_cfilter *cf,
 
   DEBUGASSERT(backend);
   *pnwritten = 0;
-
-  if(backend->renegotiating) {
-    result = gtls_renegotiate(cf, data);
-    if(result)
-      goto out;
-  }
 
   while(remain) {
     backend->gtls.io_result = CURLE_OK;
@@ -2227,12 +2201,6 @@ static CURLcode gtls_recv(struct Curl_cfilter *cf,
 
   DEBUGASSERT(backend);
 
-  if(backend->renegotiating) {
-    result = gtls_renegotiate(cf, data);
-    if(result)
-      goto out;
-  }
-
   nread = gnutls_record_recv(backend->gtls.session, buf, blen);
 
   if(nread >= 0)
@@ -2242,14 +2210,13 @@ static CURLcode gtls_recv(struct Curl_cfilter *cf,
     goto out;
   }
   else if(nread == GNUTLS_E_REHANDSHAKE) {
-    /* TLSv1.2 renegotiation started by the server (TLSv1.3 key updates
-       are handled inside gnutls_record_recv()). The handshake may need
-       more than one call, keep at it until it is done before reading
-       application data again. */
-    backend->renegotiating = TRUE;
-    result = gtls_renegotiate(cf, data);
-    if(!result)
-      result = CURLE_AGAIN; /* make us get called again. */
+    /* TLSv1.2 renegotiation is disabled; inform the server and fail.
+       (TLSv1.3 key updates are handled inside gnutls_record_recv().) */
+    (void)gnutls_alert_send(backend->gtls.session,
+                            GNUTLS_AL_WARNING,
+                            GNUTLS_A_NO_RENEGOTIATION);
+    failf(data, "GnuTLS: TLS renegotiation refused");
+    result = CURLE_RECV_ERROR;
     goto out;
   }
   else {
