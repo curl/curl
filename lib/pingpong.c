@@ -91,7 +91,8 @@ static CURLcode pp_send(struct pingpong *pp,
     pp->do_send(data, pp->io_user_data, buf, blen, eos, pnwritten) :
     Curl_conn_send(data, buf, blen, eos, pnwritten);
 
-  Curl_pp_activity(data, pp);
+  if(!result)
+    Curl_pp_activity(data, pp);
 
   return result;
 }
