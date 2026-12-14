@@ -312,6 +312,11 @@ const struct helptxt helptext[] = {
     CURLHELP_AUTH | CURLHELP_HTTP },
 #endif
 #ifndef CURL_DISABLE_HTTPSIG
+  { "    --httpsig-expires <seconds>",
+    "Lifetime of HTTP Message Signatures",
+    CURLHELP_AUTH | CURLHELP_HTTP },
+#endif
+#ifndef CURL_DISABLE_HTTPSIG
   { "    --httpsig-headers <components>",
     "Components to sign for HTTP Message Signatures",
     CURLHELP_AUTH | CURLHELP_HTTP },
@@ -324,6 +329,16 @@ const struct helptxt helptext[] = {
 #ifndef CURL_DISABLE_HTTPSIG
   { "    --httpsig-keyid <id>",
     "Key identifier for HTTP Message Signatures",
+    CURLHELP_AUTH | CURLHELP_HTTP },
+#endif
+#ifndef CURL_DISABLE_HTTPSIG
+  { "    --httpsig-nonce",
+    "Add a nonce to HTTP Message Signatures",
+    CURLHELP_AUTH | CURLHELP_HTTP },
+#endif
+#ifndef CURL_DISABLE_HTTPSIG
+  { "    --httpsig-tag <tag>",
+    "Tag for HTTP Message Signatures",
     CURLHELP_AUTH | CURLHELP_HTTP },
 #endif
   { "    --ignore-content-length",

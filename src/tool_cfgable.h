@@ -154,6 +154,7 @@ struct OperationConfig {
   char *httpsig_headers;
   char *httpsig_key;
   char *httpsig_keyid;
+  char *httpsig_tag;
   char *ech;                      /* Config set by --ech keywords */
   char *ech_config;               /* Config set by "--ech esl:" option */
   char *ech_public;               /* Config set by "--ech pn:" option */
@@ -188,6 +189,7 @@ struct OperationConfig {
   long tftp_blksize;        /* TFTP BLKSIZE option */
   long alivetime;           /* keepalive-time */
   long alivecnt;            /* keepalive-cnt */
+  int httpsig_expires;      /* httpsig-expires */
   long gssapi_delegation;
   long expect100timeout_ms;
   long happy_eyeballs_timeout_ms; /* happy eyeballs timeout in milliseconds.
@@ -240,6 +242,7 @@ struct OperationConfig {
   BIT(netrc);
   BIT(crlf);
   BIT(http09_allowed);
+  BIT(httpsig_nonce);
   BIT(nobuffer);
   BIT(readbusy);            /* set when reading input returns EAGAIN */
   BIT(globoff);

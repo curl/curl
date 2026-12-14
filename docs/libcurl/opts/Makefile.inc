@@ -229,9 +229,12 @@ man_MANS =                                      \
   CURLOPT_HTTPPOST.3                            \
   CURLOPT_HTTPPROXYTUNNEL.3                     \
   CURLOPT_HTTPSIG_ALGORITHM.3                   \
+  CURLOPT_HTTPSIG_EXPIRES.3                     \
   CURLOPT_HTTPSIG_HEADERS.3                     \
   CURLOPT_HTTPSIG_KEY.3                         \
   CURLOPT_HTTPSIG_KEYID.3                       \
+  CURLOPT_HTTPSIG_NONCE.3                       \
+  CURLOPT_HTTPSIG_TAG.3                         \
   CURLOPT_IGNORE_CONTENT_LENGTH.3               \
   CURLOPT_INFILESIZE.3                          \
   CURLOPT_INFILESIZE_LARGE.3                    \

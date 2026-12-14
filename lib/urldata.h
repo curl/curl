@@ -747,6 +747,7 @@ enum dupstring {
   STRING_HTTPSIG_KEY,    /* hex-encoded key data */
   STRING_HTTPSIG_KEYID,  /* key identifier */
   STRING_HTTPSIG_HEADERS, /* space-separated components to sign */
+  STRING_HTTPSIG_TAG,    /* tag parameter */
 #endif
 #ifndef CURL_DISABLE_PROXY
   STRING_HAPROXY_CLIENT_IP,     /* CURLOPT_HAPROXY_CLIENT_IP */
@@ -935,6 +936,9 @@ struct UserDefined {
   int tcp_keepcnt;      /* maximum number of keepalive probes */
 
   uint32_t maxconnects; /* Max idle connections in the connection cache */
+#ifndef CURL_DISABLE_HTTPSIG
+  uint32_t httpsig_expires; /* seconds from created to expires, 0 for none */
+#endif
 #if defined(USE_HTTP2) || defined(USE_HTTP3)
   /* Priority information for an easy handle in relation to others on the same
      connection. */
@@ -1057,6 +1061,9 @@ struct UserDefined {
                           transfer-encoded (chunked, compressed) */
   BIT(http_ce_skip);   /* pass the raw body data to the user, even when
                           content-encoded (chunked, compressed) */
+#ifndef CURL_DISABLE_HTTPSIG
+  BIT(httpsig_nonce);  /* add a random nonce to HTTP Message Signatures */
+#endif
   BIT(proxy_transfer_mode); /* set transfer mode (;type=<a|i>) when doing
                                FTP via an HTTP proxy */
 #if defined(HAVE_GSSAPI) || defined(USE_WINDOWS_SSPI)
