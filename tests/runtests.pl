@@ -690,6 +690,8 @@ sub checksystemfeatures {
             $feature{"zstd"} = $feat =~ /zstd/i;
             # SSPI enabled
             $feature{"SSPI"} = $feat =~ /SSPI/i;
+            # libgsasl enabled
+            $feature{"gsasl"} = $feat =~ /gsasl/i;
             # GSS-API enabled
             $feature{"GSS-API"} = $feat =~ /GSS-API/i;
             # Kerberos enabled

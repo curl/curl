@@ -511,6 +511,7 @@ Features testable here are:
 - `DoH`
 - `getrlimit`
 - `GnuTLS`
+- `gsasl` - libgsasl is used
 - `GSS-API`
 - `h2c`
 - `headers-api`
