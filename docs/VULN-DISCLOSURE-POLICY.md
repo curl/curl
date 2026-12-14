@@ -222,6 +222,11 @@ worse scenarios without having to trigger any special code paths. For example
 by stalling, being terribly slow, sending fake results or by delivering
 enormous amounts of data unexpectedly.
 
+## On broken proxies
+
+Issues that only present a security risk when a proxy violates the protocol
+specification or malfunctions generally do not qualify as vulnerabilities.
+
 ## We assume tests
 
 Issues that are *likely* to be detected by basic testing are not
