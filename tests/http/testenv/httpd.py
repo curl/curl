@@ -33,7 +33,7 @@ import textwrap
 import time
 from datetime import datetime, timedelta, timezone
 from json import JSONEncoder
-from typing import ClassVar, Dict, List, Optional, Union
+from typing import ClassVar
 
 from .curl import CurlClient, ExecResult
 from .env import Env, EnvError
@@ -44,7 +44,7 @@ log = logging.getLogger(__name__)
 
 class Httpd:
 
-    MODULES: ClassVar[List[str]] = [
+    MODULES: ClassVar[list[str]] = [
         'log_config', 'logio', 'unixd', 'version', 'watchdog',
         'authn_core', 'authn_file',
         'authz_user', 'authz_core', 'authz_host',
@@ -55,14 +55,14 @@ class Httpd:
         'brotli',
         'mpm_event',
     ]
-    COMMON_MODULES_DIRS: ClassVar[List[str]] = [
+    COMMON_MODULES_DIRS: ClassVar[list[str]] = [
         '/usr/lib/apache2/modules',  # debian
         '/usr/libexec/apache2/',     # macos
     ]
 
     MOD_CURLTEST = None
 
-    PORT_SPECS: ClassVar[Dict[str, int]] = {
+    PORT_SPECS: ClassVar[dict[str, int]] = {
         'http': socket.SOCK_STREAM,
         'https': socket.SOCK_STREAM,
         'https-tcp-only': socket.SOCK_STREAM,
@@ -114,7 +114,7 @@ class Httpd:
     def exists(self):
         return os.path.exists(self.env.httpd)
 
-    def set_extra_config(self, domain: str, lines: Optional[Union[str, List[str]]]):
+    def set_extra_config(self, domain: str, lines: str | list[str] | None):
         if lines is None:
             self._extra_configs.pop(domain, None)
         else:
@@ -155,7 +155,7 @@ class Httpd:
 
     def initial_start(self):
 
-        def startup(ports: Dict[str, int]) -> bool:
+        def startup(ports: dict[str, int]) -> bool:
             self.ports.update(ports)
             if self.start():
                 self.env.update_ports(ports)
@@ -513,7 +513,7 @@ class Httpd:
             return 'debug'
         return 'info'
 
-    def _curltest_conf(self, servername) -> List[str]:
+    def _curltest_conf(self, servername) -> list[str]:
         lines = []
         if Httpd.MOD_CURLTEST is not None:
             lines.extend([

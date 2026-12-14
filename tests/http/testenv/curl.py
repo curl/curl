@@ -35,7 +35,7 @@ from datetime import datetime, timedelta, timezone
 from functools import cmp_to_key
 from statistics import fmean, mean
 from threading import Thread
-from typing import Any, ClassVar, Dict, List, Optional, Tuple, Union
+from typing import Any, ClassVar
 from urllib.parse import urlparse
 
 import psutil
@@ -47,10 +47,10 @@ log = logging.getLogger(__name__)
 
 class RunProfile:
 
-    STAT_KEYS: ClassVar[List[str]] = ['cpu', 'rss', 'vsz']
+    STAT_KEYS: ClassVar[list[str]] = ['cpu', 'rss', 'vsz']
 
     @classmethod
-    def AverageStats(cls, profiles: List['RunProfile']):
+    def AverageStats(cls, profiles: list['RunProfile']):
         avg = {}
         stats = [p.stats for p in profiles]
         for key in cls.STAT_KEYS:
@@ -74,7 +74,7 @@ class RunProfile:
         return self._duration
 
     @property
-    def stats(self) -> Optional[Dict[str, Any]]:
+    def stats(self) -> dict[str, Any] | None:
         return self._stats
 
     def sample(self):
@@ -204,9 +204,9 @@ class RunTcpDump:
         self._stdoutfile = os.path.join(self._run_dir, 'tcpdump.out')
         self._stderrfile = os.path.join(self._run_dir, 'tcpdump.err')
 
-    def get_rsts(self, ports: Optional[List[int]] = None,
-                 port_pairs: Optional[List[Tuple[int, int]]] = None
-                 ) -> Optional[List[str]]:
+    def get_rsts(self, ports: list[int] | None = None,
+                 port_pairs: list[tuple[int, int]] | None = None
+                 ) -> list[str] | None:
         if self._proc:
             raise EnvError('tcpdump still running')
         # a pair matches only a RST between exactly these two ports, while
@@ -232,11 +232,11 @@ class RunTcpDump:
         return lines
 
     @property
-    def stats(self) -> Optional[List[str]]:
+    def stats(self) -> list[str] | None:
         return self.get_rsts()
 
     @property
-    def stderr(self) -> List[str]:
+    def stderr(self) -> list[str]:
         if self._proc:
             raise EnvError('tcpdump still running')
         with open(self._stderrfile) as fd:
@@ -286,13 +286,13 @@ class RunTcpDump:
 
 class ExecResult:
 
-    def __init__(self, args: List[str], exit_code: int,
-                 stdout: List[str], stderr: List[str],
-                 duration: Optional[timedelta] = None,
+    def __init__(self, args: list[str], exit_code: int,
+                 stdout: list[str], stderr: list[str],
+                 duration: timedelta | None = None,
                  with_stats: bool = False,
-                 exception: Optional[str] = None,
-                 profile: Optional[RunProfile] = None,
-                 tcpdump: Optional[RunTcpDump] = None):
+                 exception: str | None = None,
+                 profile: RunProfile | None = None,
+                 tcpdump: RunTcpDump | None = None):
         self._args = args
         self._exit_code = exit_code
         self._exception = exception
@@ -336,7 +336,7 @@ class ExecResult:
         return self._exit_code
 
     @property
-    def args(self) -> List[str]:
+    def args(self) -> list[str]:
         return self._args
 
     @property
@@ -348,7 +348,7 @@ class ExecResult:
         return ''.join(self._stdout)
 
     @property
-    def json(self) -> Optional[Dict]:
+    def json(self) -> dict | None:
         """Output as JSON dictionary or None if not parseable."""
         return self._json_out
 
@@ -357,7 +357,7 @@ class ExecResult:
         return ''.join(self._stderr)
 
     @property
-    def trace_lines(self) -> List[str]:
+    def trace_lines(self) -> list[str]:
         return self._stderr
 
     @property
@@ -365,27 +365,27 @@ class ExecResult:
         return self._duration
 
     @property
-    def profile(self) -> Optional[RunProfile]:
+    def profile(self) -> RunProfile | None:
         return self._profile
 
     @property
-    def tcpdump(self) -> Optional[RunTcpDump]:
+    def tcpdump(self) -> RunTcpDump | None:
         return self._tcpdump
 
     @property
-    def response(self) -> Optional[Dict]:
+    def response(self) -> dict | None:
         return self._response
 
     @property
-    def responses(self) -> List[Dict]:
+    def responses(self) -> list[dict]:
         return self._responses
 
     @property
-    def results(self) -> Dict:
+    def results(self) -> dict:
         return self._results
 
     @property
-    def assets(self) -> List:
+    def assets(self) -> list:
         return self._assets
 
     @property
@@ -393,14 +393,14 @@ class ExecResult:
         return self._with_stats
 
     @property
-    def stats(self) -> List:
+    def stats(self) -> list:
         return self._stats
 
     def set_stats(self, stats):
         self._stats = stats
 
     @property
-    def total_connects(self) -> Optional[int]:
+    def total_connects(self) -> int | None:
         if self.stats:
             n = 0
             for stat in self.stats:
@@ -408,19 +408,19 @@ class ExecResult:
             return n
         return None
 
-    def add_response(self, resp: Dict):
+    def add_response(self, resp: dict):
         self._response = resp
         self._responses.append(resp)
 
-    def add_results(self, results: Dict):
+    def add_results(self, results: dict):
         self._results.update(results)
         if 'response' in results:
             self.add_response(results['response'])
 
-    def add_assets(self, assets: List):
+    def add_assets(self, assets: list):
         self._assets.extend(assets)
 
-    def check_exit_code(self, code: Union[int, bool]):
+    def check_exit_code(self, code: int | bool):
         if code is True:
             assert self.exit_code == 0, f'expected exit code {code}, '\
                                         f'got {self.exit_code}\n{self.dump_logs()}'
@@ -431,11 +431,11 @@ class ExecResult:
             assert self.exit_code == code, f'expected exit code {code}, '\
                                            f'got {self.exit_code}\n{self.dump_logs()}'
 
-    def check_response(self, http_status: Optional[int] = 200,
-                       count: Optional[int] = 1,
-                       protocol: Optional[str] = None,
-                       exitcode: Optional[int] = 0,
-                       connect_count: Optional[int] = None):
+    def check_response(self, http_status: int | None = 200,
+                       count: int | None = 1,
+                       protocol: str | None = None,
+                       exitcode: int | None = 0,
+                       connect_count: int | None = None):
         if exitcode:
             self.check_exit_code(exitcode)
             if self.with_stats and isinstance(exitcode, int):
@@ -490,10 +490,10 @@ class ExecResult:
                 f'expected {connect_count}, but {self.total_connects} '\
                 f'were made\n{self.dump_logs()}'
 
-    def check_stats(self, count: int, http_status: Optional[int] = None,
-                    exitcode: Optional[Union[int, List[int]]] = None,
-                    remote_port: Optional[int] = None,
-                    remote_ip: Optional[str] = None):
+    def check_stats(self, count: int, http_status: int | None = None,
+                    exitcode: int | list[int] | None = None,
+                    remote_port: int | None = None,
+                    remote_ip: str | None = None):
         if exitcode is None:
             self.check_exit_code(0)
         elif isinstance(exitcode, int):
@@ -626,14 +626,14 @@ class ExecResult:
             lines.append('<<-------------------------------------------------------\n')
         return ''.join(lines)
 
-    def xfer_trace_for(self, xfer_id) -> List[str]:
+    def xfer_trace_for(self, xfer_id) -> list[str]:
         pat = re.compile(f'^[^[]* \\[{xfer_id}-.*$')
         return [line for line in self._stderr if pat.match(line)]
 
 
 class CurlClient:
 
-    ALPN_ARG: ClassVar[Dict[str, str]] = {
+    ALPN_ARG: ClassVar[dict[str, str]] = {
         'http/0.9': '--http0.9',
         'http/1.0': '--http1.0',
         'http/1.1': '--http1.1',
@@ -643,16 +643,16 @@ class CurlClient:
     }
 
     def __init__(self, env: Env,
-                 run_dir: Optional[str] = None,
-                 timeout: Optional[float] = None,
+                 run_dir: str | None = None,
+                 timeout: float | None = None,
                  silent: bool = False,
-                 run_env: Optional[Dict[str, str]] = None,
-                 server_addr: Optional[str] = None,
+                 run_env: dict[str, str] | None = None,
+                 server_addr: str | None = None,
                  with_dtrace: bool = False,
                  with_perf: bool = False,
                  with_flame: bool = False,
                  force_resolv: bool = True,
-                 socks_args: Optional[List[str]] = None):
+                 socks_args: list[str] | None = None):
         self.env = env
         self._timeout = timeout or env.test_timeout
         self._curl = os.environ.get('CURL', env.curl)
@@ -737,8 +737,8 @@ class CurlClient:
             xargs.append('--proxytunnel')
         return xargs
 
-    def http_get(self, url: str, extra_args: Optional[List[str]] = None,
-                 alpn_proto: Optional[str] = None,
+    def http_get(self, url: str, extra_args: list[str] | None = None,
+                 alpn_proto: str | None = None,
                  def_tracing: bool = True,
                  with_stats: bool = False,
                  with_profile: bool = False,
@@ -750,16 +750,16 @@ class CurlClient:
                          with_profile=with_profile,
                          with_tcpdump=with_tcpdump)
 
-    def http_download(self, urls: List[str],
-                      alpn_proto: Optional[str] = None,
+    def http_download(self, urls: list[str],
+                      alpn_proto: str | None = None,
                       with_stats: bool = True,
                       with_headers: bool = False,
                       with_profile: bool = False,
                       with_tcpdump: bool = False,
                       no_save: bool = False,
-                      limit_rate: Optional[str] = None,
-                      extra_args: Optional[List[str]] = None,
-                      url_options: Optional[Dict[str, List[str]]] = None):
+                      limit_rate: str | None = None,
+                      extra_args: list[str] | None = None,
+                      url_options: dict[str, list[str]] | None = None):
         if extra_args is None:
             extra_args = []
         if no_save:
@@ -785,13 +785,13 @@ class CurlClient:
                          with_profile=with_profile,
                          with_tcpdump=with_tcpdump)
 
-    def http_upload(self, urls: List[str], data: str,
-                    alpn_proto: Optional[str] = None,
+    def http_upload(self, urls: list[str], data: str,
+                    alpn_proto: str | None = None,
                     with_stats: bool = True,
                     with_headers: bool = False,
                     with_profile: bool = False,
                     with_tcpdump: bool = False,
-                    extra_args: Optional[List[str]] = None):
+                    extra_args: list[str] | None = None):
         if extra_args is None:
             extra_args = []
         extra_args.extend([
@@ -807,11 +807,11 @@ class CurlClient:
                          with_profile=with_profile,
                          with_tcpdump=with_tcpdump)
 
-    def http_delete(self, urls: List[str],
-                    alpn_proto: Optional[str] = None,
+    def http_delete(self, urls: list[str],
+                    alpn_proto: str | None = None,
                     with_stats: bool = True,
                     with_profile: bool = False,
-                    extra_args: Optional[List[str]] = None):
+                    extra_args: list[str] | None = None):
         if extra_args is None:
             extra_args = []
         extra_args.extend([
@@ -826,13 +826,13 @@ class CurlClient:
                          with_headers=False,
                          with_profile=with_profile)
 
-    def http_put(self, urls: List[str], data=None, fdata=None,
-                 alpn_proto: Optional[str] = None,
+    def http_put(self, urls: list[str], data=None, fdata=None,
+                 alpn_proto: str | None = None,
                  with_stats: bool = True,
                  with_headers: bool = False,
                  with_profile: bool = False,
                  suppress_cl: bool = False,
-                 extra_args: Optional[List[str]] = None):
+                 extra_args: list[str] | None = None):
         if extra_args is None:
             extra_args = []
         if fdata is not None:
@@ -857,11 +857,11 @@ class CurlClient:
                          with_headers=with_headers,
                          with_profile=with_profile)
 
-    def http_form(self, urls: List[str], form: Dict[str, str],
-                  alpn_proto: Optional[str] = None,
+    def http_form(self, urls: list[str], form: dict[str, str],
+                  alpn_proto: str | None = None,
                   with_stats: bool = True,
                   with_headers: bool = False,
-                  extra_args: Optional[List[str]] = None):
+                  extra_args: list[str] | None = None):
         if extra_args is None:
             extra_args = []
         for key, val in form.items():
@@ -877,12 +877,12 @@ class CurlClient:
                          with_stats=with_stats,
                          with_headers=with_headers)
 
-    def ftp_get(self, urls: List[str],
+    def ftp_get(self, urls: list[str],
                 with_stats: bool = True,
                 with_profile: bool = False,
                 with_tcpdump: bool = False,
                 no_save: bool = False,
-                extra_args: Optional[List[str]] = None):
+                extra_args: list[str] | None = None):
         if extra_args is None:
             extra_args = []
         if no_save:
@@ -906,12 +906,12 @@ class CurlClient:
                          with_profile=with_profile,
                          with_tcpdump=with_tcpdump)
 
-    def ftp_ssl_get(self, urls: List[str],
+    def ftp_ssl_get(self, urls: list[str],
                     with_stats: bool = True,
                     with_profile: bool = False,
                     with_tcpdump: bool = False,
                     no_save: bool = False,
-                    extra_args: Optional[List[str]] = None):
+                    extra_args: list[str] | None = None):
         if extra_args is None:
             extra_args = []
         extra_args.extend([
@@ -922,13 +922,13 @@ class CurlClient:
                             with_tcpdump=with_tcpdump,
                             extra_args=extra_args)
 
-    def ftp_upload(self, urls: List[str],
-                   fupload: Optional[Any] = None,
-                   updata: Optional[str] = None,
+    def ftp_upload(self, urls: list[str],
+                   fupload: Any | None = None,
+                   updata: str | None = None,
                    with_stats: bool = True,
                    with_profile: bool = False,
                    with_tcpdump: bool = False,
-                   extra_args: Optional[List[str]] = None):
+                   extra_args: list[str] | None = None):
         if extra_args is None:
             extra_args = []
         if fupload is not None:
@@ -952,13 +952,13 @@ class CurlClient:
                          with_profile=with_profile,
                          with_tcpdump=with_tcpdump)
 
-    def ftp_ssl_upload(self, urls: List[str],
-                       fupload: Optional[Any] = None,
-                       updata: Optional[str] = None,
+    def ftp_ssl_upload(self, urls: list[str],
+                       fupload: Any | None = None,
+                       updata: str | None = None,
                        with_stats: bool = True,
                        with_profile: bool = False,
                        with_tcpdump: bool = False,
-                       extra_args: Optional[List[str]] = None):
+                       extra_args: list[str] | None = None):
         if extra_args is None:
             extra_args = []
         extra_args.extend([
@@ -969,12 +969,12 @@ class CurlClient:
                                with_tcpdump=with_tcpdump,
                                extra_args=extra_args)
 
-    def ssh_download(self, urls: List[str],
+    def ssh_download(self, urls: list[str],
                      with_stats: bool = True,
                      with_profile: bool = False,
                      with_tcpdump: bool = False,
                      no_save: bool = False,
-                     extra_args: Optional[List[str]] = None):
+                     extra_args: list[str] | None = None):
         if extra_args is None:
             extra_args = []
         if no_save:
@@ -998,13 +998,13 @@ class CurlClient:
                          with_profile=with_profile,
                          with_tcpdump=with_tcpdump)
 
-    def ssh_upload(self, urls: List[str],
-                   fupload: Optional[Any] = None,
-                   updata: Optional[str] = None,
+    def ssh_upload(self, urls: list[str],
+                   fupload: Any | None = None,
+                   updata: str | None = None,
                    with_stats: bool = True,
                    with_profile: bool = False,
                    with_tcpdump: bool = False,
-                   extra_args: Optional[List[str]] = None):
+                   extra_args: list[str] | None = None):
         if extra_args is None:
             extra_args = []
         if fupload is not None:
@@ -1120,7 +1120,7 @@ class CurlClient:
                           profile=profile, tcpdump=tcpdump)
 
     def _raw(self, urls, intext='', timeout=None, options=None, insecure=False,
-             alpn_proto: Optional[str] = None,
+             alpn_proto: str | None = None,
              url_options=None,
              with_stats=False,
              with_headers=True,
@@ -1138,7 +1138,7 @@ class CurlClient:
         return r
 
     def _complete_args(self, urls, timeout=None, options=None,
-                       insecure=False, alpn_proto: Optional[str] = None,
+                       insecure=False, alpn_proto: str | None = None,
                        url_options=None,
                        with_headers: bool = True,
                        def_tracing: bool = True):
@@ -1205,7 +1205,7 @@ class CurlClient:
             args.append(url)
         return args
 
-    def _parse_headerfile(self, headerfile: str, r: Optional[ExecResult] = None) -> ExecResult:
+    def _parse_headerfile(self, headerfile: str, r: ExecResult | None = None) -> ExecResult:
         with open(headerfile) as fd:
             lines = fd.readlines()
         if r is None:
@@ -1290,9 +1290,9 @@ class CurlClient:
                            stdout=cout, stderr=cerr, cwd=self._run_dir, shell=False, check=True)
         return stacks_collapsed
 
-    def _generate_flame(self, curl_args: List[str],
-                        dtrace: Optional[DTraceProfile] = None,
-                        perf: Optional[PerfProfile] = None):
+    def _generate_flame(self, curl_args: list[str],
+                        dtrace: DTraceProfile | None = None,
+                        perf: PerfProfile | None = None):
         assert self._fg_dir
         fg_gen_flame = os.path.join(self._fg_dir, 'flamegraph.pl')
         file_svg = os.path.join(self._run_dir, 'curl.flamegraph.svg')

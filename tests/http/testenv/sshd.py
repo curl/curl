@@ -29,7 +29,6 @@ import stat
 import subprocess
 import time
 from datetime import datetime, timedelta, timezone
-from typing import Dict
 
 from . import CurlClient
 from .env import Env
@@ -204,7 +203,7 @@ class Sshd:
 
     def initial_start(self):
 
-        def startup(ports: Dict[str, int]) -> bool:
+        def startup(ports: dict[str, int]) -> bool:
             self._port = ports[self._port_skey]
             self.mk_host_keys()
             self.mk_user_keys()

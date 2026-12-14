@@ -29,7 +29,7 @@ import socket
 import subprocess
 import time
 from datetime import datetime, timedelta, timezone
-from typing import ClassVar, Dict, Optional
+from typing import ClassVar
 
 from .curl import CurlClient
 from .env import Env
@@ -64,11 +64,11 @@ class H2o:
         return self._port
 
     @property
-    def h1_port(self) -> Optional[int]:
+    def h1_port(self) -> int | None:
         return getattr(self, "_h1_port", None)
 
     @property
-    def h2_port(self) -> Optional[int]:
+    def h2_port(self) -> int | None:
         return getattr(self, "_h2_port", None)
 
     def close_log(self):
@@ -213,7 +213,7 @@ class H2o:
         self,
         live: bool,
         timeout: timedelta,
-        url: Optional[str] = None,
+        url: str | None = None,
         log_prefix: str = "h2o",
     ):
         curl = CurlClient(env=self.env, run_dir=self._tmp_dir)
@@ -247,7 +247,7 @@ class H2o:
 class H2oServer(H2o):
     """h2o HTTP/3 server for testing."""
 
-    PORT_SPECS: ClassVar[Dict[str, int]] = {
+    PORT_SPECS: ClassVar[dict[str, int]] = {
         "h2o_https": socket.SOCK_STREAM,
     }
 
@@ -264,7 +264,7 @@ class H2oServer(H2o):
     def initial_start(self):
         super().initial_start()
 
-        def startup(ports: Dict[str, int]) -> bool:
+        def startup(ports: dict[str, int]) -> bool:
             self._port = ports["h2o_https"]
             if self.start():
                 self.env.update_ports(ports)
@@ -330,7 +330,7 @@ class H2oProxy(H2o):
     def initial_start(self):
         super().initial_start()
 
-        def startup(ports: Dict[str, int]) -> bool:
+        def startup(ports: dict[str, int]) -> bool:
             self._port = ports["h2o_h3proxys"]
             self._h2_port = ports["h2o_h2proxys"]
             self._h1_port = ports["h2o_proxys"]
@@ -420,7 +420,7 @@ error-log: {self._error_log}
         self,
         live: bool,
         timeout: timedelta,
-        url: Optional[str] = None,
+        url: str | None = None,
         log_prefix: str = "h2o",
     ):
         curl = CurlClient(env=self.env, run_dir=self._tmp_dir)
