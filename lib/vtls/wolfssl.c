@@ -510,7 +510,7 @@ static bool wssl_apply_session(
   WOLFSSL_SESSION *session = NULL;
   bool success = FALSE;
 
-  if(scs && scs->sdata && scs->sdata_len &&
+  if(scs && scs->sdata && scs->sdata_len && !Curl_ssl_ech_enabled(cf) &&
      (!scs->alpn || Curl_alpn_contains_proto(alpns, scs->alpn))) {
     /* wolfSSL changes the passed pointer for whatever reasons, yikes */
     const unsigned char *sdata = scs->sdata;
@@ -1251,6 +1251,7 @@ static CURLcode wssl_init_ech(struct wssl_ctx *wctx,
     infof(data, "ECH: cannot force TLSv1.3 [ERROR]");
     return CURLE_SSL_CONNECT_ERROR;
   }
+  wctx->using_ech = TRUE;
   return CURLE_OK;
 }
 #endif /* HAVE_WOLFSSL_CTX_GENERATEECHCONFIG */
