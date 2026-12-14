@@ -383,7 +383,6 @@ CURLcode Curl_cfchain_connect(struct Curl_easy *data,
                 blocking, (int)result, *done);
     if(!result && *done) {
       /* A final sanity check on connection security */
-#if 0
       if((data->state.origin->scheme->flags & PROTOPT_SSL) &&
          chain->primary && !Curl_conn_is_ssl(data->conn)) {
         DEBUGASSERT(0);
@@ -391,7 +390,6 @@ CURLcode Curl_cfchain_connect(struct Curl_easy *data,
         result = CURLE_FAILED_INIT;
         goto out;
       }
-#endif
       /* Now that the complete filter chain is connected, let all filters
        * persist information at the connection. E.g. cf-socket sets the
        * socket and ip related information. */
