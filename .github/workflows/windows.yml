@@ -212,6 +212,9 @@ jobs:
         run: |
           PATH=/usr/bin:/cygdrive/c/my-stunnel/bin
           TFLAGS="-j8 ${TFLAGS}"
+          if [ -x "$(cygpath "${SYSTEMROOT}/System32/curl.exe")" ]; then
+            TFLAGS+=" -vc $(cygpath "${SYSTEMROOT}/System32/curl.exe")"
+          fi
           if [ "${MATRIX_BUILD}" = 'cmake' ]; then
             PATH="$PWD/bld/lib:$PATH"
             cmake --build bld --verbose --target test-ci
@@ -528,6 +531,9 @@ jobs:
               PATH="/c/OpenSSH-Win64:$PATH"
             fi
           fi
+          if [ -x "$(cygpath "${SYSTEMROOT}/System32/curl.exe")" ]; then
+            TFLAGS+=" -vc $(cygpath "${SYSTEMROOT}/System32/curl.exe")"
+          fi
           # detect preinstalled python for the 3 dict and telnet tests
           pyroot="$(/usr/bin/find /c/hostedtoolcache/windows/Python -mindepth 1 -maxdepth 1 -type d -name '*.*' | sort | tail -n 1)"
           PATH="$PATH:/c/my-stunnel/bin:${pyroot}/x64"
@@ -746,6 +752,9 @@ jobs:
           TFLAGS="-j8 ${TFLAGS}"
           TFLAGS+=' !498'  # 'Reject too large HTTP response headers on endless redirects' HTTP, HTTP GET (runtests detecting result code 2009 instead of 56 returned by curl)
           TFLAGS+=' ~3000 ~3001 ~3023 ~3024'  # 'HTTPS localhost, last subject alt name matches, CN does not match' HTTPS, HTTP GET, PEM certificate (returning 56)
+          if [ -x "$(cygpath "${SYSTEMROOT}/System32/curl.exe")" ]; then
+            TFLAGS+=" -vc $(cygpath "${SYSTEMROOT}/System32/curl.exe")"
+          fi
           PATH="$PWD/bld/lib:$PATH:/c/my-stunnel/bin"
           cmake --build bld --target test-ci
 
@@ -1191,6 +1200,9 @@ jobs:
             else
               PATH="/c/OpenSSH-Win64:$PATH"
             fi
+          fi
+          if [ -x "$(cygpath "${SYSTEMROOT}/System32/curl.exe")" ]; then
+            TFLAGS+=" -vc $(cygpath "${SYSTEMROOT}/System32/curl.exe")"
           fi
           PATH="$PWD/bld/lib/${MATRIX_TYPE}:$(cygpath --unix "${VCPKG_INSTALLATION_ROOT}")/installed/${MATRIX_ARCH}-${MATRIX_PLAT}/${MATRIX_TYPE}/bin:$PATH:/c/my-stunnel/bin"
           cmake --build bld --config "${MATRIX_TYPE}" --target test-ci
