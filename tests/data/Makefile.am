@@ -2228,7 +2228,9 @@ TESTCASES = \
   test5035 \
   test5036 \
   test5037 \
-  test5038
+  test5038 \
+  test5039 \
+  test5040
 
 EXTRA_DIST = \
   $(TESTCASES) \

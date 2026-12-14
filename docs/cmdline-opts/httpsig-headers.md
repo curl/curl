@@ -14,7 +14,7 @@ See-also:
   - httpsig-key
   - httpsig-keyid
 Example:
-  - --httpsig-algo ed25519 --httpsig-key key.hex --httpsig-keyid "my-key" --httpsig-headers "method authority content-type:" $URL
+  - --httpsig-algo ed25519 --httpsig-key @key.hex --httpsig-keyid "my-key" --httpsig-headers "method authority content-type:" $URL
 ---
 
 # `--httpsig-headers`
@@ -34,7 +34,7 @@ adds by default (such as `User-Agent`) are not signed unless you set them
 explicitly, for example:
 
     curl --httpsig-algo ed25519 \
-      --httpsig-key k.hex \
+      --httpsig-key @k.hex \
       --httpsig-keyid mykey \
       -H "User-Agent: MyApp/1.0" \
       --httpsig-headers \
