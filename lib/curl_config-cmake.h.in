@@ -103,9 +103,6 @@
 /* disables LDAP */
 #cmakedefine CURL_DISABLE_LDAP 1
 
-/* disables LDAPS */
-#cmakedefine CURL_DISABLE_LDAPS 1
-
 /* disables --libcurl option from the curl tool */
 #cmakedefine CURL_DISABLE_LIBCURL_OPTION 1
 
@@ -369,9 +366,6 @@
 
 /* Define to 1 if you have the lber.h header file. */
 #cmakedefine HAVE_LBER_H 1
-
-/* Use LDAPS implementation */
-#cmakedefine HAVE_LDAP_SSL 1
 
 /* Define to 1 if you have the `ldap_url_parse' function. */
 #cmakedefine HAVE_LDAP_URL_PARSE 1
