@@ -471,6 +471,7 @@ static CURLcode getinfo_offt(struct Curl_easy *data, CURLINFO info,
       *param_offt = (curl_off_t)val;
       return CURLE_OK;
     }
+    break;
   default:
     break;
   }
