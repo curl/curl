@@ -1975,6 +1975,8 @@
      d                 c                   X'00200046'
      d CURLINFO_SIZE_DELIVERED...                                               CURLINFO_OFF_T + 71
      d                 c                   X'00600047'
+     d CURLINFO_ACTIVATIONS...                                                  CURLINFO_OFF_T + 72
+     d                 c                   X'00600048'
       *
      d  CURLINFO_HTTP_CODE...                                                   Old ...RESPONSE_CODE
      d                 c                   X'00200002'
