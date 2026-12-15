@@ -42,8 +42,15 @@ CURL_TIME=1728465947
 <name>
 HSTS ignores a 103 header and processes redirected responses
 </name>
+# Torture runs repeat the command. A saved policy would upgrade the next
+# request to HTTPS on the plain HTTP test server.
 <command>
---location http://first.hsts.example:%HTTPPORT/%TESTNUMBER --hsts %LOGDIR/hsts%TESTNUMBER --resolve first.hsts.example:%HTTPPORT:%HOSTIP --resolve second.hsts.example:%HTTPPORT:%HOSTIP
+--location http://first.hsts.example:%HTTPPORT/%TESTNUMBER --resolve first.hsts.example:%HTTPPORT:%HOSTIP --resolve second.hsts.example:%HTTPPORT:%HOSTIP
+%if torture
+--hsts ""
+%else
+--hsts %LOGDIR/hsts%TESTNUMBER
+%endif
 </command>
 <disable>
 test-duphandle
