@@ -38,6 +38,12 @@ explicitly mentioned below.
 
 The following information can be extracted:
 
+## CURLINFO_ACTIVATIONS
+
+The number of times the transfer has been activated for processing. This
+varies with parallelism, timings, network events and follow requests.
+See CURLINFO_ACTIVATIONS(3)
+
 ## CURLINFO_ACTIVESOCKET
 
 The session's active socket. See CURLINFO_ACTIVESOCKET(3)

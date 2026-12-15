@@ -463,11 +463,22 @@ static CURLcode getinfo_offt(struct Curl_easy *data, CURLINFO info,
       return CURLE_OK;
     }
     break;
+  case CURLINFO_ACTIVATIONS:
+    envstr = getenv("CURL_ACTIVATIONS");
+    if(envstr) {
+      curl_off_t val;
+      curlx_str_number(&envstr, &val, CURL_OFF_T_MAX);
+      *param_offt = (curl_off_t)val;
+      return CURLE_OK;
+    }
   default:
     break;
   }
 #endif
   switch(info) {
+  case CURLINFO_ACTIVATIONS:
+    *param_offt = (curl_off_t)data->progress.activations;
+    break;
   case CURLINFO_FILETIME_T:
     *param_offt = (curl_off_t)data->info.filetime;
     break;

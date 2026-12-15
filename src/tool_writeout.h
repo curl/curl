@@ -29,6 +29,7 @@
 
 typedef enum {
   VAR_NONE,       /* must be the first */
+  VAR_ACTIVATIONS,
   VAR_APPCONNECT_TIME,
   VAR_CERT,
   VAR_CONNECT_TIME,

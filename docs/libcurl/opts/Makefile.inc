@@ -24,6 +24,7 @@
 # Shared between CMakeLists.txt and Makefile.am
 
 man_MANS =                                      \
+  CURLINFO_ACTIVATIONS.3                        \
   CURLINFO_ACTIVESOCKET.3                       \
   CURLINFO_APPCONNECT_TIME.3                    \
   CURLINFO_APPCONNECT_TIME_T.3                  \

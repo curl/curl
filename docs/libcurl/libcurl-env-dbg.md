@@ -23,6 +23,10 @@ These variables are intended for internal use only, subject to change and have
 many effects on the behavior of libcurl. Refer to the source code to determine
 how exactly they are being used.
 
+## `CURL_ACTIVATIONS`
+
+Fake the "activations" counter for CURLINFO_ACTIVATIONS.
+
 ## `CURL_ALTSVC_HTTP`
 
 Bypass the AltSvc HTTPS protocol restriction if this variable exists.
