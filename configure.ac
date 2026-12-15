@@ -2683,7 +2683,6 @@ if test "$CURL_DISABLE_LDAP" != "1" && test "$want_ldap" != "no"; then
 
   CURL_CHECK_HEADER_LBER
   CURL_CHECK_HEADER_LDAP
-  CURL_CHECK_HEADER_LDAP_SSL
 
   dnl Default to failure; AC_CHECK_LIB success paths set this to yes.
   ldap_lib_ok="no"
