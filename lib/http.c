@@ -3125,21 +3125,6 @@ static CURLcode http_header_c(struct Curl_easy *data,
      */
     return Curl_build_unencoding_stack(data, v, FALSE);
   }
-  /* check for Content-Type: header lines to get the MIME-type */
-  v = HD_VAL(hd, hdlen, "Content-Type:");
-  if(v && (k->httpcode/100 >= 2)) {
-    char *contenttype = Curl_copy_header_value(hd);
-    if(!contenttype)
-      return CURLE_OUT_OF_MEMORY;
-    if(!*contenttype)
-      /* ignore empty data */
-      curlx_free(contenttype);
-    else {
-      curlx_free(data->info.contenttype);
-      data->info.contenttype = contenttype;
-    }
-    return CURLE_OK;
-  }
   if((k->httpversion < 20) &&
      HD_IS_AND_SAYS(hd, hdlen, "Connection:", "close")) {
     /*

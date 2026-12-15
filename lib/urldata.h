@@ -380,7 +380,6 @@ struct PureInfo {
                       time was unretrievable. */
   curl_off_t request_size; /* the amount of bytes sent in the request(s) */
   curl_off_t numconnects; /* how many new connections libcurl created */
-  char *contenttype; /* the content type of the object */
   char *wouldredirect; /* URL this would have been redirected to if asked to */
   char *effective_url; /* when needed */
   curl_off_t retry_after; /* info from Retry-After: header */

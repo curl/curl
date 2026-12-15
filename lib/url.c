@@ -293,7 +293,6 @@ CURLcode Curl_close(struct Curl_easy **datap)
   Curl_http_auth_cleanup_digest(data);
 #endif
   curlx_safefree(data->state.most_recent_ftp_entrypath);
-  curlx_safefree(data->info.contenttype);
   curlx_safefree(data->info.wouldredirect);
   curlx_safefree(data->info.effective_url);
 
