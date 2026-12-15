@@ -2291,6 +2291,9 @@ typedef enum {
   /* HTTP priorities, RFC 9218 */
   CURLOPT(CURLOPT_HTTP_PRIO, CURLOPTTYPE_LONG, 333),
 
+  /* the curves requested by the TLS client in the HTTPS proxy handshake */
+  CURLOPT(CURLOPT_PROXY_SSL_EC_CURVES, CURLOPTTYPE_STRINGPOINT, 334),
+
   CURLOPT_LASTENTRY /* the last unused */
 } CURLoption;
 
