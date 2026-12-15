@@ -62,7 +62,6 @@ void Curl_initinfo(struct Curl_easy *data)
   info->httpauthpicked = 0;
   info->numconnects = 0;
 
-  curlx_safefree(info->contenttype);
   curlx_safefree(info->wouldredirect);
   curlx_safefree(info->effective_url);
 
@@ -156,9 +155,32 @@ static CURLcode getinfo_char(struct Curl_easy *data, CURLINFO info,
     *param_charp = m;
   }
     break;
-  case CURLINFO_CONTENT_TYPE:
-    *param_charp = data->info.contenttype;
+  case CURLINFO_CONTENT_TYPE: {
+    struct curl_header *head;
+    CURLHcode hcode;
+    *param_charp = NULL;
+    hcode = curl_easy_header(data, "Content-Type", 0, CURLH_HEADER, -1,
+                             &head);
+    if(!hcode) {
+      size_t n = head->amount;
+      /* if more than one header is present, get the last that isn't blank */
+      while(n > 1) {
+        hcode = curl_easy_header(data, "Content-Type", n - 1,
+                                 CURLH_HEADER, -1, &head);
+        if(hcode)
+          return CURLE_OUT_OF_MEMORY;
+        if(head->value && head->value[0]) {
+          /* only return non-blank strings */
+          break;
+        }
+        n--;
+      }
+
+      if(head->value && head->value[0])
+        *param_charp = head->value;
+    }
     break;
+  }
   case CURLINFO_PRIVATE:
     *param_charp = (const char *)data->set.private_data;
     break;
