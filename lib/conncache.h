@@ -66,7 +66,7 @@ struct cpool {
  */
 void Curl_cpool_init(struct cpool *cpool,
                      struct Curl_share *share,
-                     size_t size);
+                     uint16_t size);
 
 /* Destroy all connections and free all members */
 void Curl_cpool_destroy(struct cpool *cpool,

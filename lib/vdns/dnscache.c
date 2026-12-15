@@ -839,7 +839,7 @@ static void dnscache_entry_dtor(void *entry)
  *
  * @unittest 1305
  */
-void Curl_dnscache_init(struct Curl_dnscache *dns, size_t size)
+void Curl_dnscache_init(struct Curl_dnscache *dns, uint16_t size)
 {
   Curl_hash_init(&dns->entries, size, CURL_HASH_TYPE_BYTES,
                  dnscache_entry_dtor);

@@ -222,9 +222,9 @@ static void multi_addmsg(struct Curl_multi *multi, struct Curl_easy *data)
 static void multi_timeouts_init(struct Curl_easy *data);
 
 struct Curl_multi *Curl_multi_handle(uint32_t xfer_table_size,
-                                     size_t ev_hashsize,  /* event hash */
-                                     size_t chashsize, /* connection hash */
-                                     size_t dnssize,   /* dns hash */
+                                     uint16_t ev_hashsize,  /* event hash */
+                                     uint16_t chashsize, /* connection hash */
+                                     uint16_t dnssize,   /* dns hash */
                                      size_t sesssize)  /* TLS session cache */
 {
   struct curltime created;
