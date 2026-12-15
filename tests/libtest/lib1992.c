@@ -67,7 +67,6 @@ static CURLcode test_lib1992(const char *URL)
   t1992_show_ct("null-handle", NULL);
   result = curl_easy_getinfo(curl, CURLINFO_CONTENT_TYPE, (char **)NULL);
   curl_mprintf("null-arg: rc=%d\n", (int)result);
-  result = CURLE_OK;
 
   easy_setopt(curl, CURLOPT_WRITEFUNCTION, tutil_throwaway_cb);
 
