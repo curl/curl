@@ -60,6 +60,7 @@
  *     the existing entry has a lower psl makes a swap. Put the new entry
  *     and its psl there, take the previous entry and its psl and find
  *     the next best slot for the previous entry. */
+/* @unittest 3211 */
 void Curl_u8_strset_init(struct u8_strset *set)
 {
 #if defined(__GNUC__) && __GNUC__ >= 13
@@ -81,6 +82,7 @@ void Curl_u8_strset_init(struct u8_strset *set)
 #endif
 }
 
+/* @unittest 3211 */
 void Curl_u8_strset_clear(struct u8_strset *set)
 {
   uint16_t i;
@@ -195,6 +197,7 @@ uint16_t Curl_u8_strset_count(struct u8_strset *set)
 }
 #endif
 
+/* @unittest 3211 */
 const char *Curl_u8_strset_get(struct u8_strset *set, uint8_t id)
 {
   uint8_t i;
@@ -286,6 +289,7 @@ static void u8_strset_unset(struct u8_strset *set, uint8_t id, bool zero)
   }
 }
 
+/* @unittest 3211 */
 void Curl_u8_strset_unset(struct u8_strset *set, uint8_t id)
 {
   u8_strset_unset(set, id, FALSE);

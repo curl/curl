@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+netrc
+libtest
+</keywords>
+</info>
+
+<reply>
+<data nocheck="yes" crlf="headers">
+HTTP/1.1 200 OK
+Content-Length: 0
+
+</data>
+</reply>
+
+<client>
+<server>
+http
+</server>
+<features>
+netrc
+</features>
+<name>
+netrc is read again after a transfer failed before connecting
+</name>
+<command>
+http://%HOSTIP:%HTTPPORT/%TESTNUMBER %LOGDIR/netrc%TESTNUMBER
+</command>
+</client>
+
+# The first transfer is refused before it gets a connection. The second one
+# must use the credentials the netrc file holds by then.
+<verify>
+<protocol crlf="headers">
+GET /%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+Authorization: Basic %b64[user:new]b64%
+Accept: */*
+
+</protocol>
+</verify>
+</testcase>

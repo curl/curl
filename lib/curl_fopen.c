@@ -77,6 +77,8 @@ UNITTEST char *dirslash(const char *path)
  * name at the time of the open, this function will clone the mode from that
  * file. if 'tempname' is non-NULL, it needs a rename after the file is
  * written.
+ *
+ * @unittest 1699
  */
 CURLcode Curl_fopen(struct Curl_easy *data, const char *filename,
                     FILE **fh, char **tempname)

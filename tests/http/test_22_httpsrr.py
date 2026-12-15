@@ -22,16 +22,16 @@
 #
 ###########################################################################
 #
+import contextlib
 import logging
 import os
 import socket
 import socketserver
 import ssl
 import threading
-from typing import Generator
 
 import pytest
-from testenv import CurlClient, Dnsd, Env
+from testenv import CurlClient, Env
 
 log = logging.getLogger(__name__)
 
@@ -39,14 +39,6 @@ log = logging.getLogger(__name__)
 @pytest.mark.skipif(condition=not Env.curl_is_debug(), reason="needs curl debug")
 @pytest.mark.skipif(condition=not Env.curl_has_feature('HTTPSRR'), reason="no HTTPSRR support")
 class TestHTTPSRR:
-
-    @pytest.fixture(scope='class')
-    @classmethod
-    def dnsd(cls, env: Env) -> Generator[Dnsd, None, None]:
-        dnsd = Dnsd(env=env)
-        assert dnsd.initial_start()
-        yield dnsd
-        dnsd.stop()
 
     def dns_settings(self, dns_method, dnsd):
         run_env = os.environ.copy()
@@ -212,21 +204,19 @@ class TestHTTPSRR:
                     attempts.append(1)
                 first_attempt.set()
                 self.request.settimeout(2)
-                try:
-                    with context.wrap_socket(self.request, server_side=True) as conn:
-                        request = b''
-                        while b'\r\n\r\n' not in request and len(request) < 16384:
-                            data = conn.recv(4096)
-                            if not data:
-                                break
-                            request += data
-                        if request.startswith(b'GET ') and b'\r\n\r\n' in request:
-                            requests.append(conn.selected_alpn_protocol())
-                            conn.sendall(b'HTTP/1.1 200 OK\r\n'
-                                         b'Content-Length: 2\r\n'
-                                         b'Connection: close\r\n\r\nok')
-                except (OSError, ssl.SSLError):
-                    pass
+                with contextlib.suppress(OSError, ssl.SSLError), \
+                     context.wrap_socket(self.request, server_side=True) as conn:
+                    request = b''
+                    while b'\r\n\r\n' not in request and len(request) < 16384:
+                        data = conn.recv(4096)
+                        if not data:
+                            break
+                        request += data
+                    if request.startswith(b'GET ') and b'\r\n\r\n' in request:
+                        requests.append(conn.selected_alpn_protocol())
+                        conn.sendall(b'HTTP/1.1 200 OK\r\n'
+                                     b'Content-Length: 2\r\n'
+                                     b'Connection: close\r\n\r\nok')
 
         class DNSGate(socketserver.BaseRequestHandler):
             def handle(self):

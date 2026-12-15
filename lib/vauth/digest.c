@@ -645,30 +645,38 @@ CURLcode Curl_auth_decode_digest_http_message(const char *chlg,
         if(!digest->algorithm)
           return CURLE_OUT_OF_MEMORY;
 
-        if(curl_strequal(content, "MD5-sess"))
+        if(curl_strequal(content, "MD5-sess")) {
 #ifdef CURL_HAVE_MD5
           digest->algo = ALGO_MD5SESS;
 #else
+          Curl_auth_digest_cleanup(digest);
           return CURLE_NOT_BUILT_IN;
 #endif
-        else if(curl_strequal(content, "MD5"))
+        }
+        else if(curl_strequal(content, "MD5")) {
 #ifdef CURL_HAVE_MD5
           digest->algo = ALGO_MD5;
 #else
+          Curl_auth_digest_cleanup(digest);
           return CURLE_NOT_BUILT_IN;
 #endif
-        else if(curl_strequal(content, "SHA-256"))
+        }
+        else if(curl_strequal(content, "SHA-256")) {
 #ifdef CURL_HAVE_SHA256
           digest->algo = ALGO_SHA256;
 #else
+          Curl_auth_digest_cleanup(digest);
           return CURLE_NOT_BUILT_IN;
 #endif
-        else if(curl_strequal(content, "SHA-256-SESS"))
+        }
+        else if(curl_strequal(content, "SHA-256-SESS")) {
 #ifdef CURL_HAVE_SHA256
           digest->algo = ALGO_SHA256SESS;
 #else
+          Curl_auth_digest_cleanup(digest);
           return CURLE_NOT_BUILT_IN;
 #endif
+        }
         else if(curl_strequal(content, "SHA-512-256")) {
 #ifdef CURL_HAVE_SHA512_256
           digest->algo = ALGO_SHA512_256;
@@ -844,6 +852,7 @@ static CURLcode auth_create_digest_http_message(
   }
 
   result = hash(hashbuf, hashthis, strlen(hashthis));
+  curlx_strzero(hashthis);
   curlx_free(hashthis);
   if(result)
     goto oom;
@@ -858,6 +867,7 @@ static CURLcode auth_create_digest_http_message(
     }
 
     result = hash(hashbuf, tmp, strlen(tmp));
+    curlx_strzero(tmp);
     curlx_free(tmp);
     if(result)
       goto oom;
@@ -928,6 +938,7 @@ static CURLcode auth_create_digest_http_message(
   }
 
   result = hash(hashbuf, hashthis, strlen(hashthis));
+  curlx_strzero(hashthis);
   curlx_free(hashthis);
   if(result)
     goto oom;
@@ -1039,6 +1050,8 @@ static CURLcode auth_create_digest_http_message(
   result = CURLE_OK;
 
 oom:
+  curlx_memzero(hashbuf, sizeof(hashbuf));
+  curlx_memzero(ha1, sizeof(ha1));
   curlx_free(nonce_quoted);
   curlx_free(realm_quoted);
   curlx_free(uri_quoted);

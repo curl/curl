@@ -240,6 +240,13 @@ static CURLcode test_lib2700(const char *URL)
 
   while(!stop) {
     result = recv_frame(curl, &stop);
+    if(result == CURLE_RECV_ERROR) {
+      /* a failed connection must keep failing */
+      size_t nread;
+      const struct curl_ws_frame *meta;
+      if(curl_ws_recv(curl, NULL, 0, &nread, &meta) != result)
+        result = TEST_ERR_FAILURE;
+    }
     if(result)
       goto test_cleanup;
   }

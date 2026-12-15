@@ -36,8 +36,11 @@ structs properly filled in as described for CURLOPT_QUOTE(3).
 Using this option multiple times makes the last set list override the previous
 ones. Set it to NULL to disable its use again.
 
-libcurl does not copy the list, it needs to be kept around until after the
-transfer has completed.
+Before libcurl 8.24.0, the list was not copied and needed to be kept around
+until after the transfer has completed. From libcurl 8.24.0 on, the passed
+list *is* copied and the application can discard it immediately.
+As a consequence the call fails when running out of memory and modifications
+to the slist after the call no longer have any effect.
 
 # DEFAULT
 
@@ -61,13 +64,14 @@ int main(void)
     curl_easy_setopt(curl, CURLOPT_URL, "ftp://example.com/foo.bin");
 
     /* pass in the FTP commands to run after the transfer */
-    curl_easy_setopt(curl, CURLOPT_POSTQUOTE, cmdlist);
+    result = curl_easy_setopt(curl, CURLOPT_POSTQUOTE, cmdlist);
+    curl_slist_free_all(cmdlist);
 
-    result = curl_easy_perform(curl);
+    if(!result)
+      result = curl_easy_perform(curl);
 
     curl_easy_cleanup(curl);
   }
-  curl_slist_free_all(cmdlist);
 }
 ~~~
 

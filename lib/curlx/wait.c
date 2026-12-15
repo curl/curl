@@ -50,6 +50,9 @@
  * Return values:
  *   -1 = system call error, or invalid timeout value
  *    0 = specified timeout has elapsed, or interrupted
+ *
+ * @unittest 2600
+ * @unittest 3300
  */
 int curlx_wait_ms(timediff_t timeout_ms)
 {

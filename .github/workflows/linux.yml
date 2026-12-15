@@ -36,9 +36,9 @@ env:
   CURL_TEST_MIN: 1710
   DO_NOT_TRACK: '1'
   # renovate: datasource=github-tags depName=awslabs/aws-lc
-  AWSLC_VERSION: 5.13.0
+  AWSLC_VERSION: 5.15.0
   # renovate: datasource=github-tags depName=google/boringssl
-  BORINGSSL_VERSION: 0.20261105.0
+  BORINGSSL_VERSION: 0.20261208.0
   # renovate: datasource=github-releases depName=pizlonator/fil-c versioning=semver-coerced
   FIL_C_VERSION: 0.687
   # renovate: datasource=github-tags depName=libressl/portable
@@ -52,7 +52,7 @@ env:
   # renovate: datasource=github-tags depName=openldap/openldap versioning=regex:^(?<major>\d+)_(?<minor>\d+)_(?<patch>\d+)$ extractVersion=^OPENLDAP_REL_ENG_(?<version>.+)$
   OPENLDAP_VERSION: 2_7_2
   # renovate: datasource=github-releases depName=openssl/openssl extractVersion=^openssl-(?<version>.+)$
-  OPENSSL_VERSION: 4.1.0
+  OPENSSL_VERSION: 4.1.1
   # renovate: datasource=github-tags depName=rustls/rustls-ffi
   RUSTLS_VERSION: 0.15.7
   # renovate: datasource=github-tags depName=wolfSSL/wolfssl extractVersion=^v?(?<version>.+)-stable$
@@ -192,6 +192,12 @@ jobs:
             LDFLAGS: -Wl,-rpath,/home/runner/rustls/lib
             PKG_CONFIG_PATH: /home/runner/rustls/lib/pkgconfig
             configure: --with-rustls --enable-ech --enable-debug
+
+          - name: 'schannel-mockup'
+            install_packages: libssl-dev
+            install_steps: schannel-mockup
+            LDFLAGS: -Wl,-rpath,/home/runner/pkg/schannel-mockup/lib
+            generate: -DCURL_USE_SCHANNEL=ON -DCURL_USE_SCHANNEL_MOCKUP=/home/runner/pkg/schannel-mockup -DENABLE_DEBUG=ON
 
           - name: 'wolfssl-all'
             image: ubuntu-26.04-arm
@@ -565,7 +571,7 @@ jobs:
         if: ${{ contains(matrix.build.install_steps, 'libressl-c') && !steps.cache1-libressl-c.outputs.cache-hit }}
         run: |
           curl --disable --fail --silent --show-error --connect-timeout 15 --max-time 120 --retry 6 --retry-connrefused \
-            "https://ftp.openbsd.org/pub/OpenBSD/LibreSSL/libressl-${LIBRESSL_VERSION}.tar.gz" --output pkg.bin
+            "https://cdn.openbsd.org/pub/OpenBSD/LibreSSL/libressl-${LIBRESSL_VERSION}.tar.gz" --output pkg.bin
           sha256sum pkg.bin && tar -xzf pkg.bin && rm -f pkg.bin
           cd "libressl-${LIBRESSL_VERSION}"
           cmake -B . -G Ninja -DLIBRESSL_APPS=OFF -DLIBRESSL_TESTS=OFF -DCMAKE_INSTALL_PREFIX=/home/runner/pkg/libressl
@@ -586,7 +592,7 @@ jobs:
         if: ${{ contains(matrix.build.install_steps, 'libressl-filc') && !steps.cache1-libressl-filc.outputs.cache-hit }}
         run: |
           curl --disable --fail --silent --show-error --connect-timeout 15 --max-time 120 --retry 6 --retry-connrefused \
-            "https://ftp.openbsd.org/pub/OpenBSD/LibreSSL/libressl-${LIBRESSL_VERSION}.tar.gz" --output pkg.bin
+            "https://cdn.openbsd.org/pub/OpenBSD/LibreSSL/libressl-${LIBRESSL_VERSION}.tar.gz" --output pkg.bin
           sha256sum pkg.bin && tar -xzf pkg.bin && rm -f pkg.bin
           cd "libressl-${LIBRESSL_VERSION}"
           cmake -B . -G Ninja -DLIBRESSL_APPS=OFF -DLIBRESSL_TESTS=OFF -DCMAKE_INSTALL_PREFIX=/home/runner/pkg/libressl \
@@ -833,6 +839,17 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: 'build schannel-mockup'
+        if: ${{ contains(matrix.build.install_steps, 'schannel-mockup') }}
+        run: |
+          cmake -S tests/schannel-mockup -B /tmp/bld-schannel-mockup -G Ninja \
+            -DCMAKE_INSTALL_PREFIX=/home/runner/pkg/schannel-mockup \
+            -DCMAKE_INSTALL_LIBDIR=lib \
+            -DENABLE_WERROR=ON
+          cmake --build /tmp/bld-schannel-mockup --verbose
+          ctest --test-dir /tmp/bld-schannel-mockup --output-on-failure
+          cmake --install /tmp/bld-schannel-mockup
+
       - name: 'autoreconf'
         if: ${{ matrix.build.configure }}
         run: autoreconf -fi
@@ -867,9 +884,7 @@ jobs:
         run: cat bld/config.log bld/CMakeFiles/CMakeConfigureLog.yaml 2>/dev/null || true
 
       - name: 'curl_config.h'
-        run: |
-          echo '::group::raw'; cat bld/lib/curl_config.h || true; echo '::endgroup::'
-          grep -F '#define' bld/lib/curl_config.h | sort || true
+        run: echo '::group::raw'; cat bld/lib/curl_config.h || true; echo '::endgroup::'; grep -F '#define' bld/lib/curl_config.h | sort || true
 
       - name: 'libcurl.pc, curl-config'
         run: |

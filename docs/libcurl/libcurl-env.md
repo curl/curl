@@ -27,7 +27,7 @@ supports a set of additional environment variables independently of this.
 When libcurl is given a URL to use in a transfer, it first extracts the scheme
 part from the URL and checks if there is a given proxy set for that in its
 corresponding environment variable. A URL like https://example.com makes
-libcurl use the **http_proxy** variable, while a URL like ftp://example.com
+libcurl use the **https_proxy** variable, while a URL like ftp://example.com
 uses the **ftp_proxy** variable.
 
 These proxy variables are also checked for in their uppercase versions, except

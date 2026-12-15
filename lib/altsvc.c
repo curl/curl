@@ -48,15 +48,6 @@
 
 #define H3VERSION "h3"
 
-/*
- * If USE_IPV6 is disabled, we still want to parse IPv6 addresses, so make
- * sure we have _some_ value for AF_INET6 without polluting our fake value
- * everywhere.
- */
-#if !defined(USE_IPV6) && !defined(AF_INET6)
-#define AF_INET6 (AF_INET + 1)
-#endif
-
 #if defined(DEBUGBUILD) || defined(UNITTESTS)
 /* to play well with debug builds, we can *set* a fixed time this will
    return */
@@ -193,7 +184,7 @@ static bool altsvc_valid_host(const char *host, size_t len)
      curlx_strlen(&ip6) && (curlx_strlen(&ip6) < sizeof(buf))) {
     memcpy(buf, curlx_str(&ip6), curlx_strlen(&ip6));
     buf[curlx_strlen(&ip6)] = 0;
-    return curlx_inet_pton(AF_INET6, buf, addr) == 1;
+    return curlx_inet_pton(PTON_V6, buf, addr);
   }
   return FALSE;
 }
@@ -322,11 +313,11 @@ static CURLcode altsvc_out(struct altsvc *as, FILE *fp)
 #ifdef USE_IPV6
   else {
     char ipv6_unused[16];
-    if(curlx_inet_pton(AF_INET6, as->dst.host, ipv6_unused) == 1) {
+    if(curlx_inet_pton(PTON_V6, as->dst.host, ipv6_unused)) {
       dst6_pre = "[";
       dst6_post = "]";
     }
-    if(curlx_inet_pton(AF_INET6, as->src.host, ipv6_unused) == 1) {
+    if(curlx_inet_pton(PTON_V6, as->src.host, ipv6_unused)) {
       src6_pre = "[";
       src6_post = "]";
     }
@@ -357,6 +348,8 @@ static CURLcode altsvc_out(struct altsvc *as, FILE *fp)
 /*
  * Curl_altsvc_init() creates a new altsvc cache.
  * It returns the new instance or NULL if something goes wrong.
+ *
+ * @unittest 1654
  */
 struct altsvcinfo *Curl_altsvc_init(void)
 {
@@ -379,6 +372,9 @@ struct altsvcinfo *Curl_altsvc_init(void)
 
 /*
  * Curl_altsvc_load() loads alt-svc from file.
+ *
+ * @unittest 1654
+ * @unittest 1669
  */
 CURLcode Curl_altsvc_load(struct altsvcinfo *asi, const char *file)
 {
@@ -407,6 +403,8 @@ CURLcode Curl_altsvc_ctrl(struct Curl_easy *data, const long ctrl)
 /*
  * Curl_altsvc_cleanup() frees an altsvc cache instance and all associated
  * resources.
+ *
+ * @unittest 1654
  */
 void Curl_altsvc_cleanup(struct altsvcinfo **asi)
 {
@@ -427,6 +425,8 @@ void Curl_altsvc_cleanup(struct altsvcinfo **asi)
 
 /*
  * Curl_altsvc_save() writes the altsvc cache to a file.
+ *
+ * @unittest 1654
  */
 CURLcode Curl_altsvc_save(struct Curl_easy *data,
                           struct altsvcinfo *asi, const char *file)
@@ -461,7 +461,10 @@ CURLcode Curl_altsvc_save(struct Curl_easy *data,
       if(result)
         break;
     }
-    curlx_fclose(out);
+    if(fflush(out) || ferror(out))
+      result = CURLE_WRITE_ERROR;
+    if(curlx_fclose(out))
+      result = CURLE_WRITE_ERROR;
     if(!result && tempstore && curlx_rename(tempstore, file))
       result = CURLE_WRITE_ERROR;
 
@@ -625,6 +628,8 @@ static bool altsvc_parse_dest(const char **pp,
  * Currently this function rejects invalid data without returning an error.
  * Invalid hostname, port number will result in the specific alternative
  * being rejected. Unknown protocols are skipped.
+ *
+ * @unittest 1654
  */
 CURLcode Curl_altsvc_parse(struct Curl_easy *data,
                            struct altsvcinfo *asi, const char *value,
@@ -735,6 +740,8 @@ CURLcode Curl_altsvc_parse(struct Curl_easy *data,
 
 /*
  * Return TRUE on a match
+ *
+ * @unittest 1654
  */
 bool Curl_altsvc_lookup(struct altsvcinfo *asi,
                         struct Curl_peer *origin,

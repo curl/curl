@@ -71,9 +71,7 @@ static bool pmatch(const char *hostname, size_t hostlen,
  *
  * Return TRUE on a match. FALSE if not.
  *
- * @unittest: 1397
  */
-
 static bool hostmatch(const char *hostname,
                       size_t hostlen,
                       const char *pattern,
@@ -97,7 +95,7 @@ static bool hostmatch(const char *hostname,
     return pmatch(hostname, hostlen, pattern, patternlen);
 
   /* detect host as IP address or starting with a dot and fail if so */
-  else if(Curl_host_is_ipnum(hostname) || (hostlen > 0 && hostname[0] == '.'))
+  else if(Curl_is_ipaddr(hostname) || (hostlen > 0 && hostname[0] == '.'))
     return FALSE;
 
   /* We require at least 2 dots in the pattern to avoid too wide wildcard
@@ -120,6 +118,8 @@ static bool hostmatch(const char *hostname,
 
 /*
  * Curl_cert_hostcheck() returns TRUE if a match and FALSE if not.
+ *
+ * @unittest 1397
  */
 bool Curl_cert_hostcheck(const char *match, size_t matchlen,
                          const char *hostname, size_t hostlen)

@@ -250,14 +250,15 @@ static CURLcode test_unit1607(const char *arg)
     unitfail++;
     goto error;
   }
-  curl_multi_add_handle(multi, easy);
   list = curl_slist_append(NULL, "reset.example:80:127.0.0.1");
   if(!list) {
     unitfail++;
     goto error;
   }
   curl_easy_setopt(easy, CURLOPT_RESOLVE, list);
+  curl_multi_remove_handle(multi, easy);
   curl_easy_reset(easy);
+  curl_multi_add_handle(multi, easy);
   fail_unless(Curl_loadhostpairs(easy) == CURLE_OK, "load after reset");
   t1607_create_key(&key, "reset.example", 80, CURL_DNST_ADDR);
   fail_unless(!Curl_hash_pick(&multi->dnscache.entries, key.data, key.len),
@@ -274,7 +275,9 @@ static CURLcode test_unit1607(const char *arg)
     goto error;
   }
   curl_easy_setopt(easy, CURLOPT_RESOLVE, list);
+  curl_multi_remove_handle(multi, easy);
   curl_easy_reset(easy);
+  curl_multi_add_handle(multi, easy);
   curl_slist_free_all(list);
   list = NULL;
   fail_unless(Curl_loadhostpairs(easy) == CURLE_OK, "load after free");

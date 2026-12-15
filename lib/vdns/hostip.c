@@ -224,7 +224,7 @@ static struct Curl_addrinfo *get_localhost6(uint16_t port, const char *name)
   sa6.sin6_family = AF_INET6;
   sa6.sin6_port = htons(port16);
 
-  (void)curlx_inet_pton(AF_INET6, "::1", ipv6);
+  (void)curlx_inet_pton(PTON_V6, "::1", ipv6);
   memcpy(&sa6.sin6_addr, ipv6, sizeof(ipv6));
 
   ca->ai_flags     = 0;
@@ -258,7 +258,7 @@ static struct Curl_addrinfo *get_localhost(uint16_t port, const char *name)
   memset(&sa, 0, sizeof(sa));
   sa.sin_family = AF_INET;
   sa.sin_port = htons(port16);
-  if(curlx_inet_pton(AF_INET, "127.0.0.1", (char *)&ipv4) < 1)
+  if(!curlx_inet_pton(PTON_V4, "127.0.0.1", (char *)&ipv4))
     return NULL;
   memcpy(&sa.sin_addr, &ipv4, sizeof(ipv4));
 
@@ -313,25 +313,14 @@ static bool ipv6works(struct Curl_easy *data)
 }
 #endif /* USE_IPV6 */
 
-/*
- * Curl_host_is_ipnum() returns TRUE if the given string is a numerical IPv4
- * (or IPv6 if supported) address.
- */
-bool Curl_host_is_ipnum(const char *hostname)
+/* return true if the given address is a numerical address, either IPv4 or
+   IPv6, also works on IPv6-disabled builds */
+bool Curl_is_ipaddr(const char *address)
 {
-  struct in_addr in;
-#ifdef USE_IPV6
-  struct in6_addr in6;
-#endif
-  if(!hostname || !*hostname)
-    return FALSE;
-  if(curlx_inet_pton(AF_INET, hostname, &in) > 0
-#ifdef USE_IPV6
-     || curlx_inet_pton(AF_INET6, hostname, &in6) > 0
-#endif
-    )
-    return TRUE;
-  return FALSE;
+  char unused[16];
+  return address && address[0] &&
+    (curlx_inet_pton(PTON_V4, address, unused) ||
+     curlx_inet_pton(PTON_V6, address, unused));
 }
 
 /* return TRUE if 'part' is a case insensitive tail of 'full' */
@@ -1014,7 +1003,7 @@ static CURLcode resolv_unix(struct Curl_easy *data,
  * done using this struct) to decrease the reference counter again.
  *
  * If built with a synchronous resolver and use of signals is not
- * disabled by the application, then a nonzero timeout will cause a
+ * disabled by the application, then a non-zero timeout will cause a
  * timeout after the specified number of milliseconds. Otherwise, timeout
  * is ignored.
  *

@@ -24,6 +24,7 @@
 #include "curl_setup.h"
 
 #include "dynhds.h"
+#include "frzn_strs.h"
 #include "strcase.h"
 #include "curlx/strparse.h"
 
@@ -58,6 +59,7 @@ static void entry_free(struct dynhds_entry *e)
   curlx_free(e);
 }
 
+/* @unittest 2602 */
 void Curl_dynhds_init(struct dynhds *dynhds, uint32_t max_entries,
                       uint32_t max_strs_size)
 {
@@ -69,6 +71,7 @@ void Curl_dynhds_init(struct dynhds *dynhds, uint32_t max_entries,
   dynhds->opts = 0;
 }
 
+/* @unittest 2602 */
 void Curl_dynhds_reset(struct dynhds *dynhds)
 {
   DEBUGASSERT(dynhds);
@@ -83,6 +86,7 @@ void Curl_dynhds_reset(struct dynhds *dynhds)
   dynhds->hds_len = dynhds->strs_len = 0;
 }
 
+/* @unittest 2602 */
 void Curl_dynhds_cleanup(struct dynhds *dynhds)
 {
   DEBUGASSERT(dynhds);
@@ -91,6 +95,7 @@ void Curl_dynhds_cleanup(struct dynhds *dynhds)
   dynhds->hds_allc = 0;
 }
 
+/* @unittest 2602 */
 uint32_t Curl_dynhds_count(struct dynhds *dynhds)
 {
   return dynhds->hds_len;
@@ -107,6 +112,7 @@ struct dynhds_entry *Curl_dynhds_getn(struct dynhds *dynhds, uint32_t n)
   return (n < dynhds->hds_len) ? dynhds->hds[n] : NULL;
 }
 
+/* @unittest 2602 */
 struct dynhds_entry *Curl_dynhds_get(struct dynhds *dynhds, const char *name,
                                      size_t namelen)
 {
@@ -120,11 +126,13 @@ struct dynhds_entry *Curl_dynhds_get(struct dynhds *dynhds, const char *name,
   return NULL;
 }
 
+/* @unittest 2602 */
 struct dynhds_entry *Curl_dynhds_cget(struct dynhds *dynhds, const char *name)
 {
   return Curl_dynhds_get(dynhds, name, strlen(name));
 }
 
+/* @unittest 2602 */
 CURLcode Curl_dynhds_add(struct dynhds *dynhds,
                          const char *name, size_t namelen,
                          const char *value, size_t valuelen)
@@ -189,6 +197,7 @@ out:
   return result;
 }
 
+/* @unittest 2602 */
 CURLcode Curl_dynhds_cadd(struct dynhds *dynhds,
                           const char *name, const char *value)
 {
@@ -232,6 +241,7 @@ CURLcode Curl_dynhds_h1_add_line(struct dynhds *dynhds,
   return Curl_dynhds_add(dynhds, name, namelen, value, valuelen);
 }
 
+/* @unittest 2602 */
 CURLcode Curl_dynhds_h1_cadd_line(struct dynhds *dynhds, const char *line)
 {
   return Curl_dynhds_h1_add_line(dynhds, line, line ? strlen(line) : 0);
@@ -356,6 +366,7 @@ UNITTEST size_t dynhds_cremove(struct dynhds *dynhds, const char *name)
 
 #endif /* UNITTESTS */
 
+/* @unittest 2602 */
 CURLcode Curl_dynhds_h1_dprint(struct dynhds *dynhds, struct dynbuf *dbuf)
 {
   CURLcode result = CURLE_OK;
@@ -381,56 +392,68 @@ CURLcode Curl_dynhds_h1_dprint(struct dynhds *dynhds, struct dynbuf *dbuf)
   return result;
 }
 
-CURLcode Curl_dynhds_add_slist(struct dynhds *dynhds,
-                               struct curl_slist *headers,
-                               Curl_dynhds_hd_cb *hd_cb,
-                               void *user_data)
+static bool dynhds_get_nv(const struct Curl_str *hd,
+                          struct Curl_str *name,
+                          struct Curl_str *value)
+{
+  const char *ptr = hd->str;
+  size_t hlen = hd->len;
+
+  value->str = NULL;
+  value->len = 0;
+  /* There are 2 quirks in place for custom headers:
+   * 1. setting only 'name:' to suppress a header from being sent
+   * 2. setting only 'name;' to send an empty (illegal) header
+   */
+  if(!curlx_str_until(&ptr, name, hlen, ';') &&
+     !curlx_str_single(&ptr, ';') &&
+     !curlx_str_single(&ptr, '\0') &&
+     !memchr(curlx_str(name), ':', curlx_strlen(name))) {
+    /* quirk #2, send an empty header */
+    value->str = "";
+    value->len = 0;
+  }
+  else {
+    ptr = hd->str;
+    if(!curlx_str_until(&ptr, name, hlen, ':') &&
+       !curlx_str_single(&ptr, ':')) {
+      curlx_str_untilnl(&ptr, value, hlen);
+      curlx_str_trimblanks(value);
+      if(!curlx_strlen(value))
+        /* quirk #1, do not send this */
+        return FALSE;
+    }
+    else
+      /* no colon */
+      return FALSE;
+  }
+
+  DEBUGASSERT(curlx_strlen(name) && value->str);
+  /* trim surrounding whitespace so a padded field name to
+   * prevent the name form passing checks */
+  curlx_str_trimblanks(name);
+  if(!curlx_strlen(name))
+    return FALSE;
+  return TRUE;
+}
+
+CURLcode Curl_dynhds_add_frzn_strs(struct dynhds *dynhds,
+                                   struct Curl_frzn_strs *headers,
+                                   Curl_dynhds_hd_cb *hd_cb,
+                                   void *user_data)
 {
   CURLcode result;
+  size_t i;
 
-  for(; headers; headers = headers->next) {
+  for(i = 0; headers && i < headers->n; ++i) {
+    const struct Curl_str *hd = &headers->strs[i];
     struct Curl_str name, value;
-    const char *ptr = headers->data;
-    size_t hlen = strlen(headers->data);
 
-    value.str = NULL;
-    value.len = 0;
-    /* There are 2 quirks in place for custom headers:
-     * 1. setting only 'name:' to suppress a header from being sent
-     * 2. setting only 'name;' to send an empty (illegal) header
-     */
-    if(!curlx_str_until(&ptr, &name, hlen, ';') &&
-       !curlx_str_single(&ptr, ';') &&
-       !curlx_str_single(&ptr, '\0') &&
-       !memchr(curlx_str(&name), ':', curlx_strlen(&name))) {
-      /* quirk #2, send an empty header */
-      value.str = "";
-      value.len = 0;
-    }
-    else {
-      ptr = headers->data;
-      if(!curlx_str_until(&ptr, &name, hlen, ':') &&
-         !curlx_str_single(&ptr, ':')) {
-        curlx_str_untilnl(&ptr, &value, hlen);
-        curlx_str_trimblanks(&value);
-        if(!curlx_strlen(&value))
-          /* quirk #1, do not send this */
-          continue;
-      }
-      else
-        /* no colon */
-        continue;
-    }
-
-    DEBUGASSERT(curlx_strlen(&name) && value.str);
-    /* trim surrounding whitespace so a padded field name to
-     * prevent the name form passing checks */
-    curlx_str_trimblanks(&name);
-    if(!curlx_strlen(&name))
+    if(!dynhds_get_nv(hd, &name, &value))
       continue;
 
     if(hd_cb) {
-      result = hd_cb(user_data, &name, &value, headers->data);
+      result = hd_cb(user_data, &name, &value, hd->str);
       if(result == CURLE_AGAIN)
         continue;
       else if(result)

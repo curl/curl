@@ -46,7 +46,7 @@
 #include <libpsl.h>
 #endif
 
-#ifdef HAVE_LIBZ
+#ifdef CURL_HAVE_ZLIB
 #include <zlib.h>
 #endif
 
@@ -146,7 +146,7 @@ char *curl_version(void)
 #ifdef USE_SSL
   char ssl_version[200];
 #endif
-#ifdef HAVE_LIBZ
+#ifdef CURL_HAVE_ZLIB
   char z_version[30];
 #endif
 #ifdef HAVE_BROTLI
@@ -200,7 +200,7 @@ char *curl_version(void)
   Curl_ssl_version(ssl_version, sizeof(ssl_version));
   src[i++] = ssl_version;
 #endif
-#ifdef HAVE_LIBZ
+#ifdef CURL_HAVE_ZLIB
   curl_msnprintf(z_version, sizeof(z_version), "zlib/%s", zlibVersion());
   src[i++] = z_version;
 #endif
@@ -297,27 +297,27 @@ static const char * const supported_protocols[] = {
 #endif
 #ifndef CURL_DISABLE_FTP
   "ftp",
-#endif
-#if defined(USE_SSL) && !defined(CURL_DISABLE_FTP)
+#ifdef USE_SSL
   "ftps",
+#endif
 #endif
 #ifndef CURL_DISABLE_GOPHER
   "gopher",
-#endif
-#if defined(USE_SSL) && !defined(CURL_DISABLE_GOPHER)
+#ifdef USE_SSL
   "gophers",
+#endif
 #endif
 #ifndef CURL_DISABLE_HTTP
   "http",
-#endif
-#if defined(USE_SSL) && !defined(CURL_DISABLE_HTTP)
+#ifdef USE_SSL
   "https",
+#endif
 #endif
 #ifndef CURL_DISABLE_IMAP
   "imap",
-#endif
-#if defined(USE_SSL) && !defined(CURL_DISABLE_IMAP)
+#ifdef USE_SSL
   "imaps",
+#endif
 #endif
 #ifndef CURL_DISABLE_LDAP
   "ldap",
@@ -329,15 +329,15 @@ static const char * const supported_protocols[] = {
 #endif
 #ifndef CURL_DISABLE_MQTT
   "mqtt",
-#endif
-#if defined(USE_SSL) && !defined(CURL_DISABLE_MQTT)
+#ifdef USE_SSL
   "mqtts",
+#endif
 #endif
 #ifndef CURL_DISABLE_POP3
   "pop3",
-#endif
-#if defined(USE_SSL) && !defined(CURL_DISABLE_POP3)
+#ifdef USE_SSL
   "pop3s",
+#endif
 #endif
 #ifndef CURL_DISABLE_RTSP
   "rtsp",
@@ -348,9 +348,9 @@ static const char * const supported_protocols[] = {
 #endif
 #ifndef CURL_DISABLE_SMTP
   "smtp",
-#endif
-#if defined(USE_SSL) && !defined(CURL_DISABLE_SMTP)
+#ifdef USE_SSL
   "smtps",
+#endif
 #endif
 #ifndef CURL_DISABLE_TELNET
   "telnet",
@@ -362,9 +362,9 @@ static const char * const supported_protocols[] = {
   /* WebSocket support relies on HTTP */
 #ifndef CURL_DISABLE_WEBSOCKETS
   "ws",
-#endif
-#if defined(USE_SSL) && !defined(CURL_DISABLE_WEBSOCKETS)
+#ifdef USE_SSL
   "wss",
+#endif
 #endif
 #endif
 
@@ -482,7 +482,7 @@ static const struct feat features_table[] = {
 #if (SIZEOF_CURL_OFF_T > 4) && ((SIZEOF_OFF_T > 4) || defined(_WIN32))
   FEATURE("Largefile",   NULL,                CURL_VERSION_LARGEFILE),
 #endif
-#ifdef HAVE_LIBZ
+#ifdef CURL_HAVE_ZLIB
   FEATURE("libz",        NULL,                CURL_VERSION_LIBZ),
 #endif
 #ifdef CURL_WITH_MULTI_SSL
@@ -599,7 +599,7 @@ curl_version_info_data *curl_version_info(CURLversion stamp)
   version_info.ssl_version = ssl_buffer;
 #endif
 
-#ifdef HAVE_LIBZ
+#ifdef CURL_HAVE_ZLIB
   version_info.libz_version = zlibVersion();
   /* libz left NULL if non-existing */
 #endif

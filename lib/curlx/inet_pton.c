@@ -37,15 +37,6 @@
 #define INT16SZ          2
 
 /*
- * If USE_IPV6 is disabled, we still want to parse IPv6 addresses, so make
- * sure we have _some_ value for AF_INET6 without polluting our fake value
- * everywhere.
- */
-#if !defined(USE_IPV6) && !defined(AF_INET6)
-#define AF_INET6 (AF_INET + 1)
-#endif
-
-/*
  * WARNING: Do not even consider trying to compile this on a system where
  * sizeof(int) < 4. sizeof(int) > 4 is fine; all the world's not a VAX.
  */
@@ -195,20 +186,19 @@ static int inet_pton6(const char *src, unsigned char *dst)
  * Return:
  *   1 if the address was valid for the specified address family
  *   0 if the address was not valid (`dst' is untouched in this case)
- *  -1 if some other error occurred (`dst' is untouched in this case, too)
  *
- * author:
- *      Paul Vixie, 1996.
+ * @unittest 1961
  */
-int curlx_inet_pton(int af, const char *src, void *dst)
+int curlx_inet_pton(ptonver ver, const char *src, void *dst)
 {
-  switch(af) {
-  case AF_INET:
+  DEBUGASSERT((ver == PTON_V4) || (ver == PTON_V6));
+  switch(ver) {
+  case PTON_V4:
     return inet_pton4(src, (unsigned char *)dst);
-  case AF_INET6:
+  case PTON_V6:
     return inet_pton6(src, (unsigned char *)dst);
   default:
-    return -1;
+    return 0;
   }
   /* NOTREACHED */
 }

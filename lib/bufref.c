@@ -33,6 +33,8 @@
 
 /*
  * Init a bufref struct.
+ *
+ * @unittest 1661
  */
 void Curl_bufref_init(struct bufref *br)
 {
@@ -49,6 +51,8 @@ void Curl_bufref_init(struct bufref *br)
 /*
  * Free the buffer and re-init the necessary fields. It does not touch the
  * 'signature' field and thus this buffer reference can be reused.
+ *
+ * @unittest 1661
  */
 
 void Curl_bufref_free(struct bufref *br)
@@ -68,6 +72,8 @@ void Curl_bufref_free(struct bufref *br)
 /*
  * Set the buffer reference to new values. The previously referenced buffer
  * is released before assignment.
+ *
+ * @unittest 1661
  */
 void Curl_bufref_set(struct bufref *br, const void *ptr, size_t len,
                      void (*dtor)(void *))
@@ -95,6 +101,8 @@ const unsigned char *Curl_bufref_uptr(const struct bufref *br)
 
 /*
  * Get a pointer to the referenced string.
+ *
+ * @unittest 1661
  */
 const char *Curl_bufref_ptr(const struct bufref *br)
 {
@@ -107,6 +115,8 @@ const char *Curl_bufref_ptr(const struct bufref *br)
 
 /*
  * Get the length of the referenced buffer data.
+ *
+ * @unittest 1661
  */
 size_t Curl_bufref_len(const struct bufref *br)
 {
@@ -117,6 +127,7 @@ size_t Curl_bufref_len(const struct bufref *br)
   return br->len;
 }
 
+/* @unittest 1661 */
 CURLcode Curl_bufref_memdup0(struct bufref *br, const void *ptr, size_t len)
 {
   unsigned char *cpy = NULL;

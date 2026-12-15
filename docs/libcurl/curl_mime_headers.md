@@ -36,9 +36,13 @@ curl_mime_headers(3) sets a mime part's custom headers.
 *headers* is the head of a list of custom headers; it may be set to NULL
 to remove a previously attached custom header list.
 
-*take_ownership*: when non-zero, causes the list to be freed upon
-replacement or mime structure deletion; in this case the list must not be
-freed explicitly.
+*take_ownership*: when non-zero, causes the list to be freed by libcurl once
+it no longer needs it; in this case the list must not be
+freed explicitly when the call was successful.
+
+From libcurl 8.24.0 on, the passed list is copied. *take_ownership*,
+when non-zero, causes libcurl to discard it on success. On failure,
+the list is not touched and remains the caller's responsibility.
 
 Setting a part's custom headers list multiple times is valid: only the value
 set by the last call is retained.

@@ -25,9 +25,9 @@
  ***************************************************************************/
 #define Curl_headersep(x) ((((x) == ':') || ((x) == ';')))
 
-char *Curl_checkheaders(const struct Curl_easy *data,
-                        const char *thisheader,
-                        const size_t thislen);
+const char *Curl_checkheaders(const struct Curl_easy *data,
+                              const char *thisheader,
+                              const size_t thislen);
 
 void Curl_init_CONNECT(struct Curl_easy *data);
 
@@ -129,7 +129,7 @@ bool Curl_xfer_recv_is_paused(struct Curl_easy *data);
 
 /* Enable/Disable pausing of send/recv for the transfer. */
 CURLcode Curl_xfer_pause_send(struct Curl_easy *data, bool enable);
-CURLcode Curl_xfer_pause_recv(struct Curl_easy *data, bool enable, bool flush);
+CURLcode Curl_xfer_pause_recv(struct Curl_easy *data, bool enable);
 
 /* TRUE if the transfer is secure, e.g. uses TLS and does not
  * use a forward proxy. */

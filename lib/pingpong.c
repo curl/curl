@@ -39,6 +39,13 @@
 #include "select.h"
 #include "progress.h"
 
+/* call this to log "activity" from the server, which makes the server
+   response timeout count from now */
+void Curl_pp_activity(struct Curl_easy *data, struct pingpong *pp)
+{
+  pp->response = *Curl_pgrs_now(data);
+}
+
 timediff_t Curl_pp_state_timeleft_ms(struct Curl_easy *data,
                                      struct pingpong *pp)
 {
@@ -62,10 +69,15 @@ static CURLcode pp_recv(struct pingpong *pp,
                         char *buf, size_t blen,
                         size_t *pnread)
 {
-  if(pp->do_recv)
-    return pp->do_recv(data, pp->io_user_data, buf, blen, pnread);
-  else
-    return Curl_conn_recv(data, buf, blen, pnread);
+  CURLcode result =
+    pp->do_recv ?
+    pp->do_recv(data, pp->io_user_data, buf, blen, pnread) :
+    Curl_conn_recv(data, buf, blen, pnread);
+
+  if(!result)
+    Curl_pp_activity(data, pp);
+
+  return result;
 }
 
 static CURLcode pp_send(struct pingpong *pp,
@@ -74,10 +86,15 @@ static CURLcode pp_send(struct pingpong *pp,
                         bool eos,
                         size_t *pnwritten)
 {
-  if(pp->do_send)
-    return pp->do_send(data, pp->io_user_data, buf, blen, eos, pnwritten);
-  else
-    return Curl_conn_send(data, buf, blen, eos, pnwritten);
+  CURLcode result =
+    pp->do_send ?
+    pp->do_send(data, pp->io_user_data, buf, blen, eos, pnwritten) :
+    Curl_conn_send(data, buf, blen, eos, pnwritten);
+
+  if(!result)
+    Curl_pp_activity(data, pp);
+
+  return result;
 }
 
 static CURLcode pp_poll(struct pingpong *pp,
@@ -276,7 +293,7 @@ CURLcode Curl_pp_readresp(struct Curl_easy *data,
       pp->nfinal = 0; /* now gone */
     }
     if(!pp->overflow) {
-      if(!maxloops--) /* don't get stuck */
+      if(!maxloops--) /* do not get stuck */
         return CURLE_OK;
 
       result = pp_recv(pp, data, buffer, sizeof(buffer), &gotbytes);
@@ -295,7 +312,7 @@ CURLcode Curl_pp_readresp(struct Curl_easy *data,
       if(result)
         return result;
 
-      data->req.headerbytecount += (unsigned int)gotbytes;
+      data->req.resp_all_hds_len += (unsigned int)gotbytes;
 
       pp->nread_resp += gotbytes;
     }

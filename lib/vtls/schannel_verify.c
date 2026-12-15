@@ -71,7 +71,7 @@ struct cert_chain_engine_config_win8 {
   DWORD dwExclusiveFlags;
 };
 
-/* Offered by mingw-w64 v4+, MS SDK 8.0/~VS2012+ */
+/* Offered by mingw-w64 4+, MS SDK 8.0/~VS2012+ */
 #ifndef CERT_CHAIN_EXCLUSIVE_ENABLE_CA_FLAG
 #define CERT_CHAIN_EXCLUSIVE_ENABLE_CA_FLAG 0x00000001
 #endif
@@ -324,16 +324,15 @@ static DWORD cert_get_name_string(struct Curl_easy *data,
                                   LPTSTR host_names,
                                   DWORD length,
                                   PCERT_ALT_NAME_INFO alt_name_info,
-                                  BOOL Win8_compat)
+                                  BOOL understands_ipsan)
 {
   DWORD actual_length = 0;
   BOOL compute_content = FALSE;
   LPTSTR current_pos = NULL;
   DWORD i;
 
-  /* CERT_NAME_SEARCH_ALL_NAMES_FLAG is available from Windows 8 onwards. */
-  if(Win8_compat) {
-/* Offered by mingw-w64 v4+, MS SDK 8.0/~VS2012+ */
+  if(understands_ipsan) {
+/* Offered by mingw-w64 4+, MS SDK 8.0/~VS2012+ */
 #ifndef CERT_NAME_SEARCH_ALL_NAMES_FLAG
 #define CERT_NAME_SEARCH_ALL_NAMES_FLAG 0x2
 #endif
@@ -410,7 +409,7 @@ static DWORD cert_get_name_string(struct Curl_easy *data,
 static bool get_num_host_info(struct num_ip_data *ip_blob, LPCSTR hostname)
 {
   struct in_addr ia;
-  int res = curlx_inet_pton(AF_INET, hostname, &ia);
+  int res = curlx_inet_pton(PTON_V4, hostname, &ia);
   if(res) {
     ip_blob->size = sizeof(struct in_addr);
     memcpy(&ip_blob->bData.ia, &ia, sizeof(struct in_addr));
@@ -418,7 +417,7 @@ static bool get_num_host_info(struct num_ip_data *ip_blob, LPCSTR hostname)
   }
   else {
     struct in6_addr ia6;
-    res = curlx_inet_pton(AF_INET6, hostname, &ia6);
+    res = curlx_inet_pton(PTON_V6, hostname, &ia6);
     if(res) {
       ip_blob->size = sizeof(struct in6_addr);
       memcpy(&ip_blob->bData.ia6, &ia6, sizeof(struct in6_addr));
@@ -487,7 +486,7 @@ CURLcode Curl_verify_host(struct Curl_cfilter *cf, struct Curl_easy *data)
   PCERT_ALT_NAME_INFO alt_name_info = NULL;
   DWORD alt_name_info_size = 0;
   struct num_ip_data ip_blob = { 0 };
-  bool Win8_compat;
+  bool understands_ipsan;
   struct num_ip_data *p = &ip_blob;
   DWORD i;
 
@@ -503,9 +502,9 @@ CURLcode Curl_verify_host(struct Curl_cfilter *cf, struct Curl_easy *data)
     goto cleanup;
   }
 
-  Win8_compat = curlx_verify_windows_version(6, 2, 0, PLATFORM_WINNT,
-                                             VERSION_GREATER_THAN_EQUAL);
-  if(get_num_host_info(p, conn_hostname) || !Win8_compat) {
+  understands_ipsan = Curl_platform_supports(SUPPORTS_IP_SAN);
+
+  if(get_num_host_info(p, conn_hostname) || !understands_ipsan) {
     if(!get_alt_name_info(data, pCertContextServer,
                           &alt_name_info, &alt_name_info_size)) {
       goto cleanup;
@@ -532,7 +531,7 @@ CURLcode Curl_verify_host(struct Curl_cfilter *cf, struct Curl_easy *data)
   else {
     /* Determine the size of the string needed for the cert hostname */
     len = cert_get_name_string(data, pCertContextServer,
-                               NULL, 0, alt_name_info, Win8_compat);
+                               NULL, 0, alt_name_info, understands_ipsan);
     if(len == 0) {
       failf(data,
             "schannel: CertGetNameString() returned no "
@@ -550,7 +549,7 @@ CURLcode Curl_verify_host(struct Curl_cfilter *cf, struct Curl_easy *data)
     }
     actual_len = cert_get_name_string(data, pCertContextServer,
                                       (LPTSTR)cert_hostname_buff, len,
-                                      alt_name_info, Win8_compat);
+                                      alt_name_info, understands_ipsan);
 
     /* Sanity check */
     if(actual_len != len) {
@@ -662,8 +661,7 @@ CURLcode Curl_verify_certificate(struct Curl_cfilter *cf,
      * trusted certificates. This is only supported on Windows 7+.
      */
 
-    if(curlx_verify_windows_version(6, 1, 0, PLATFORM_WINNT,
-                                    VERSION_LESS_THAN)) {
+    if(!Curl_platform_supports(SUPPORTS_CA_BUNDLE)) {
       failf(data, "schannel: this version of Windows is too old to support "
             "certificate verification via CA bundle file.");
       result = CURLE_SSL_CACERT_BADFILE;
@@ -720,9 +718,7 @@ CURLcode Curl_verify_certificate(struct Curl_cfilter *cf,
       memset(&engine_config, 0, sizeof(engine_config));
       engine_config.hExclusiveRoot = trust_store;
 
-      /* Win8/Server2012 allows us to match partial chains */
-      if(curlx_verify_windows_version(6, 2, 0, PLATFORM_WINNT,
-                                      VERSION_GREATER_THAN_EQUAL) &&
+      if(Curl_platform_supports(SUPPORTS_PARTIAL_CHAINS) &&
          !conn_config->no_partialchain) {
         engine_config.cbSize = sizeof(engine_config);
         engine_config.dwExclusiveFlags = CERT_CHAIN_EXCLUSIVE_ENABLE_CA_FLAG;

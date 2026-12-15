@@ -134,7 +134,7 @@ extern int Curl_os400_getsockname(int sd, struct sockaddr *addr, int *addrlen);
 #define getpeername             Curl_os400_getpeername
 #define getsockname             Curl_os400_getsockname
 
-#ifdef HAVE_LIBZ
+#ifdef CURL_HAVE_ZLIB
 #define zlibVersion             Curl_os400_zlibVersion
 #define inflateInit_            Curl_os400_inflateInit_
 #define inflateInit2_           Curl_os400_inflateInit2_

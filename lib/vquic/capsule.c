@@ -163,6 +163,7 @@ UNITTEST size_t capsule_encap_udp_hdr(uint8_t *hdr, size_t hdrlen,
   return off;
 }
 
+/* @unittest 3400 */
 CURLcode Curl_capsule_encap_udp_datagram(struct bufq *q,
                                          const void *buf, size_t blen)
 {
@@ -188,6 +189,7 @@ CURLcode Curl_capsule_encap_udp_datagram(struct bufq *q,
   return result;
 }
 
+/* @unittest 3400 */
 size_t Curl_capsule_process_udp_raw(struct Curl_cfilter *cf,
                                     struct Curl_easy *data,
                                     struct bufq *recvbufq,

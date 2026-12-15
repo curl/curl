@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+LDAP
+</keywords>
+</info>
+
+<reply>
+<servercmd>
+require-bind cn=admin,dc=example,dc=com secret
+</servercmd>
+<data nocheck="yes">
+dn: cn=admin,dc=example,dc=com
+cn: admin
+</data>
+</reply>
+
+<client>
+<features>
+ldap
+</features>
+<server>
+ldap
+</server>
+<name>
+LDAP simple bind authentication success
+</name>
+<command>
+-u "cn=admin,dc=example,dc=com:secret" "ldap://%HOSTIP:%LDAPPORT/dc=example,dc=com??one?(cn=admin)"
+</command>
+</client>
+
+<verify>
+<protocol>
+BIND v3 dn="cn=admin,dc=example,dc=com" auth=simple pass="secret"
+SEARCH base="dc=example,dc=com" scope=one filter="(cn=admin)" attrs=*
+UNBIND
+</protocol>
+<stdout>
+DN: cn=admin,dc=example,dc=com
+	cn: admin
+
+
+</stdout>
+</verify>
+</testcase>

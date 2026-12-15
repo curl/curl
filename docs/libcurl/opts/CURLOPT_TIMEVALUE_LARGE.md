@@ -10,6 +10,9 @@ See-also:
   - CURLOPT_TIMEVALUE (3)
 Protocol:
   - HTTP
+  - FILE
+  - FTP
+  - RTSP
 Added-in: 7.59.0
 ---
 

@@ -47,7 +47,7 @@ static CURLcode test_lib1742(const char *URL)
     return TEST_ERR_MAJOR_BAD;
   }
 
-  if(curl_easy_setopt(curl, CURLOPT_SOCKS5_AUTH, (long)CURLAUTH_ONLY) !=
+  if(curl_easy_setopt(curl, CURLOPT_SOCKS5_AUTH, CURLAUTH_ONLY) !=
      CURLE_BAD_FUNCTION_ARGUMENT) {
     curl_mfprintf(stderr, "CURLAUTH_ONLY without a method was accepted\n");
     result = TEST_ERR_FAILURE;
@@ -56,10 +56,9 @@ static CURLcode test_lib1742(const char *URL)
 
   easy_setopt(curl, CURLOPT_URL, URL);
   easy_setopt(curl, CURLOPT_PROXY, libtest_arg2);
-  easy_setopt(curl, CURLOPT_PROXYTYPE, (long)CURLPROXY_SOCKS5);
+  easy_setopt(curl, CURLOPT_PROXYTYPE, CURLPROXY_SOCKS5);
   easy_setopt(curl, CURLOPT_PROXYUSERPWD, "silly:person");
-  easy_setopt(curl, CURLOPT_SOCKS5_AUTH,
-              (long)(CURLAUTH_BASIC | CURLAUTH_ONLY));
+  easy_setopt(curl, CURLOPT_SOCKS5_AUTH, CURLAUTH_BASIC | CURLAUTH_ONLY);
   easy_setopt(curl, CURLOPT_VERBOSE, 1L);
 
   result = curl_easy_perform(curl);

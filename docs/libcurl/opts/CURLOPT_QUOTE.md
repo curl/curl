@@ -38,8 +38,13 @@ curl_slist_append(3) to append strings (commands) to the list, and clear
 the entire list afterwards with curl_slist_free_all(3).
 
 Using this option multiple times makes the last set list override the previous
-ones. Set it to NULL to disable its use again. libcurl does not copy the list,
-it needs to be kept around until after the transfer has completed.
+ones. Set it to NULL to disable its use again.
+
+Before libcurl 8.24.0, the list was not copied and needed to be kept around
+until after the transfer has completed. From libcurl 8.24.0 on, the passed
+list *is* copied and the application can discard it immediately.
+As a consequence the call may now fail and modifications to the slist after
+the call no longer have any effect.
 
 When speaking to an FTP server, prefix the command with an asterisk (*) to
 make libcurl continue even if the command fails as by default libcurl stops at
@@ -152,9 +157,10 @@ int main(void)
     curl_easy_setopt(curl, CURLOPT_URL, "ftp://example.com/foo.bin");
 
     /* pass in the FTP commands to run before the transfer */
-    curl_easy_setopt(curl, CURLOPT_QUOTE, cmdlist);
+    result = curl_easy_setopt(curl, CURLOPT_QUOTE, cmdlist);
 
-    result = curl_easy_perform(curl);
+    if(!result)
+      result = curl_easy_perform(curl);
 
     curl_easy_cleanup(curl);
   }

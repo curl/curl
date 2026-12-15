@@ -51,7 +51,7 @@ if("@USE_OPENSSL@")
     set_target_properties(CURL::OpenSSL_Crypto PROPERTIES INTERFACE_LINK_LIBRARIES OpenSSL::Crypto)
   endif()
 endif()
-if("@HAVE_LIBZ@")
+if("@CURL_HAVE_ZLIB@")
   find_dependency(ZLIB "@ZLIB_VERSION_MAJOR@")
   # Define lib duplicate to fixup lib order for GCC binutils ld in static builds
   if(TARGET ZLIB::ZLIB AND NOT TARGET CURL::ZLIB)

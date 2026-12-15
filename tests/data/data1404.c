@@ -39,7 +39,8 @@ int main(int argc, char *argv[])
   curl_mime_type(part2, "magic/content");
   part2 = curl_mime_addpart(mime2);
   curl_mime_filedata(part2, "%LOGDIR/test%TESTNUMBER.txt");
-  curl_mime_headers(part2, slist1, 1);
+  curl_mime_headers(part2, slist1, 0);
+  curl_slist_free_all(slist1);
   slist1 = NULL;
   curl_mime_subparts(part1, mime2);
   mime2 = NULL;

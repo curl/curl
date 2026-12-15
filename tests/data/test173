@@ -34,14 +34,9 @@ http://%HOSTIP:%HTTPPORT/we/want/%TESTNUMBER -F field1=contents1 -F "fileupload=
 </command>
 
 <stdin>
-line1
-line2
-line3
-line4
-line5
-line6
-line7
-line8
+%for c 1:8
+line%c
+%endfor
 </stdin>
 </client>
 
@@ -65,14 +60,9 @@ contents1%CR
 Content-Disposition: form-data; name="fileupload"; filename="%DEV_NULL"%CR
 Content-Type: text/x-null;format=x-curl%CR
 %CR
-line1
-line2
-line3
-line4
-line5
-line6
-line7
-line8
+%for c 1:8
+line%c
+%endfor
 %CR
 ------------------------------5dbea401cd8c--%CR
 </protocol>

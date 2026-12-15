@@ -11,12 +11,13 @@ See-also:
   - post302
   - post301
   - location
+  - follow
 Example:
   - --post303 --location -d "data" $URL
 ---
 
 # `--post303`
 
-Violate RFC 7231/6.4.4 and do not convert POST requests into GET requests when
-following 303 redirect. A server may require a POST to remain a POST after a
-303 redirection. This option is meaningful only when using --location.
+Do not convert POST requests into GET requests when following 303 redirect. A
+server may require a POST to remain a POST after a 303 redirection. This
+option is meaningful only when using --location.

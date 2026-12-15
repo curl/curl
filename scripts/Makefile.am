@@ -28,7 +28,7 @@ EXTRA_DIST = coverage.sh completion.pl firefox-db2pem.sh checksrc.pl          \
   cmakelint.sh cmakeopts.sh mdlinkcheck CMakeLists.txt perlcheck.sh           \
   pythonlint.sh spacecheck.pl randdisable wcurl top-complexity                \
   extract-unit-protos .checksrc badwords badwords-all badwords.txt top-length \
-  testnum
+  testnum unittested
 
 dist_bin_SCRIPTS = wcurl
 

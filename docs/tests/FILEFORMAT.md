@@ -12,12 +12,17 @@ mark the beginning and the end of all sections, and each label must be written
 in its own line. Comments are either XML-style (enclosed with `<!--` and
 `-->`) or shell script style (beginning with `#`) and must appear on their own
 lines and not alongside actual test data. Test data files are syntactically
-valid XML; lack of support for character entities is a big difference but macros
-like %CR fill that particular role here.
+valid XML; lack of support for character entities is a big difference but
+macros like `%CR` fill that particular role here.
 
 Each test case source exists as a file matching the format
 `tests/data/testNUM`, where `NUM` is the unique test number, and must begin
 with a `testcase` tag, which encompasses the remainder of the file.
+
+When creating a new test, pick a random number to reduce the risk of anyone
+else using the same test number at the same time. We offer the
+`./scripts/testnum` script to help with this. This script can also optionally
+provide a set of available consecutive numbers.
 
 # Preprocessing
 
@@ -148,6 +153,22 @@ like:
 
 Nested conditions are supported.
 
+## For loop
+
+In order to repeat a section multiple times, `%for` can be used. It iterates
+from the start number to the end number (inclusive), counting down if the
+start number is greater than the end number. The provided variable name
+(letters, digits, and underscores, starting with a letter or underscore) can
+be used as `%name` within the block to get replaced by the loop number
+whenever it is not immediately followed by a word character (`[A-Za-z0-9_]`).
+Nested `%for` loops are not supported.
+
+Example of a loop from 5 to 100 that offers `%name` for the counter:
+
+    %for name 5:100
+    repeat this %name
+    %endfor
+
 # Variables
 
 When the test is preprocessed, a range of "variables" in the test file is
@@ -182,6 +203,9 @@ Available substitute variables include:
 - `%HTTPUNIXPATH` - Path to the Unix socket of the HTTP server
 - `%IMAP6PORT` - IPv6 port number of the IMAP server
 - `%IMAPPORT` - Port number of the IMAP server
+- `%LDAP6PORT` - IPv6 port number of the LDAP server
+- `%LDAPPORT` - Port number of the LDAP server
+- `%LDAPSPORT` - Port number of the LDAPS server
 - `%LOGDIR` - Log directory relative to %PWD
 - `%MQTTPORT` - Port number of the MQTT server
 - `%MQTTSPORT` - Port number of the MQTTS server
@@ -279,7 +303,7 @@ number and instead returns `<data1>`. If `<data1>` contains keyword
 auth tests and similar.
 
 `sendzero=yes` means that the (FTP) server "sends" the data even if the size
-is zero bytes. Used to verify curl's behavior on zero bytes transfers.
+is zero bytes. Used to verify curl's behavior on zero-length transfers.
 
 `nonewline=yes` means that the last byte (the trailing newline character)
 should be cut off from the data before sending or comparing it.
@@ -416,6 +440,9 @@ issue.
 
 `oacktsize: [num]` send an `OACK` with this `tsize` value before the data
 
+`repeatoack: [tsize]` negotiate 8-byte blocks for an upload and return the
+given transfer size. Repeat the `OACK` before sending ACK 1 and ACK 2.
+
 ### `<dns>`
 
 Commands for the test DNS server.
@@ -446,6 +473,9 @@ What server(s) this test case requires/uses. Available servers:
 - `https-mtls`
 - `http-unix`
 - `imap`
+- `ldap`
+- `ldap-ipv6`
+- `ldaps`
 - `mqtt`
 - `pop3`
 - `rtsp`
@@ -492,6 +522,7 @@ Features testable here are:
 - `DoH`
 - `getrlimit`
 - `GnuTLS`
+- `gsasl` - libgsasl is used
 - `GSS-API`
 - `h2c`
 - `headers-api`
@@ -509,6 +540,7 @@ Features testable here are:
 - `large-size` - size_t is larger than 32-bit
 - `libssh2`
 - `libssh`
+- `libssh-aio` - a libssh version with asynch I/O support
 - `badlibssh` - libssh configuration incompatible with the test suite
 - `libz`
 - `local-http` - the HTTP server runs on 127.0.0.1

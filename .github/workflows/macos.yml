@@ -83,8 +83,6 @@ jobs:
               -DCURL_USE_LIBPSL=OFF
 
     steps:
-      - uses: $/.github/actions/macos-fix-certs
-
       - name: 'install prereqs'
         if: ${{ matrix.build.configure }}
         timeout-minutes: 5
@@ -117,7 +115,7 @@ jobs:
         if: ${{ contains(matrix.build.install_steps, 'libressl') && !steps.cache-libressl.outputs.cache-hit }}
         run: |
           curl --disable --fail --silent --show-error --connect-timeout 15 --max-time 120 --retry 6 --retry-connrefused \
-            "https://ftp.openbsd.org/pub/OpenBSD/LibreSSL/libressl-${LIBRESSL_VERSION}.tar.gz" --output pkg.bin
+            "https://cdn.openbsd.org/pub/OpenBSD/LibreSSL/libressl-${LIBRESSL_VERSION}.tar.gz" --output pkg.bin
           sha256sum pkg.bin && tar -xzf pkg.bin && rm -f pkg.bin
           cd "libressl-${LIBRESSL_VERSION}"
           cmake -B . -G Ninja -DLIBRESSL_APPS=OFF -DLIBRESSL_TESTS=OFF -DCMAKE_INSTALL_PREFIX=/Users/runner/libressl \
@@ -166,9 +164,7 @@ jobs:
         run: cat bld/config.log bld/CMakeFiles/CMakeConfigureLog.yaml 2>/dev/null || true
 
       - name: 'curl_config.h'
-        run: |
-          echo '::group::raw'; cat bld/lib/curl_config.h || true; echo '::endgroup::'
-          grep -F '#define' bld/lib/curl_config.h | sort || true
+        run: echo '::group::raw'; cat bld/lib/curl_config.h || true; echo '::endgroup::'; grep -F '#define' bld/lib/curl_config.h | sort || true
 
       - name: 'libcurl.pc, curl-config'
         run: |
@@ -399,8 +395,6 @@ jobs:
             tflags: '-t -r --shallow=25 --subset=2/3'
 
     steps:
-      - uses: $/.github/actions/macos-fix-certs
-
       - name: 'brew unlink openssl'
         if: ${{ contains(matrix.build.install, 'aws-lc') || contains(matrix.build.install, 'libressl') }}
         run: |
@@ -496,9 +490,7 @@ jobs:
         run: cat bld/config.log bld/CMakeFiles/CMakeConfigureLog.yaml 2>/dev/null || true
 
       - name: 'curl_config.h'
-        run: |
-          echo '::group::raw'; cat bld/lib/curl_config.h || true; echo '::endgroup::'
-          grep -F '#define' bld/lib/curl_config.h | sort || true
+        run: echo '::group::raw'; cat bld/lib/curl_config.h || true; echo '::endgroup::'; grep -F '#define' bld/lib/curl_config.h | sort || true
 
       - name: 'libcurl.pc, curl-config'
         run: |
@@ -665,8 +657,6 @@ jobs:
           - { image: macos-15,     build: autotools }
           - { image: macos-26,     build: autotools }
     steps:
-      - uses: $/.github/actions/macos-fix-certs
-
       - name: 'install autotools'
         if: ${{ matrix.build == 'autotools' }}
         uses: $/.github/actions/pkg-install
@@ -756,9 +746,7 @@ jobs:
         run: cat bld/config.log bld/CMakeFiles/CMakeConfigureLog.yaml 2>/dev/null || true
 
       - name: 'curl_config.h'
-        run: |
-          echo '::group::raw'; cat bld/lib/curl_config.h || true; echo '::endgroup::'
-          grep -F '#define' bld/lib/curl_config.h | sort || true
+        run: echo '::group::raw'; cat bld/lib/curl_config.h || true; echo '::endgroup::'; grep -F '#define' bld/lib/curl_config.h | sort || true
 
       - name: 'libcurl.pc, curl-config'
         run: |

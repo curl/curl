@@ -194,6 +194,10 @@ static void thrdq_unlink(struct curl_thrdq *tqueue, bool locked, bool join)
   curlx_free(tqueue);
 }
 
+/*
+ * @unittest 3301
+ * @unittest 3306
+ */
 CURLcode Curl_thrdq_create(struct curl_thrdq **ptqueue,
                            const char *name,
                            uint32_t min_threads,
@@ -241,6 +245,10 @@ out:
   return result;
 }
 
+/*
+ * @unittest 3301
+ * @unittest 3306
+ */
 void Curl_thrdq_destroy(struct curl_thrdq *tqueue, bool join)
 {
   Curl_mutex_acquire(&tqueue->lock);
@@ -255,6 +263,10 @@ static uint32_t thrdq_get_signals(struct curl_thrdq *tqueue)
   return (qlen <= UINT32_MAX) ? (uint32_t)qlen : UINT32_MAX;
 }
 
+/*
+ * @unittest 3301
+ * @unittest 3306
+ */
 CURLcode Curl_thrdq_send(struct curl_thrdq *tqueue, void *item,
                          const char *description, timediff_t timeout_ms)
 {
@@ -303,6 +315,10 @@ bool Curl_thrdq_check_started(struct curl_thrdq *tqueue)
          !Curl_thrdpool_signal(tqueue->tpool, (uint32_t)unprocessed);
 }
 
+/*
+ * @unittest 3301
+ * @unittest 3306
+ */
 CURLcode Curl_thrdq_recv(struct curl_thrdq *tqueue, void **pitem)
 {
   CURLcode result = CURLE_AGAIN;

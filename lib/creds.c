@@ -140,6 +140,7 @@ void Curl_creds_link(struct Curl_creds **pdest, struct Curl_creds *src)
   }
 }
 
+/* @unittest 1304 */
 void Curl_creds_unlink(struct Curl_creds **pcreds)
 {
   if(*pcreds) {

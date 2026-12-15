@@ -51,6 +51,12 @@ Given a byte range that has no data results in an empty string. Asking for a
 range that is larger than the content makes curl use the piece of the data
 that exists.
 
+When reading a bounded range from stdin, the next --variable that reads from
+stdin starts at the byte after that range.
+
+For an environment variable, --variable "%name[0-9]" imports its first ten
+bytes.
+
 To assign a variable using contents from another variable, use
 --expand-variable. Like for example assigning a new variable using contents
 from two other:

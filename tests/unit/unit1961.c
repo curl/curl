@@ -100,13 +100,14 @@ static int test_ntop(void)
 
 static int test_pton(void)
 {
+  static const char *ipv6src = "fe80::214:4fff:fe0b:76c8";
+  static const char *ipv4src = "192.168.100.1";
+
   unsigned char ipv6a[16 + 1];
   unsigned char ipv4a[4 + 1];
-  const char *ipv6src = "fe80::214:4fff:fe0b:76c8";
-  const char *ipv4src = "192.168.100.1";
 
   memset(ipv4a, 1, sizeof(ipv4a));
-  if(curlx_inet_pton(AF_INET, ipv4src, ipv4a) != 1)
+  if(curlx_inet_pton(PTON_V4, ipv4src, ipv4a) != 1)
     return 1; /* fail */
 
   if((ipv4a[0] != 0xc0) ||
@@ -117,7 +118,7 @@ static int test_pton(void)
     return 1; /* fail */
 
   memset(ipv6a, 1, sizeof(ipv6a));
-  if(curlx_inet_pton(AF_INET6, ipv6src, ipv6a) != 1)
+  if(curlx_inet_pton(PTON_V6, ipv6src, ipv6a) != 1)
     return 1; /* fail */
 
   if((ipv6a[0]  != 0xfe) ||
@@ -177,7 +178,7 @@ static int test_pton_cases(void)
   size_t i;
 
   for(i = 0; i < CURL_ARRAYSIZE(pton6_cases); i++) {
-    int rc = curlx_inet_pton(AF_INET6, pton6_cases[i].addr, ipv6a);
+    int rc = curlx_inet_pton(PTON_V6, pton6_cases[i].addr, ipv6a);
     int got_valid = (rc == 1);
     if(got_valid != pton6_cases[i].valid)
       return 1; /* fail */

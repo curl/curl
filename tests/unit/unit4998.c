@@ -39,6 +39,7 @@ struct t4998_io {
   size_t chunk_idx;
   size_t chunk_off;
   bool blocked;
+  size_t pinglen;
   unsigned char out[64];
   size_t out_len;
 };
@@ -50,8 +51,14 @@ static CURLcode t4998_send(struct Curl_easy *data,
                            size_t *written)
 {
   (void)data;
-  (void)buffer;
   (void)eos;
+  if(t4998.out_len) {
+    static const unsigned char ping[] = { 0xc0, 0x00 };
+    if(length > sizeof(ping) - t4998.pinglen ||
+       memcmp(buffer, ping + t4998.pinglen, length))
+      return CURLE_SEND_ERROR;
+    t4998.pinglen += length;
+  }
   *written = length;
   return CURLE_OK;
 }
@@ -62,7 +69,6 @@ static CURLcode t4998_recv(struct Curl_easy *data,
   const struct t4998_chunk *cur;
   size_t avail;
 
-  (void)data;
   *received = 0;
 
   if(t4998.chunk_idx >= t4998.nchunks)
@@ -74,6 +80,15 @@ static CURLcode t4998_recv(struct Curl_easy *data,
   }
 
   cur = &t4998.chunks[t4998.chunk_idx];
+  if(!t4998.chunk_off) {
+    /* Make a ping due while receiving PUBLISH. */
+    if(cur->data[0] == 0x30) {
+      t4998.pinglen = 0;
+      mqtt_expire_keepalive(data);
+    }
+    else if(t4998.out_len)
+      fail_unless(t4998.pinglen == 2, "expected PINGREQ before next read");
+  }
   avail = cur->len - t4998.chunk_off;
   if(length > avail)
     length = avail;
@@ -137,15 +152,22 @@ static CURLcode test_unit4998(const char *arg)
     0x00, 0x05, 't', 'o', 'p', 'i', 'c',
     'h', 'e', 'l', 'l', 'o'
   };
+  static const unsigned char pingresp[] = { 0xd0, 0x00 };
   static const unsigned char disconnect[] = { 0xe0, 0x00 };
   static const struct t4998_chunk chunks[] = {
     { connack, sizeof(connack) },
     { suback_part1, sizeof(suback_part1) },
     { suback_part2, sizeof(suback_part2) },
     { publish, sizeof(publish) },
+    { pingresp, sizeof(pingresp) },
+    /* Split the second PUBLISH to require a ping before its last byte. */
+    { publish, sizeof(publish) - 1 },
+    { publish + sizeof(publish) - 1, 1 },
     { disconnect, sizeof(disconnect) }
   };
   static const unsigned char expected_body[] = {
+    0x00, 0x05, 't', 'o', 'p', 'i', 'c',
+    'h', 'e', 'l', 'l', 'o',
     0x00, 0x05, 't', 'o', 'p', 'i', 'c',
     'h', 'e', 'l', 'l', 'o'
   };
@@ -166,6 +188,7 @@ static CURLcode test_unit4998(const char *arg)
   t4998.nchunks = CURL_ARRAYSIZE(chunks);
 
   Curl_hash_init(&conn.meta_hash, 23, CURL_HASH_TYPE_BYTES, t4998_hash_dtor);
+  conn.scheme = &Curl_scheme_mqtt;
   conn.do_send = t4998_send;
   conn.do_recv = t4998_recv;
 

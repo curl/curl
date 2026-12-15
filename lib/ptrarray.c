@@ -27,6 +27,7 @@
 
 #define CURL_PTRARRAY_MAX_GROW     (16 * 1024)
 
+/* @unittest 3211 */
 void Curl_ptrarray_init(struct ptrarray *pa)
 {
   pa->data = NULL;
@@ -58,6 +59,7 @@ UNITTEST void *ptrarray_get(struct ptrarray *pa, uint32_t idx)
 }
 #endif
 
+/* @unittest 3211 */
 CURLcode Curl_ptrarray_add(struct ptrarray *pa, void *ptr)
 {
   if(!ptr)
@@ -90,6 +92,7 @@ CURLcode Curl_ptrarray_add(struct ptrarray *pa, void *ptr)
   return CURLE_OK;
 }
 
+/* @unittest 3211 */
 void *Curl_ptrarray_remove(struct ptrarray *pa, uint32_t idx)
 {
   if(idx < pa->n) {

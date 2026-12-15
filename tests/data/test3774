@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+TFTP
+TFTP WRQ
+</keywords>
+</info>
+
+<reply>
+<servercmd>
+repeatoack: 24
+</servercmd>
+</reply>
+
+<client>
+<server>
+tftp
+</server>
+<name>
+TFTP upload with repeated OACK before and after ACK 1
+</name>
+<command>
+--tftp-blksize 8 -T %LOGDIR/test%TESTNUMBER.txt tftp://%HOSTIP:%TFTPPORT//
+</command>
+<file name="%LOGDIR/test%TESTNUMBER.txt">
+block01
+block02
+block03
+</file>
+</client>
+
+<verify>
+<upload>
+block01
+block02
+block03
+</upload>
+</verify>
+</testcase>

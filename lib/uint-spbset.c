@@ -30,6 +30,7 @@
 #define CURL_UINT32_SPBSET_MAGIC  0x70737362
 #endif
 
+/* @unittest 3213 */
 void Curl_uint32_spbset_init(struct uint32_spbset *bset)
 {
   memset(bset, 0, sizeof(*bset));
@@ -54,12 +55,14 @@ UNITTEST void uint32_spbset_clear(struct uint32_spbset *bset)
   memset(&bset->head, 0, sizeof(bset->head));
 }
 
+/* @unittest 3213 */
 void Curl_uint32_spbset_destroy(struct uint32_spbset *bset)
 {
   DEBUGASSERT(bset->init == CURL_UINT32_SPBSET_MAGIC);
   uint32_spbset_clear(bset);
 }
 
+/* @unittest 3213 */
 uint32_t Curl_uint32_spbset_count(struct uint32_spbset *bset)
 {
   struct uint32_spbset_chunk *chunk;
@@ -178,6 +181,7 @@ static struct uint32_spbset_chunk *uint32_spbset_get_chunk(
   return uint32_spbset_insert_chunk(bset, chunk);
 }
 
+/* @unittest 3213 */
 bool Curl_uint32_spbset_add(struct uint32_spbset *bset, uint32_t i)
 {
   struct uint32_spbset_chunk *chunk = uint32_spbset_get_chunk(bset, i, TRUE);
@@ -191,6 +195,7 @@ bool Curl_uint32_spbset_add(struct uint32_spbset *bset, uint32_t i)
   return TRUE;
 }
 
+/* @unittest 3213 */
 void Curl_uint32_spbset_remove(struct uint32_spbset *bset, uint32_t i)
 {
   struct uint32_spbset_chunk *chunk = uint32_spbset_get_chunk(bset, i, FALSE);
@@ -202,6 +207,7 @@ void Curl_uint32_spbset_remove(struct uint32_spbset *bset, uint32_t i)
   }
 }
 
+/* @unittest 3213 */
 bool Curl_uint32_spbset_contains(struct uint32_spbset *bset, uint32_t i)
 {
   struct uint32_spbset_chunk *chunk = uint32_spbset_get_chunk(bset, i, FALSE);
@@ -214,6 +220,7 @@ bool Curl_uint32_spbset_contains(struct uint32_spbset *bset, uint32_t i)
   return FALSE;
 }
 
+/* @unittest 3213 */
 bool Curl_uint32_spbset_first(struct uint32_spbset *bset, uint32_t *pfirst)
 {
   struct uint32_spbset_chunk *chunk;
@@ -272,6 +279,7 @@ static bool uint32_spbset_chunk_next(struct uint32_spbset_chunk *chunk,
   return FALSE;
 }
 
+/* @unittest 3213 */
 bool Curl_uint32_spbset_next(struct uint32_spbset *bset, uint32_t last,
                              uint32_t *pnext)
 {

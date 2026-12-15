@@ -121,6 +121,8 @@ struct testcase {
   int writedelay;   /* number of seconds between each packet */
   bool oack;        /* send an OACK before the data */
   long oacktsize;   /* tsize value to send in the OACK */
+  bool repeat_oack; /* repeat the upload OACK before and after ACK 1 */
+  char firstdata[8]; /* first upload block to compare on retransmission */
 };
 
 struct formats {
@@ -573,6 +575,10 @@ static int tftpd_parse_servercmd(struct testcase *req)
         req->oack = TRUE;
         req->oacktsize = num;
       }
+      else if(sscanf(cmd, "repeatoack: %d", &num) == 1) {
+        req->repeat_oack = TRUE;
+        req->oacktsize = num;
+      }
       else {
         logmsg("Unknown <servercmd> instruction found: %s", cmd);
       }
@@ -702,6 +708,23 @@ static int validate_access(struct testcase *test,
   return 0;
 }
 
+static bool send_oack(const struct testcase *test, bool with_blksize)
+{
+  static const char blockopt[] = "blksize\0" "8";
+  char oack[64] = { 0, opcode_OACK };
+  int len;
+
+  memcpy(oack + 2, "tsize", 6);
+  snprintf(oack + 8, sizeof(oack) - 8 - sizeof(blockopt), "%ld",
+           test->oacktsize);
+  len = 8 + (int)strlen(oack + 8) + 1;
+  if(with_blksize) {
+    memcpy(oack + len, blockopt, sizeof(blockopt));
+    len += (int)sizeof(blockopt);
+  }
+  return swrite(peer, oack, len) == len;
+}
+
 /*
  * Send the requested file.
  */
@@ -720,20 +743,12 @@ static void sendtftp(struct testcase *test, const struct formats *pf)
 #endif
   if(test->oack) {
     /* the client acknowledges an OACK with an ACK of block 0 */
-    char oack[64];
-    int len;
-
-    oack[0] = 0;
-    oack[1] = opcode_OACK;
-    memcpy(&oack[2], "tsize", 6); /* the option name and its zero */
-    snprintf(&oack[8], sizeof(oack) - 8, "%ld", test->oacktsize);
-    len = (int)(8 + strlen(&oack[8]) + 1);
     timeout = 0;
 #ifdef HAVE_SIGSETJMP
     (void)sigsetjmp(timeoutbuf, 1);
 #endif
     logmsg("write OACK");
-    if(swrite(peer, oack, len) != len) {
+    if(!send_oack(test, FALSE)) {
       logmsg("write: fail");
       return;
     }
@@ -831,25 +846,28 @@ static void recvtftp(struct testcase *test, const struct formats *pf)
   /* These are volatile to live through a siglongjmp */
   volatile unsigned short recvblock; /* block count */
   struct tftphdr * volatile rdp;     /* data buffer */
-  struct tftphdr *rap;      /* ack buffer */
+  volatile bool expect_repeat = test->repeat_oack;
 
   recvblock = 0;
   rdp = w_init();
 #if defined(HAVE_ALARM) && defined(SIGALRM)
   mysignal(SIGALRM, timer);
 #endif
-  rap = &ackbuf.hdr;
   do {
     timeout = 0;
-    rap->th_opcode = htons(opcode_ACK);
-    rap->th_block = htons(recvblock);
+    ackbuf.hdr.th_opcode = htons(opcode_ACK);
+    ackbuf.hdr.th_block = htons(recvblock);
     recvblock++;
 #ifdef HAVE_SIGSETJMP
     (void)sigsetjmp(timeoutbuf, 1);
 #endif
 send_ack:
     logmsg("write");
-    if(swrite(peer, &ackbuf.storage[0], 4) != 4) {
+    if(test->repeat_oack && recvblock == 1) {
+      if(!send_oack(test, TRUE))
+        goto abort;
+    }
+    else if(swrite(peer, &ackbuf.storage[0], 4) != 4) {
       logmsg("write: fail");
       goto abort;
     }
@@ -875,8 +893,29 @@ send_ack:
       if(rdp->th_opcode == opcode_ERROR)
         goto abort;
       if(rdp->th_opcode == opcode_DATA) {
+        if(expect_repeat && recvblock == 2) {
+          expect_repeat = FALSE;
+          if(rdp->th_block == 1 && n == 4 + (ssize_t)sizeof(test->firstdata) &&
+             !memcmp(rdp->th_data, test->firstdata, sizeof(test->firstdata)))
+            continue;
+          logmsg("Expected retransmission of DATA 1 after repeated OACK");
+          nak(TFTP_EBADOP);
+          goto abort;
+        }
         if(rdp->th_block == recvblock) {
+          if(test->repeat_oack && recvblock <= 2) {
+            if(recvblock == 1)
+              memcpy(test->firstdata, rdp->th_data, sizeof(test->firstdata));
+            /* A repeated OACK arrives just before ACK 1 and ACK 2. */
+            if(!send_oack(test, TRUE))
+              goto abort;
+          }
           break;                         /* normal */
+        }
+        if(test->repeat_oack && recvblock == 3 && rdp->th_block == 2) {
+          logmsg("Unexpected retransmission of DATA 2 after delayed OACK");
+          nak(TFTP_EBADOP);
+          goto abort;
         }
         /* Re-synchronize with the other side */
         (void)synchnet(peer);
@@ -893,7 +932,8 @@ send_ack:
         nak(TFTP_ENOSPACE);
       goto abort;
     }
-  } while(size == SEGSIZE);
+  } while(size == (test->repeat_oack ? (ssize_t)sizeof(test->firstdata) :
+                   SEGSIZE));
   write_behind(test, pf->f_convert);
   /* close the output file as early as possible after upload completion */
   if(test->ofile > 0) {
@@ -901,8 +941,8 @@ send_ack:
     test->ofile = 0;
   }
 
-  rap->th_opcode = htons(opcode_ACK);  /* send the "final" ack */
-  rap->th_block = htons(recvblock);
+  ackbuf.hdr.th_opcode = htons(opcode_ACK);  /* send the "final" ack */
+  ackbuf.hdr.th_block = htons(recvblock);
   (void)swrite(peer, &ackbuf.storage[0], 4);
 #if defined(HAVE_ALARM) && defined(SIGALRM)
   mysignal(SIGALRM, justtimeout);        /* abort read on timeout */

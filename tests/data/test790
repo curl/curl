@@ -28,11 +28,14 @@ Funny-head: yesyes
 <server>
 http
 </server>
+<setenv>
+TEST_RANGE=abcdefghijklmnop
+</setenv>
 <name>
---variable with a byte range using plain assign
+--variable with byte ranges on a literal and an environment variable
 </name>
 <command>
-http://%HOSTIP:%HTTPPORT/%TESTNUMBER --variable "name[5-9]=0123456789abcdef" --expand-data '{{name}}'
+http://%HOSTIP:%HTTPPORT/%TESTNUMBER --variable "name[5-9]=0123456789abcdef" --variable "%TEST_RANGE[5-9]" --expand-data '{{name}}:{{TEST_RANGE}}'
 </command>
 </client>
 
@@ -42,10 +45,10 @@ POST /%TESTNUMBER HTTP/1.1
 Host: %HOSTIP:%HTTPPORT
 User-Agent: curl/%VERSION
 Accept: */*
-Content-Length: 5
+Content-Length: 11
 Content-Type: application/x-www-form-urlencoded
 
-56789
+56789:fghij
 </protocol>
 </verify>
 </testcase>

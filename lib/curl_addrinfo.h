@@ -79,7 +79,6 @@ struct Curl_addrinfo *Curl_he2ai(const struct hostent *he, int port);
 #endif
 
 bool Curl_is_ipv4addr(const char *address);
-bool Curl_is_ipaddr(const char *address);
 bool Curl_looks_like_ipv6(const char *s, size_t len, bool maybe_url_encoded,
                           struct Curl_str *host, struct Curl_str *zone);
 

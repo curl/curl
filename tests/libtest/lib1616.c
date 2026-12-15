@@ -64,7 +64,7 @@ static CURLcode test_lib1616(const char *URL)
 
   easy_setopt(curl, CURLOPT_PROXY, proxy);
   easy_setopt(curl, CURLOPT_NOPROXY, libtest_arg2);
-  easy_setopt(curl, CURLOPT_PROXYAUTH, (long)CURLAUTH_DIGEST);
+  easy_setopt(curl, CURLOPT_PROXYAUTH, CURLAUTH_DIGEST);
   easy_setopt(curl, CURLOPT_PROXYUSERPWD, "silly:person");
 
   easy_setopt(curl, CURLOPT_URL, URL);

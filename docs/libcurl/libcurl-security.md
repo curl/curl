@@ -149,12 +149,11 @@ libcurl, including servers hidden behind a firewall from the attacker. E.g.
 **https://intranet.example/delete-stuff.cgi?delete=all** or
 **tftp://bootp-server.example/pc-config-data**
 
-Applications can mitigate against this by disabling
-CURLOPT_FOLLOWLOCATION(3) and handling redirects itself, sanitizing URLs
-as necessary. Alternately, an app could leave CURLOPT_FOLLOWLOCATION(3)
-enabled but set CURLOPT_REDIR_PROTOCOLS_STR(3) and install a
-CURLOPT_OPENSOCKETFUNCTION(3) or CURLOPT_PREREQFUNCTION(3) callback
-function in which addresses are sanitized before use.
+Applications can mitigate against this by disabling CURLOPT_FOLLOWLOCATION(3)
+and handling redirects itself, sanitizing URLs as necessary. Alternately, an
+app could leave CURLOPT_FOLLOWLOCATION(3) enabled but set
+CURLOPT_REDIR_PROTOCOLS_STR(3) and install a CURLOPT_OPENSOCKETFUNCTION(3)
+callback function in which addresses are sanitized before use.
 
 # CRLF in Headers
 

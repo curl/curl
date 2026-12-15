@@ -33,6 +33,11 @@ by force instead of trying to reuse an existing one. This option should be
 used with caution and only if you understand what it does as it may impact
 performance negatively.
 
+This option only affects the first request of a transfer. If libcurl does
+more requests in the same transfer, for example to follow a redirect (see
+CURLOPT_FOLLOWLOCATION(3)) or for HTTP authentication, those requests may
+reuse an existing connection, including one kept alive by a previous transfer.
+
 Related functionality is CURLOPT_FORBID_REUSE(3) which makes sure the
 connection is closed after use so that it cannot be reused.
 

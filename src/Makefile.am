@@ -138,7 +138,7 @@ $(ASCIIPAGE):
 	cd $(top_builddir)/docs && $(MAKE)
 
 if PERL
-if HAVE_LIBZ
+if CURL_HAVE_ZLIB
 # This generates the tool_hugehelp.c file in both uncompressed and
 # compressed formats.
 $(HUGE): $(ASCIIPAGE) $(MKHELP)
@@ -147,12 +147,12 @@ $(HUGE): $(ASCIIPAGE) $(MKHELP)
 	echo '/* !checksrc! disable INCLUDEDUP all */' >> $(HUGE); \
 	echo '/* !checksrc! disable LONGLINE all */' >> $(HUGE);   \
 	echo '#include "tool_setup.h"' >> $(HUGE);                 \
-	echo '#ifndef HAVE_LIBZ' >> $(HUGE);                       \
+	echo '#ifndef CURL_HAVE_ZLIB' >> $(HUGE);                  \
 	@PERL@ $(MKHELP) < $(ASCIIPAGE) >> $(HUGE);                \
 	echo '#else' >> $(HUGE);                                   \
 	@PERL@ $(MKHELP) -c < $(ASCIIPAGE) >> $(HUGE);             \
-	echo '#endif /* HAVE_LIBZ */' >> $(HUGE) )
-else # HAVE_LIBZ
+	echo '#endif /* CURL_HAVE_ZLIB */' >> $(HUGE) )
+else # CURL_HAVE_ZLIB
 # This generates the tool_hugehelp.c file uncompressed only
 $(HUGE): $(ASCIIPAGE) $(MKHELP)
 	$(HUGECMD)(                                                \

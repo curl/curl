@@ -30,6 +30,7 @@
 struct dynbuf;
 struct curl_slist;
 struct Curl_str;
+struct Curl_frzn_strs;
 
 /* A single header entry.
  * `name` and `value` are non-NULL and always null-terminated. */
@@ -115,13 +116,13 @@ typedef CURLcode Curl_dynhds_hd_cb(void *user_data,
                                    struct Curl_str *value,
                                    const char *orig_data);
 
-/* Add headers form an slist with semantics from CURLOPT_HTTPHEADER.
+/* Add headers from frozen strings with semantics from CURLOPT_HTTPHEADER.
  * Provide an optional ignore_cb to prevent headers from being added.
  * May be called with dynhds == NULL to just parse and invoked callback. */
-CURLcode Curl_dynhds_add_slist(struct dynhds *dynhds,
-                               struct curl_slist *headers,
-                               Curl_dynhds_hd_cb *hd_cb,
-                               void *user_data);
+CURLcode Curl_dynhds_add_frzn_strs(struct dynhds *dynhds,
+                                   struct Curl_frzn_strs *headers,
+                                   Curl_dynhds_hd_cb *hd_cb,
+                                   void *user_data);
 
 #ifdef USE_NGHTTP2
 

@@ -34,6 +34,7 @@
 #include "cf-h1-proxy.h"
 #include "cf-h2-proxy.h"
 #include "connect.h"
+#include "frzn_strs.h"
 #include "vauth/vauth.h"
 #include "vquic/vquic.h"
 #include "curlx/strparse.h"
@@ -88,22 +89,22 @@ static CURLcode dynhds_add_custom(struct Curl_easy *data,
                                   struct dynhds *hds)
 {
   struct connectdata *conn = data->conn;
-  struct curl_slist *h[2];
+  struct Curl_frzn_strs *h[2];
   int numlists = 0; /* by default */
   struct proxy_custom_ctx ign_ctx;
   int i;
 
   if(is_connect) {
     h[numlists++] = data->set.sep_headers ?
-                    data->set.proxyheaders : data->set.headers;
+                    data->set.a.proxyheaders : data->set.a.headers;
   }
   else if(conn->bits.origin_is_proxy) {
-    h[numlists++] = data->set.headers;
+    h[numlists++] = data->set.a.headers;
     if(data->set.sep_headers)
-      h[numlists++] = data->set.proxyheaders;
+      h[numlists++] = data->set.a.proxyheaders;
   }
   else {
-    h[numlists++] = data->set.headers;
+    h[numlists++] = data->set.a.headers;
   }
 
   /* loop through one or two lists, adding custom headers */
@@ -111,7 +112,7 @@ static CURLcode dynhds_add_custom(struct Curl_easy *data,
   ign_ctx.httpversion = httpversion;
   for(i = 0; i < numlists; i++) {
     CURLcode result =
-      Curl_dynhds_add_slist(hds, h[i], prox_custom_ignore, &ign_ctx);
+      Curl_dynhds_add_frzn_strs(hds, h[i], prox_custom_ignore, &ign_ctx);
       if(result)
         return result;
   }

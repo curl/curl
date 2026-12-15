@@ -425,6 +425,7 @@ void Curl_cshutdn_destroy(struct cshutdn *cshutdn,
   }
 }
 
+/* @unittest 2642 */
 size_t Curl_cshutdn_count(struct cshutdn *cshutdn)
 {
   if(cshutdn) {
@@ -459,6 +460,7 @@ static CURLMcode cshutdn_update_ev(struct Curl_multi *multi,
   return mresult;
 }
 
+/* @unittest 2642 */
 void Curl_cshutdn_add(struct cshutdn *cshutdn,
                       struct Curl_multi *multi,
                       struct connectdata *conn,

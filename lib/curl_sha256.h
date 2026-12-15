@@ -79,12 +79,13 @@
 #define CURL_HAVE_SHA256
 #endif
 
-#if !defined(CURL_HAVE_SHA256) && defined(_WIN32)
+#if !defined(CURL_HAVE_SHA256) && \
+  (defined(_WIN32) || defined(USE_SCHANNEL_MOCKUP))
 #define USE_WIN32_SHA256
 #define CURL_HAVE_SHA256
 #endif
 
-#define CURL_SHA256_DIGEST_LENGTH 32
+#define CURL_SHA256_DIGEST_LEN 32
 
 extern const struct HMAC_params Curl_HMAC_SHA256;
 

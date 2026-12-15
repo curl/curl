@@ -77,6 +77,7 @@ TESTS_C = \
   unit1693.c \
   unit1694.c \
   unit1699.c \
+  unit1731.c \
   unit1961.c \
   unit1979.c \
   unit1980.c \
@@ -110,9 +111,11 @@ TESTS_C = \
   unit3304.c \
   unit3306.c \
   unit3307.c \
+  unit3308.c \
   unit3400.c \
   unit3903.c \
   unit4781.c \
   unit4782.c \
   unit4997.c \
-  unit4998.c
+  unit4998.c \
+  unit4999.c

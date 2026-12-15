@@ -268,6 +268,7 @@ static void trc_infof(struct Curl_easy *data,
   trc_write(data, CURLINFO_TEXT, buf, len);
 }
 
+/* @unittest 1652 */
 void Curl_infof(struct Curl_easy *data, const char *fmt, ...)
 {
   DEBUGASSERT(!strchr(fmt, '\n'));
@@ -702,6 +703,7 @@ CURLcode Curl_trc_init(void)
   return CURLE_OK;
 }
 
+/* @unittest 1652 */
 void Curl_infof(struct Curl_easy *data, const char *fmt, ...)
 {
   (void)data;

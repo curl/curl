@@ -118,25 +118,43 @@ class PerfProfile:
         self._run_dir = run_dir
         self._proc = None
         self._rc = 0
+        self._fileraw = os.path.join(self._run_dir, 'curl.perf.data')
         self._file = os.path.join(self._run_dir, 'curl.perf_stacks')
+        self._cout = os.path.join(self._run_dir, 'curl.perf.stdout')
+        self._cerr = os.path.join(self._run_dir, 'curl.perf.stderr')
 
     def start(self):
         if os.path.exists(self._file):
             os.remove(self._file)
         args = [
-            'sudo', 'perf', 'record', '-F', '99', '-p', f'{self._pid}',
-            '-g', '--', 'sleep', '60'
+            'sudo', 'perf', 'script', 'record',
+            '-o', f'{self._fileraw}',
+            '-p', str(self._pid),
+            '-F', '99', '-a', '-g',
         ]
-        self._proc = subprocess.Popen(args, text=True, cwd=self._run_dir, shell=False)
+        with open(self._cout, 'w') as cout, open(self._cerr, 'w') as cerr:
+            cerr.write(f'args={args}\n')
+            self._proc = subprocess.Popen(args, text=True, cwd=self._run_dir,
+                shell=False, stderr=cerr, stdout=cout)
         assert self._proc
 
     def finish(self):
+        stdout = stderr = None
         if self._proc:
+            stdout, stderr = self._proc.communicate(timeout=5)
             self._proc.terminate()
             self._rc = self._proc.returncode
-        with open(self._file, 'w') as cout:
-            subprocess.run(['sudo', 'perf', 'script'],
-                           stdout=cout, cwd=self._run_dir, shell=False, check=True)
+        if os.path.exists(self._fileraw):
+            with open(self._file, 'w') as cout:
+                subprocess.run([
+                    'sudo', 'perf', 'script', '-i', self._fileraw
+                ], check=True, stdout=cout)
+                subprocess.run([
+                    'sudo', 'chown', os.getlogin(), self.file
+                ], check=True)
+        else:
+            raise EnvError(f'perf did not produce: {self._fileraw}, rc={self._rc}, '
+                f'stderr={stderr}, stdout={stdout}')
 
     @property
     def file(self):
@@ -1247,6 +1265,7 @@ class CurlClient:
     def _perf_collapse(self, perf: PerfProfile, file_err):
         if not os.path.exists(perf.file):
             raise EnvError(f'perf output file does not exist: {perf.file}')
+        assert self._fg_dir
         fg_collapse = os.path.join(self._fg_dir, 'stackcollapse-perf.pl')
         if not os.path.exists(fg_collapse):
             raise EnvError(f'FlameGraph script not found: {fg_collapse}')
@@ -1260,6 +1279,7 @@ class CurlClient:
     def _dtrace_collapse(self, dtrace: DTraceProfile, file_err):
         if not os.path.exists(dtrace.file):
             raise EnvError(f'dtrace output file does not exist: {dtrace.file}')
+        assert self._fg_dir
         fg_collapse = os.path.join(self._fg_dir, 'stackcollapse.pl')
         if not os.path.exists(fg_collapse):
             raise EnvError(f'FlameGraph script not found: {fg_collapse}')
@@ -1273,6 +1293,7 @@ class CurlClient:
     def _generate_flame(self, curl_args: List[str],
                         dtrace: Optional[DTraceProfile] = None,
                         perf: Optional[PerfProfile] = None):
+        assert self._fg_dir
         fg_gen_flame = os.path.join(self._fg_dir, 'flamegraph.pl')
         file_svg = os.path.join(self._run_dir, 'curl.flamegraph.svg')
         if not os.path.exists(fg_gen_flame):

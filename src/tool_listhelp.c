@@ -172,7 +172,8 @@ const struct helptxt helptext[] = {
     CURLHELP_HTTP | CURLHELP_PROXY | CURLHELP_TLS },
   { "-D, --dump-header <filename>",
     "Write the received headers to <filename>",
-    CURLHELP_HTTP | CURLHELP_FTP | CURLHELP_FILE },
+    CURLHELP_HTTP | CURLHELP_FTP | CURLHELP_FILE | CURLHELP_IMAP |
+    CURLHELP_POP3 | CURLHELP_SMTP },
   { "    --ech <config>",
     "Configure ECH",
     CURLHELP_TLS },
@@ -797,7 +798,7 @@ const struct helptxt helptext[] = {
     CURLHELP_TFTP },
   { "-z, --time-cond <time>",
     "Transfer based on a time condition",
-    CURLHELP_HTTP | CURLHELP_FTP },
+    CURLHELP_HTTP | CURLHELP_FTP | CURLHELP_FILE },
   { "    --tls-earlydata",
     "Allow use of TLSv1.3 early data (0RTT)",
     CURLHELP_TLS },

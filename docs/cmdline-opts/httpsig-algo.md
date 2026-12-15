@@ -14,13 +14,13 @@ See-also:
   - httpsig-keyid
   - httpsig-headers
 Example:
-  - --httpsig-key key.hex --httpsig-keyid "my-key" $URL
-  - --httpsig-algo hmac-sha256 --httpsig-key secret.hex --httpsig-keyid "shared" $URL
+  - --httpsig-key @key.hex --httpsig-keyid "my-key" $URL
+  - --httpsig-algo hmac-sha256 --httpsig-key @secret.hex --httpsig-keyid "shared" $URL
 ---
 
 # `--httpsig-algo`
 
-Sign outgoing HTTP requests using RFC 9421 HTTP Message Signatures.
+Sign outgoing HTTP requests using HTTP Message Signatures.
 
 This option specifies which signing algorithm to use. Supported values are
 **ed25519** and **hmac-sha256**. If not specified, **ed25519** is used. Any

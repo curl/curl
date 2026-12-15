@@ -26,7 +26,7 @@
 #include "urldata.h"
 #include "curlx/dynbuf.h"
 
-#ifdef HAVE_LIBZ
+#ifdef CURL_HAVE_ZLIB
 #include <zlib.h>
 #endif
 
@@ -58,11 +58,11 @@
 /* allow no more than 5 "chained" compression steps */
 #define MAX_ENCODE_STACK 5
 
-#if defined(HAVE_LIBZ) || defined(HAVE_BROTLI) || defined(HAVE_ZSTD)
+#if defined(CURL_HAVE_ZLIB) || defined(HAVE_BROTLI) || defined(HAVE_ZSTD)
 #define DECOMPRESS_BUFFER_SIZE 16384 /* buffer size for decompressed data */
 #endif
 
-#ifdef HAVE_LIBZ
+#ifdef CURL_HAVE_ZLIB
 
 #if !defined(ZLIB_VERNUM) || (ZLIB_VERNUM < 0x1252)
 #error "zlib 1.2.5.2 or greater required"
@@ -90,6 +90,8 @@ struct zlib_writer {
   uInt trailerlen;           /* Remaining trailer byte count. */
   z_stream z;                /* State structure for zlib. */
   zlibStreamState sstate;    /* State of the stream. */
+  Bytef head[2];             /* The zlib header bytes, inflated alone. */
+  unsigned char headlen;     /* Number of header bytes held in head. */
 };
 
 static voidpf zalloc_cb(voidpf opaque, unsigned int items, unsigned int size)
@@ -286,6 +288,26 @@ static CURLcode deflate_do_write(struct Curl_easy *data,
   if(!(type & CLIENTWRITE_BODY) || !nbytes)
     return Curl_cwriter_write(data, writer->next, type, buf, nbytes);
 
+  /* Inflate the two zlib header bytes on their own, so that the restart in
+     raw mode depends on the header only, not on how the data is split. */
+  if(zp->zlib_init == ZLIB_INIT) {
+    CURLcode result;
+
+    while(nbytes && zp->headlen < 2) {
+      zp->head[zp->headlen++] = (Bytef)*buf++;
+      nbytes--;
+    }
+    if(zp->headlen < 2) {
+      zp->sstate = SSTATE_PROCESSING;
+      return CURLE_OK;
+    }
+    z->next_in = zp->head;
+    z->avail_in = 2;
+    result = inflate_stream(data, writer, type, ZLIB_INFLATING);
+    if(result || !nbytes)
+      return result;
+  }
+
   /* Set the compressed input when this function is called */
   z->next_in = (z_const Bytef *)buf;
   z->avail_in = (uInt)nbytes;
@@ -405,7 +427,7 @@ static const struct Curl_cwtype gzip_encoding = {
   sizeof(struct zlib_writer)
 };
 
-#endif /* HAVE_LIBZ */
+#endif /* CURL_HAVE_ZLIB */
 
 #ifdef HAVE_BROTLI
 /* Brotli writer. */
@@ -432,7 +454,7 @@ static CURLcode brotli_map_error(BrotliDecoderErrorCode be)
   case BROTLI_DECODER_ERROR_FORMAT_WINDOW_BITS:
   case BROTLI_DECODER_ERROR_FORMAT_PADDING_1:
   case BROTLI_DECODER_ERROR_FORMAT_PADDING_2:
-#ifdef BROTLI_DECODER_ERROR_COMPOUND_DICTIONARY  /* brotli v1.1.0+ */
+#ifdef BROTLI_DECODER_ERROR_COMPOUND_DICTIONARY  /* brotli 1.1.0+ */
   case BROTLI_DECODER_ERROR_COMPOUND_DICTIONARY:
 #endif
   case BROTLI_DECODER_ERROR_DICTIONARY_NOT_SET:
@@ -700,7 +722,7 @@ static const struct Curl_cwtype identity_encoding = {
 /* supported general content decoders. */
 static const struct Curl_cwtype * const general_unencoders[] = {
   &identity_encoding,
-#ifdef HAVE_LIBZ
+#ifdef CURL_HAVE_ZLIB
   &deflate_encoding,
   &gzip_encoding,
 #endif

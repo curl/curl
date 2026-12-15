@@ -11,6 +11,7 @@ Protocol:
   - HTTP
   - FILE
   - FTP
+  - RTSP
 Added-in: 7.1
 ---
 
@@ -31,6 +32,9 @@ CURLcode curl_easy_setopt(CURL *handle, CURLOPT_TIMECONDITION, long cond);
 Pass a long as parameter. This defines how the CURLOPT_TIMEVALUE(3) time value
 is treated. You can set this parameter to *CURL_TIMECOND_IFMODSINCE* or
 *CURL_TIMECOND_IFUNMODSINCE*.
+
+For RTSP, libcurl sends the time condition header with DESCRIBE and SETUP
+requests.
 
 The last modification time of a file is not always known and in such instances
 this feature has no effect even if the given time condition would not have

@@ -26,6 +26,7 @@
 #if !defined(CURL_DISABLE_HTTP) && !defined(CURL_DISABLE_AWS)
 
 #include "urldata.h"
+#include "frzn_strs.h"
 #include "strcase.h"
 #include "curlx/strdup.h"
 #include "http_aws_sigv4.h"
@@ -41,7 +42,7 @@
 #define TIMESTAMP_SIZE 17
 
 /* hex-encoded with null-terminator */
-#define SHA256_HEX_LENGTH ((2 * CURL_SHA256_DIGEST_LENGTH) + 1)
+#define SHA256_HEX_LENGTH ((2 * CURL_SHA256_DIGEST_LEN) + 1)
 
 #define MAX_QUERY_COMPONENTS 128
 
@@ -52,13 +53,13 @@ struct pair {
 
 static void sha256_to_hex(char *dst, unsigned char *sha)
 {
-  Curl_hexencode(sha, CURL_SHA256_DIGEST_LENGTH,
+  Curl_hexencode(sha, CURL_SHA256_DIGEST_LEN,
                  (unsigned char *)dst, SHA256_HEX_LENGTH);
 }
 
-static char *find_date_hdr(struct Curl_easy *data, const char *sig_hdr)
+static const char *find_date_hdr(struct Curl_easy *data, const char *sig_hdr)
 {
-  char *tmp = Curl_checkheaders(data, sig_hdr, strlen(sig_hdr));
+  const char *tmp = Curl_checkheaders(data, sig_hdr, strlen(sig_hdr));
 
   if(tmp)
     return tmp;
@@ -429,9 +430,10 @@ static CURLcode make_headers(struct Curl_easy *data,
   char date_hdr_key[DATE_HDR_KEY_LEN];
   char date_full_hdr[DATE_FULL_HDR_LEN];
   struct curl_slist *head = NULL;
-  struct curl_slist *tmp_head = NULL;
   CURLcode result = CURLE_OUT_OF_MEMORY;
   struct curl_slist *l;
+  const char *hd;
+  size_t i;
 
   curl_msnprintf(date_hdr_key, DATE_HDR_KEY_LEN, "X-%.*s-Date",
                  (int)plen, provider1);
@@ -449,19 +451,15 @@ static CURLcode make_headers(struct Curl_easy *data,
     /* Host: [host]:[port] */
     char *fullhost = curlx_strdup(data->state.http_host);
 
-    if(fullhost)
-      head = Curl_slist_append_nodup(NULL, fullhost);
-    if(!head) {
+    if(!fullhost || Curl_slist_add_nodup(&head, fullhost)) {
       curlx_free(fullhost);
       goto fail;
     }
   }
 
   if(*content_sha256_header) {
-    tmp_head = curl_slist_append(head, content_sha256_header);
-    if(!tmp_head)
+    if(Curl_slist_add(&head, content_sha256_header))
       goto fail;
-    head = tmp_head;
   }
 
   /* copy user headers to our header list. the logic is based on how http.c
@@ -479,38 +477,39 @@ static CURLcode make_headers(struct Curl_easy *data,
      user headers with a value of whitespace only, or without a colon or
      semi-colon, are not added to this list.
      */
-  for(l = data->set.headers; l; l = l->next) {
+  for(i = 0; i < Curl_frzn_strs_count(data->set.a.headers); ++i) {
+    const char *ptr, *sep;
     char *dupdata;
-    const char *ptr;
-    const char *sep = strchr(l->data, ':');
+
+    hd = Curl_frzn_strs_get_str(data->set.a.headers, i);
+    if(!hd)
+      continue;
+    sep = strchr(hd, ':');
     if(!sep)
-      sep = strchr(l->data, ';');
+      sep = strchr(hd, ';');
     if(!sep || (*sep == ':' && !*(sep + 1)))
       continue;
     for(ptr = sep + 1; ISBLANK(*ptr); ++ptr)
       ;
     if(!*ptr && ptr != sep + 1) /* a value of whitespace only */
       continue;
-    dupdata = curlx_strdup(l->data);
+    dupdata = curlx_strdup(hd);
     if(!dupdata)
       goto fail;
-    dupdata[sep - l->data] = ':';
-    tmp_head = Curl_slist_append_nodup(head, dupdata);
-    if(!tmp_head) {
+    dupdata[sep - hd] = ':';
+    if(Curl_slist_add_nodup(&head, dupdata)) {
       curlx_free(dupdata);
       goto fail;
     }
-    head = tmp_head;
   }
 
   trim_headers(head);
 
-  *date_header = find_date_hdr(data, date_hdr_key);
-  if(!*date_header) {
-    tmp_head = curl_slist_append(head, date_full_hdr);
-    if(!tmp_head)
+  *date_header = NULL;
+  hd = find_date_hdr(data, date_hdr_key);
+  if(!hd) {
+    if(Curl_slist_add(&head, date_full_hdr))
       goto fail;
-    head = tmp_head;
     *date_header = curl_maprintf("%s: %s\r\n", date_hdr_key, timestamp);
     if(!*date_header)
       goto fail;
@@ -518,11 +517,9 @@ static CURLcode make_headers(struct Curl_easy *data,
   else {
     const char *value;
     const char *endp;
-    value = strchr(*date_header, ':');
-    if(!value) {
-      *date_header = NULL;
+    value = strchr(hd, ':');
+    if(!value)
       goto fail;
-    }
     ++value;
     curlx_str_passblanks(&value);
     endp = value;
@@ -536,7 +533,6 @@ static CURLcode make_headers(struct Curl_easy *data,
     else
       /* bad timestamp length */
       timestamp[0] = 0;
-    *date_header = NULL;
   }
 
   result = sort_headers(head);
@@ -565,7 +561,7 @@ static CURLcode make_headers(struct Curl_easy *data,
 
   result = CURLE_OK;
 fail:
-  curl_slist_free_all(head);
+  Curl_slist_safefree(&head);
 
   return result;
 }
@@ -608,9 +604,12 @@ static const char *parse_content_sha_hdr(struct Curl_easy *data,
 }
 
 static CURLcode calc_payload_hash(struct Curl_easy *data,
+                                  Curl_HttpReq httpreq,
                                   unsigned char *sha_hash, char *sha_hex)
 {
-  const char *post_data = data->set.postfields;
+  /* only a POST sends the postfields, not a GET after a redirect */
+  const char *post_data =
+    (httpreq == HTTPREQ_POST) ? data->set.postfields : NULL;
   size_t post_data_len = 0;
   CURLcode result;
 
@@ -644,7 +643,7 @@ static CURLcode calc_s3_payload_hash(struct Curl_easy *data,
 
   if(empty_payload || post_payload) {
     /* Calculate a real hash when we know the request payload */
-    result = calc_payload_hash(data, sha_hash, sha_hex);
+    result = calc_payload_hash(data, httpreq, sha_hash, sha_hex);
     if(result)
       goto fail;
   }
@@ -677,17 +676,16 @@ static int compare_func(const void *a, const void *b)
 
   /* If one element is empty, the other is always sorted higher */
 
-  /* Compare keys */
-  if((aa_key_len == 0) && (bb_key_len == 0))
-    return 0;
-  if(aa_key_len == 0)
-    return -1;
-  if(bb_key_len == 0)
-    return 1;
-  compare = strcmp(curlx_dyn_ptr(&aa->key), curlx_dyn_ptr(&bb->key));
-  if(compare) {
-    return compare;
+  /* Compare keys, two empty keys are equal */
+  if(aa_key_len && bb_key_len) {
+    compare = strcmp(curlx_dyn_ptr(&aa->key), curlx_dyn_ptr(&bb->key));
+    if(compare)
+      return compare;
   }
+  else if(aa_key_len)
+    return 1;
+  else if(bb_key_len)
+    return -1;
 
   /* Compare values */
   if((aa_value_len == 0) && (bb_value_len == 0))
@@ -815,6 +813,8 @@ UNITTEST CURLcode canon_query(const char *query, struct dynbuf *dq)
       const char *key_ptr = curlx_dyn_ptr(&encoded_query_array[index].key);
       const char *value_ptr = curlx_dyn_ptr(&encoded_query_array[index].value);
       size_t vlen = curlx_dyn_len(&encoded_query_array[index].value);
+      if(!key_ptr) /* an empty key */
+        key_ptr = "";
       if(value_ptr && vlen) {
         result = curlx_dyn_addf(dq, "%s=%s", key_ptr, value_ptr);
       }
@@ -916,7 +916,7 @@ static CURLcode get_payload_hash(struct Curl_easy *data,
                                     curlx_strlen(provider1), sha_hash,
                                     sha_hex, content_sha256_hdr);
     else
-      result = calc_payload_hash(data, sha_hash, sha_hex);
+      result = calc_payload_hash(data, httpreq, sha_hash, sha_hex);
     if(result)
       return result;
 
@@ -1031,7 +1031,7 @@ static CURLcode make_string_to_sign(struct Curl_easy *data,
   char *request_type;
   char *credential_scope;
   char *str_to_sign;
-  uint8_t sha_hash[CURL_SHA256_DIGEST_LENGTH];
+  uint8_t sha_hash[CURL_SHA256_DIGEST_LEN];
   char sha_hex[SHA256_HEX_LENGTH];
   CURLcode result;
 
@@ -1113,8 +1113,8 @@ static CURLcode sign_and_set_auth_headers(struct Curl_easy *data,
   CURLcode result = CURLE_OUT_OF_MEMORY;
   const char *passwd = Curl_creds_passwd(data->state.creds);
   char *secret = NULL;
-  uint8_t sign0[CURL_SHA256_DIGEST_LENGTH] = { 0 };
-  uint8_t sign1[CURL_SHA256_DIGEST_LENGTH] = { 0 };
+  uint8_t sign0[CURL_SHA256_DIGEST_LEN] = { 0 };
+  uint8_t sign1[CURL_SHA256_DIGEST_LEN] = { 0 };
   char sha_hex[SHA256_HEX_LENGTH];
   char *auth_headers = NULL;
   char *user;
@@ -1191,6 +1191,9 @@ static CURLcode sign_and_set_auth_headers(struct Curl_easy *data,
   result = CURLE_OK;
 
 fail:
+  curlx_memzero(sign0, sizeof(sign0));
+  curlx_memzero(sign1, sizeof(sign1));
+  curlx_strzero(secret);
   curlx_free(user);
   curlx_free(secret);
   return result;
@@ -1213,7 +1216,7 @@ CURLcode Curl_output_aws_sigv4(struct Curl_easy *data)
   const char *method = NULL;
   const char *payload_hash = NULL;
   size_t payload_hash_len = 0;
-  uint8_t sha_hash[CURL_SHA256_DIGEST_LENGTH];
+  uint8_t sha_hash[CURL_SHA256_DIGEST_LEN];
   char sha_hex[SHA256_HEX_LENGTH];
   char content_sha256_hdr[CONTENT_SHA256_HDR_LEN + 2] = ""; /* add \r\n */
   char *canonical_request = NULL;

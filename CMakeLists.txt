@@ -720,12 +720,19 @@ if(CURL_DEFAULT_SSL_BACKEND)
   set(_valid_default_ssl_backend FALSE)
 endif()
 
+set(CURL_USE_SCHANNEL_MOCKUP OFF CACHE STRING "Use Schannel mockup library (OFF, ON, or path to mockup)")
+
 if(WIN32)
   cmake_dependent_option(CURL_USE_SCHANNEL "Enable Windows native SSL/TLS (Schannel)" OFF CURL_ENABLE_SSL OFF)
   option(CURL_WINDOWS_SSPI "Enable SSPI on Windows" ${CURL_USE_SCHANNEL})
 else()
-  set(CURL_USE_SCHANNEL OFF)
-  set(CURL_WINDOWS_SSPI OFF)
+  if(CURL_USE_SCHANNEL_MOCKUP)
+    set(CURL_USE_SCHANNEL ON)
+    set(CURL_WINDOWS_SSPI ON)
+  else()
+    set(CURL_USE_SCHANNEL OFF)
+    set(CURL_WINDOWS_SSPI OFF)
+  endif()
 endif()
 cmake_dependent_option(CURL_USE_MBEDTLS "Enable mbedTLS for SSL/TLS" OFF CURL_ENABLE_SSL OFF)
 cmake_dependent_option(CURL_USE_WOLFSSL "Enable wolfSSL for SSL/TLS" OFF CURL_ENABLE_SSL OFF)
@@ -766,6 +773,48 @@ if(CURL_USE_SCHANNEL)
   set(_ssl_enabled ON)
   set(USE_SCHANNEL ON)  # Windows native SSL/TLS support
   set(USE_WINDOWS_SSPI ON)  # CURL_USE_SCHANNEL requires CURL_WINDOWS_SSPI
+
+  if(CURL_USE_SCHANNEL_MOCKUP)
+    if(CURL_USE_SCHANNEL_MOCKUP STREQUAL "ON" OR
+       CURL_USE_SCHANNEL_MOCKUP STREQUAL "yes" OR
+       CURL_USE_SCHANNEL_MOCKUP STREQUAL "TRUE" OR
+       CURL_USE_SCHANNEL_MOCKUP STREQUAL "1")
+      set(_mockup_dir "${PROJECT_SOURCE_DIR}/tests/schannel-mockup")
+    else()
+      set(_mockup_dir "${CURL_USE_SCHANNEL_MOCKUP}")
+    endif()
+
+    find_path(SCHANNEL_MOCKUP_INCLUDE_DIR
+      NAMES "schannel.h" "sspi.h"
+      HINTS "${_mockup_dir}/include" "${_mockup_dir}"
+      NO_DEFAULT_PATH
+    )
+    if(NOT SCHANNEL_MOCKUP_INCLUDE_DIR)
+      find_path(SCHANNEL_MOCKUP_INCLUDE_DIR NAMES "schannel.h" "sspi.h")
+    endif()
+
+    find_library(SCHANNEL_MOCKUP_LIBRARY
+      NAMES schannelmockup
+      HINTS "${_mockup_dir}/lib" "${_mockup_dir}/build" "${_mockup_dir}/.libs" "${_mockup_dir}"
+      NO_DEFAULT_PATH
+    )
+    if(NOT SCHANNEL_MOCKUP_LIBRARY)
+      find_library(SCHANNEL_MOCKUP_LIBRARY NAMES schannelmockup)
+    endif()
+
+    if(NOT SCHANNEL_MOCKUP_INCLUDE_DIR)
+      message(FATAL_ERROR "Schannel mockup headers not found in ${_mockup_dir}")
+    endif()
+    if(NOT SCHANNEL_MOCKUP_LIBRARY)
+      message(FATAL_ERROR "Schannel mockup library not found in ${_mockup_dir}")
+    endif()
+
+    set(USE_SCHANNEL_MOCKUP ON)
+    include_directories(SYSTEM "${SCHANNEL_MOCKUP_INCLUDE_DIR}")
+    find_package(OpenSSL 3.0.0 REQUIRED)
+    list(APPEND CURL_LIBS "${SCHANNEL_MOCKUP_LIBRARY}" OpenSSL::SSL OpenSSL::Crypto)
+    message(STATUS "Found Schannel mockup: ${SCHANNEL_MOCKUP_LIBRARY} (${SCHANNEL_MOCKUP_INCLUDE_DIR})")
+  endif()
 
   if(CURL_DEFAULT_SSL_BACKEND AND CURL_DEFAULT_SSL_BACKEND STREQUAL "schannel")
     set(_valid_default_ssl_backend TRUE)
@@ -1012,10 +1061,10 @@ endif()
 # Keep ZLIB detection after TLS detection,
 # and before calling curl_openssl_check_exists().
 
-set(HAVE_LIBZ OFF)
+set(CURL_HAVE_ZLIB OFF)
 curl_dependency_option(CURL_ZLIB ZLIB "ZLIB")
 if(ZLIB_FOUND)
-  set(HAVE_LIBZ ON)
+  set(CURL_HAVE_ZLIB ON)
   # Depend on ZLIB via imported targets. This allows our dependents to
   # get our dependencies transitively.
   list(APPEND CURL_LIBS ZLIB::ZLIB)
@@ -1044,7 +1093,7 @@ macro(curl_openssl_check_exists)
   cmake_push_check_state()
   if(USE_OPENSSL)
     list(APPEND CMAKE_REQUIRED_LIBRARIES OpenSSL::SSL OpenSSL::Crypto)
-    if(HAVE_LIBZ)
+    if(CURL_HAVE_ZLIB)
       list(APPEND CMAKE_REQUIRED_LIBRARIES ZLIB::ZLIB)
     endif()
     if(WIN32)
@@ -1058,7 +1107,7 @@ macro(curl_openssl_check_exists)
   if(USE_WOLFSSL)
     list(APPEND CMAKE_REQUIRED_LIBRARIES CURL::wolfssl)
     list(APPEND CMAKE_REQUIRED_DEFINITIONS "-DWOLFSSL_OPTIONS_IGNORE_SYS")
-    if(HAVE_LIBZ)
+    if(CURL_HAVE_ZLIB)
       list(APPEND CMAKE_REQUIRED_LIBRARIES ZLIB::ZLIB)  # Public wolfSSL headers also require zlib headers
     endif()
     list(APPEND CMAKE_REQUIRED_DEFINITIONS "-DHAVE_UINTPTR_T")  # to pull in stdint.h (as of wolfSSL 5.5.4)
@@ -1287,12 +1336,10 @@ if(NOT CURL_DISABLE_LDAP)
   endif()
 endif()
 
-# No ldap, no ldaps.
-if(CURL_DISABLE_LDAP)
-  if(NOT CURL_DISABLE_LDAPS)
-    message(STATUS "LDAP needs to be enabled to support LDAPS")
-    set(CURL_DISABLE_LDAPS ON CACHE BOOL "" FORCE)
-  endif()
+# No LDAP or no TLS, no LDAPS.
+if(NOT CURL_DISABLE_LDAPS AND (CURL_DISABLE_LDAP OR NOT _ssl_enabled))
+  message(STATUS "LDAPS requires LDAP and SSL support")
+  set(CURL_DISABLE_LDAPS ON CACHE BOOL "" FORCE)
 endif()
 
 if(WIN32)
@@ -1892,13 +1939,15 @@ if(WIN32)
   list(APPEND CURL_LIBS "bcrypt")
 
   # Link required libraries for cert/crypto functions
-  if(NOT WINDOWS_STORE OR USE_SCHANNEL)
-    # for Cert*() in openssl.c Native CA, Schannel
-    # for CryptDecodeObjectEx(), CryptQueryObject(), CryptStringToBinary(), PFXImportCertStore() in Schannel
-    list(APPEND CURL_LIBS "crypt32")
-  endif()
-  if(USE_WINDOWS_SSPI)
-    list(APPEND CURL_LIBS "secur32")  # for InitSecurityInterface()
+  if(NOT USE_SCHANNEL_MOCKUP)
+    if(NOT WINDOWS_STORE OR USE_SCHANNEL)
+      # for Cert*() in openssl.c Native CA, Schannel
+      # for CryptDecodeObjectEx(), CryptQueryObject(), CryptStringToBinary(), PFXImportCertStore() in Schannel
+      list(APPEND CURL_LIBS "crypt32")
+    endif()
+    if(USE_WINDOWS_SSPI)
+      list(APPEND CURL_LIBS "secur32")  # for InitSecurityInterface()
+    endif()
   endif()
 endif()
 
@@ -1921,7 +1970,7 @@ if(CMAKE_C_COMPILER_ID STREQUAL "GNU")
     set_target_properties(CURL::OpenSSL_Crypto PROPERTIES INTERFACE_LINK_LIBRARIES OpenSSL::Crypto)
     list(APPEND CURL_LIBS CURL::OpenSSL_Crypto)
   endif()
-  if(HAVE_LIBZ AND TARGET ZLIB::ZLIB)
+  if(CURL_HAVE_ZLIB AND TARGET ZLIB::ZLIB)
     add_library(CURL::ZLIB INTERFACE IMPORTED)
     set_target_properties(CURL::ZLIB PROPERTIES INTERFACE_LINK_LIBRARIES ZLIB::ZLIB)
     list(APPEND CURL_LIBS CURL::ZLIB)
@@ -2022,10 +2071,7 @@ curl_add_if("FTPS"          NOT CURL_DISABLE_FTP AND _ssl_enabled)
 curl_add_if("FILE"          NOT CURL_DISABLE_FILE)
 curl_add_if("TELNET"        NOT CURL_DISABLE_TELNET)
 curl_add_if("LDAP"          NOT CURL_DISABLE_LDAP)
-# CURL_DISABLE_LDAP implies CURL_DISABLE_LDAPS
-curl_add_if("LDAPS"         NOT CURL_DISABLE_LDAPS AND
-                            ((USE_OPENLDAP AND _ssl_enabled) OR
-                            (NOT USE_OPENLDAP AND HAVE_LDAP_SSL)))
+curl_add_if("LDAPS"         NOT CURL_DISABLE_LDAPS)
 curl_add_if("DICT"          NOT CURL_DISABLE_DICT)
 curl_add_if("TFTP"          NOT CURL_DISABLE_TFTP)
 curl_add_if("GOPHER"        NOT CURL_DISABLE_GOPHER)
@@ -2058,7 +2104,7 @@ set(_items "")
 curl_add_if("SSL"           _ssl_enabled)
 curl_add_if("IPv6"          USE_IPV6)
 curl_add_if("UnixSockets"   USE_UNIX_SOCKETS)
-curl_add_if("libz"          HAVE_LIBZ)
+curl_add_if("libz"          CURL_HAVE_ZLIB)
 curl_add_if("brotli"        HAVE_BROTLI)
 curl_add_if("gsasl"         USE_GSASL)
 curl_add_if("zstd"          HAVE_ZSTD)
@@ -2103,7 +2149,11 @@ message(STATUS "Features: ${SUPPORT_FEATURES}")
 
 # Clear list and collect SSL backends
 set(_items "")
-curl_add_if("Schannel"      _ssl_enabled AND USE_SCHANNEL)
+if(USE_SCHANNEL_MOCKUP)
+  curl_add_if("Schannel (Mockup)" _ssl_enabled AND USE_SCHANNEL)
+else()
+  curl_add_if("Schannel"          _ssl_enabled AND USE_SCHANNEL)
+endif()
 curl_add_if("${_openssl}"   _ssl_enabled AND USE_OPENSSL)
 curl_add_if("mbedTLS"       _ssl_enabled AND USE_MBEDTLS)
 curl_add_if("wolfSSL"       _ssl_enabled AND USE_WOLFSSL)
@@ -2419,7 +2469,7 @@ if(NOT CURL_DISABLE_INSTALL)
   #   HAVE_BROTLI
   #   HAVE_GSSAPI
   #   HAVE_LIBIDN2
-  #   HAVE_LIBZ ZLIB_VERSION_MAJOR
+  #   CURL_HAVE_ZLIB ZLIB_VERSION_MAJOR
   #   HAVE_THREADS_POSIX
   #   HAVE_THREADS_POSIX_BORINGSSL
   #   HAVE_ZSTD

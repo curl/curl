@@ -78,6 +78,32 @@ static int writeTime(FILE *stream, const struct writeoutvar *wovar,
   return 1; /* return 1 if anything was written */
 }
 
+static CURLUcode set_writeout_url(CURLU *uh, const char *url,
+                                  unsigned int flags, const char *proto)
+{
+  CURLUcode uc = curl_url_set(uh, CURLUPART_URL, url, flags);
+  if(proto) {
+    char *full;
+    if(!uc) {
+      char *scheme = NULL;
+      uc = curl_url_get(uh, CURLUPART_SCHEME, &scheme, CURLU_NO_GUESS_SCHEME);
+      curl_free(scheme);
+      if(uc != CURLUE_NO_SCHEME)
+        return uc;
+    }
+    else if(uc == CURLUE_OUT_OF_MEMORY || !curl_strequal(proto, "file"))
+      return uc;
+
+    /* A file path may only parse once it has the file:// prefix. */
+    full = curl_maprintf("%s://%s", proto, url);
+    if(!full)
+      return CURLUE_OUT_OF_MEMORY;
+    uc = curl_url_set(uh, CURLUPART_URL, full, flags);
+    curl_free(full);
+  }
+  return uc;
+}
+
 static int urlpart(struct per_transfer *per, writeoutid vid,
                    const char **contentp)
 {
@@ -85,15 +111,20 @@ static int urlpart(struct per_transfer *per, writeoutid vid,
   int rc = 0;
   if(uh) {
     CURLUPart cpart = CURLUPART_HOST;
+    unsigned int flags = CURLU_GUESS_SCHEME | CURLU_NON_SUPPORT_SCHEME |
+      (per->config->path_as_is ? CURLU_PATH_AS_IS : 0);
     char *part = NULL;
     char *url = NULL;
+    const char *proto = NULL;
 
     if(vid >= VAR_INPUT_URLESCHEME) {
       if(curl_easy_getinfo(per->curl, CURLINFO_EFFECTIVE_URL, &url))
         rc = 5;
     }
-    else
+    else {
       url = per->url;
+      proto = per->config->proto_default;
+    }
 
     if(!rc) {
       switch(vid) {
@@ -143,8 +174,7 @@ static int urlpart(struct per_transfer *per, writeoutid vid,
         break;
       }
     }
-    if(!rc && curl_url_set(uh, CURLUPART_URL, url,
-                           CURLU_GUESS_SCHEME | CURLU_NON_SUPPORT_SCHEME))
+    if(!rc && set_writeout_url(uh, url, flags, proto))
       rc = 2;
 
     if(!rc && curl_url_get(uh, cpart, &part, CURLU_DEFAULT_PORT))
@@ -599,7 +629,7 @@ static const char *outtime(const char *ptr, /* %time{ ... */
     if(!result) {
       struct tm utc;
       result = curlx_gmtime(secs, &utc);
-#ifdef CURL_HAVE_DIAG /* includes llvm/clang, but not affected as of v22.1.0 */
+#ifdef CURL_HAVE_DIAG /* includes llvm/clang, but not affected as of 22.1.0 */
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wformat-nonliteral"
 #endif
@@ -689,23 +719,21 @@ static void output_header(struct per_transfer *per,
         size_t indno = 0;
         bool output = FALSE;
         do {
-          if(CURLHE_OK == curl_easy_header(per->curl, hname, indno,
-                                           CURLH_HEADER, reqno,
-                                           &header)) {
+          CURLHcode hcode = curl_easy_header(per->curl, hname, indno,
+                                             CURLH_HEADER, reqno, &header);
+          if(hcode == CURLHE_OK) {
             if(output)
               /* output separator */
               separator(sep, seplen, stream);
             fputs(header->value, stream);
             output = TRUE;
+            if(++indno < header->amount)
+              continue;
           }
-          else
+          else if(hcode != CURLHE_MISSING)
             break;
-          if((header->index + 1) < header->amount)
-            indno++;
-          else {
-            ++reqno;
-            indno = 0;
-          }
+          ++reqno;
+          indno = 0;
         } while(1);
       }
       else {
@@ -835,6 +863,8 @@ void ourWriteOut(struct OperationConfig *config, struct per_transfer *per,
               FILE *stream2;
               memcpy(fname, ptr, flen);
               fname[flen] = 0;
+              /* Flush before fopen can truncate the current output file. */
+              fflush(stream);
               stream2 = curlx_fopen(fname, append ? FOPEN_APPENDTEXT :
                                     FOPEN_WRITETEXT);
               if(stream2) {

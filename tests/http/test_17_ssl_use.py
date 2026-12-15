@@ -73,7 +73,7 @@ class TestSSLUse:
         curl = CurlClient(env=env)
         url = f'https://{env.authority_for(env.domain1, proto)}/curltest/sslinfo'
         r = curl.http_get(url=url, alpn_proto=proto)
-        assert r.json['HTTPS'] == 'on', f'{r.json}'
+        assert r.json and r.json['HTTPS'] == 'on', f'{r.json}'
         # LibreSSL does not support ClientHello extension "psk_key_exchange_mode".
         # Without that TLSv1.3 session resumption via pre-shared keys is not allowed.
         # OpenSSL 4.1 reacts to that in creating to SSL Session object on the server.
@@ -411,6 +411,27 @@ class TestSSLUse:
                 reused_session = True
         assert reused_session, f'{r}\n{r.dump_logs()}'
 
+    # all session tickets of a QUIC connection get stored
+    @pytest.mark.skipif(condition=not Env.curl_is_debug(), reason="needs curl debug")
+    @pytest.mark.skipif(condition=not Env.curl_is_verbose(), reason="needs curl verbose strings")
+    def test_17_10b_h3_session_tickets(self, env: Env, httpd, nghttpx):
+        if not env.have_h3():
+            pytest.skip("h3 not supported")
+        if not env.curl_uses_lib('ngtcp2') or \
+           (not env.curl_uses_lib('quictls') and
+            not env.curl_uses_lib('openssl')):
+            pytest.skip("test is for ngtcp2 with OpenSSL")
+        curl = CurlClient(env=env)
+        url = f'https://{env.authority_for(env.domain1, "h3")}/data.json'
+        r = curl.http_download(urls=[url], alpn_proto='h3', extra_args=[
+            '--trace-config', 'ssls'
+        ])
+        r.check_response(count=1, http_status=200)
+        # server sends 2 tickets by default
+        added = [line for line in r.trace_lines
+                 if re.match(r'.*\[SSLS\] added session for .*h3.*', line)]
+        assert len(added) >= 2, f'{r.dump_logs()}'
+
     # use hostname server has no certificate for
     @pytest.mark.parametrize("proto", Env.http_protos())
     def test_17_11_wrong_host(self, env: Env, proto, httpd, nghttpx):
@@ -459,12 +480,12 @@ class TestSSLUse:
     def test_17_15_session_export(self, env: Env, httpd):
         proto = 'http/1.1'
         if env.curl_uses_lib('libressl'):
-            pytest.skip('Libressl resumption does not work in TLSv1.3')
+            pytest.skip('LibreSSL resumption does not work in TLSv1.3')
         if env.curl_uses_lib('rustls-ffi'):
-            pytest.skip('rustsls does not expose sessions')
+            pytest.skip('Rustls does not expose sessions')
         if env.curl_uses_lib('mbedtls') and \
            not env.curl_lib_version_at_least('mbedtls', '3.6.0'):
-            pytest.skip('mbedtls TLSv1.3 session resume not working before 3.6.0')
+            pytest.skip('mbedTLS TLSv1.3 session resume not working before 3.6.0')
         if not env.curl_has_sha256():
             pytest.skip(reason="curl built without SHA-256")
         run_env = os.environ.copy()
@@ -652,3 +673,24 @@ class TestSSLUse:
         r = curl.http_get(url=url, alpn_proto=proto)
         # CURLE_PEER_FAILED_VERIFICATION
         assert r.exit_code == 60, f'{r.dump_logs()}'
+
+    # The server asks for a client certificate on one location only. For
+    # TLSv1.2 it does that with a renegotiation after it has read the
+    # request, which the client has to complete before it reads the
+    # response. A client without a certificate still gets the response.
+    def test_17_26_tls12_renegotiate(self, env: Env, httpd, configures_httpd):
+        if not env.curl_uses_any_libs(['openssl', 'gnutls']):
+            pytest.skip("renegotiation test only for OpenSSL and GnuTLS")
+        httpd.reset_config()
+        httpd.set_extra_config(env.domain1, lines=[
+            '<Location /data.json>',
+            '  SSLVerifyClient optional_no_ca',
+            '</Location>',
+        ])
+        httpd.reload_if_config_changed()
+        curl = CurlClient(env=env)
+        url = f'https://{env.authority_for(env.domain1, "http/1.1")}/data.json'
+        r = curl.http_get(url=url, alpn_proto='http/1.1',
+                          extra_args=['--tls-max', '1.2'])
+        r.check_response(http_status=200)
+        assert r.json['server'] == env.domain1, f'{r.dump_logs()}'

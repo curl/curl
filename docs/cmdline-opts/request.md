@@ -54,5 +54,8 @@ Specifies a custom POP3 command to use instead of *LIST* or *RETR*.
 ## IMAP
 Specifies a custom IMAP command to use instead of *LIST*. (Added in 7.30.0)
 
+For listing-style responses, the server response lines are written as protocol
+headers. Use --dump-header to save them.
+
 ## SMTP
 Specifies a custom SMTP command to use instead of *HELP* or **VRFY**. (Added in 7.34.0)

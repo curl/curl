@@ -70,7 +70,7 @@ if [ -n "${CMAKE_GENERATOR:-}" ]; then
     fi
     curl --disable --fail --silent --show-error --connect-timeout 15 --max-time 60 --retry 3 --retry-connrefused \
       --location --proto-redir =https "https://github.com/Kitware/CMake/releases/download/v${CMAKE_VERSION}/${fn}.zip" --output pkg.bin
-    sha256sum pkg.bin && sha256sum pkg.bin | grep -qwF -- "${CMAKE_SHA256}" && 7z x -y pkg.bin >/dev/null && rm -f pkg.bin
+    sha256sum pkg.bin && sha256sum pkg.bin | grep -wF -- "${CMAKE_SHA256}" >/dev/null && 7z x -y pkg.bin >/dev/null && rm -f pkg.bin
     PATH="$(pwd)/${fn}/bin:$PATH"
   fi
 
@@ -173,10 +173,14 @@ if [ -n "${CMAKE_GENERATOR:-}" ] && [[ "${APPVEYOR_JOB_NAME}" = *'Build-tests'* 
     unset APPVEYOR_API_URL  # disable updating the 'Tests' counter via the API to save CI time
     if [ -n "${RUN_TESTS_VIA_CMAKE:-}" ]; then  # just to document the differences
       export TFLAGS="-j10 ${TFLAGS:-}"
+      TFLAGS+=" -vc $(cygpath --unix "\
+        $(cygpath --mixed --short-name "${PROGRAMFILES}/Git/mingw64/bin/curl.exe")")"
       time cmake --build _bld --config "${PRJ_CFG}" --target test-ci
     else
       export CURL_DIRSUFFIX="${PRJ_CFG}"
       TFLAGS="!1119 !1167 ${TFLAGS:-}"  # skip tests that need a configured cl.exe
+      TFLAGS+=" -vc $(cygpath --unix "\
+        $(cygpath --mixed --short-name "${PROGRAMFILES}/Git/mingw64/bin/curl.exe")")"
       (
         cd _bld/tests
         # This command must use the same Perl as detected in the CMake configuration step.

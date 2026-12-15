@@ -633,8 +633,9 @@ sub checksystemfeatures {
                 $feature{"sshkeyalgo"} = ($ENV{'CURL_TEST_SSH_KEYALGO'} and
                     $ENV{'CURL_TEST_SSH_KEYALGO'} =~ /^(?:rsa|ecdsa|ed25519)$/) ? $ENV{'CURL_TEST_SSH_KEYALGO'} : 'rsa';
             }
-            if($libcurl =~ /libssh\/([0-9.]*)\//i) {
+            if($libcurl =~ /libssh\/(\d+)\.(\d+)\.(\d+)/i) {
                 $feature{"libssh"} = 1;
+                $feature{"libssh-aio"} = $1 > 0 || $2 > 11 || ($2 == 11 && $3 >= 1);  # 0.11.1+
                 $feature{"sshkeyalgo"} = ($ENV{'CURL_TEST_SSH_KEYALGO'} and
                     $ENV{'CURL_TEST_SSH_KEYALGO'} =~ /^(?:rsa|ecdsa|ed25519)$/) ? $ENV{'CURL_TEST_SSH_KEYALGO'} : 'rsa';
                 # Detect simple cases of default libssh configuration files ending up
@@ -689,6 +690,8 @@ sub checksystemfeatures {
             $feature{"zstd"} = $feat =~ /zstd/i;
             # SSPI enabled
             $feature{"SSPI"} = $feat =~ /SSPI/i;
+            # libgsasl enabled
+            $feature{"gsasl"} = $feat =~ /gsasl/i;
             # GSS-API enabled
             $feature{"GSS-API"} = $feat =~ /GSS-API/i;
             # Kerberos enabled
@@ -872,7 +875,7 @@ sub checksystemfeatures {
         logmsg "* Min tests: $mintotal\n";
     }
     if($hostos eq 'MSWin32' || $hostos eq 'cygwin' || $hostos eq 'msys') {
-        logmsg "* srcdir: '$srcdir'\n";
+        logmsg "* srcdir: $srcdir\n";
     }
 }
 

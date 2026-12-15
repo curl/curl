@@ -70,7 +70,11 @@
  * Tokens are separated by whitespace or newlines. which have otherwise
  * no special meaning, apart from the empty line ending a MACRO.
  *
- * Parsing is not strict, unmatched LITERALs are ignored
+ * Parsing is not strict, unmatched LITERALs are ignored. One starting
+ * with '#' is a comment and the rest of its line is ignored as well.
+ *
+ * An entry is complete once it has a matching LOGIN and a PASSWD. Any LKEY
+ * entries following are ignored.
  */
 
 #define MAX_NETRC_LINE  16384
@@ -285,6 +289,12 @@ static NETRCcode netrc_lexer_next(struct netrc_lexer *lexer,
       result = curlx_dyn_addn(&lexer->literal, start, slen);
       rc = curl2netrc(result);
     }
+    else if(*start == '#') {
+      /* a comment, skip the rest of the line */
+      while(*s && (*s != '\n'))
+        ++s;
+      lexer->token = NETRC_TOK_JUNK;
+    }
     else if((slen == 7) && curl_strnequal(start, "machine", slen)) {
       lexer->token = NETRC_TOK_MACHINE;
     }
@@ -327,6 +337,7 @@ struct netrc_scanner {
   char *passwd;
   struct Curl_creds *creds;
   bool matches_host;
+  bool had_login;
   bool found;
 };
 
@@ -335,6 +346,7 @@ static void netrc_scan_reset(struct netrc_scanner *sc)
   curlx_safefree(sc->login);
   curlx_safefree(sc->passwd);
   sc->matches_host = FALSE;
+  sc->had_login = FALSE;
 }
 
 static void netrc_scan_init(struct netrc_scanner *sc,
@@ -378,6 +390,32 @@ static NETRCcode netrc_scan_literal(struct netrc_scanner *sc,
   return rc;
 }
 
+static NETRCcode netrc_scan_account(struct netrc_scanner *sc)
+{
+  NETRCcode rc;
+  /* Ignore the account value, if any, without consuming a keyword that
+   * starts a new entry or macro. A value starting with '#' is a literal
+   * account name, not a comment. */
+  netrc_skip_blanks(&sc->lexer);
+  if(*sc->lexer.pos == '#')
+    return netrc_lexer_next(&sc->lexer, TRUE);
+
+  rc = netrc_lexer_next(&sc->lexer, FALSE);
+  if(!rc) {
+    switch(sc->lexer.token) {
+    case NETRC_TOK_EOF:
+    case NETRC_TOK_MACHINE:
+    case NETRC_TOK_DEFAULT:
+    case NETRC_TOK_MACDEF:
+      netrc_lexer_push(&sc->lexer);
+      break;
+    default:
+      break;
+    }
+  }
+  return rc;
+}
+
 static NETRCcode netrc_scan_end_entry(struct netrc_scanner *sc)
 {
   NETRCcode rc = NETRC_OK;
@@ -399,7 +437,7 @@ static NETRCcode netrc_scan_end_entry(struct netrc_scanner *sc)
         sc->found = TRUE;
       }
     }
-    else if(sc->passwd) {
+    else if(sc->passwd && !sc->had_login) {
       /* found a passwd that applies to any user */
       sc->found = TRUE;
     }
@@ -469,10 +507,12 @@ static NETRCcode netrc_scan(struct Curl_easy *data,
         sc.matches_host = TRUE;
         break;
       case NETRC_TOK_ACCOUNT:
-        rc = netrc_scan_literal(&sc, NULL); /* ignore, not used */
+        rc = netrc_scan_account(&sc);
         break;
       case NETRC_TOK_LOGIN:
         rc = netrc_scan_literal(&sc, &sc.login);
+        if(!rc && sc.login)
+          sc.had_login = TRUE;
         break;
       case NETRC_TOK_PASSWD:
         rc = netrc_scan_literal(&sc, &sc.passwd);
@@ -485,6 +525,19 @@ static NETRCcode netrc_scan(struct Curl_easy *data,
       default:
         /* skip this */
         break;
+      }
+
+      /* A matching entry is complete with its first matching login and
+       * password. When a specific URL user was requested and this pair does
+       * not match, discard the pair and keep scanning the same entry for a
+       * later matching pair. */
+      if(!rc && sc.login && sc.passwd) {
+        if(sc.user && Curl_timestrcmp(sc.user, sc.login)) {
+          curlx_safefree(sc.login);
+          curlx_safefree(sc.passwd);
+        }
+        else
+          rc = netrc_scan_end_entry(&sc);
       }
     }
   }
@@ -571,7 +624,7 @@ static NETRCcode netrc_scan_file(struct Curl_easy *data,
 }
 
 /*
- * @unittest: 1304
+ * @unittest 1304
  *
  * *loginp and *passwordp MUST be allocated if they are not NULL when passed
  * in.
@@ -665,12 +718,15 @@ out:
   return retcode;
 }
 
+/* @unittest 1304 */
 void Curl_netrc_init(struct store_netrc *store)
 {
   curlx_dyn_init(&store->filebuf, MAX_NETRC_FILE);
   store->loaded = FALSE;
   store->filename = NULL;
 }
+
+/* @unittest 1304 */
 void Curl_netrc_cleanup(struct store_netrc *store)
 {
   curlx_dyn_free(&store->filebuf);

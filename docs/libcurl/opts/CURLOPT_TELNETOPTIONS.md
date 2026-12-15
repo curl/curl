@@ -35,8 +35,11 @@ standard for details.
 Using this option multiple times makes the last set list override the previous
 ones. Set it to NULL to disable its use again.
 
-libcurl does not copy the list, it needs to be kept around until after the
-transfer has completed.
+Before libcurl 8.24.0, the list was not copied and needed to be kept around
+until after the transfer has completed. From libcurl 8.24.0 on, the passed
+list *is* copied and the application can discard it immediately.
+As a consequence the call may now fail and modifications to the slist after
+the call no longer have any effect.
 
 # DEFAULT
 

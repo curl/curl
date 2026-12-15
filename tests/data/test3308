@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+unittest
+cookies
+</keywords>
+</info>
+
+<client>
+<features>
+unittest
+cookies
+</features>
+<name>
+parse_cookie_header unit tests
+</name>
+</client>
+</testcase>

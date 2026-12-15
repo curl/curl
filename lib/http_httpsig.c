@@ -168,7 +168,8 @@ static CURLcode sf_append_quoted(struct dynbuf *buf, const char *str)
   if(result)
     return result;
   while(*str) {
-    if(ISCNTRL(*str))
+    /* RFC 8941 Section 3.3.3: printable ASCII only */
+    if(!ISPRINT(*str))
       return CURLE_BAD_FUNCTION_ARGUMENT;
     if(*str == '\\' || *str == '"') {
       result = curlx_dyn_addn(buf, "\\", 1);
@@ -205,7 +206,8 @@ static CURLcode sf_encode_byte_seq(const unsigned char *raw, size_t rawlen,
   return result;
 }
 
-static CURLcode build_sig_params(struct dynbuf *params,
+static CURLcode build_sig_params(struct Curl_easy *data,
+                                 struct dynbuf *params,
                                  const char **components, size_t count,
                                  time_t created, const char *keyid,
                                  enum httpsig_alg alg)
@@ -224,8 +226,11 @@ static CURLcode build_sig_params(struct dynbuf *params,
         return result;
     }
     result = sf_append_quoted(params, components[i]);
-    if(result)
+    if(result) {
+      if(result == CURLE_BAD_FUNCTION_ARGUMENT)
+        failf(data, "httpsig: component name must be printable ASCII");
       return result;
+    }
   }
 
   result = curlx_dyn_addn(params, ")", 1);
@@ -241,8 +246,11 @@ static CURLcode build_sig_params(struct dynbuf *params,
     if(result)
       return result;
     result = sf_append_quoted(params, keyid);
-    if(result)
+    if(result) {
+      if(result == CURLE_BAD_FUNCTION_ARGUMENT)
+        failf(data, "httpsig: keyid must be printable ASCII");
       return result;
+    }
   }
 
   result = curlx_dyn_addf(params, ";alg=\"%s\"", alg_to_str(alg));
@@ -293,16 +301,17 @@ static CURLcode resolve_component(const char *name,
   else {
     /* RFC 9421 Section 2.1: walk all user-supplied headers and combine
        duplicate field values with ", " per HTTP field combination rules. */
-    struct curl_slist *head;
     size_t namelen = strlen(name);
     bool found = FALSE;
+    size_t i;
 
     curlx_dyn_reset(valbuf);
 
-    for(head = data->set.headers; head; head = head->next) {
-      if(curl_strnequal(head->data, name, namelen) &&
-         Curl_headersep(head->data[namelen])) {
-        const char *p = strchr(head->data, ':');
+    for(i = 0; i < Curl_frzn_strs_count(data->set.a.headers); ++i) {
+      const char *hd = Curl_frzn_strs_get_str(data->set.a.headers, i);
+      if(hd && curl_strnequal(hd, name, namelen) &&
+         Curl_headersep(hd[namelen])) {
+        const char *p = strchr(hd, ':');
         if(p) {
           CURLcode result;
           struct Curl_str content;
@@ -509,7 +518,7 @@ static CURLcode httpsig_sign_base(struct Curl_easy *data,
                          curlx_dyn_ptr(sig_base), curlx_dyn_len(sig_base),
                          raw_sig);
     if(!result)
-      *raw_sig_len = CURL_SHA256_DIGEST_LENGTH;
+      *raw_sig_len = CURL_SHA256_DIGEST_LEN;
     break;
   default:
     result = CURLE_BAD_FUNCTION_ARGUMENT;
@@ -617,7 +626,7 @@ CURLcode Curl_output_httpsig(struct Curl_easy *data)
 
   created = httpsig_get_created();
 
-  result = build_sig_params(&sig_params, components, ncomp,
+  result = build_sig_params(data, &sig_params, components, ncomp,
                             created, keyid, alg);
   if(result)
     goto fail;
@@ -656,8 +665,10 @@ CURLcode Curl_output_httpsig(struct Curl_easy *data)
                                "Signature: %s\r\n",
                                curlx_dyn_ptr(&input_hdr),
                                curlx_dyn_ptr(&sig_hdr));
-  if(!auth_headers)
+  if(!auth_headers) {
+    result = CURLE_OUT_OF_MEMORY;
     goto fail;
+  }
 
   infof(data, "httpsig: Signature-Input: %s", curlx_dyn_ptr(&input_hdr));
   infof(data, "httpsig: Signature: %s", curlx_dyn_ptr(&sig_hdr));

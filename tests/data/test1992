@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP GET
+CURLINFO_CONTENT_TYPE
+libtest
+</keywords>
+</info>
+
+<reply>
+<data1 nocheck="yes" crlf="headers">
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+Content-Length: 0
+
+</data1>
+<data2 nocheck="yes" crlf="headers">
+HTTP/1.1 200 OK
+content-type:   application/json%SP%SP
+Content-Length: 0
+
+</data2>
+<data3 nocheck="yes" crlf="headers">
+HTTP/1.1 200 OK
+Content-Type: text/plain
+Content-Type: application/octet-stream
+Content-Type:
+Content-Length: 0
+
+</data3>
+<data4 nocheck="yes" crlf="headers">
+HTTP/1.1 404 Not Found
+Content-Type: text/plain
+Content-Length: 0
+
+</data4>
+<data5 nocheck="yes" crlf="headers">
+HTTP/1.1 200 OK
+Content-Length: 0
+
+</data5>
+<data6 nocheck="yes" crlf="headers">
+HTTP/1.1 200 OK
+Content-Type:%SP%SP
+Content-Length: 0
+
+</data6>
+<data7 nocheck="yes" crlf="yes">
+HTTP/1.1 103 Early Hints
+Content-Type: text/plain
+
+HTTP/1.1 200 OK
+Content-Length: 0
+
+</data7>
+</reply>
+
+<client>
+<server>
+http
+</server>
+<name>
+CURLINFO_CONTENT_TYPE working and not working cases
+</name>
+<command>
+http://%HOSTIP:%HTTPPORT/%TESTNUMBER
+</command>
+</client>
+
+<verify>
+<stdout mode="text">
+init: rc=0 ct=(NULL)
+null-handle: rc=43 ct='untouched'
+null-arg: rc=43
+basic: rc=0 ct='text/html; charset=utf-8'
+case-trim: rc=0 ct='application/json'
+multi: rc=0 ct='application/octet-stream'
+dupe: rc=0 ct=(NULL)
+orig-after-dupe: rc=0 ct='application/octet-stream'
+reset: rc=0 ct=(NULL)
+http-404: rc=0 ct='text/plain'
+missing: rc=0 ct=(NULL)
+empty: rc=0 ct=(NULL)
+info-1xx: rc=0 ct=(NULL)
+before-fail: rc=0 ct='text/html; charset=utf-8'
+after-fail: rc=0 ct=(NULL)
+</stdout>
+</verify>
+</testcase>

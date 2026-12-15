@@ -38,7 +38,9 @@ http://examplehost.invalid/%TESTNUMBER http://examplehost.invalid/%TESTNUMBER ht
 # Ignore HTTPS requests here
 <dns host="examplehost.invalid QTYPE A">
 QNAME examplehost.invalid QTYPE A
+%if IPv6
 QNAME examplehost.invalid QTYPE AAAA
+%endif
 </dns>
 </verify>
 </testcase>

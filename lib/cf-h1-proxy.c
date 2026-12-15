@@ -446,10 +446,6 @@ static CURLcode single_header(struct Curl_cfilter *cf,
   if(result)
     return result;
 
-  result = Curl_bump_headersize(data, line_len, TRUE);
-  if(result)
-    return result;
-
   /* Newlines are CRLF, so the CR is ignored as the line is not
      really terminated until the LF comes. Treat a following CR
      as end-of-headers as well.*/
@@ -744,6 +740,11 @@ static CURLcode H1_CONNECT(struct Curl_cfilter *cf,
            */
           CURL_TRC_CF(data, cf, "CONNECT need to close+open");
           infof(data, "Connect me again please");
+          /* The newurl is set by authentication to indicate a retry,
+           * which we use in our loop here. BUT, we now leave and close this
+           * connection. Remove newurl, since it otherwise can confuse
+           * request follow handling. */
+          curlx_safefree(data->req.newurl);
           return CURLE_AGAIN;
         }
         else {

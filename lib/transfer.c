@@ -81,18 +81,19 @@
  *
  * Returns a pointer to the first matching header or NULL if none matched.
  */
-char *Curl_checkheaders(const struct Curl_easy *data,
-                        const char *thisheader,
-                        const size_t thislen)
+const char *Curl_checkheaders(const struct Curl_easy *data,
+                              const char *thisheader,
+                              const size_t thislen)
 {
-  struct curl_slist *head;
+  size_t i;
   DEBUGASSERT(thislen);
   DEBUGASSERT(thisheader[thislen - 1] != ':');
 
-  for(head = data->set.headers; head; head = head->next) {
-    if(curl_strnequal(head->data, thisheader, thislen) &&
-       Curl_headersep(head->data[thislen]))
-      return head->data;
+  for(i = 0; i < Curl_frzn_strs_count(data->set.a.headers); ++i) {
+    const char *hd = Curl_frzn_strs_get_str(data->set.a.headers, i);
+    if(hd && curl_strnequal(hd, thisheader, thislen) &&
+       Curl_headersep(hd[thislen]))
+      return hd;
   }
 
   return NULL;
@@ -129,7 +130,7 @@ bool Curl_meets_timecondition(struct Curl_easy *data, time_t timeofdoc)
     }
     break;
   case CURL_TIMECOND_IFUNMODSINCE:
-    if(timeofdoc >= data->set.timevalue) {
+    if(timeofdoc > data->set.timevalue) {
       infof(data, "The requested document is not old enough");
       data->info.timecond = TRUE;
       return FALSE;
@@ -213,7 +214,7 @@ static CURLcode sendrecv_dl(struct Curl_easy *data,
 
     if(!safe_eos) {
       /* When the connection handles End-Of-Stream (EOS) safely
-       * AND we either don't do a range request OR we are HTTP
+       * AND we either do not do a range request OR we are HTTP
        * (in HTTP, ranged downloads retrieve the right amount),
        * we do not have to watch the amount we try to receive.
        * This changes only in one direction. */
@@ -468,6 +469,7 @@ CURLcode Curl_pretransfer(struct Curl_easy *data)
    * from a previous perform() on this handle. */
   Curl_peer_unlink(&data->state.initial_origin);
   Curl_peer_unlink(&data->state.origin);
+  Curl_netrc_cleanup(&data->state.netrc);
   data->state.requests = 0;
   data->state.still_connecting = FALSE;
   data->state.followlocation = 0; /* reset the location-follow counter */
@@ -510,12 +512,14 @@ CURLcode Curl_pretransfer(struct Curl_easy *data)
     Curl_cookie_run(data); /* activate */
 
   /* If there is a list of host pairs to deal with */
-  if(!result && data->set.resolve && !data->state.resolve_loaded)
+  if(!result && data->set.a.resolve && !data->state.resolve_loaded)
     result = Curl_loadhostpairs(data);
 
+#ifndef CURL_DISABLE_HSTS
   if(!result)
     /* If there is a list of hsts files to read */
-    result = Curl_hsts_loadfiles(data);
+    result = Curl_hsts_loadfiles(data, data->set.a.hsts_files);
+#endif
 
   if(!result) {
     /* Allow data->set.use_port to set which port to use. This needs to be
@@ -534,6 +538,10 @@ CURLcode Curl_pretransfer(struct Curl_easy *data)
     Curl_initinfo(data); /* reset session-specific information "variables" */
     Curl_pgrsResetTransferSizes(data);
     Curl_pgrsStart(data, NULL);
+    /* Start rate limiting afresh: a handle reused for another transfer
+       must not carry over the time step and tokens of an earlier one */
+    Curl_rlimit_start(&data->progress.dl.rlimit, Curl_pgrs_now(data), -1);
+    Curl_rlimit_start(&data->progress.ul.rlimit, Curl_pgrs_now(data), -1);
 
     /* In case the handle is reused and an authentication method was picked
        in the session we need to make sure we only use the one(s) we now
@@ -567,7 +575,7 @@ CURLcode Curl_pretransfer(struct Curl_easy *data)
     result = Curl_hsts_loadcb(data, data->hsts);
   }
 
-  data->req.headerbytecount = 0;
+  data->req.resp_all_hds_len = 0;
   /* a previous transfer on this handle may have ended with a rewind request
    * still pending (a follow or auth retry that failed). This is a new
    * transfer, so drop those readers now instead of letting a later upload
@@ -598,7 +606,7 @@ CURLcode Curl_retry_request(struct Curl_easy *data, char **url)
     return CURLE_OK;
 
   if(conn->bits.reuse &&
-     (data->req.bytecount + data->req.headerbytecount == 0) &&
+     (data->req.bytecount + data->req.resp_all_hds_len == 0) &&
      ((!data->req.no_body && !data->req.done) ||
       (conn->scheme->protocol & PROTO_FAMILY_HTTP))
 #ifndef CURL_DISABLE_RTSP
@@ -614,7 +622,7 @@ CURLcode Curl_retry_request(struct Curl_easy *data, char **url)
        it again. Bad luck. Retry the same request on a fresh connect! */
     retry = TRUE;
   else if(data->req.refused_stream &&
-          (data->req.bytecount + data->req.headerbytecount == 0)) {
+          (data->req.bytecount + data->req.resp_all_hds_len == 0)) {
     /* This was sent on a refused stream, safe to rerun. A refused stream
        error can only happen on multiplexed protoccols (HTTP/2+3).
        While this *should* imply that the server never processed any
@@ -760,8 +768,12 @@ CURLcode Curl_xfer_write_resp_hd(struct Curl_easy *data,
 
 CURLcode Curl_xfer_write_done(struct Curl_easy *data, bool premature)
 {
-  (void)premature;
-  return Curl_cw_out_done(data);
+  CURLcode result = CURLE_OK;
+  if(!premature && data->req.writer.needs_flush && !data->req.writer.paused)
+    result = Curl_client_flush(data, FALSE);
+  if(!result)
+    result = Curl_cw_out_done(data);
+  return result;
 }
 
 bool Curl_xfer_needs_flush(struct Curl_easy *data)
@@ -854,14 +866,14 @@ CURLcode Curl_xfer_pause_send(struct Curl_easy *data, bool enable)
   return result;
 }
 
-CURLcode Curl_xfer_pause_recv(struct Curl_easy *data, bool enable, bool flush)
+CURLcode Curl_xfer_pause_recv(struct Curl_easy *data, bool enable)
 {
   CURLcode result = CURLE_OK;
   Curl_rlimit_block(&data->progress.dl.rlimit, enable, Curl_pgrs_now(data));
-  if(enable)
-    data->req.writer.paused = TRUE;
-  else if(Curl_cwriter_is_paused(data))
-    result = Curl_cwriter_unpause(data, flush);
+  data->req.writer.paused = enable;
+  data->req.writer.needs_flush = !enable;
+  if(!enable)
+    Curl_multi_mark_dirty(data); /* make it run */
   Curl_conn_ev_data_pause(data, enable);
   Curl_pgrsRecvPause(data, enable);
   return result;

@@ -29,10 +29,10 @@ Funny-head: yesyes
 http
 </server>
 <name>
---variable with a file byte range, reading from stdin
+--variable with consecutive byte ranges on stdin
 </name>
 <command>
-http://%HOSTIP:%HTTPPORT/%TESTNUMBER --variable "name[5-15]@-" --expand-data '{{name}}'
+http://%HOSTIP:%HTTPPORT/%TESTNUMBER --variable "name[5-15]@-" --variable "next[0-2]@-" --expand-data '{{name}}|{{next}}'
 </command>
 <stdin>
 On the first Monday of the month of April, 1625, the market town of Meung
@@ -45,10 +45,10 @@ POST /%TESTNUMBER HTTP/1.1
 Host: %HOSTIP:%HTTPPORT
 User-Agent: curl/%VERSION
 Accept: */*
-Content-Length: 11
+Content-Length: 15
 Content-Type: application/x-www-form-urlencoded
 
-e first Mon
+e first Mon|day
 </protocol>
 </verify>
 </testcase>

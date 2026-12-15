@@ -28,7 +28,7 @@
 #ifdef USE_XATTR
 
 /* returns a new URL that needs to be freed */
-/* @unittest: 1621 */
+/* @unittest 1621 */
 UNITTEST char *stripcredentials(const char *url)
 {
   CURLU *u;

@@ -60,6 +60,7 @@
  *     the existing entry has a lower psl makes a swap. Put the new entry
  *     and its psl there, take the previous entry and its psl and find
  *     the next best slot for the previous entry. */
+/* @unittest 3211 */
 void Curl_u32_ptrset_init(struct u32_ptrset *set,
                           Curl_u32_ptrset_dtor *dtor)
 {
@@ -70,6 +71,7 @@ void Curl_u32_ptrset_init(struct u32_ptrset *set,
 #endif
 }
 
+/* @unittest 3211 */
 void Curl_u32_ptrset_clear(struct u32_ptrset *set)
 {
   uint32_t i;
@@ -187,11 +189,13 @@ static bool u32_ptrset_get_index(struct u32_ptrset *set,
   return FALSE;
 }
 
+/* @unittest 3211 */
 uint32_t Curl_u32_ptrset_count(struct u32_ptrset *set)
 {
   return set->count;
 }
 
+/* @unittest 3211 */
 void *Curl_u32_ptrset_get(struct u32_ptrset *set, uint32_t id)
 {
   uint32_t i;
@@ -201,6 +205,7 @@ void *Curl_u32_ptrset_get(struct u32_ptrset *set, uint32_t id)
   return NULL;
 }
 
+/* @unittest 3211 */
 CURLcode Curl_u32_ptrset_set(struct u32_ptrset *set,
                              uint32_t id, void *ptr)
 {
@@ -262,6 +267,7 @@ static void u32_ptrset_unset(struct u32_ptrset *set, uint32_t id)
   }
 }
 
+/* @unittest 3211 */
 void Curl_u32_ptrset_unset(struct u32_ptrset *set, uint32_t id)
 {
   u32_ptrset_unset(set, id);

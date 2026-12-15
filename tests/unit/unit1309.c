@@ -38,7 +38,7 @@ static void splayprint(struct Curl_tree *t, int d, char output)
       curl_mprintf("  ");
 
   if(output) {
-    curl_mprintf("0.%ld[%d]", (long)t->key, i);
+    curl_mprintf("0.%" FMT_TIMEDIFF_T "[%d]", t->key, i);
   }
 
   for(count = 0, node = t->same; node; node = node->same, count++)

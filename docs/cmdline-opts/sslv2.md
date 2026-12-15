@@ -21,4 +21,4 @@ Example:
 # `--sslv2`
 
 This option previously asked curl to use SSLv2, but is now ignored
-(added in 7.77.0). SSLv2 is widely considered insecure (see RFC 6176).
+(added in 7.77.0). SSLv2 is widely considered insecure.

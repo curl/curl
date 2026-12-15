@@ -88,6 +88,7 @@ void Curl_strntoupper(char *dest, const char *src, size_t n)
  * strings may overlap. No more than n characters of the string are copied
  * (including any NUL) and the destination string will NOT be
  * null-terminated if that limit is reached.
+ * @unittest 1607
  */
 void Curl_strntolower(char *dest, const char *src, size_t n)
 {

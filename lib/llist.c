@@ -187,11 +187,13 @@ static void node_uremove(struct Curl_llist_node *e, void *user)
   }
 }
 
+/* @unittest 1300 */
 void Curl_node_remove(struct Curl_llist_node *e)
 {
   node_uremove(e, NULL);
 }
 
+/* @unittest 1300 */
 void Curl_llist_destroy(struct Curl_llist *list, void *user)
 {
   if(list) {
@@ -202,7 +204,9 @@ void Curl_llist_destroy(struct Curl_llist *list, void *user)
 }
 
 /* Curl_llist_head() returns the first 'struct Curl_llist_node *', which
-   might be NULL */
+   might be NULL
+   @unittest 1300
+*/
 struct Curl_llist_node *Curl_llist_head(const struct Curl_llist *list)
 {
   DEBUGASSERT(list);
@@ -224,7 +228,8 @@ UNITTEST struct Curl_llist_node *llist_tail(const struct Curl_llist *list)
 }
 #endif
 
-/* Curl_llist_count() returns a size_t the number of nodes in the list */
+/* Curl_llist_count() returns a size_t the number of nodes in the list
+   @unittest 1300 */
 size_t Curl_llist_count(const struct Curl_llist *list)
 {
   DEBUGASSERT(list);
@@ -232,7 +237,8 @@ size_t Curl_llist_count(const struct Curl_llist *list)
   return list->_size;
 }
 
-/* Curl_node_elem() returns the custom data from a Curl_llist_node */
+/* Curl_node_elem() returns the custom data from a Curl_llist_node
+   @unittest 1300 */
 void *Curl_node_elem(const struct Curl_llist_node *n)
 {
   DEBUGASSERT(n);
@@ -241,7 +247,8 @@ void *Curl_node_elem(const struct Curl_llist_node *n)
 }
 
 /* Curl_node_next() returns the next element in a list from a given
-   Curl_llist_node */
+   Curl_llist_node
+   @unittest 1300 */
 struct Curl_llist_node *Curl_node_next(const struct Curl_llist_node *n)
 {
   DEBUGASSERT(n);

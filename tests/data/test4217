@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP POST
+HTTP proxy
+followlocation
+aws-sigv4
+</keywords>
+</info>
+<reply>
+<data crlf="headers">
+HTTP/1.1 301 Moved Permanently
+Location: /%TESTNUMBER0002
+Content-Length: 0
+
+</data>
+<data2 crlf="headers">
+HTTP/1.1 200 OK
+Content-Length: 6
+
+-foo-
+</data2>
+<datacheck crlf="headers">
+HTTP/1.1 301 Moved Permanently
+Location: /%TESTNUMBER0002
+Content-Length: 0
+
+HTTP/1.1 200 OK
+Content-Length: 6
+
+-foo-
+</datacheck>
+</reply>
+
+<client>
+<server>
+http
+</server>
+<name>
+AWS SigV4 POST redirected to GET signs an empty payload
+</name>
+<command>
+http://exam.ple/%TESTNUMBER -x %HOSTIP:%HTTPPORT -u user:secret --aws-sigv4 "aws:amz:us-east-1:s3" -d hello --location
+</command>
+<features>
+Debug
+aws
+sha256
+proxy
+</features>
+</client>
+
+<verify>
+<protocol crlf="yes">
+POST http://exam.ple/%TESTNUMBER HTTP/1.1
+Host: exam.ple
+Authorization: AWS4-HMAC-SHA256 Credential=user/19700101/us-east-1/s3/aws4_request, SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature=92f301002f186f36a8d5cf9d1919a9284b821c288a6a791e4b3c2325a03387bc
+X-Amz-Date: 19700101T000000Z
+x-amz-content-sha256: 2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824
+User-Agent: curl/%VERSION
+Accept: */*
+Proxy-Connection: Keep-Alive
+Content-Length: 5
+Content-Type: application/x-www-form-urlencoded
+
+helloGET http://exam.ple/%TESTNUMBER0002 HTTP/1.1
+Host: exam.ple
+Authorization: AWS4-HMAC-SHA256 Credential=user/19700101/us-east-1/s3/aws4_request, SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature=d22eec789bc931bb27b9f320474e0173cd56942fd0336b2d6995db23bae0cc73
+X-Amz-Date: 19700101T000000Z
+x-amz-content-sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+User-Agent: curl/%VERSION
+Accept: */*
+Proxy-Connection: Keep-Alive
+
+</protocol>
+</verify>
+</testcase>

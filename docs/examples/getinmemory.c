@@ -23,7 +23,7 @@
  ***************************************************************************/
 /* <DESC>
  * Shows how the write callback function can be used to download data into a
- * chunk of memory instead of storing it in a file.
+ * chunk of memory.
  * </DESC>
  */
 #include <stdio.h>
@@ -31,6 +31,8 @@
 #include <string.h>
 
 #include <curl/curl.h>
+
+#define MAX_RESPONSE_SIZE (1024U * 1024U)
 
 struct MemoryStruct {
   char *memory;
@@ -42,7 +44,13 @@ static size_t write_cb(char *contents, size_t size, size_t nmemb, void *userp)
   size_t realsize = size * nmemb;
   struct MemoryStruct *mem = (struct MemoryStruct *)userp;
 
-  char *ptr = realloc(mem->memory, mem->size + realsize + 1);
+  char *ptr;
+
+  /* Stop before growing the buffer past the example's limit. */
+  if(realsize > MAX_RESPONSE_SIZE - mem->size)
+    return 0;
+
+  ptr = realloc(mem->memory, mem->size + realsize + 1);
   if(!ptr) {
     /* out of memory! */
     printf("not enough memory (realloc returned NULL)\n");

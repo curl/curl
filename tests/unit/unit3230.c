@@ -199,6 +199,57 @@ static void t3230_test_socket_all_timer_failure(void)
   curl_multi_cleanup(handle);
 }
 
+/* curl_multi_cleanup() clears timers on still-attached easy handles */
+static void t3230_test_cleanup_clears_timers(void)
+{
+  CURLM *handle = curl_multi_init();
+  CURL *curl = curl_easy_init();
+  struct Curl_easy *data = curl;
+  struct curltime now;
+  CURLMcode mresult;
+
+  if(!handle || !data) {
+    fail("handle creation failed");
+    goto out;
+  }
+
+  mresult = curl_multi_add_handle(handle, curl);
+  fail_unless(mresult == CURLM_OK, "adding handle failed");
+
+  now = curlx_now();
+  Curl_expire_set(data, EXPIRE_TIMEOUT, 600000, &now);
+  fail_unless(data->state.timeouts.splaynode.registered,
+              "transfer timer was not registered");
+
+  curl_multi_cleanup(handle);
+  handle = NULL;
+
+  fail_unless(!data->state.timeouts.splaynode.registered,
+              "multi cleanup left transfer timer registered");
+
+  /* Re-adding the detached handle to a fresh multi must work cleanly. */
+  handle = curl_multi_init();
+  if(!handle) {
+    fail("second multi handle creation failed");
+    goto out;
+  }
+
+  mresult = curl_multi_add_handle(handle, curl);
+  fail_unless(mresult == CURLM_OK, "re-adding handle failed");
+  Curl_expire_set(data, EXPIRE_TIMEOUT, 600000, &now);
+  fail_unless(data->state.timeouts.splaynode.registered,
+              "re-added transfer timer was not registered");
+  mresult = curl_multi_remove_handle(handle, curl);
+  fail_unless(mresult == CURLM_OK, "removing re-added handle failed");
+  fail_unless(!data->state.timeouts.splaynode.registered,
+              "removing re-added handle left timer registered");
+
+out:
+  if(handle)
+    curl_multi_cleanup(handle);
+  curl_easy_cleanup(curl);
+}
+
 static CURLcode test_unit3230(const char *arg)
 {
   UNITTEST_BEGIN(t3230_setup())
@@ -206,6 +257,7 @@ static CURLcode test_unit3230(const char *arg)
   t3230_test_timer_updates();
   t3230_test_add_handle_timer_failure();
   t3230_test_socket_all_timer_failure();
+  t3230_test_cleanup_clears_timers();
 
   UNITTEST_END(curl_global_cleanup())
 }

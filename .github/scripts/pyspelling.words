@@ -146,6 +146,7 @@ CRLF
 crontab
 crt
 crypto
+CryptoAPI
 cryptographic
 cryptographically
 CSEQ
@@ -275,6 +276,7 @@ filesystem
 FindCURL
 FLOSS
 fnmatch
+footgun
 footguns
 formpost
 formposts
@@ -487,6 +489,7 @@ LineageOS
 linter
 linux
 lldb
+LLM
 ln
 localhost
 LOGDIR
@@ -537,6 +540,8 @@ MITM
 mk
 mkdir
 mktime
+mockup
+Mockup
 Monnerat
 monospace
 MorphOS
@@ -633,6 +638,7 @@ Orbis
 ORing
 Osipov
 OSS
+overcomplicated
 PaaS
 pac
 pacman
@@ -763,6 +769,7 @@ SAS
 SASL
 Satiro
 Schannel
+schannel
 Schindelin
 SCO
 SCP

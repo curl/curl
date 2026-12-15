@@ -26,6 +26,22 @@
 #include "curl_setup.h"
 
 #include "llist.h"
+#include "curlx/strparse.h"
+
+/* struct to hold information about a single cookie while parsing */
+struct tempcookie {
+  struct Curl_str name;
+  struct Curl_str value;
+  struct Curl_str domain;
+  struct Curl_str path;
+  curl_off_t expires;
+  BIT(tailmatch);
+  BIT(secure);
+  BIT(httponly);
+  BIT(prefix_secure);
+  BIT(prefix_host);
+  BIT(maxage); /* a Max-Age attribute was used */
+};
 
 struct Cookie {
   struct Curl_llist_node node;    /* for the main cookie list */
@@ -127,6 +143,7 @@ CURLcode Curl_cookie_add(struct Curl_easy *data,
                          const int flags) WARN_UNUSED_RESULT;
 CURLcode Curl_cookie_getlist(struct Curl_easy *data,
                              bool *okay, const char *hostp,
+                             size_t extra_len,
                              struct Curl_llist *list) WARN_UNUSED_RESULT;
 void Curl_cookie_clearall(struct CookieInfo *ci);
 void Curl_cookie_clearsess(struct CookieInfo *ci);

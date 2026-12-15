@@ -108,6 +108,7 @@ void Curl_ssl_config_init(struct ssl_easy_config *sslc)
   sslc->cache_session = TRUE; /* caching by default */
 }
 
+/* @unittest 3303 */
 void Curl_ssl_config_cleanup(struct ssl_filter_config *sslc)
 {
   if(sslc->deep_copy) {
@@ -178,6 +179,7 @@ static bool match_ssl_primary_config(struct Curl_easy *data,
   return FALSE;
 }
 
+/* @unittest 3303 */
 bool Curl_ssl_conn_config_match(struct Curl_easy *data,
                                 struct ssl_filter_config *conn_config,
                                 struct connectdata *candidate,
@@ -269,6 +271,7 @@ static char *ssl_easy_steal(struct Curl_easy *data, enum dupstring id)
   return CURL_UNCONST(CURL_EASY_STR(data, id));
 }
 
+/* @unittest 3303 */
 CURLcode Curl_ssl_filter_config_tmp_init(
   struct Curl_easy *data, struct Curl_peer *origin,
   struct ssl_filter_config *ssl_origin,
@@ -317,23 +320,23 @@ CURLcode Curl_ssl_filter_config_tmp_init(
   ssl_origin->cipher_list13 = ssl_easy_steal(data, STRING_SSL_CIPHER13_LIST);
   ssl_origin->signature_algorithms =
     ssl_easy_steal(data, STRING_SSL_SIGNATURE_ALGORITHMS);
-  ssl_origin->ca_info_blob = data->set.blobs[BLOB_CAINFO];
+  ssl_origin->ca_info_blob = data->set.a.blobs[BLOB_CAINFO];
   ssl_origin->curves = ssl_easy_steal(data, STRING_SSL_EC_CURVES);
   /* Maybe these should not be used for another origin. But for
    * backwards compatibility, keep them in. */
   ssl_origin->issuercert = ssl_easy_steal(data, STRING_SSL_ISSUERCERT);
-  ssl_origin->issuercert_blob = data->set.blobs[BLOB_SSL_ISSUERCERT];
+  ssl_origin->issuercert_blob = data->set.a.blobs[BLOB_SSL_ISSUERCERT];
 
   if(Curl_peer_equal(data->state.initial_origin, origin)) {
     ssl_origin->pinned_key =
       ssl_easy_steal(data, STRING_SSL_PINNEDPUBLICKEY);
-    ssl_origin->cert_blob = data->set.blobs[BLOB_CERT];
+    ssl_origin->cert_blob = data->set.a.blobs[BLOB_CERT];
     ssl_origin->cert_type = ssl_easy_steal(data, STRING_CERT_TYPE);
     ssl_origin->key = ssl_easy_steal(data, STRING_KEY);
     ssl_origin->key_type = ssl_easy_steal(data, STRING_KEY_TYPE);
     ssl_origin->key_passwd = ssl_easy_steal(data, STRING_KEY_PASSWD);
     ssl_origin->clientcert = ssl_easy_steal(data, STRING_CERT);
-    ssl_origin->key_blob = data->set.blobs[BLOB_KEY];
+    ssl_origin->key_blob = data->set.a.blobs[BLOB_KEY];
 #ifdef USE_ECH
     ssl_origin->ech = data->set.ssl.ech;
     ssl_origin->ech_config = ssl_easy_steal(data, STRING_ECH_CONFIG);
@@ -399,17 +402,17 @@ CURLcode Curl_ssl_filter_config_tmp_init(
     ssl_easy_steal(data, STRING_SSL_CIPHER13_LIST_PROXY);
   ssl_proxy->pinned_key =
     ssl_easy_steal(data, STRING_SSL_PINNEDPUBLICKEY_PROXY);
-  ssl_proxy->cert_blob = data->set.blobs[BLOB_CERT_PROXY];
-  ssl_proxy->ca_info_blob = data->set.blobs[BLOB_CAINFO_PROXY];
+  ssl_proxy->cert_blob = data->set.a.blobs[BLOB_CERT_PROXY];
+  ssl_proxy->ca_info_blob = data->set.a.blobs[BLOB_CAINFO_PROXY];
   ssl_proxy->issuercert = ssl_easy_steal(data, STRING_SSL_ISSUERCERT_PROXY);
-  ssl_proxy->issuercert_blob = data->set.blobs[BLOB_SSL_ISSUERCERT_PROXY];
+  ssl_proxy->issuercert_blob = data->set.a.blobs[BLOB_SSL_ISSUERCERT_PROXY];
   ssl_proxy->CRLfile = ssl_easy_steal(data, STRING_SSL_CRLFILE_PROXY);
   ssl_proxy->cert_type = ssl_easy_steal(data, STRING_CERT_TYPE_PROXY);
   ssl_proxy->key = ssl_easy_steal(data, STRING_KEY_PROXY);
   ssl_proxy->key_type = ssl_easy_steal(data, STRING_KEY_TYPE_PROXY);
   ssl_proxy->key_passwd = ssl_easy_steal(data, STRING_KEY_PASSWD_PROXY);
   ssl_proxy->clientcert = ssl_easy_steal(data, STRING_CERT_PROXY);
-  ssl_proxy->key_blob = data->set.blobs[BLOB_KEY_PROXY];
+  ssl_proxy->key_blob = data->set.a.blobs[BLOB_KEY_PROXY];
 #ifdef USE_ECH
   /* Not configurable via a CURLOPT_* */
   ssl_proxy->ech = 0;
@@ -423,6 +426,7 @@ CURLcode Curl_ssl_filter_config_tmp_init(
   return CURLE_OK;
 }
 
+/* @unittest 3303 */
 CURLcode Curl_ssl_conn_config_clone(struct ssl_filter_config *ssl_config,
                                     struct ssl_filter_config *proxy_ssl_config,
                                     struct connectdata *conn)
@@ -442,6 +446,7 @@ CURLcode Curl_ssl_conn_config_clone(struct ssl_filter_config *ssl_config,
   return CURLE_OK;
 }
 
+/* @unittest 3303 */
 void Curl_ssl_conn_config_cleanup(struct connectdata *conn)
 {
   Curl_ssl_config_cleanup(&conn->ssl_config);

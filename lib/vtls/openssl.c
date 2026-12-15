@@ -43,6 +43,7 @@
 #include "vauth/vauth.h"
 #include "vtls/keylog.h"
 #include "vtls/hostcheck.h"
+#include "slist.h"
 #include "transfer.h"
 #include "multiif.h"
 #include "curlx/strerr.h"
@@ -102,7 +103,7 @@
 #define OPENSSL_HAS_PROVIDERS
 #endif
 
-/* AWS-LC fixed a bug with large buffers in v1.61.0 which also introduced
+/* AWS-LC fixed a bug with large buffers in 1.61.0 which also introduced
  * X509_V_ERR_EC_KEY_EXPLICIT_PARAMS. */
 #if !defined(LIBRESSL_VERSION_NUMBER) && !defined(OPENSSL_IS_BORINGSSL) && \
   (!defined(OPENSSL_IS_AWSLC) || defined(X509_V_ERR_EC_KEY_EXPLICIT_PARAMS))
@@ -1441,7 +1442,7 @@ static CURLcode client_cert(struct Curl_easy *data,
      (file_type == SSL_FILETYPE_PROVIDER)) {
     SSL *ssl;
     X509 *x509;
-    bool pcks12_done = FALSE;
+    bool pkcs12_done = FALSE;
     int cert_use_result;
 
     if(key_passwd) {
@@ -1502,7 +1503,7 @@ static CURLcode client_cert(struct Curl_easy *data,
     case SSL_FILETYPE_PKCS12:
       if(!pkcs12load(data, ctx, cert_blob, cert_file, key_passwd))
         return CURLE_SSL_CERTPROBLEM;
-      pcks12_done = TRUE;
+      pkcs12_done = TRUE;
       break;
 
     default:
@@ -1541,7 +1542,7 @@ static CURLcode client_cert(struct Curl_easy *data,
       break;
 
     case SSL_FILETYPE_PKCS12:
-      if(!pcks12_done) {
+      if(!pkcs12_done) {
         failf(data, "file type P12 for private key not supported");
         return CURLE_SSL_CERTPROBLEM;
       }
@@ -1726,16 +1727,13 @@ static struct curl_slist *ossl_engines_list(struct Curl_easy *data)
 {
   struct curl_slist *list = NULL;
 #ifdef USE_OPENSSL_ENGINE
-  struct curl_slist *beg;
   ENGINE *e;
 
   for(e = ENGINE_get_first(); e; e = ENGINE_get_next(e)) {
-    beg = curl_slist_append(list, ENGINE_get_id(e));
-    if(!beg) {
-      curl_slist_free_all(list);
+    if(Curl_slist_add(&list, ENGINE_get_id(e))) {
+      Curl_slist_safefree(&list);
       return NULL;
     }
-    list = beg;
   }
 #endif
   (void)data;
@@ -2069,14 +2067,14 @@ static CURLcode ossl_verifyhost(struct Curl_easy *data,
   (void)conn;
   switch(peer->type) {
   case CURL_SSL_PEER_IPV4:
-    if(!curlx_inet_pton(AF_INET, peer->origin->hostname, &addr))
+    if(!curlx_inet_pton(PTON_V4, peer->origin->hostname, &addr))
       return CURLE_PEER_FAILED_VERIFICATION;
     target = GEN_IPADD;
     addrlen = sizeof(struct in_addr);
     break;
 #ifdef USE_IPV6
   case CURL_SSL_PEER_IPV6:
-    if(!curlx_inet_pton(AF_INET6, peer->origin->hostname, &addr))
+    if(!curlx_inet_pton(PTON_V6, peer->origin->hostname, &addr))
       return CURLE_PEER_FAILED_VERIFICATION;
     target = GEN_IPADD;
     addrlen = sizeof(struct in6_addr);
@@ -2758,7 +2756,14 @@ static CURLcode ossl_win_load_store(struct Curl_easy *data,
 
   *padded = FALSE;
 
-  hStore = CertOpenSystemStoreA(0, win_store);
+  /* Open the store read-only: enumerating trusted CAs needs no write
+     access, and a restricted process (no write access to HKCU) gets
+     ERROR_ACCESS_DENIED from the default read/write open. */
+  hStore = CertOpenStore(CERT_STORE_PROV_SYSTEM_A, 0, 0,
+                         CERT_SYSTEM_STORE_CURRENT_USER |
+                         CERT_STORE_READONLY_FLAG |
+                         CERT_STORE_OPEN_EXISTING_FLAG,
+                         win_store);
   if(hStore) {
     PCCERT_CONTEXT pContext = NULL;
     /* The array of enhanced key usage OIDs varies per certificate and
@@ -2868,40 +2873,31 @@ static CURLcode ossl_win_load_store(struct Curl_easy *data,
         continue;
 
       {
-        /* Blacklisted roots and intermediates.
+        /* Skip import of eMudhra roots and intermediates.
+         *
          * https://emudhra.we-have-a-problem.com/
          *
-         * Microsoft blocked the bad eMudhra intermediate certificates in
-         * supported versions of Windows that receive updates, but may still
-         * trust the issuer root certificates which other vendors have removed.
+         * https://github.com/TrustedRootProgram/Program-Requirements/blob/main/Announcements.md#november-10-2026
+         *
+         * Microsoft has blocked or removed eMudhra certificates in supported
+         * versions of Windows that receive trust list updates, but they may be
+         * present on systems without those updates.
          *
          * Regardless we skip importing these certificates. OpenSSL does not
-         * check Microsoft's blacklist and assuming the user did not provide a
+         * check Microsoft's blocklist and assuming the user did not provide a
          * CRL file it would otherwise be possible for verification to succeed.
          */
-        static const char * const blacklist[] = {
-          "emSign Root TLS CA - G3",
-          "emSign Root CS CA - G3",
-          "AAA Certificate Services",
-          "emSign ECC Root CA - G3",
-          "EM DV TLS CA - G3B",
-          "EM OV TLS CA - G3B",
-          "EM EV TLS CA - G3B",
-          "EM DV TLS CA - G3C",
-          "EM OV TLS CA - G3C",
-          "EM EV TLS CA - G3C",
-          "EM OV CS CA - G3B",
-          "EM OV CS CA - G3C",
-          NULL
-        };
         char cert_name[256];
         if(CertGetNameStringA(pContext, CERT_NAME_ATTR_TYPE, 0,
                               CURL_UNCONST(szOID_COMMON_NAME),
                               cert_name, sizeof(cert_name)) > 1) {
-          const char * const *b;
-          for(b = blacklist; *b && strcmp(cert_name, *b); ++b)
-            ;
-          if(*b)
+          /* Skip old Sectigo root (AAA Certificate Services), eMudhra roots
+             (emSign prefix) and eMudhra intermediates (EM DV/EV/OV prefix) */
+          if(!strcmp(cert_name, "AAA Certificate Services") ||
+             !strncmp(cert_name, "emSign ", 7) ||
+             !strncmp(cert_name, "EM DV ", 6) ||
+             !strncmp(cert_name, "EM EV ", 6) ||
+             !strncmp(cert_name, "EM OV ", 6))
             continue;
         }
       }
@@ -3310,7 +3306,7 @@ static void ossl_set_cached_x509_store(struct Curl_cfilter *cf,
 #ifdef OPENSSL_HAS_PROVIDERS
 /* CApath certificates loaded under a provider libctx can outlive that libctx
    when the store is shared with the multi handle. */
-#define USING_PROVIDER(octx) octx->p.libctx
+#define USING_PROVIDER(octx) (octx)->p.libctx
 #else
 #define USING_PROVIDER(x) 0
 #endif
@@ -3880,8 +3876,10 @@ CURLcode Curl_ossl_ctx_init(struct ossl_ctx *octx,
   SSL_CTX_set_mode(octx->ssl_ctx, SSL_MODE_ACCEPT_MOVING_WRITE_BUFFER);
   /* Prevent OpenSSL from receiving more records from the BIO when
    * TLS Meta records (like Session Tickets) are encountered. A server
-   * can stall us with only sending tickets and no data, otherwise. */
-  SSL_CTX_clear_mode(octx->ssl_ctx, SSL_MODE_AUTO_RETRY);
+   * can stall us with only sending tickets and no data, otherwise.
+   * Not for QUIC, where all post-handshake messages need processing. */
+  if(peer->transport != TRNSPRT_QUIC)
+    SSL_CTX_clear_mode(octx->ssl_ctx, SSL_MODE_AUTO_RETRY);
 
   ciphers = conn_config->cipher_list;
   if(!ciphers && (peer->transport != TRNSPRT_QUIC))
@@ -4044,6 +4042,19 @@ void Curl_ossl_report_handshake(struct Curl_easy *data, struct ossl_ctx *octx)
     negotiated_group_name =
       OBJ_nid2sn(SSL_get_negotiated_group(octx->ssl) & 0x0000FFFF);
 #endif
+#elif defined(OPENSSL_IS_AWSLC)
+    SSL_get_peer_signature_type_nid(octx->ssl, &psigtype_nid);
+    negotiated_group_name =
+      SSL_get_group_name(SSL_get_group_id(octx->ssl));
+    {
+      uint16_t sigalg = SSL_get_peer_signature_algorithm(octx->ssl);
+      /* RSA-PSS: AWS-LC reports the key type, OpenSSL the signature type. */
+      if(sigalg && SSL_is_signature_algorithm_rsa_pss(sigalg))
+        psigtype_nid = EVP_PKEY_RSA_PSS;
+    }
+#elif defined(OPENSSL_IS_BORINGSSL)
+    negotiated_group_name =
+      SSL_get_group_name(SSL_get_group_id(octx->ssl));
 #endif
 
     /* Informational message */
@@ -4087,7 +4098,7 @@ static CURLcode ossl_connect_step1(struct Curl_cfilter *cf,
 
   BIO_set_data(bio, cf);
 #ifdef HAVE_SSL_SET0_WBIO
-  /* with OpenSSL v1.1.1 we get an alternative to SSL_set_bio() that works
+  /* with OpenSSL 1.1.1 we get an alternative to SSL_set_bio() that works
    * without backward compat quirks. Every call takes one reference, so we
    * up it and pass. SSL* then owns and frees it.
    * We check on the function in configure, since LibreSSL and friends
@@ -4235,7 +4246,7 @@ static CURLcode ossl_connect_step2(struct Curl_cfilter *cf,
 #ifdef SSL_ERROR_WANT_RETRY_VERIFY
     if(detail == SSL_ERROR_WANT_RETRY_VERIFY) {
       CURL_TRC_CF(data, cf, "SSL_connect() -> want retry_verify");
-      Curl_xfer_pause_recv(data, TRUE, FALSE);
+      Curl_xfer_pause_recv(data, TRUE);
       return CURLE_AGAIN;
     }
 #endif
@@ -4279,7 +4290,7 @@ static CURLcode ossl_connect_step2(struct Curl_cfilter *cf,
       }
 #ifdef SSL_R_TLSV13_ALERT_CERTIFICATE_REQUIRED
       /* SSL_R_TLSV13_ALERT_CERTIFICATE_REQUIRED is only available on
-         OpenSSL version above v1.1.1, not AWS-LC, BoringSSL, or LibreSSL */
+         OpenSSL version above 1.1.1, not AWS-LC, BoringSSL, or LibreSSL */
       else if((lib == ERR_LIB_SSL) &&
               (reason == SSL_R_TLSV13_ALERT_CERTIFICATE_REQUIRED)) {
         /* If client certificate is required, communicate the
@@ -4862,6 +4873,25 @@ CURLcode Curl_ossl_check_peer_cert(struct Curl_cfilter *cf,
       infof(data, "SSL certificate verified via Apple SecTrust.");
       ssl_config->certverifyresult = X509_V_OK;
       verified = TRUE;
+      /* If we have a TLSv1.2 or earlier session, it was delivered by
+       * OpenSSL before the SecTrust verification and carries the wrong
+       * verify properties.
+       * Add it again, replacing it with the correct values. */
+      if(!octx->reused_session && (SSL_version(octx->ssl) < TLS1_3_VERSION)) {
+        SSL_SESSION *session = SSL_get1_session(octx->ssl);
+        if(session) {
+          struct ssl_connect_data *connssl = cf->ctx;
+          struct Curl_ssl_session *our_session = NULL;
+          Curl_ossl_add_session(cf, data, octx, peer->scache_key,
+                                session, connssl->negotiated.alpn,
+                                NULL, 0, &our_session);
+          if(our_session) { /* remember current TLS session */
+            Curl_ssl_session_destroy(connssl->session);
+            connssl->session = our_session;
+          }
+          SSL_SESSION_free(session);
+        }
+      }
     }
   }
 #endif
@@ -5202,7 +5232,7 @@ static CURLcode ossl_recv(struct Curl_cfilter *cf,
                           size_t *pnread)
 {
   char error_buffer[256];
-  unsigned long sslerror;
+  sslerr_t sslerror;
   int buffsize;
   struct ssl_connect_data *connssl = cf->ctx;
   struct ossl_ctx *octx = (struct ossl_ctx *)connssl->backend;
@@ -5248,6 +5278,17 @@ static CURLcode ossl_recv(struct Curl_cfilter *cf,
         goto out;
       }
       sslerror = ERR_get_error();
+#ifdef SSL_R_UNEXPECTED_EOF_WHILE_READING
+      if((err == SSL_ERROR_SSL) && (ERR_GET_LIB(sslerror) == ERR_LIB_SSL) &&
+         (ERR_GET_REASON(sslerror) == SSL_R_UNEXPECTED_EOF_WHILE_READING)) {
+        ossl_strerror(sslerror, error_buffer, sizeof(error_buffer));
+        infof(data, OSSL_PACKAGE " SSL_read: %s", error_buffer);
+        failf(data, "Unexpected TLS EOF (missing close_notify)");
+        result = CURLE_RECV_ERROR;
+        goto out;
+      }
+#endif
+
       if((nread < 0) || sslerror) {
         /* If the return code was negative or there actually is an error in the
            queue */

@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP GET
+Resume
+</keywords>
+</info>
+
+<reply>
+<data crlf="headers">
+HTTP/1.1 206 Partial Content
+Date: Mon, 13 Nov 2007 13:41:09 GMT
+Accept-Ranges: bytes
+Content-Length: 40
+Content-Range: bytes 20-59/100
+
+%for c 1:4
+abcdefghi
+%endfor
+</data>
+
+# The headers are appended, the body is not
+<datacheck>
+%for c 1:4
+012345678
+%endfor
+HTTP/1.1 206 Partial Content%CR
+Date: Mon, 13 Nov 2007 13:41:09 GMT%CR
+Accept-Ranges: bytes%CR
+Content-Length: 40%CR
+Content-Range: bytes 20-59/100%CR
+%CR
+</datacheck>
+</reply>
+
+<client>
+<server>
+http
+</server>
+<name>
+HTTP resume from end of file, 206 for another range of the same size
+</name>
+<command>
+http://%HOSTIP:%HTTPPORT/%TESTNUMBER -C -
+</command>
+<file name="%LOGDIR/curl%TESTNUMBER.out">
+%for c 1:4
+012345678
+%endfor
+</file>
+</client>
+
+<verify>
+<protocol crlf="headers">
+GET /%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+Range: bytes=40-
+User-Agent: curl/%VERSION
+Accept: */*
+
+</protocol>
+<errorcode>
+33
+</errorcode>
+</verify>
+</testcase>

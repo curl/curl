@@ -182,7 +182,7 @@ static void tcpnodelay(struct Curl_cfilter *cf,
  * use millisecond units. */
 static void alive_unit(int *x)
 {
-  /* make sure this doesn't wrap */
+  /* make sure this does not wrap */
   if(*x < (INT_MAX / 1000))
     *x *= 1000;
   else
@@ -214,15 +214,15 @@ static void tcpkeepalive(struct Curl_cfilter *cf,
                                     VERSION_GREATER_THAN_EQUAL)) {
       CURL_TRC_CF(data, cf, "Set TCP_KEEP* on fd=%" FMT_SOCKET_T, sockfd);
       optval = curlx_sltosi(data->set.tcp_keepidle);
-/* Offered by mingw-w64 v12+, MS SDK 6.0A/VS2008+ */
+/* Offered by mingw-w64 12+, MS SDK 6.0A/VS2008+ */
 #ifndef TCP_KEEPALIVE
 #define TCP_KEEPALIVE 3
 #endif
-/* Offered by mingw-w64 v12+, MS SDK 10.0.15063.0/VS2017 15.1+ */
+/* Offered by mingw-w64 12+, MS SDK 10.0.15063.0/VS2017 15.1+ */
 #ifndef TCP_KEEPCNT
 #define TCP_KEEPCNT 16
 #endif
-/* Offered by mingw-w64 v12+, MS SDK 10.0.16299.0/VS2017 15.4+ */
+/* Offered by mingw-w64 12+, MS SDK 10.0.16299.0/VS2017 15.4+ */
 #ifndef TCP_KEEPIDLE
 #define TCP_KEEPIDLE TCP_KEEPALIVE
 #endif
@@ -466,8 +466,11 @@ static CURLcode socket_open(struct Curl_easy *data,
     }
 #endif
     *sockfd = CURL_SOCKET(addr->family, addr->socktype, addr->protocol);
-    if((*sockfd == CURL_SOCKET_BAD) && (SOCKERRNO == SOCKENOMEM))
-      return CURLE_OUT_OF_MEMORY;
+    if(*sockfd == CURL_SOCKET_BAD) {
+      data->state.os_errno = SOCKERRNO;
+      if(data->state.os_errno == SOCKENOMEM)
+        return CURLE_OUT_OF_MEMORY;
+    }
   }
 
   if(*sockfd == CURL_SOCKET_BAD) {
@@ -597,6 +600,8 @@ int Curl_socket_close(struct Curl_easy *data, struct connectdata *conn,
  *                   or NULL if the caller is not interested.
  *
  * Returns CURLE_OK on success.
+ *
+ * @unittest 1663
  */
 CURLcode Curl_parse_interface(const char *input,
                               char **dev, char **iface, char **host)
@@ -834,7 +839,7 @@ static CURLcode bindlocal(struct Curl_easy *data, struct connectdata *conn,
         if(scope_ptr)
           *(scope_ptr++) = '\0';
 #endif
-        if(curlx_inet_pton(AF_INET6, myhost, &si6->sin6_addr) > 0) {
+        if(curlx_inet_pton(PTON_V6, myhost, &si6->sin6_addr)) {
           si6->sin6_family = AF_INET6;
           si6->sin6_port = htons(port);
 #ifdef HAVE_SOCKADDR_IN6_SIN6_SCOPE_ID
@@ -858,8 +863,7 @@ static CURLcode bindlocal(struct Curl_easy *data, struct connectdata *conn,
       else
 #endif
       /* IPv4 address */
-      if((af == AF_INET) &&
-         (curlx_inet_pton(AF_INET, myhost, &si4->sin_addr) > 0)) {
+      if((af == AF_INET) && curlx_inet_pton(PTON_V4, myhost, &si4->sin_addr)) {
         si4->sin_family = AF_INET;
         si4->sin_port = htons(port);
         sizeof_sa = sizeof(struct sockaddr_in);
@@ -1205,7 +1209,7 @@ static int cf_socktype(int x)
 }
 
 #ifdef _WIN32
-/* Offered by mingw-w64 v10+, MS SDK 8.0/~VS2012+ */
+/* Offered by mingw-w64 10+, MS SDK 8.0/~VS2012+ */
 #ifndef SIO_TCP_INITIAL_RTO
 #define SIO_TCP_INITIAL_RTO _WSAIOW(IOC_VENDOR, 17)
 #define TCP_INITIAL_RTO_DEFAULT_RTT 0
@@ -1619,7 +1623,7 @@ static CURLcode cf_socket_adjust_pollset(struct Curl_cfilter *cf,
 
 #ifdef USE_WINSOCK
 
-/* Offered by mingw-w64 v13+, MS SDK 7.0A/VS2010+ */
+/* Offered by mingw-w64 13+, MS SDK 7.0A/VS2010+ */
 #ifndef SIO_IDEAL_SEND_BACKLOG_QUERY
 #define SIO_IDEAL_SEND_BACKLOG_QUERY 0x4004747B
 #endif

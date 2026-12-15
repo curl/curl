@@ -244,7 +244,7 @@ static CURLcode cw_out_cb_write(struct Curl_easy *data,
       return CURLE_WRITE_ERROR;
     }
     CURL_TRC_WRITE(data, "[OUT] PAUSE requested by client");
-    result = Curl_xfer_pause_recv(data, TRUE, FALSE);
+    result = Curl_xfer_pause_recv(data, TRUE);
     return result ? result : CURLE_AGAIN;
   }
   else if(nwritten == CURL_WRITEFUNC_ERROR) {
@@ -457,7 +457,7 @@ static CURLcode cw_out_do_write(struct cw_out_ctx *ctx,
       return result;
     result = CURLE_OK;
     if((consumed < blen) ||
-       ((otype == CW_OUT_BODY_0LEN && data->req.writer.paused))) {
+       ((otype == CW_OUT_BODY_0LEN) && data->req.writer.paused)) {
       /* did not write all or paused, append the rest */
       result = cw_out_append(ctx, data, otype,
                              buf + consumed, blen - consumed);

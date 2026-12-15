@@ -614,7 +614,6 @@ static CURLFORMcode formadd(struct curl_httppost **httppost,
 /*
  * curl_formadd() is a public API to add a section to the multipart formpost.
  *
- * @unittest: 1308
  */
 
 CURLFORMcode curl_formadd(struct curl_httppost **httppost,
@@ -633,7 +632,6 @@ CURLFORMcode curl_formadd(struct curl_httppost **httppost,
  * Serialize a curl_httppost struct.
  * Returns 0 on success.
  *
- * @unittest: 1308
  */
 int curl_formget(struct curl_httppost *form, void *arg,
                  curl_formget_callback append)

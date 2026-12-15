@@ -225,6 +225,7 @@ CURLcode Curl_httpsrr_set(struct Curl_https_rrinfo *rr,
   return result;
 }
 
+/* @unittest 1658 */
 void Curl_httpsrr_destroy(struct Curl_https_rrinfo *rrinfo)
 {
   if(rrinfo) {

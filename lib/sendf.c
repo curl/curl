@@ -35,6 +35,7 @@
 #include "connect.h"
 #include "cw-out.h"
 #include "cw-pause.h"
+#include "http.h"
 #include "multiif.h"
 #include "progress.h"
 
@@ -48,6 +49,7 @@ static void cl_reset_writer(struct Curl_easy *data)
     writer = data->req.writer.stack;
   }
   data->req.writer.paused = FALSE;
+  data->req.writer.needs_flush = FALSE;
 }
 
 static void cl_reset_reader(struct Curl_easy *data)
@@ -62,6 +64,7 @@ static void cl_reset_reader(struct Curl_easy *data)
   }
 }
 
+/* @unittest 3307 */
 void Curl_client_cleanup(struct Curl_easy *data)
 {
   cl_reset_reader(data);
@@ -160,7 +163,54 @@ struct cw_download_ctx {
   struct Curl_cwriter super;
   BIT(started_response);
   BIT(started_body);
+  BIT(limit_hds);
 };
+
+static CURLcode cw_download_init(struct Curl_easy *data,
+                                 struct Curl_cwriter *writer)
+{
+  struct cw_download_ctx *ctx = writer->ctx;
+  ctx->limit_hds = data->conn && data->conn->scheme &&
+    (data->conn->scheme->protocol & (PROTO_FAMILY_HTTP|CURLPROTO_RTSP));
+  return CURLE_OK;
+}
+
+#ifndef CURL_DISABLE_HTTP
+static CURLcode cw_download_limit_hds(struct Curl_easy *data,
+                                      int type,
+                                      size_t add_len,
+                                      bool connect_only)
+{
+  const unsigned int max = MAX_HTTP_RESP_HEADER_SIZE;
+
+  if(add_len > max) {
+    failf(data, "Too large, single response header: %zu > %u", add_len, max);
+    return CURLE_RECV_ERROR;
+  }
+
+  data->info.header_size += (unsigned int)add_len;
+  if(connect_only)
+    data->req.connect_hds_len += (unsigned int)add_len;
+  else {
+    data->req.resp_all_hds_len += (unsigned int)add_len;
+    /* Track header lengths from 1xx responses, so we can
+     * see if headers for a "real" response arrived */
+    if(type & CLIENTWRITE_1XX)
+      data->req.resp_1xx_hds_len += (unsigned int)add_len;
+  }
+  if((data->req.connect_hds_len + data->req.resp_all_hds_len) > max) {
+    failf(data, "Too large response headers: %u > %u",
+          data->req.connect_hds_len, max);
+    return CURLE_RECV_ERROR;
+  }
+  else if(data->info.header_size > (max * 20)) {
+    failf(data, "Too large response headers: %u > %u",
+          data->info.header_size, max * 20);
+    return CURLE_RECV_ERROR;
+  }
+  return CURLE_OK;
+}
+#endif
 
 /* Download client writer in phase CURL_CW_PROTOCOL that
  * sees the "real" download body data. */
@@ -171,7 +221,7 @@ static CURLcode cw_download_write(struct Curl_easy *data,
   struct cw_download_ctx *ctx = writer->ctx;
   CURLcode result;
   size_t nwrite, excess_len = 0;
-  bool is_connect = !!(type & CLIENTWRITE_CONNECT);
+  bool is_connect = (type & CLIENTWRITE_CONNECT);
 
   if(!ctx->started_response &&
      !(type & CLIENTWRITE_CONNECT) &&
@@ -194,6 +244,13 @@ static CURLcode cw_download_write(struct Curl_easy *data,
   }
 
   if(!(type & CLIENTWRITE_BODY)) {
+#ifndef CURL_DISABLE_HTTP
+    if((type & CLIENTWRITE_HEADER) && (ctx->limit_hds || is_connect)) {
+      result = cw_download_limit_hds(data, type, nbytes, is_connect);
+      if(result)
+        return result;
+    }
+#endif
     if(is_connect && data->set.suppress_connect_headers)
       return CURLE_OK;
 #ifdef DEBUGBUILD
@@ -305,7 +362,7 @@ static const struct Curl_cwtype cw_download = {
   "protocol",
   NULL,
   0,
-  Curl_cwriter_def_init,
+  cw_download_init,
   cw_download_write,
   Curl_cwriter_def_flush,
   Curl_cwriter_def_close,
@@ -419,6 +476,7 @@ CURLcode Curl_client_flush(struct Curl_easy *data, bool eos)
     DEBUGASSERT(data->req.writer.stack);
   }
 
+  data->req.writer.needs_flush = FALSE;
   result = Curl_cwriter_flush(data, data->req.writer.stack, eos);
   CURL_TRC_WRITE(data, "client_flush(eos=%d) -> %d", eos, (int)result);
   return result;
@@ -535,13 +593,7 @@ struct Curl_cwriter *Curl_cwriter_get_by_type(struct Curl_easy *data,
   return NULL;
 }
 
-CURLcode Curl_cwriter_unpause(struct Curl_easy *data, bool flush)
-{
-  data->req.writer.paused = FALSE;
-  return (flush && data->req.writer.stack) ?
-    Curl_cwriter_flush(data, data->req.writer.stack, FALSE) : CURLE_OK;
-}
-
+/* @unittest 3307 */
 CURLcode Curl_creader_read(struct Curl_easy *data,
                            struct Curl_creader *reader,
                            char *buf, size_t blen, size_t *nread, bool *eos)
@@ -562,6 +614,7 @@ void Curl_creader_clear_eos(struct Curl_easy *data,
   }
 }
 
+/* @unittest 3307 */
 CURLcode Curl_creader_def_init(struct Curl_easy *data,
                                struct Curl_creader *reader)
 {
@@ -577,6 +630,7 @@ void Curl_creader_def_close(struct Curl_easy *data,
   (void)reader;
 }
 
+/* @unittest 3307 */
 CURLcode Curl_creader_def_read(struct Curl_easy *data,
                                struct Curl_creader *reader,
                                char *buf, size_t blen,
@@ -607,6 +661,7 @@ curl_off_t Curl_creader_def_total_length(struct Curl_easy *data,
          reader->next->crt->total_length(data, reader->next) : -1;
 }
 
+/* @unittest 3307 */
 CURLcode Curl_creader_def_resume_from(struct Curl_easy *data,
                                       struct Curl_creader *reader,
                                       curl_off_t offset)
@@ -617,6 +672,7 @@ CURLcode Curl_creader_def_resume_from(struct Curl_easy *data,
   return CURLE_READ_ERROR;
 }
 
+/* @unittest 3307 */
 CURLcode Curl_creader_def_cntrl(struct Curl_easy *data,
                                 struct Curl_creader *reader,
                                 Curl_creader_cntrl opcode)
@@ -635,6 +691,7 @@ bool Curl_creader_def_is_paused(struct Curl_easy *data,
   return FALSE;
 }
 
+/* @unittest 3307 */
 void Curl_creader_def_done(struct Curl_easy *data,
                            struct Curl_creader *reader, int premature)
 {
@@ -701,7 +758,8 @@ static CURLcode cr_in_read(struct Curl_easy *data,
     CURL_CBAPI_START(&guard, data, easy_cr_in_read);
     nread = ctx->read_cb(buf, 1, blen, ctx->cb_user_data);
     CURL_CBAPI_END(&guard);
-    ctx->has_used_cb = TRUE;
+    if(nread != CURL_READFUNC_PAUSE)
+      ctx->has_used_cb = TRUE;
     if(ctx->use_fread && ferror((FILE *)ctx->cb_user_data)) {
       failf(data, "Error reading upload data");
       ctx->errored = TRUE;
@@ -964,6 +1022,7 @@ static const struct Curl_crtype cr_in = {
   sizeof(struct cr_in_ctx)
 };
 
+/* @unittest 3307 */
 CURLcode Curl_creader_create(struct Curl_creader **preader,
                              struct Curl_easy *data,
                              const struct Curl_crtype *crt,
@@ -1175,6 +1234,7 @@ static CURLcode do_init_reader_stack(struct Curl_easy *data,
   return result;
 }
 
+/* @unittest 3307 */
 CURLcode Curl_creader_set_fread(struct Curl_easy *data, curl_off_t len)
 {
   CURLcode result;
@@ -1216,6 +1276,7 @@ CURLcode Curl_creader_add(struct Curl_easy *data,
   return CURLE_OK;
 }
 
+/* @unittest 3307 */
 CURLcode Curl_creader_set(struct Curl_easy *data, struct Curl_creader *r)
 {
   DEBUGASSERT(r);

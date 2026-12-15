@@ -29,6 +29,8 @@
 #include "curl_get_line.h"
 
 /*
+ * @unittest 3200
+ *
  * Curl_get_line() returns only complete whole lines that end with newline.
  * When 'eof' is set TRUE, the last line has been read.
  */

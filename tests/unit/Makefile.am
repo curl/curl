@@ -67,8 +67,10 @@ noinst_PROGRAMS = $(BUNDLE)
 nodist_units_SOURCES = $(BUNDLE).c
 LDADD = $(top_builddir)/lib/libcurlu.la
 CLEANFILES = $(BUNDLE).c
+UNITTESTED = unittested
 else
 noinst_PROGRAMS =
+UNITTESTED =
 endif
 
 CHECKSRC = $(CS_$(V))
@@ -76,11 +78,14 @@ CS_0 = @echo "  RUN     " $@;
 CS_1 =
 CS_ = $(CS_0)
 
+unittested: $(top_builddir)/lib/unitprotos.h
+	$(CHECKSRC)(@PERL@ $(top_srcdir)/scripts/unittested $(top_srcdir) $(top_builddir))
+
 checksrc:
 	$(CHECKSRC)(@PERL@ $(top_srcdir)/scripts/checksrc.pl -D$(srcdir) -W$(srcdir)/$(BUNDLE).c $(TESTS_C))
 
 if NOT_CURL_CI
-all-local: checksrc
+all-local: checksrc $(UNITTESTED)
 endif
 
 clean-local:

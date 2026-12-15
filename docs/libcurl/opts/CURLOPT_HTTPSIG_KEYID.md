@@ -34,6 +34,9 @@ Message Signatures. This value is included as the `keyid` parameter in the
 `Signature-Input` header, allowing the server to look up the corresponding
 verification key.
 
+The string may only contain printable ASCII characters. Other characters make
+the transfer fail with CURLE_BAD_FUNCTION_ARGUMENT.
+
 The application does not have to keep the string around after setting this
 option.
 

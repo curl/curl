@@ -133,6 +133,8 @@ Ruby: [curb](https://github.com/taf2/curb) written by Ross Bamford,
 
 [SPL](https://web.archive.org/web/20210203022158/www.clifford.at/spl/spldoc/curl.html) Written by Clifford Wolf
 
+[Swift](https://github.com/sjapi/Gabriel) Gabriel by Arsenio Zolotarini
+
 [Tcl](https://web.archive.org/web/20160826011806/mirror.yellow5.com/tclcurl/) Tclcurl by Andrés García
 
 [Vibe](https://github.com/ttytm/vibe) HTTP requests through libcurl in V

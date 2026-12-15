@@ -83,7 +83,7 @@ static const unsigned char decodetable[256] = {
  *
  * When decoded data length is 0, returns NULL in *outptr.
  *
- * @unittest: 1302
+ * @unittest 1302
  */
 CURLcode curlx_base64_decode(const char *src,
                              uint8_t **outptr, size_t *outlen)
@@ -261,7 +261,7 @@ static CURLcode base64_encode(const char *table64,
  * Returns CURLE_OK on success, otherwise specific error code. Function
  * output shall not be considered valid unless CURLE_OK is returned.
  *
- * @unittest: 1302
+ * @unittest 1302
  */
 CURLcode curlx_base64_encode(const uint8_t *inputbuff, size_t insize,
                              char **outptr, size_t *outlen)
@@ -283,7 +283,7 @@ CURLcode curlx_base64_encode(const uint8_t *inputbuff, size_t insize,
  * Returns CURLE_OK on success, otherwise specific error code. Function
  * output shall not be considered valid unless CURLE_OK is returned.
  *
- * @unittest: 1302
+ * @unittest 1302
  */
 CURLcode curlx_base64url_encode(const uint8_t *inputbuff, size_t insize,
                                 char **outptr, size_t *outlen)

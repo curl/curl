@@ -237,10 +237,52 @@ static struct per_transfer *del_per_transfer(struct per_transfer *per)
   curlx_free(per->uploadfile);
   curlx_free(per->outfile);
   curlx_free(per->url);
+  curlx_free(per->etag);
   curl_easy_cleanup(per->curl);
   curlx_free(per);
 
   return n;
+}
+
+/* Close any transfer-local resources and remove an unstarted transfer from
+   the list without printing errors or running write-out. */
+static struct per_transfer *discard_per_transfer(struct per_transfer *per)
+{
+  if(per->infdopen) {
+    curlx_close(per->infd);
+    per->infdopen = FALSE;
+  }
+#ifdef _WIN32
+  if(per->uploadfile && !strcmp(per->uploadfile, ".") && per->infd > 0) {
+#ifndef CURL_WINDOWS_UWP
+    sclose(per->infd);
+#endif
+  }
+#endif
+  if(per->outs.fopened && per->outs.stream) {
+    curlx_fclose(per->outs.stream);
+    per->outs.stream = NULL;
+    per->outs.fopened = FALSE;
+  }
+  if(per->outs.alloc_filename)
+    curlx_safefree(per->outs.filename);
+  if(per->heads.fopened && per->heads.stream) {
+    curlx_fclose(per->heads.stream);
+    per->heads.stream = NULL;
+    per->heads.fopened = FALSE;
+  }
+  if(per->heads.alloc_filename)
+    curlx_safefree(per->heads.filename);
+  if(per->etag_save.fopened && per->etag_save.stream) {
+    curlx_fclose(per->etag_save.stream);
+    per->etag_save.stream = NULL;
+    per->etag_save.fopened = FALSE;
+  }
+  if(per->etag_save.alloc_filename)
+    curlx_safefree(per->etag_save.filename);
+  slist_wc_free_all(per->hdrcbdata.headlist);
+  per->hdrcbdata.headlist = NULL;
+  return del_per_transfer(per);
 }
 
 static CURLcode pre_transfer(struct per_transfer *per)
@@ -316,6 +358,9 @@ static CURLcode pre_transfer(struct per_transfer *per)
   }
   per->uploadfilesize = uploadfilesize;
   per->start = curlx_now();
+  if(!per->num_retries)
+    /* the retry timer starts with the first attempt */
+    per->retrystart = per->start;
   return result;
 }
 
@@ -737,6 +782,38 @@ static CURLcode post_close_output(struct per_transfer *per,
   return result;
 }
 
+static CURLcode post_etag_save(struct per_transfer *per)
+{
+  struct OutStruct *etag_save = &per->etag_save;
+
+  if(per->etag && etag_save->stream) {
+    size_t etag_length = strlen(per->etag);
+
+    if(etag_save->regular_file) {
+      curlx_struct_stat file;
+      int fd = fileno(etag_save->stream);
+
+      /* Truncate regular files to avoid stale etag content */
+      if((fd != -1) &&
+         !curlx_fstat(fd, &file) &&
+         S_ISREG(file.st_mode) &&
+         toolx_ftruncate(fd, 0)) {
+        errorf("Failed writing etag");
+        return CURLE_WRITE_ERROR;
+      }
+    }
+
+    if((fwrite(per->etag, 1, etag_length, etag_save->stream) !=
+        etag_length) ||
+       (fputc('\n', etag_save->stream) == EOF) ||
+       fflush(etag_save->stream)) {
+      errorf("Failed writing etag");
+      return CURLE_WRITE_ERROR;
+    }
+  }
+  return CURLE_OK;
+}
+
 /*
  * Call this after a transfer has completed.
  */
@@ -770,6 +847,12 @@ static CURLcode post_per_transfer(struct per_transfer *per,
   }
 #endif
 
+  if(per->readtimedout) {
+    per->readtimedout = FALSE;
+    per->errorbuffer[0] = 0;
+    result = CURLE_OPERATION_TIMEDOUT;
+  }
+
   if(!per->skip) {
     result = post_check_result(per, result);
     result = post_output_handling(per, result);
@@ -781,8 +864,10 @@ static CURLcode post_per_transfer(struct per_transfer *per,
         (curlx_timediff_ms(curlx_now(), per->retrystart) <
          config->retry_maxtime_ms))) {
       result = retrycheck(config, per, result, retryp, delay);
-      if(!result && *retryp)
+      if(!result && *retryp) {
+        curlx_safefree(per->etag);
         return CURLE_OK; /* retry! */
+      }
     }
 
     if((global->progressmode == CURL_PROGRESS_BAR) &&
@@ -792,6 +877,9 @@ static CURLcode post_per_transfer(struct per_transfer *per,
       fputs("\n", per->progressbar.out);
 
     result = post_close_output(per, result);
+    /* only save the etag once the transfer has completed without error */
+    if(!result)
+      result = post_etag_save(per);
   }
   /* Write the --write-out data before cleanup but after result is final */
   if(config->writeout)
@@ -809,6 +897,8 @@ static CURLcode post_per_transfer(struct per_transfer *per,
 
   if(per->etag_save.alloc_filename)
     curlx_safefree(per->etag_save.filename);
+
+  curlx_safefree(per->etag);
 
   if(outs->alloc_filename)
     curlx_safefree(outs->filename);
@@ -858,11 +948,12 @@ static CURLcode set_cert_types(struct OperationConfig *config)
 }
 
 static CURLcode append2query(struct OperationConfig *config,
-                             struct per_transfer *per,
-                             const char *q)
+                             struct per_transfer *per)
 {
   CURLcode result = CURLE_OK;
-  if(q) {
+  const char *getdata = config->use_httpget ?
+    curlx_dyn_ptr(&config->postdata) : NULL;
+  if(getdata || config->query) {
     CURLU *uh = curl_url();
     if(uh) {
       CURLUcode uerr;
@@ -875,7 +966,11 @@ static CURLcode append2query(struct OperationConfig *config,
       }
       else {
         char *updated = NULL;
-        uerr = curl_url_set(uh, CURLUPART_QUERY, q, CURLU_APPENDQUERY);
+        if(getdata)
+          uerr = curl_url_set(uh, CURLUPART_QUERY, getdata, CURLU_APPENDQUERY);
+        if(!uerr && config->query)
+          uerr = curl_url_set(uh, CURLUPART_QUERY, config->query,
+                              CURLU_APPENDQUERY);
         if(!uerr)
           uerr = curl_url_get(uh, CURLUPART_URL, &updated,
                               CURLU_NO_GUESS_SCHEME);
@@ -1423,50 +1518,51 @@ static CURLcode create_single(struct OperationConfig *config,
         curlx_fclose(etag_first.stream);
       return result;
     }
-    per->etag_save = etag_first; /* copy the whole struct */
-    if(state->uploadfile) {
-      per->uploadfile = curlx_strdup(state->uploadfile);
-      if(!per->uploadfile ||
-         SetHTTPrequest(TOOL_HTTPREQ_PUT, &config->httpreq)) {
-        curlx_safefree(per->uploadfile);
-        curl_easy_cleanup(curl);
-        return CURLE_FAILED_INIT;
-      }
-    }
     per->config = config;
     per->curl = curl;
+    per->etag_save = etag_first; /* copy the whole struct */
     per->urlnum = u->num;
     per->out_scheme = NULL;
+    per->infdopen = FALSE;
+    per->infd = STDIN_FILENO;
 
     /* default headers output stream is stdout */
     heads = &per->heads;
     heads->stream = stdout;
 
+    /* default output stream is stdout */
+    outs = &per->outs;
+    outs->stream = stdout;
+
+    if(state->uploadfile) {
+      per->uploadfile = curlx_strdup(state->uploadfile);
+      if(!per->uploadfile ||
+         SetHTTPrequest(TOOL_HTTPREQ_PUT, &config->httpreq)) {
+        (void)discard_per_transfer(per);
+        return CURLE_FAILED_INIT;
+      }
+    }
+
     /* Single header file for all URLs */
     result = setup_headerfile(config, per, heads);
     if(result)
-      return result;
-    outs = &per->outs;
-
-    per->infdopen = FALSE;
-    per->infd = STDIN_FILENO;
-
-    /* default output stream is stdout */
-    outs->stream = stdout;
+      goto fail;
 
     result = select_next_url(state, u, &per->url);
     if(result)
-      return result;
-    if(!per->url)
+      goto fail;
+    if(!per->url) {
+      (void)discard_per_transfer(per);
       break;
+    }
 
     result = setup_outfile(config, per, u, outs, skipped);
     if(result)
-      return result;
+      goto fail;
 
     result = setup_transfer_upload(config, per);
     if(result)
-      return result;
+      goto fail;
 
     if(!outs->out_null && output_expected(per->url, per->uploadfile) &&
        outs->stream && stream_isatty(outs->stream))
@@ -1479,9 +1575,9 @@ static CURLcode create_single(struct OperationConfig *config,
       global->isatty = orig_isatty;
     }
 
-    result = append2query(config, per, config->httpgetfields);
+    result = append2query(config, per);
     if(result)
-      return result;
+      goto fail;
 
     if((!per->outfile || !strcmp(per->outfile, "-")) &&
        !config->use_ascii) {
@@ -1497,13 +1593,12 @@ static CURLcode create_single(struct OperationConfig *config,
 
     result = config2setopts(config, per, curl, share);
     if(result)
-      return result;
+      goto fail;
 
     /* initialize retry vars for loop below */
     per->retry_sleep_default = config->retry_delay_ms;
     per->retry_remaining = config->req_retry;
     per->retry_sleep = per->retry_sleep_default; /* ms */
-    per->retrystart = curlx_now();
 
     /* Here's looping around each globbed URL */
     if(++state->urlidx >= state->urlnum) {
@@ -1514,6 +1609,16 @@ static CURLcode create_single(struct OperationConfig *config,
     }
     *added = TRUE;
     break;
+
+fail:
+    {
+      bool retry;
+      uint32_t delay;
+      per->retry_remaining = 0;
+      (void)post_per_transfer(per, result, &retry, &delay);
+      (void)del_per_transfer(per);
+    }
+    return result;
   }
   return result;
 }
@@ -1524,26 +1629,16 @@ static CURLcode single_transfer(struct OperationConfig *config,
 {
   CURLcode result = CURLE_OK;
   struct State *state = &global->state;
-  char *httpgetfields = config->httpgetfields;
 
   *skipped = *added = FALSE; /* not yet */
 
-  if(config->postfields) {
-    if(config->use_httpget) {
-      if(!httpgetfields) {
-        /* Use the postfields data for an HTTP get */
-        httpgetfields = config->httpgetfields = config->postfields;
-        config->postfields = NULL;
-        if(SetHTTPrequest((config->no_body ? TOOL_HTTPREQ_HEAD :
-                           TOOL_HTTPREQ_GET), &config->httpreq))
-          return CURLE_FAILED_INIT;
-      }
-    }
-    else if(SetHTTPrequest(TOOL_HTTPREQ_SIMPLEPOST, &config->httpreq))
+  if(curlx_dyn_ptr(&config->postdata)) {
+    HttpReq req = TOOL_HTTPREQ_SIMPLEPOST;
+    if(config->use_httpget)
+      req = config->no_body ? TOOL_HTTPREQ_HEAD : TOOL_HTTPREQ_GET;
+    if(SetHTTPrequest(req, &config->httpreq))
       return CURLE_FAILED_INIT;
   }
-  if(!httpgetfields)
-    config->httpgetfields = config->query;
 
   result = set_cert_types(config);
   if(result)
@@ -1559,23 +1654,54 @@ static CURLcode single_transfer(struct OperationConfig *config,
 }
 
 static long all_added; /* number of easy handles currently added */
+static timediff_t retry_wait_ms; /* until the next delayed retry, or zero */
+
+/*
+ * Create the next non-skipped transfer for parallel execution. When setting
+ * up a transfer fails with a non-fatal error (and --fail-early is not set),
+ * record the first error and continue to subsequent configs so that only the
+ * failed transfer is dropped.
+ */
+static CURLcode create_next_parallel(CURLSH *share, CURLcode *first_errp)
+{
+  bool getadded = FALSE;
+  bool skipped = FALSE;
+  CURLcode result = CURLE_OK;
+
+  while(global->current && (!getadded || skipped)) {
+    skipped = FALSE;
+    result = create_transfer(share, &getadded, &skipped);
+    if(result) {
+      if(!*first_errp)
+        *first_errp = result;
+      if(is_fatal_error(result) || global->fail_early)
+        return result;
+      result = CURLE_OK;
+      getadded = FALSE;
+    }
+  }
+  return result;
+}
 
 /*
  * add_parallel_transfers() sets 'morep' to TRUE if there are more transfers
  * to add even after this call returns. sets 'addedp' to TRUE if one or more
- * transfers were added.
+ * transfers were added. It sets 'retry_wait_ms' to the time left until the
+ * next delayed retry is due, or zero if it did not find one.
  */
 static CURLcode add_parallel_transfers(CURLM *multi, CURLSH *share,
                                        bool *morep, bool *addedp)
 {
   struct per_transfer *per;
   CURLcode result = CURLE_OK;
+  CURLcode first_err = CURLE_OK;
   CURLMcode mcode;
   bool sleeping = FALSE;
   curl_off_t nxfers;
 
   *addedp = FALSE;
   *morep = FALSE;
+  retry_wait_ms = 0;
   mcode = curl_multi_get_offt(multi, CURLMINFO_XFERS_CURRENT, &nxfers);
   if(mcode) {
     DEBUGASSERT(0);
@@ -1589,29 +1715,56 @@ static CURLcode add_parallel_transfers(CURLM *multi, CURLSH *share,
   }
   /* if the list is empty, create one to kickstart the loop */
   if(!transfers) {
-    bool skipped = FALSE;
-    do {
-      result = create_transfer(share, addedp, &skipped);
-      if(result)
-        return result;
-    } while(skipped);
+    result = create_next_parallel(share, &first_err);
+    if(result)
+      return first_err;
   }
   /* add transfers until max parallelism is achieved again */
-  for(per = transfers; per && (all_added < global->parallel_max);
-      per = per->next) {
-    if(per->added || per->skip)
+  for(per = transfers; per && (all_added < global->parallel_max);) {
+    if(per->added || per->skip) {
       /* already added or to be skipped */
-      continue;
-    if(per->startat && (time(NULL) < per->startat)) {
-      /* this is still delaying */
-      sleeping = TRUE;
+      per = per->next;
       continue;
     }
-    per->added = TRUE;
+    if(per->retry_delay_ms) {
+      timediff_t left_us = (per->retry_delay_ms * 1000) -
+        curlx_timediff_us(curlx_now(), per->retry_start);
+      if(left_us > 0) {
+        /* this is still delaying, wake up no earlier than when it is due */
+        timediff_t left = curlx_us_to_ceil_ms(left_us);
+        if(!retry_wait_ms || (left < retry_wait_ms))
+          retry_wait_ms = left;
+        sleeping = TRUE;
+        per = per->next;
+        continue;
+      }
+      per->retry_delay_ms = 0;
+    }
 
     result = pre_transfer(per);
-    if(result)
-      return result;
+    if(result) {
+      bool retry;
+      uint32_t delay;
+      per->retry_remaining = 0;
+      (void)post_per_transfer(per, result, &retry, &delay);
+      per = del_per_transfer(per);
+      if(!first_err)
+        first_err = result;
+      if(is_fatal_error(result) || global->fail_early) {
+        *morep = (per || sleeping || global->current);
+        return first_err;
+      }
+      if(!per && global->current) {
+        struct per_transfer *prev_last = transfersl;
+        result = create_next_parallel(share, &first_err);
+        if(result) {
+          *morep = (sleeping || global->current);
+          return first_err;
+        }
+        per = prev_last ? prev_last->next : transfers;
+      }
+      continue;
+    }
 
     /* parallel connect means that we do not set PIPEWAIT since pipewait
        makes libcurl prefer multiplexing */
@@ -1629,31 +1782,28 @@ static CURLcode add_parallel_transfers(CURLM *multi, CURLSH *share,
       (void)curl_easy_setopt(per->curl, CURLOPT_FORBID_REUSE, 1L);
 #endif
 
+    per->errorbuffer[0] = 0;
     mcode = curl_multi_add_handle(multi, per->curl);
     if(mcode) {
       DEBUGASSERT(mcode == CURLM_OUT_OF_MEMORY);
-      result = CURLE_OUT_OF_MEMORY;
+      return CURLE_OUT_OF_MEMORY;
     }
 
-    if(!result) {
-      bool getadded = FALSE;
-      bool skipped = FALSE;
-      do {
-        result = create_transfer(share, &getadded, &skipped);
-        if(result)
-          break;
-      } while(skipped);
-    }
-    if(result)
-      return result;
-
-    per->errorbuffer[0] = 0;
     per->added = TRUE;
     all_added++;
     *addedp = TRUE;
+
+    if(!per->next) {
+      result = create_next_parallel(share, &first_err);
+      if(result) {
+        *morep = (per->next || sleeping || global->current);
+        return first_err;
+      }
+    }
+    per = per->next;
   }
-  *morep = (per || sleeping);
-  return CURLE_OK;
+  *morep = (per || sleeping || global->current);
+  return first_err;
 }
 
 struct parastate {
@@ -1679,6 +1829,7 @@ struct parastate {
 /* object to pass to the callbacks */
 struct datauv {
   uv_timer_t timeout;
+  uv_timer_t retry; /* wakes up the loop when a delayed retry is due */
   uv_loop_t *loop;
   struct parastate *s;
 };
@@ -1720,6 +1871,13 @@ static void on_uv_timeout(uv_timer_t *req)
                              &uv->s->still_running);
     progress_meter(uv->s->multi, &uv->s->start, FALSE);
   }
+}
+
+/* callback from libuv when a delayed retry is due, uv_run() returns after
+   this and the transfer loop adds it */
+static void on_uv_retry(uv_timer_t *req)
+{
+  (void)req;
 }
 
 /* callback from libcurl to update the timeout expiry */
@@ -1816,10 +1974,10 @@ static CURLcode parallel_event(struct parastate *s)
   CURLcode result = CURLE_OK;
   struct datauv uv = { 0 };
 
-  s->result = CURLE_OK;
   uv.s = s;
   uv.loop = uv_default_loop();
   uv_timer_init(uv.loop, &uv.timeout);
+  uv_timer_init(uv.loop, &uv.retry);
   uv.timeout.data = &uv;
 
   /* setup event callbacks */
@@ -1836,45 +1994,44 @@ static CURLcode parallel_event(struct parastate *s)
 
   while(!s->mcode && (s->still_running || s->more_transfers)) {
 
-    if(!s->still_running && s->more_transfers) {
-      curl_off_t nxfers;
+    if(!s->wrapitup && s->more_transfers) {
       CURLcode result_transfer;
-      /* None are running, but there may be more ready to run. Try
-       * to add more when possible. */
+      /* Add more when possible, including delayed retries that are due. */
       result_transfer = add_parallel_transfers(s->multi, s->share,
                                                &s->more_transfers,
                                                &s->added_transfers);
       if(result_transfer) {
         if(!s->result)
           s->result = result_transfer;
-        break;
+        if(is_fatal_error(result_transfer) || global->fail_early)
+          s->wrapitup = TRUE;
       }
-      if(s->more_transfers) {
-        /* There are still more transfers, so not all were added. If we
-         * did not add *any*, it means there is nothing to do until time
-         * passes and a transfer becomes ready to add.
-         * Avoid busy looping by taking a small break. */
-        CURLMcode mcode = curl_multi_get_offt(
-          s->multi, CURLMINFO_XFERS_CURRENT, &nxfers);
-        if(!mcode && !nxfers) {
-          /* None have been added, must be waiting on a timeout */
-          curlx_wait_ms(500);
-        }
-      }
+      if(s->added_transfers)
+        /* we added new ones, make sure the loop does not exit yet */
+        s->still_running = 1;
     }
+    if(!s->wrapitup && retry_wait_ms)
+      uv_timer_start(&uv.retry, on_uv_retry, (uint64_t)retry_wait_ms, 0);
+    else
+      uv_timer_stop(&uv.retry);
 #if DEBUG_UV
     curl_mfprintf(tool_stderr, "parallel_event: uv_run(), "
                   "mcode=%d, %d running, %d more\n",
                   s->mcode, uv.s->still_running, s->more_transfers);
 #endif
-    uv_run(uv.loop, UV_RUN_DEFAULT);
+    /* return after each round of events to add transfers and to check for
+       retries that are due, also while other transfers are running */
+    uv_run(uv.loop, UV_RUN_ONCE);
 #if DEBUG_UV
     curl_mfprintf(tool_stderr, "parallel_event: uv_run() returned\n");
 #endif
 
-    /* early exit called */
+    /* early exit called, abort the running transfers and wait for them to
+       end, like the non-event loop does */
     if(s->wrapitup) {
-      if(s->still_running && !s->wrapitup_processed) {
+      if(!s->still_running)
+        break;
+      if(!s->wrapitup_processed) {
         struct per_transfer *per;
         for(per = transfers; per; per = per->next) {
           if(per->added)
@@ -1882,7 +2039,6 @@ static CURLcode parallel_event(struct parastate *s)
         }
         s->wrapitup_processed = TRUE;
       }
-      break;
     }
   }
 
@@ -1900,6 +2056,10 @@ static CURLcode parallel_event(struct parastate *s)
    * stack and about to be gone. multi_cleanup can trigger events! */
   (void)progress_meter(s->multi, &s->start, TRUE);
   curl_multi_cleanup(s->multi);
+  /* the timers live on the stack, take them out of the loop */
+  uv_close((uv_handle_t *)&uv.retry, NULL);
+  uv_close((uv_handle_t *)&uv.timeout, NULL);
+  uv_run(uv.loop, UV_RUN_NOWAIT);
 
 #if DEBUG_UV
   curl_mfprintf(tool_stderr, "DONE parallel_event -> %d, mcode=%d, "
@@ -1939,8 +2099,8 @@ static CURLcode check_finished(struct parastate *s)
       if(retry) {
         progress_reset_retry(ended);
         ended->added = FALSE; /* add it again */
-        /* we delay retries in full integer seconds only */
-        ended->startat = delay ? time(NULL) + (delay / 1000) : 0;
+        ended->retry_start = curlx_now();
+        ended->retry_delay_ms = delay;
       }
       else {
         progress_finalize(ended); /* before it goes away */
@@ -1967,7 +2127,7 @@ static CURLcode check_finished(struct parastate *s)
       CURLcode tres = add_parallel_transfers(s->multi, s->share,
                                              &s->more_transfers,
                                              &s->added_transfers);
-      if(tres)
+      if(tres && !result)
         result = tres;
       if(s->added_transfers)
         /* we added new ones, make sure the loop does not exit yet */
@@ -2035,57 +2195,74 @@ static CURLcode parallel_transfers(CURLSH *share)
   result = add_parallel_transfers(s->multi, s->share,
                                   &s->more_transfers, &s->added_transfers);
   if(result) {
-    curl_multi_cleanup(s->multi);
-    return result;
+    s->result = result;
+    if(is_fatal_error(result) || global->fail_early) {
+      struct per_transfer *per;
+      for(per = transfers; per;) {
+        if(per->added)
+          curl_multi_remove_handle(s->multi, per->curl);
+        per = discard_per_transfer(per);
+      }
+      all_added = 0;
+      curl_multi_cleanup(s->multi);
+      return result;
+    }
   }
 
-#ifdef DEBUGBUILD
-  if(global->test_event_based)
-#ifdef USE_LIBUV
-    return parallel_event(s);
-#else
-    errorf("Testing --parallel event-based requires libuv");
-#endif
-  else
-#endif
-
   if(all_added) {
-    while(!s->mcode && (s->still_running || s->more_transfers)) {
-      /* If stopping prematurely (eg due to a --fail-early condition) then
-         signal that any transfers in the multi should abort (via progress
-         callback). */
-      if(s->wrapitup) {
-        if(!s->still_running)
-          break;
-        if(!s->wrapitup_processed) {
-          struct per_transfer *per;
-          for(per = transfers; per; per = per->next) {
-            if(per->added)
-              per->abort = TRUE;
+#ifdef DEBUGBUILD
+    if(global->test_event_based)
+#ifdef USE_LIBUV
+      return parallel_event(s);
+#else
+      errorf("Testing --parallel event-based requires libuv");
+#endif
+    else
+#endif
+    {
+      while(!s->mcode && (s->still_running || s->more_transfers)) {
+        int poll_ms = 1000;
+        /* If stopping prematurely (eg due to a --fail-early condition) then
+           signal that any transfers in the multi should abort (via progress
+           callback). */
+        if(s->wrapitup) {
+          if(!s->still_running)
+            break;
+          if(!s->wrapitup_processed) {
+            struct per_transfer *per;
+            for(per = transfers; per; per = per->next) {
+              if(per->added)
+                per->abort = TRUE;
+            }
+            s->wrapitup_processed = TRUE;
           }
-          s->wrapitup_processed = TRUE;
         }
-      }
-      else if(s->more_transfers) {
-        CURLcode result_transfer;
-        result_transfer = add_parallel_transfers(s->multi, s->share,
-                                                 &s->more_transfers,
-                                                 &s->added_transfers);
-        if(result_transfer) {
-          if(!s->result)
-            s->result = result_transfer;
-          break;
+        else if(s->more_transfers) {
+          CURLcode result_transfer;
+          result_transfer = add_parallel_transfers(s->multi, s->share,
+                                                   &s->more_transfers,
+                                                   &s->added_transfers);
+          if(result_transfer) {
+            if(!s->result)
+              s->result = result_transfer;
+            if(is_fatal_error(result_transfer) || global->fail_early)
+              s->wrapitup = TRUE;
+          }
+          if(s->added_transfers)
+            s->still_running = 1;
         }
+
+        if(retry_wait_ms && (retry_wait_ms < poll_ms))
+          poll_ms = (int)retry_wait_ms; /* wake up for a delayed retry */
+        s->mcode = curl_multi_poll(s->multi, NULL, 0, poll_ms, NULL);
+        if(!s->mcode)
+          s->mcode = curl_multi_perform(s->multi, &s->still_running);
+
+        progress_meter(s->multi, &s->start, FALSE);
       }
 
-      s->mcode = curl_multi_poll(s->multi, NULL, 0, 1000, NULL);
-      if(!s->mcode)
-        s->mcode = curl_multi_perform(s->multi, &s->still_running);
-
-      progress_meter(s->multi, &s->start, FALSE);
+      (void)progress_meter(s->multi, &s->start, TRUE);
     }
-
-    (void)progress_meter(s->multi, &s->start, TRUE);
   }
 
   /* Result is the first failed transfer - if there was one. */
@@ -2362,6 +2539,17 @@ static CURLcode create_transfer(CURLSH *share,
       /* when one set is drained, continue to next */
       global->current = global->current->next;
       continue;
+    }
+    if(result) {
+      /* this config failed and was cleaned up; reset state and advance past
+         it so it is not retried if other parallel transfers continue */
+      struct State *state = &global->state;
+      state->urlnode = NULL;
+      state->upnum = 0;
+      state->upidx = 0;
+      state->urlnum = 0;
+      state->urlidx = 0;
+      global->current = global->current->next;
     }
     break;
   }
