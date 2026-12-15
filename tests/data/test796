@@ -4,6 +4,7 @@
 <keywords>
 --follow
 --location
+--write-out
 </keywords>
 </info>
 <reply>
@@ -63,12 +64,15 @@ http
 <name>
 --follow with custom POST method, 302 => GET
 </name>
-<command>
-http://%HOSTIP:%HTTPPORT/%TESTNUMBER -X IGLOO -d moo --follow
+<command option="force-output">
+http://%HOSTIP:%HTTPPORT/%TESTNUMBER -X IGLOO -d moo --follow -w "%{method}\n"
 </command>
 </client>
 
 <verify>
+<stdout mode="text">
+GET
+</stdout>
 <protocol crlf="yes" nonewline="yes">
 IGLOO /%TESTNUMBER HTTP/1.1
 Host: %HOSTIP:%HTTPPORT
