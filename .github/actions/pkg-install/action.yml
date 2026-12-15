@@ -38,7 +38,8 @@ runs:
         cat /etc/apt/apt-mirrors.txt
         [[ "${PACKAGES}" = *':i386'* ]] && sudo dpkg --add-architecture i386
         sudo apt-get -o Dpkg::Use-Pty=0 update
-        NEEDRESTART_MODE=l sudo apt-get -o Dpkg::Use-Pty=0 install ${PACKAGES}
+        export NEEDRESTART_SUSPEND=1
+        sudo apt-get -o Dpkg::Use-Pty=0 install ${PACKAGES}
 
     - name: 'install (brew)'
       if: ${{ inputs.brew }}
