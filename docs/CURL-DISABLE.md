@@ -104,10 +104,6 @@ Disable the IMAP(S) protocols.
 
 Disable the LDAP(S) protocols.
 
-## `CURL_DISABLE_LDAPS`
-
-Disable the LDAPS protocol.
-
 ## `CURL_DISABLE_LIBCURL_OPTION`
 
 Disable the --libcurl option from the curl tool.
