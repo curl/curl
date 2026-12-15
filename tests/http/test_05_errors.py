@@ -31,7 +31,6 @@ import time
 from collections.abc import Generator
 from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from itertools import itertools
 
 import pytest
 from testenv import CurlClient, Env
@@ -178,7 +177,7 @@ class TimedReplies:
     def retry_gaps(self, path: str) -> list[float]:
         """Return the seconds from each reply on 'path' to its next request."""
         reqs = [e for e in self.log() if e[0] == path]
-        return [b[2] - a[3] for a, b in itertools.pairwise(reqs, reqs[1:])]
+        return [b[2] - a[3] for a, b in zip(reqs, reqs[1:])]
 
 
 @pytest.mark.skipif(condition=not Env.httpd_is_at_least('2.4.55'),
