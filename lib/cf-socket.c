@@ -1359,7 +1359,7 @@ static CURLcode cf_socket_bind_local_sa(struct Curl_cfilter *cf,
   case IF2IP_FOUND:
     /* We now have the numerical IP address in the 'myhost' buffer */
     infof(data, "Local Interface %s is ip %s using address family %d",
-          iface, host, af);
+          iface, myhost, af);
     result = cf_socket_bind_local_sa_set(cf, data, myhost);
     goto out;
   }
@@ -1484,6 +1484,11 @@ static CURLcode cf_socket_open(struct Curl_cfilter *cf,
       goto out;
     ctx->state = CF_CTX_ST_SOCK_CREATED;
     if(isconnected) {
+#ifndef CURL_DISABLE_BINDLOCAL
+      if(CF_CONN(cf)->interface_opts || data->set.localport)
+        infof(data, "callback already connected socket, "
+              "ignoring local interface/port options");
+#endif
       result = cf_socket_open_unblock(cf, data);
       if(result)
         goto out;
@@ -1762,6 +1767,9 @@ static CURLcode cf_socket_adjust_pollset(struct Curl_cfilter *cf,
       result = Curl_pollset_set_in_only(data, ps, ctx->sock);
       CURL_TRC_CF(data, cf, "adjust_pollset, listening, POLLIN fd=%"
                   FMT_SOCKET_T, ctx->sock);
+    }
+    else if((ctx->state < CF_CTX_ST_SOCK_BIND_RESOLVED)) {
+      /* still not resolve a local bind */
     }
     else if(!cf->connected) {
       result = Curl_pollset_set_out_only(data, ps, ctx->sock);

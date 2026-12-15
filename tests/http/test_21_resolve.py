@@ -356,6 +356,21 @@ class TestResolve:
         r = curl.http_download(urls=[url], with_stats=True, extra_args=xargs)
         r.check_exit_code(exp_result)
 
+    def test_21_20_ipv4_if_delay(self, env: Env, httpd, dnsd):
+        interface = 'localhost.local'
+        dnsd.set_answers(addr_a=['127.0.0.1'], delay_a_ms=3000)
+        run_env, xargs = self.dns_settings("DNS", dnsd)
+        curl = CurlClient(env=env, run_env=run_env)
+        url = f'https://{env.authority_for(env.domain1, "http/1.1")}/data.json'
+        xargs.extend([
+          '--interface', f'{interface}',
+          '--max-time', '1.5',
+        ])
+        r = curl.http_download(urls=[url], with_stats=True, extra_args=xargs)
+        r.check_exit_code(28)  # CURLE_OPERATION_TIMEDOUT
+        # the previous, blocking resolve failed the time check
+        assert r.stats[0]["time_total"] < 3, f"{r.dump_logs()}"
+
     def _clean_files(self, files):
         for file in files:
             if os.path.exists(file):
