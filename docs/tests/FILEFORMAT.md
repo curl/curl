@@ -21,7 +21,7 @@ with a `testcase` tag, which encompasses the remainder of the file.
 
 When creating a new test, pick a random number to reduce the risk of anyone
 else using the same test number at the same time. We offer the
-`./script/testnum` script to help with this. This script can also optionally
+`./scripts/testnum` script to help with this. This script can also optionally
 provide a set of available consecutive numbers.
 
 # Preprocessing
