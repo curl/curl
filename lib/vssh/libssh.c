@@ -1144,7 +1144,7 @@ static int myssh_in_UPLOAD_INIT(struct Curl_easy *data,
   /* If we have a restart point then we need to seek to the correct
      position. Skip if in explicit remote append mode. */
   if(data->state.resume_from > 0 && !data->set.remote_append) {
-    int seekerr = CURL_SEEKFUNC_OK;
+    int seekerr = CURL_SEEKFUNC_CANTSEEK;
     /* Let's read off the proper amount of bytes from the input. */
     if(data->set.seek_func) {
       struct Curl_mapi_guard guard;
