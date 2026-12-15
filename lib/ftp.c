@@ -2790,8 +2790,9 @@ static CURLcode ftp_state_get_resp(struct Curl_easy *data,
        * of data is not the same as this line tells, why using this number in
        * those cases only confuses us.
        *
-       * Example D above makes this parsing a little tricky */
-      size_t len = curlx_dyn_len(&ftpc->pp.recvbuf);
+       * Example D above makes this parsing a little tricky. Only scan the
+       * 150/125 line, the buffer may also hold the following reply. */
+      size_t len = ftpc->pp.nfinal;
       if(len >= 7) { /* "1 bytes" is 7 characters */
         size_t i;
         for(i = 0; i < len - 7; i++) {

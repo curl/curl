@@ -399,7 +399,8 @@ issue.
 - `DELAY [command] [secs]` - Delay responding to this command for the given
   time
 - `RETRWEIRDO` - Enable the "weirdo" RETR case when multiple response lines
-   appear at once when a file is transferred
+   appear at once when a file is transferred. With `RETRNOSIZE`, the size is
+   only in the 226 response, as in "1,234 bytes transferred"
 - `RETRNOSIZE` - Make sure the RETR response does not contain the size of the
   file
 - `RETRSIZE [size]` - Force RETR response to contain the specified size
