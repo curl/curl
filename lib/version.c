@@ -297,27 +297,27 @@ static const char * const supported_protocols[] = {
 #endif
 #ifndef CURL_DISABLE_FTP
   "ftp",
-#endif
-#if defined(USE_SSL) && !defined(CURL_DISABLE_FTP)
+#ifdef USE_SSL
   "ftps",
+#endif
 #endif
 #ifndef CURL_DISABLE_GOPHER
   "gopher",
-#endif
-#if defined(USE_SSL) && !defined(CURL_DISABLE_GOPHER)
+#ifdef USE_SSL
   "gophers",
+#endif
 #endif
 #ifndef CURL_DISABLE_HTTP
   "http",
-#endif
-#if defined(USE_SSL) && !defined(CURL_DISABLE_HTTP)
+#ifdef USE_SSL
   "https",
+#endif
 #endif
 #ifndef CURL_DISABLE_IMAP
   "imap",
-#endif
-#if defined(USE_SSL) && !defined(CURL_DISABLE_IMAP)
+#ifdef USE_SSL
   "imaps",
+#endif
 #endif
 #ifndef CURL_DISABLE_LDAP
   "ldap",
@@ -329,15 +329,15 @@ static const char * const supported_protocols[] = {
 #endif
 #ifndef CURL_DISABLE_MQTT
   "mqtt",
-#endif
-#if defined(USE_SSL) && !defined(CURL_DISABLE_MQTT)
+#ifdef USE_SSL
   "mqtts",
+#endif
 #endif
 #ifndef CURL_DISABLE_POP3
   "pop3",
-#endif
-#if defined(USE_SSL) && !defined(CURL_DISABLE_POP3)
+#ifdef USE_SSL
   "pop3s",
+#endif
 #endif
 #ifndef CURL_DISABLE_RTSP
   "rtsp",
@@ -348,9 +348,9 @@ static const char * const supported_protocols[] = {
 #endif
 #ifndef CURL_DISABLE_SMTP
   "smtp",
-#endif
-#if defined(USE_SSL) && !defined(CURL_DISABLE_SMTP)
+#ifdef USE_SSL
   "smtps",
+#endif
 #endif
 #ifndef CURL_DISABLE_TELNET
   "telnet",
@@ -362,9 +362,9 @@ static const char * const supported_protocols[] = {
   /* WebSocket support relies on HTTP */
 #ifndef CURL_DISABLE_WEBSOCKETS
   "ws",
-#endif
-#if defined(USE_SSL) && !defined(CURL_DISABLE_WEBSOCKETS)
+#ifdef USE_SSL
   "wss",
+#endif
 #endif
 #endif
 
