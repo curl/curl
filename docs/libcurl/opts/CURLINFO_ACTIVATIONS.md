@@ -34,7 +34,7 @@ The high/low count is not a strong indicator for bad/good performance.
 Often it is dominated by timings and amount of network data received
 from the server.
 
-When a redirect is followed, those activations are added as well.
+When a redirect is followed, its processing is added as well.
 
 # %PROTOCOLS%
 
