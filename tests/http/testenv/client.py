@@ -26,7 +26,7 @@ import logging
 import os
 import shutil
 import subprocess
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from . import ExecResult, RunProfile
 from .env import Env
@@ -84,7 +84,7 @@ class LocalClient:
     def run(self, args, with_profile: bool = False):
         self._rmf(self._stdoutfile)
         self._rmf(self._stderrfile)
-        start = datetime.now(timezone.utc)
+        start = datetime.now(UTC)
         exception = None
         myargs = [self.path, self.name]
         myargs.extend(args)
@@ -95,12 +95,10 @@ class LocalClient:
             for key in ["CURL_DEBUG"]:
                 if key in os.environ and key not in run_env:
                     run_env[key] = os.environ[key]
-        started_at = datetime.now(timezone.utc)
+        started_at = datetime.now(UTC)
         try:
-            with (
-                open(self._stdoutfile, "w") as cout,
-                open(self._stderrfile, "w") as cerr,
-            ):
+            with open(self._stdoutfile, "w") as cout, \
+                open(self._stderrfile, "w") as cerr:
                 if with_profile:
                     end_at = (
                         started_at + timedelta(seconds=self._timeout)
@@ -122,7 +120,7 @@ class LocalClient:
                             p.wait(timeout=ptimeout)
                             break
                         except subprocess.TimeoutExpired as e:
-                            if end_at and datetime.now(timezone.utc) >= end_at:
+                            if end_at and datetime.now(UTC) >= end_at:
                                 p.kill()
                                 raise subprocess.TimeoutExpired(
                                     cmd=args, timeout=self._timeout
@@ -158,7 +156,7 @@ class LocalClient:
             exception=exception,
             stdout=coutput,
             stderr=cerrput,
-            duration=datetime.now(timezone.utc) - start,
+            duration=datetime.now(UTC) - start,
             profile=profile,
         )
 

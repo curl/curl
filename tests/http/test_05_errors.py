@@ -28,9 +28,10 @@ import os
 import socket
 import threading
 import time
-from datetime import datetime, timedelta, timezone
+from collections.abc import Generator
+from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Dict, Generator, List, Tuple
+from itertools import itertools
 
 import pytest
 from testenv import CurlClient, Env
@@ -71,7 +72,7 @@ class HttpPureResp:
     def start(self):
         log.info("pr start")
 
-        def startup(ports: Dict[str, int]) -> bool:
+        def startup(ports: dict[str, int]) -> bool:
             self.port = ports[self.name]
             log.info(f"pr port={self.port}")
             self._socket = socket.create_server(('127.0.0.1', self.port))
@@ -99,8 +100,8 @@ class HttpPureResp:
     def wait_live(self, timeout: timedelta):
         curl = CurlClient(env=self.env, run_dir=self.run_dir,
                           timeout=timeout.total_seconds())
-        try_until = datetime.now(timezone.utc) + timeout
-        while datetime.now(timezone.utc) < try_until:
+        try_until = datetime.now(UTC) + timeout
+        while datetime.now(UTC) < try_until:
             r = curl.http_get(url=f'http://{self.env.domain1}:{self.port}/')
             if r.exit_code == 0:
                 return True
@@ -118,12 +119,12 @@ class TimedReplies:
     repeats.
     """
 
-    def __init__(self, replies: Dict[str, List[Tuple[int, Dict[str, str], float]]]):
+    def __init__(self, replies: dict[str, list[tuple[int, dict[str, str], float]]]):
         self.replies = replies
         # (path, status, arrived, last byte sent), time.monotonic() values
-        self.requests: List[Tuple[str, int, float, float]] = []
+        self.requests: list[tuple[str, int, float, float]] = []
         self._lock = threading.Lock()
-        self._counts: Dict[str, int] = {}
+        self._counts: dict[str, int] = {}
         owner = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -170,14 +171,14 @@ class TimedReplies:
         self._httpd.shutdown()
         self._httpd.server_close()
 
-    def log(self) -> List[Tuple[str, int, float, float]]:
+    def log(self) -> list[tuple[str, int, float, float]]:
         with self._lock:
             return sorted(self.requests, key=lambda e: e[2])
 
-    def retry_gaps(self, path: str) -> List[float]:
+    def retry_gaps(self, path: str) -> list[float]:
         """Return the seconds from each reply on 'path' to its next request."""
         reqs = [e for e in self.log() if e[0] == path]
-        return [b[2] - a[3] for a, b in zip(reqs, reqs[1:])]
+        return [b[2] - a[3] for a, b in itertools.pairwise(reqs, reqs[1:])]
 
 
 @pytest.mark.skipif(condition=not Env.httpd_is_at_least('2.4.55'),

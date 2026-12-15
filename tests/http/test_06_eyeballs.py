@@ -108,7 +108,7 @@ class TestEyeballs:
                     try:
                         _, addr = sock.recvfrom(65536)
                         sock.sendto(b'\0', addr)
-                    except socket.timeout:
+                    except TimeoutError:
                         # Ignore socket recvfrom timeouts
                         pass
 
