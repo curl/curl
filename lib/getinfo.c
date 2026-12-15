@@ -47,6 +47,7 @@ void Curl_initinfo(struct Curl_easy *data)
   memset(&pro->delta, 0, sizeof(pro->delta));
   memset(&pro->total, 0, sizeof(pro->total));
   pro->startransfer_added = FALSE;
+  pro->activations = 0;
 
   info->httpcode = 0;
   info->httpproxycode = 0;
