@@ -28,7 +28,7 @@ import os
 import re
 import shutil
 import subprocess
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any, Optional
 
 from cryptography import x509
@@ -354,9 +354,9 @@ class CertStore:
                 after = cert.not_valid_after_utc
             except AttributeError:  # cryptography < 42.0.0
                 # the timestamps are already returned in UTC, just missing the time zone
-                before = cert.not_valid_before.replace(tzinfo=timezone.utc)
-                after = cert.not_valid_after.replace(tzinfo=timezone.utc)
-            now = datetime.now(timezone.utc)
+                before = cert.not_valid_before.replace(tzinfo=UTC)
+                after = cert.not_valid_after.replace(tzinfo=UTC)
+            now = datetime.now(UTC)
             if check_valid and ((after < now) or (before > now)):
                 return None
             creds = Credentials(name=name, cert=cert, pkey=pkey, issuer=issuer)
@@ -427,10 +427,10 @@ class TestCA:
         pubkey = pkey.public_key()
         issuer_subject = issuer_subject if issuer_subject is not None else subject
 
-        valid_from = datetime.now(timezone.utc)
+        valid_from = datetime.now(UTC)
         if valid_until_delta is not None:
             valid_from += valid_from_delta
-        valid_until = datetime.now(timezone.utc)
+        valid_until = datetime.now(UTC)
         if valid_until_delta is not None:
             valid_until += valid_until_delta
 

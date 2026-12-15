@@ -31,7 +31,7 @@ import shutil
 import subprocess
 import sys
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from functools import cmp_to_key
 from statistics import fmean, mean
 from threading import Thread
@@ -78,7 +78,7 @@ class RunProfile:
         return self._stats
 
     def sample(self):
-        elapsed = datetime.now(timezone.utc) - self._started_at
+        elapsed = datetime.now(UTC) - self._started_at
         try:
             if self._psu is None:
                 self._psu = psutil.Process(pid=self._pid)
@@ -94,7 +94,7 @@ class RunProfile:
             pass
 
     def finish(self):
-        self._duration = datetime.now(timezone.utc) - self._started_at
+        self._duration = datetime.now(UTC) - self._started_at
         if len(self._samples) > 0:
             weights = [s['time'].total_seconds() for s in self._samples]
             self._stats = {}
@@ -799,7 +799,7 @@ class CurlClient:
         ])
         if with_stats:
             extra_args.extend([
-                '-w', '%{json}\\n'
+                '-w', '%{' + 'json}\\n'
             ])
         return self._raw(urls, alpn_proto=alpn_proto, options=extra_args,
                          with_stats=with_stats,
@@ -1056,7 +1056,7 @@ class CurlClient:
         if with_tcpdump:
             tcpdump = RunTcpDump(self.env, self._run_dir)
             tcpdump.start()
-        started_at = datetime.now(timezone.utc)
+        started_at = datetime.now(UTC)
         try:
             with open(self._stdoutfile, 'w') as cout, open(self._stderrfile, 'w') as cerr:
                 if with_profile:
@@ -1079,7 +1079,7 @@ class CurlClient:
                             p.wait(timeout=ptimeout)
                             break
                         except subprocess.TimeoutExpired as e:
-                            if end_at and datetime.now(timezone.utc) >= end_at:
+                            if end_at and datetime.now(UTC) >= end_at:
                                 p.kill()
                                 raise subprocess.TimeoutExpired(cmd=args, timeout=self._timeout) from e
                             profile.sample()
@@ -1095,13 +1095,13 @@ class CurlClient:
                                        env=self._run_env, check=False)
                     exitcode = p.returncode
         except subprocess.TimeoutExpired:
-            now = datetime.now(timezone.utc)
+            now = datetime.now(UTC)
             duration = now - started_at
             log.warning(f'Timeout at {now} after {duration.total_seconds()}s '
                         f'(configured {self._timeout}s): {args}')
             exitcode = -1
             exception = 'TimeoutExpired'
-        ended_at = datetime.now(timezone.utc)
+        ended_at = datetime.now(UTC)
         if tcpdump:
             tcpdump.finish()
         if perf:
@@ -1326,7 +1326,7 @@ class CurlClient:
     def mk_altsvc_file(self, name, src_alpn, src_host, src_port,
                        dest_alpn, dest_host, dest_port):
         fpath = os.path.join(self.run_dir, f'{name}.altsvc')
-        ts = datetime.now(timezone.utc) + timedelta(hours=1)
+        ts = datetime.now(UTC) + timedelta(hours=1)
         ts = ts.strftime('%Y%m%d %H:%M:%S')
         with open(fpath, 'w') as fd:
             fd.write(f'{src_alpn} {src_host} {src_port} {dest_alpn} {dest_host} {dest_port} "{ts}" 1 0\n')

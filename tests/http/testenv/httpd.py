@@ -31,7 +31,7 @@ import socket
 import subprocess
 import textwrap
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from json import JSONEncoder
 from typing import ClassVar
 
@@ -140,11 +140,11 @@ class Httpd:
         p = subprocess.run(args, capture_output=True, cwd=self.env.gen_dir,
                            input=intext.encode() if intext else None,
                            env=env, check=True)
-        start = datetime.now(timezone.utc)
+        start = datetime.now(UTC)
         return ExecResult(args=args, exit_code=p.returncode,
                           stdout=p.stdout.decode().splitlines(),
                           stderr=p.stderr.decode().splitlines(),
-                          duration=datetime.now(timezone.utc) - start)
+                          duration=datetime.now(UTC) - start)
 
     def _cmd_httpd(self, cmd: str):
         args = [self.env.httpd,
@@ -220,8 +220,8 @@ class Httpd:
 
     def wait_dead(self, timeout: timedelta):
         curl = CurlClient(env=self.env, run_dir=self._tmp_dir)
-        try_until = datetime.now(timezone.utc) + timeout
-        while datetime.now(timezone.utc) < try_until:
+        try_until = datetime.now(UTC) + timeout
+        while datetime.now(UTC) < try_until:
             r = curl.http_get(url=f'http://{self.env.domain1}:{self.ports["http"]}/')
             if r.exit_code != 0:
                 self._maybe_running = False
@@ -233,8 +233,8 @@ class Httpd:
     def wait_live(self, timeout: timedelta):
         curl = CurlClient(env=self.env, run_dir=self._tmp_dir,
                           timeout=timeout.total_seconds())
-        try_until = datetime.now(timezone.utc) + timeout
-        while datetime.now(timezone.utc) < try_until:
+        try_until = datetime.now(UTC) + timeout
+        while datetime.now(UTC) < try_until:
             r = curl.http_get(url=f'http://{self.env.domain1}:{self.ports["http"]}/')
             if r.exit_code == 0:
                 self._maybe_running = True

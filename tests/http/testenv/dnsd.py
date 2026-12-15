@@ -26,7 +26,7 @@ import logging
 import os
 import subprocess
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from . import CurlClient
 from .env import Env
@@ -102,9 +102,9 @@ class Dnsd:
         self._mkpath(self._tmp_dir)
         if not self.start(wait_live=False):
           return False
-        try_until = datetime.now(timezone.utc) + timedelta(seconds=Env.SERVER_TIMEOUT)
+        try_until = datetime.now(UTC) + timedelta(seconds=Env.SERVER_TIMEOUT)
         while not os.path.exists(self._port_file):
-            if datetime.now(timezone.utc) >= try_until:
+            if datetime.now(UTC) >= try_until:
                 break
             time.sleep(.1)
         with open(self._port_file) as pf:
@@ -138,8 +138,8 @@ class Dnsd:
 
     def wait_dead(self, timeout: timedelta):
         curl = CurlClient(env=self.env, run_dir=self._tmp_dir)
-        try_until = datetime.now(timezone.utc) + timeout
-        while datetime.now(timezone.utc) < try_until:
+        try_until = datetime.now(UTC) + timeout
+        while datetime.now(UTC) < try_until:
             r = curl.http_get(url=f'http://127.0.0.1:{self._port}/')
             if r.exit_code != 0:
                 return True
@@ -150,8 +150,8 @@ class Dnsd:
     def wait_live(self, timeout: timedelta):
         curl = CurlClient(env=self.env, run_dir=self._tmp_dir,
                           timeout=timeout.total_seconds())
-        try_until = datetime.now(timezone.utc) + timeout
-        while datetime.now(timezone.utc) < try_until:
+        try_until = datetime.now(UTC) + timeout
+        while datetime.now(UTC) < try_until:
             r = curl.http_get(url=f'http://127.0.0.1:{self._port}/')
             if r.exit_code == 0:
                 return True
