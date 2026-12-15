@@ -127,6 +127,7 @@ static CURLcode test_lib505(const char *URL)
 
   /* and give the size of the upload (optional) */
   easy_setopt(curl, CURLOPT_INFILESIZE_LARGE, (curl_off_t)file_info.st_size);
+  easy_setopt(curl, CURLOPT_RESUME_FROM_LARGE, (curl_off_t)9);
 
   /* Now run off and do what you have been told! */
   result = curl_easy_perform(curl);

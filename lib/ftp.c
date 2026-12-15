@@ -1661,7 +1661,7 @@ static CURLcode ftp_state_ul_setup(struct Curl_easy *data,
        3. pass file-size number of bytes in the source file
        4. lower the infilesize counter */
     /* => transfer as usual */
-    int seekerr = CURL_SEEKFUNC_OK;
+    int seekerr = CURL_SEEKFUNC_CANTSEEK;
 
     if(data->state.resume_from < 0) {
       /* Got no given size to start from, figure it out */
