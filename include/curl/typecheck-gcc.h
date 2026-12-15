@@ -452,6 +452,7 @@ CURLWARNING(Wcurl_easy_getinfo_err_curl_off_t,
    (option) == CURLOPT_PROXY_PINNEDPUBLICKEY ||                         \
    (option) == CURLOPT_PROXY_SERVICE_NAME ||                            \
    (option) == CURLOPT_PROXY_SSL_CIPHER_LIST ||                         \
+   (option) == CURLOPT_PROXY_SSL_EC_CURVES ||                           \
    (option) == CURLOPT_PROXY_SSLCERT ||                                 \
    (option) == CURLOPT_PROXY_SSLCERTTYPE ||                             \
    (option) == CURLOPT_PROXY_SSLKEY ||                                  \
