@@ -67,6 +67,8 @@ Set-Cookie: test2=yes; domain=se; expires=Sat Feb 2 11:56:27 GMT 2030%CR
 %endif
 Set-Cookie: lastexp=yes; expires=Thu, 01 Jan 1970 00:00:10 GMT; expires=Fri Feb 13 11:56:27 GMT 2037; expires=bad%CR
 Set-Cookie: maxagewins=yes; max-age=99999999; expires=Thu, 01 Jan 1970 00:00:10 GMT%CR
+Set-Cookie: first=yes; Max-Age=0; Expires=Fri, 13 Feb 2037 11:56:27 GMT%CR
+Set-Cookie: last=yes; Expires=Fri, 13 Feb 2037 11:56:27 GMT; Max-Age=0%CR
 Set-Cookie: magic=yessir; path=/silly/; HttpOnly%CR
 Set-Cookie: blexp=yesyes; domain=test31.curl; domain=test31.curl; expiry=totally bad;%CR
 Set-Cookie: partialip=nono; domain=.0.0.1;%CR
