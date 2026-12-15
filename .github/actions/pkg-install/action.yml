@@ -38,7 +38,7 @@ runs:
         cat /etc/apt/apt-mirrors.txt
         [[ "${PACKAGES}" = *':i386'* ]] && sudo dpkg --add-architecture i386
         sudo apt-get -o Dpkg::Use-Pty=0 update
-        # Prevent restarting services. This was seen taking 1.5 minutes in some cases.
+        # Prevent restarting services. It was seen taking 1.5 minutes in some cases (2026-12).
         printf '#!/bin/sh\nexit 101\n' | sudo tee /usr/sbin/policy-rc.d >/dev/null; sudo chmod +x /usr/sbin/policy-rc.d; trap 'sudo rm -f /usr/sbin/policy-rc.d' EXIT
         sudo apt-get -o Dpkg::Use-Pty=0 install ${PACKAGES}
 
