@@ -189,6 +189,7 @@ class TestWebsockets:
     def test_20_11_crazy_pings(self, env: Env):
         st = {}
         send_rounds = 1
+        ping_count = 127
 
         def srv():
             try:
@@ -217,10 +218,11 @@ class TestWebsockets:
                         .encode()
                     )
 
-                    f = b"\x89\x00" * 65536  # PING frames, many
+                    f = b"\x89\x00" * ping_count  # PING frames, many
                     try:
                         for _ in range(send_rounds):
                             c.sendall(f)
+                            time.sleep(.5)
                         f = b"\x88\x00"  # CLOSE frame
                         c.sendall(f)
                     except OSError:
@@ -236,33 +238,33 @@ class TestWebsockets:
         if 'CURL_DEBUG' in run_env:
             del run_env['CURL_DEBUG']
         curl = CurlClient(env=env, run_env=run_env)
+
+        # send 2 times 127 PING frames with some delay between batches
+        # This stays within out limits and works
         send_rounds = 2
+        ping_count = 127
         threading.Thread(target=srv, daemon=True).start()
         while "p" not in st and "err" not in st:
             time.sleep(0.01)
         assert "err" not in st, f'ws-ping server failed to start: {st["err"]}'
 
         url = f'ws://127.0.0.1:{st["p"]}/'
-        r = curl.http_download(urls=[url], alpn_proto='http/1.1', with_stats=True,
-                               with_profile=True)
-        assert r.exit_code in [0, 55, 56], f'{r.dump_logs()}'  # SEND/RECV_ERROR
-        assert r.profile, f'{r}'
-        rss1 = r.profile.stats['rss-max'] / (1024 * 1024)
-
+        r = curl.http_download(urls=[url], alpn_proto='http/1.1', with_stats=True)
+        r.check_exit_code(0)
         st.clear()
-        send_rounds = 10
+
+        # send 2 times 128 PING frames with some delay between batches
+        # This exceeds our limits and fails
+        send_rounds = 2
+        ping_count = 128
         threading.Thread(target=srv, daemon=True).start()
         while "p" not in st and "err" not in st:
             time.sleep(0.01)
         assert "err" not in st, f'ws-ping server failed to start: {st["err"]}'
 
         url = f'ws://127.0.0.1:{st["p"]}/'
-        r = curl.http_download(urls=[url], alpn_proto='http/1.1', with_stats=True,
-                               with_profile=True)
-        assert r.exit_code in [0, 55, 56], f'{r.dump_logs()}'  # SEND/RECV_ERROR
-        assert r.profile, f'{r}'
-        rss2 = r.profile.stats['rss-max'] / (1024 * 1024)
-        assert (rss1 * 1.35) > rss2, 'bad memory increase'
+        r = curl.http_download(urls=[url], alpn_proto='http/1.1', with_stats=True)
+        r.check_exit_code(8)  # WEIRD_SERVER_REPLY
 
     # test small frames delivery when pausing
     def test_20_12_pause_frames_small(self, env: Env, ws_4frames):
