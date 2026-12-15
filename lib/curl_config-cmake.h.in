@@ -103,9 +103,6 @@
 /* disables LDAP */
 #cmakedefine CURL_DISABLE_LDAP 1
 
-/* disables LDAPS */
-#cmakedefine CURL_DISABLE_LDAPS 1
-
 /* disables --libcurl option from the curl tool */
 #cmakedefine CURL_DISABLE_LIBCURL_OPTION 1
 
