@@ -255,7 +255,7 @@ static bool ldap_value_needs_base64(const char *attr, size_t attr_len,
   return ldap_str_needs_base64(val->bv_val, val->bv_len);
 }
 
-#ifdef USE_WIN32_LDAP
+#if defined(HAVE_LDAP_SSL) && defined(USE_WIN32_LDAP)
 static BOOLEAN bypass_cert_verify(PLDAP Connection,
                                   PCCERT_CONTEXT *ppServerCert)
 {
