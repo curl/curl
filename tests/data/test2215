@@ -22,18 +22,12 @@ Content-Length: 0
 Location: http://%HOSTIP:%HTTPPORT/%TESTNUMBER0003
 
 </data2>
-<data3 crlf="headers" nocheck="yes">
-HTTP/1.1 302 go go go
-Content-Length: 0
-Location: http://@%HOSTIP:%HTTPPORT/%TESTNUMBER0004
-
-</data3>
-<data4 crlf="headers">
+<data3 crlf="headers">
 HTTP/1.1 200 OK
 Content-Length: 6
 
 final
-</data4>
+</data3>
 </reply>
 
 <client>
@@ -41,7 +35,7 @@ final
 http
 </server>
 <name>
-URL userinfo overridden, preserved same-origin, then cleared
+Redirect-supplied URL userinfo not reused on subsequent redirect
 </name>
 <command>
 http://first:secret@%HOSTIP:%HTTPPORT/%TESTNUMBER -L
@@ -63,12 +57,6 @@ User-Agent: curl/%VERSION
 Accept: */*
 
 GET /%TESTNUMBER0003 HTTP/1.1
-Host: %HOSTIP:%HTTPPORT
-Authorization: Basic %b64[second:newpass]b64%
-User-Agent: curl/%VERSION
-Accept: */*
-
-GET /%TESTNUMBER0004 HTTP/1.1
 Host: %HOSTIP:%HTTPPORT
 User-Agent: curl/%VERSION
 Accept: */*

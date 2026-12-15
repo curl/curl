@@ -606,6 +606,7 @@ struct UrlState {
 #endif
   BIT(really_alive); /* transfer is really alive in multi, passed INIT */
   BIT(this_is_a_follow); /* this is a followed Location: request */
+  BIT(creds_from_initial_url); /* URL userinfo carried from the initial URL */
   BIT(errorbuf); /* Set to TRUE if the error buffer is already filled in.
                     This must be set to FALSE every time _easy_perform() is
                     called. */

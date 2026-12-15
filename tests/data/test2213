@@ -14,27 +14,33 @@ followlocation
 <data crlf="headers" nocheck="yes">
 HTTP/1.1 302 go go go
 Content-Length: 0
-Location: http://example.com/%TESTNUMBER0002
+Location: /%TESTNUMBER0002
 
 </data>
 <data2 crlf="headers" nocheck="yes">
 HTTP/1.1 302 go go go
 Content-Length: 0
-Location: http://EXAMPLE.COM:80/%TESTNUMBER0003
+Location: http://example.com/%TESTNUMBER0003
 
 </data2>
 <data3 crlf="headers" nocheck="yes">
 HTTP/1.1 302 go go go
 Content-Length: 0
-Location: //example.com/%TESTNUMBER0004
+Location: http://EXAMPLE.COM:80/%TESTNUMBER0004
 
 </data3>
-<data4 crlf="headers">
+<data4 crlf="headers" nocheck="yes">
+HTTP/1.1 302 go go go
+Content-Length: 0
+Location: //example.com/%TESTNUMBER0005
+
+</data4>
+<data5 crlf="headers">
 HTTP/1.1 200 OK
 Content-Length: 6
 
 final
-</data4>
+</data5>
 </reply>
 
 <client>
@@ -68,14 +74,21 @@ User-Agent: curl/%VERSION
 Accept: */*
 Proxy-Connection: Keep-Alive
 
-GET http://EXAMPLE.COM/%TESTNUMBER0003 HTTP/1.1
+GET http://example.com/%TESTNUMBER0003 HTTP/1.1
+Host: example.com
+Authorization: Basic %b64[first:secret]b64%
+User-Agent: curl/%VERSION
+Accept: */*
+Proxy-Connection: Keep-Alive
+
+GET http://EXAMPLE.COM/%TESTNUMBER0004 HTTP/1.1
 Host: EXAMPLE.COM
 Authorization: Basic %b64[first:secret]b64%
 User-Agent: curl/%VERSION
 Accept: */*
 Proxy-Connection: Keep-Alive
 
-GET http://example.com/%TESTNUMBER0004 HTTP/1.1
+GET http://example.com/%TESTNUMBER0005 HTTP/1.1
 Host: example.com
 Authorization: Basic %b64[first:secret]b64%
 User-Agent: curl/%VERSION
