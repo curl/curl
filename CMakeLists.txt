@@ -1320,8 +1320,6 @@ if(NOT CURL_DISABLE_LDAP)
       check_function_exists("ldap_url_parse" HAVE_LDAP_URL_PARSE)
       check_function_exists("ldap_init_fd" HAVE_LDAP_INIT_FD)
 
-      check_include_file("ldap_ssl.h" HAVE_LDAP_SSL_H)
-
       if(HAVE_LDAP_INIT_FD)
         set(USE_OPENLDAP ON)
       endif()
