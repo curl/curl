@@ -108,7 +108,7 @@ struct Curl_dnscache {
 };
 
 /* init a new dns cache */
-void Curl_dnscache_init(struct Curl_dnscache *dns, size_t size);
+void Curl_dnscache_init(struct Curl_dnscache *dns, uint16_t size);
 
 void Curl_dnscache_destroy(struct Curl_dnscache *dns);
 

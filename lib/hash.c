@@ -251,7 +251,7 @@ void Curl_hash_print(struct Curl_hash *h, void (*func)(void *))
  * @unittest 1603
  */
 void Curl_hash_init(struct Curl_hash *h,
-                    size_t slots,
+                    uint16_t slots,
                     Curl_hash_type type,
                     Curl_hash_dtor dtor)
 {

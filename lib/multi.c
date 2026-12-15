@@ -52,24 +52,10 @@
 /* initial multi->xfers table size for a full multi */
 #define CURL_XFER_TABLE_SIZE 128
 
-/* CURL_SOCKET_HASH_TABLE_SIZE should be a prime number. Increasing it from 97
-   to 911 takes on a 32-bit machine 4 x 804 = 3211 more bytes. Still, every
-   curl handle takes 6K memory, therefore this 3K are not significant. */
-#ifndef CURL_SOCKET_HASH_TABLE_SIZE
 #define CURL_SOCKET_HASH_TABLE_SIZE 911
-#endif
-
-#ifndef CURL_CONNECTION_HASH_SIZE
 #define CURL_CONNECTION_HASH_SIZE 97
-#endif
-
-#ifndef CURL_DNS_HASH_SIZE
 #define CURL_DNS_HASH_SIZE 71
-#endif
-
-#ifndef CURL_TLS_SESSION_SIZE
 #define CURL_TLS_SESSION_SIZE 25
-#endif
 
 static void move_pending_to_connect(struct Curl_multi *multi,
                                     struct Curl_easy *data);
@@ -222,9 +208,9 @@ static void multi_addmsg(struct Curl_multi *multi, struct Curl_easy *data)
 static void multi_timeouts_init(struct Curl_easy *data);
 
 struct Curl_multi *Curl_multi_handle(uint32_t xfer_table_size,
-                                     size_t ev_hashsize,  /* event hash */
-                                     size_t chashsize, /* connection hash */
-                                     size_t dnssize,   /* dns hash */
+                                     uint16_t ev_hashsize,  /* event hash */
+                                     uint16_t chashsize, /* connection hash */
+                                     uint16_t dnssize,   /* dns hash */
                                      size_t sesssize)  /* TLS session cache */
 {
   struct curltime created;
