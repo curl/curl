@@ -70,6 +70,8 @@ int32_t Curl_ngh2_session_get_local_window_size(struct curl_ngh2 *ngh2);
 int32_t Curl_ngh2_session_get_stream_remote_window_size(struct curl_ngh2 *ngh2,
                                                         int32_t stream_id);
 int32_t Curl_ngh2_session_get_remote_window_size(struct curl_ngh2 *ngh2);
+int Curl_ngh2_session_get_stream_local_close(struct curl_ngh2 *ngh2,
+                                             int32_t stream_id);
 int Curl_ngh2_session_set_local_window_size(struct curl_ngh2 *ngh2,
                                             uint8_t flags, int32_t stream_id,
                                             int32_t window_size);

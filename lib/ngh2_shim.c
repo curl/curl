@@ -151,6 +151,14 @@ int32_t Curl_ngh2_session_get_remote_window_size(struct curl_ngh2 *ngh2)
   return nghttp2_session_get_remote_window_size(ngh2->s);
 }
 
+int Curl_ngh2_session_get_stream_local_close(struct curl_ngh2 *ngh2,
+                                             int32_t stream_id)
+{
+  if(ngh2->fatal_rv)
+    return -1;
+  return nghttp2_session_get_stream_local_close(ngh2->s, stream_id);
+}
+
 int Curl_ngh2_session_set_local_window_size(struct curl_ngh2 *ngh2,
                                             uint8_t flags, int32_t stream_id,
                                             int32_t window_size)
