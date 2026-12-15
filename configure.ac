@@ -185,7 +185,6 @@ curl_unix_sockets_msg="no       (--enable-unix-sockets)"
      curl_verbose_msg="enabled  (--disable-verbose)"
         curl_sspi_msg="no       (--enable-sspi)"
         curl_ldap_msg="no       (--enable-ldap / --with-ldap-lib / --with-lber-lib)"
-       curl_ldaps_msg="no       (--enable-ldaps)"
         curl_ipfs_msg="no       (--enable-ipfs)"
         curl_rtsp_msg="no       (--enable-rtsp)"
          curl_psl_msg="no       (--with-libpsl)"
@@ -920,41 +919,6 @@ AS_HELP_STRING([--disable-ldap],[Disable LDAP support]),
   esac ],[
     AC_MSG_RESULT(yes) ]
 )
-AC_MSG_CHECKING([whether to support ldaps])
-AC_ARG_ENABLE(ldaps,
-AS_HELP_STRING([--enable-ldaps],[Enable LDAPS support])
-AS_HELP_STRING([--disable-ldaps],[Disable LDAPS support]),
-[ case "$enableval" in
-  no)
-    AC_MSG_RESULT(no)
-    AC_DEFINE(CURL_DISABLE_LDAPS, 1, [to disable LDAPS])
-    CURL_DISABLE_LDAPS=1
-    ;;
-  *)
-    if test "$OPT_SSL" = "no" ||
-       test "$CURL_DISABLE_LDAP" = "1"; then
-      AC_MSG_RESULT(LDAPS requires LDAP and SSL support)
-      AC_DEFINE(CURL_DISABLE_LDAPS, 1, [to disable LDAPS])
-      CURL_DISABLE_LDAPS=1
-    else
-      AC_MSG_RESULT(yes)
-      AC_DEFINE(HAVE_LDAP_SSL, 1, [Use LDAPS implementation])
-      HAVE_LDAP_SSL=1
-    fi
-    ;;
-  esac ],[
-    if test "$OPT_SSL" = "no" ||
-       test "$CURL_DISABLE_LDAP" = "1"; then
-      AC_MSG_RESULT(no)
-      AC_DEFINE(CURL_DISABLE_LDAPS, 1, [to disable LDAPS])
-      CURL_DISABLE_LDAPS=1
-    else
-      AC_MSG_RESULT(yes)
-      AC_DEFINE(HAVE_LDAP_SSL, 1, [Use LDAPS implementation])
-      HAVE_LDAP_SSL=1
-    fi ]
-)
-
 AC_MSG_CHECKING([whether to support rtsp])
 AC_ARG_ENABLE(rtsp,
 AS_HELP_STRING([--enable-rtsp],[Enable RTSP support])
@@ -2723,8 +2687,6 @@ if test "$CURL_DISABLE_LDAP" != "1" && test "$want_ldap" != "no"; then
       AC_MSG_WARN(["$LDAPLIBNAME" is not an LDAP library: LDAP disabled])
       AC_DEFINE(CURL_DISABLE_LDAP, 1, [to disable LDAP])
       CURL_DISABLE_LDAP=1
-      AC_DEFINE(CURL_DISABLE_LDAPS, 1, [to disable LDAPS])
-      CURL_DISABLE_LDAPS=1
       dnl restore original flags
       CPPFLAGS=$clean_LDAP_CPPFLAGS
       LDFLAGS=$clean_LDAP_LDFLAGS
@@ -2741,8 +2703,6 @@ if test "$CURL_DISABLE_LDAP" != "1" && test "$want_ldap" != "no"; then
         AC_MSG_WARN([Cannot find libraries for LDAP support: LDAP disabled])
         AC_DEFINE(CURL_DISABLE_LDAP, 1, [to disable LDAP])
         CURL_DISABLE_LDAP=1
-        AC_DEFINE(CURL_DISABLE_LDAPS, 1, [to disable LDAPS])
-        CURL_DISABLE_LDAPS=1
         dnl restore original flags
         CPPFLAGS=$clean_LDAP_CPPFLAGS
         LDFLAGS=$clean_LDAP_LDFLAGS
@@ -2776,8 +2736,6 @@ if test "$CURL_DISABLE_LDAP" != "1"; then
         AC_MSG_WARN(["$LBERLIBNAME" is not an LBER library: LDAP disabled])
         AC_DEFINE(CURL_DISABLE_LDAP, 1, [to disable LDAP])
         CURL_DISABLE_LDAP=1
-        AC_DEFINE(CURL_DISABLE_LDAPS, 1, [to disable LDAPS])
-        CURL_DISABLE_LDAPS=1
         dnl restore original flags
         CPPFLAGS=$clean_LDAP_CPPFLAGS
         LDFLAGS=$clean_LDAP_LDFLAGS
@@ -2804,10 +2762,6 @@ if test "$CURL_DISABLE_LDAP" != "1"; then
       curl_ldap_msg="enabled (ancient OpenLDAP)"
     fi
   fi
-fi
-
-if test "$CURL_DISABLE_LDAPS" != "1"; then
-  curl_ldaps_msg="enabled"
 fi
 
 dnl **********************************************************************
@@ -5422,11 +5376,8 @@ if test "$CURL_DISABLE_TELNET" != "1"; then
 fi
 if test "$CURL_DISABLE_LDAP" != "1"; then
   SUPPORT_PROTOCOLS="$SUPPORT_PROTOCOLS LDAP"
-  if test "$CURL_DISABLE_LDAPS" != "1"; then
-    if (test "$USE_OPENLDAP" = "1" && test "$SSL_ENABLED" = "1") ||
-       (test "$USE_OPENLDAP" != "1" && test "$HAVE_LDAP_SSL" = "1"); then
-      SUPPORT_PROTOCOLS="$SUPPORT_PROTOCOLS LDAPS"
-    fi
+  if test "$SSL_ENABLED" = "1"; then
+    SUPPORT_PROTOCOLS="$SUPPORT_PROTOCOLS LDAPS"
   fi
 fi
 if test "$CURL_DISABLE_DICT" != "1"; then
@@ -5590,7 +5541,6 @@ AC_MSG_NOTICE([Configured to build curl/libcurl:
   CA cert embed:    ${CURL_CA_EMBED_msg}
   CA fallback:      ${with_ca_fallback}
   LDAP:             ${curl_ldap_msg}
-  LDAPS:            ${curl_ldaps_msg}
   IPFS/IPNS:        ${curl_ipfs_msg}
   RTSP:             ${curl_rtsp_msg}
   PSL:              ${curl_psl_msg}
