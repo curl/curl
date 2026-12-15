@@ -1051,6 +1051,12 @@ static ParameterError set_rate(const char *nextarg)
       break;
     }
 
+    if(!err && p[1]) {
+      /* the unit is a single letter, reject anything after it */
+      errorf("unsupported --rate unit");
+      err = PARAM_BAD_USE;
+    }
+
     if((CURL_OFF_T_MAX / numerator) < numunits) {
       /* overflow, too large number */
       errorf("too large --rate unit");
