@@ -321,8 +321,7 @@ static const char * const supported_protocols[] = {
 #endif
 #ifndef CURL_DISABLE_LDAP
   "ldap",
-#if ((defined(USE_OPENLDAP) && defined(USE_SSL)) || \
-   (!defined(USE_OPENLDAP) && defined(HAVE_LDAP_SSL)))
+#ifdef USE_SSL
   "ldaps",
 #endif
 #endif
