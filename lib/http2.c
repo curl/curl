@@ -1091,8 +1091,9 @@ static CURLcode on_stream_frame(struct Curl_cfilter *cf,
   }
 
   if(frame->hd.flags & NGHTTP2_FLAG_END_STREAM) {
-    if(!stream->closed && !stream->body_eos &&
-       ((stream->status_code >= 400) || (stream->status_code < 200))) {
+    if(!stream->closed &&
+       ((stream->status_code >= 300) || (stream->status_code < 200)) &&
+       !Curl_ngh2_session_get_stream_local_close(&ctx->ngh2, stream->id)) {
       /* The server did not give us a positive response and we are not
        * done uploading the request body. We need to stop doing that and
        * also inform the server that we aborted our side. */
@@ -1390,6 +1391,9 @@ static int on_stream_close(nghttp2_session *session, int32_t stream_id,
     return NGHTTP2_ERR_CALLBACK_FAILURE;
   }
 
+  /* Our own RST after a complete response must not fail the transfer */
+  if(stream->closed && !stream->reset && !stream->reset_by_server)
+    error_code = NGHTTP2_NO_ERROR;
   stream->closed = TRUE;
   stream->error = error_code;
   if(stream->error) {
