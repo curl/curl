@@ -2581,9 +2581,10 @@ static CURLcode http_firstwrite(struct Curl_easy *data)
      (data->state.httpreq == HTTPREQ_GET) &&
      !k->ignorebody) {
 
-    if(k->size == data->state.resume_from) {
+    if((k->httpcode != 206) && (k->size == data->state.resume_from)) {
       /* The resume point is at the end of file, consider this fine even if it
-         does not allow resume from here. */
+         does not allow resume from here. A 206 carries only a part of the
+         file, so its size says nothing about the file size. */
       infof(data, "The entire document is already downloaded");
       streamclose(conn);
       /* Abort download */
