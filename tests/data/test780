@@ -18,12 +18,16 @@ Server: fake
 </connect>
 
 <data nocheck="yes">
+HTTP/1.1 103 Early Hints
+Strict-Transport-Security: max-age=0
+
 HTTP/1.1 200 OK
 Date: Tue, 09 Nov 2010 14:49:00 GMT
 Server: test-server/fake swsclose
 Content-Type: text/html
 Funny-head: yesyes
 Strict-Transport-Security: max-age  = 1000
+Strict-Transport-Security: max-age=0
 
 </data>
 </reply>
@@ -68,12 +72,16 @@ test-duphandle
 HTTP/1.1 200 OK%CR
 Server: fake%CR
 %CR
+HTTP/1.1 103 Early Hints
+Strict-Transport-Security: max-age=0
+
 HTTP/1.1 200 OK
 Date: Tue, 09 Nov 2010 14:49:00 GMT
 Server: test-server/fake swsclose
 Content-Type: text/html
 Funny-head: yesyes
 Strict-Transport-Security: max-age  = 1000
+Strict-Transport-Security: max-age=0
 
 </stdout>
 
