@@ -478,7 +478,7 @@ static CURLcode getinfo_offt(struct Curl_easy *data, CURLINFO info,
 #endif
   switch(info) {
   case CURLINFO_ACTIVATIONS:
-    *param_offt = (curl_off_t)data->progress.activations;
+    *param_offt = data->progress.activations;
     break;
   case CURLINFO_FILETIME_T:
     *param_offt = (curl_off_t)data->info.filetime;
