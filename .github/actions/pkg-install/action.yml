@@ -38,8 +38,10 @@ runs:
         cat /etc/apt/apt-mirrors.txt
         [[ "${PACKAGES}" = *':i386'* ]] && sudo dpkg --add-architecture i386
         sudo apt-get -o Dpkg::Use-Pty=0 update
-        export NEEDRESTART_SUSPEND=1
+        printf '#!/bin/sh\nexit 101\n' | sudo tee /usr/sbin/policy-rc.d >/dev/null
+        sudo chmod +x /usr/sbin/policy-rc.d
         sudo apt-get -o Dpkg::Use-Pty=0 install ${PACKAGES}
+        sudo rm -f /usr/sbin/policy-rc.d
 
     - name: 'install (brew)'
       if: ${{ inputs.brew }}
