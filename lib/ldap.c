@@ -255,7 +255,7 @@ static bool ldap_value_needs_base64(const char *attr, size_t attr_len,
   return ldap_str_needs_base64(val->bv_val, val->bv_len);
 }
 
-#if defined(HAVE_LDAP_SSL) && defined(USE_WIN32_LDAP)
+#ifdef USE_WIN32_LDAP
 static BOOLEAN bypass_cert_verify(PLDAP Connection,
                                   PCCERT_CONTEXT *ppServerCert)
 {
@@ -558,7 +558,6 @@ static CURLcode ldap_do_timeout(struct Curl_easy *data,
 
 static CURLcode ldap_do_ssl(struct Curl_easy *data, LDAP *server)
 {
-#ifdef HAVE_LDAP_SSL
   struct connectdata *conn = data->conn;
 #ifdef USE_WIN32_LDAP
   /* Win32 LDAP uses the Windows CA store to verify certificates */
@@ -632,11 +631,6 @@ static CURLcode ldap_do_ssl(struct Curl_easy *data, LDAP *server)
         "of the OpenLDAP toolkit");
   return CURLE_SSL_CERTPROBLEM;
 #endif
-#else /* !HAVE_LDAP_SSL */
-  (void)data;
-  (void)server;
-  return CURLE_OK;
-#endif /* HAVE_LDAP_SSL */
 }
 
 static CURLcode ldap_do_starttls(struct Curl_easy *data, LDAP *server)

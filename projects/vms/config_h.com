@@ -883,8 +883,7 @@ $               endif
 $!
 $               if key2b .eqs. "LDAP"
 $               then
-$                   if (key2 .eqs. "HAVE_LDAP_SSL") .or. -
-                       (key2 .eqs. "HAVE_LDAP_URL_PARSE")
+$                   if key2 .eqs. "HAVE_LDAP_URL_PARSE"
 $                   then
 $                       headf = "ldap"
 $                   endif
