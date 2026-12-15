@@ -686,13 +686,15 @@ static CURLcode ws_auto_pong(struct Curl_easy *data, struct websocket *ws,
   if((payload_len > WS_MAX_CNTRL_LEN) ||
      (buflen > (size_t)(payload_len - payload_offset)))
     return CURLE_BAD_FUNCTION_ARGUMENT;
-  if((ws->ping_abuse_count + 1) >= 128) {
-    failf(data, "received %d PING frames in one chunk, aborting",
-          ws->ping_abuse_count + 1);
-    ws->recv_result = CURLE_WEIRD_SERVER_REPLY;
-    return ws->recv_result;
+  if(!remain) {
+    if((ws->ping_abuse_count + 1) >= 128) {
+      failf(data, "received %d PING frames in one chunk, aborting",
+            ws->ping_abuse_count + 1);
+      ws->recv_result = CURLE_WEIRD_SERVER_REPLY;
+      return ws->recv_result;
+    }
+    ++ws->ping_abuse_count;
   }
-  ++ws->ping_abuse_count;
   if(buflen)
     memcpy(ws->ping + (size_t)payload_offset, buf, buflen);
   if(remain)

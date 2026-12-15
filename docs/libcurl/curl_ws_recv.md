@@ -131,7 +131,8 @@ this function again.
 Any other non-zero return value indicates an error. See the libcurl-errors(3)
 man page for the full list with descriptions.
 
-Returns **CURLE_WEIRD_SERVER_REPLY** when the server sends many consecutive
-PING frames and neither `CURLWS_RAW_MODE` nor `CURLWS_NOAUTOPONG` is set
-via CURLOPT_WS_OPTIONS(3). This counts PING frames that arrive in a
-single chunk of network data. The current limit is 128 PING frames.
+Returns **CURLE_WEIRD_SERVER_REPLY** when the server sends many
+PING frames and neither `CURLWS_RAW_MODE` nor `CURLWS_NOAUTOPONG`
+is set via CURLOPT_WS_OPTIONS(3).
+This counts PING frames that arrive in a single chunk of network data. The
+current limit is 128 PING frames.
