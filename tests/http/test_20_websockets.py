@@ -240,7 +240,7 @@ class TestWebsockets:
         curl = CurlClient(env=env, run_env=run_env)
 
         # send 2 times 127 PING frames with some delay between batches
-        # This stays within out limits and works
+        # This stays within our limits and works
         send_rounds = 2
         ping_count = 127
         threading.Thread(target=srv, daemon=True).start()
