@@ -583,7 +583,7 @@ jobs:
 
     steps:
       - name: 'install prereqs'
-        timeout-minutes: 2
+        timeout-minutes: 3
         uses: $/.github/actions/pkg-install
         with:
           apt: >-
