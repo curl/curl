@@ -35,12 +35,9 @@ fi
 export CURL_CI=appveyor
 verbose=''
 
-if [ -n "${PATCH_1:-}" ]; then
+if [ -z "${NO_PATCH_1:-}" ]; then
   curl -LO https://raw.githubusercontent.com/EntropyRoot/curl-win-timings/8e8e654b47491239b0f17c652932e04767516e8a/idle-wait.patch
   patch -p1 -i idle-wait.patch
-elif [ -n "${PATCH_2:-}" ]; then
-  curl -LO https://raw.githubusercontent.com/EntropyRoot/curl-win-timings/67f2804d4262e0e1d9376325b7ed404811d3eb84/grace.patch
-  patch -p1 -i grace.patch
 fi
 
 # build
