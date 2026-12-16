@@ -944,7 +944,8 @@ static CURLcode cr_in_rewind(struct Curl_easy *data,
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wcast-function-type-strict"
 #endif
-    if(data->state.fread_func == (curl_read_callback)fread) {
+    if(data->state.fread_func == Curl_default_fread ||
+       data->state.fread_func == (curl_read_callback)fread) {
 #if defined(__clang__) && __clang_major__ >= 16
 #pragma clang diagnostic pop
 #endif
@@ -1558,4 +1559,16 @@ struct Curl_creader *Curl_creader_get_by_type(struct Curl_easy *data,
       return r;
   }
   return NULL;
+}
+
+size_t Curl_default_fwrite(char *buffer, size_t size, size_t nitems,
+                           void *outstream)
+{
+  return fwrite(buffer, size, nitems, (FILE *)outstream);
+}
+
+size_t Curl_default_fread(char *buffer, size_t size, size_t nitems,
+                          void *instream)
+{
+  return fread(buffer, size, nitems, (FILE *)instream);
 }
