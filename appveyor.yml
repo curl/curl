@@ -43,7 +43,7 @@ environment:
       CMAKE_SHA256: 4c4840e2dc2bf82e8a16081ff506bba54f3a228b91ce36317129fed4035ef2e3
       CMAKE_GENERATOR: 'Visual Studio 11 2012'
       CMAKE_GENERATE: '-A Win32 -DUSE_WIN32_IDN=ON'
-      TFLAGS: '--min=1600 !1238 !1475'
+      TFLAGS: '--min=1600 !250 !251 !1238 !1475'
 
     - job_name: 'CM VS2012, Release, x86, Schannel, Shared, Build-tests all-disabled'
       APPVEYOR_BUILD_WORKER_IMAGE: 'Visual Studio 2015'
@@ -51,7 +51,7 @@ environment:
       CMAKE_SHA256: 4c4840e2dc2bf82e8a16081ff506bba54f3a228b91ce36317129fed4035ef2e3
       CMAKE_GENERATOR: 'Visual Studio 11 2012'
       CMAKE_GENERATE: '-A Win32 -DUSE_WIN32_IDN=ON'
-      TFLAGS: '--min=1600 !1238 !1475 !993 !1273 !1523 !593'
+      TFLAGS: '--min=1600 !250 !251 !1238 !1475 !993 !1273 !1523 !593'
 
     - job_name: 'CM VS2012, Release, x86, Schannel, Shared, Build-tests +1523'
       APPVEYOR_BUILD_WORKER_IMAGE: 'Visual Studio 2015'
@@ -59,7 +59,7 @@ environment:
       CMAKE_SHA256: 4c4840e2dc2bf82e8a16081ff506bba54f3a228b91ce36317129fed4035ef2e3
       CMAKE_GENERATOR: 'Visual Studio 11 2012'
       CMAKE_GENERATE: '-A Win32 -DUSE_WIN32_IDN=ON'
-      TFLAGS: '--min=1600 !1238 !1475 !993 !1273'
+      TFLAGS: '--min=1600 !250 !251 !1238 !1475 !993 !1273'
 
     - job_name: 'CM VS2012, Release, x86, Schannel, Shared, Build-tests +1273'
       APPVEYOR_BUILD_WORKER_IMAGE: 'Visual Studio 2015'
@@ -67,7 +67,7 @@ environment:
       CMAKE_SHA256: 4c4840e2dc2bf82e8a16081ff506bba54f3a228b91ce36317129fed4035ef2e3
       CMAKE_GENERATOR: 'Visual Studio 11 2012'
       CMAKE_GENERATE: '-A Win32 -DUSE_WIN32_IDN=ON'
-      TFLAGS: '--min=1600 !1238 !1475 !993 !1523'
+      TFLAGS: '--min=1600 !250 !251 !1238 !1475 !993 !1523'
 
     - job_name: 'CM VS2012, Release, x86, Schannel, Shared, Build-tests +993'
       APPVEYOR_BUILD_WORKER_IMAGE: 'Visual Studio 2015'
@@ -75,7 +75,16 @@ environment:
       CMAKE_SHA256: 4c4840e2dc2bf82e8a16081ff506bba54f3a228b91ce36317129fed4035ef2e3
       CMAKE_GENERATOR: 'Visual Studio 11 2012'
       CMAKE_GENERATE: '-A Win32 -DUSE_WIN32_IDN=ON'
-      TFLAGS: '--min=1600 !1238 !1475 !1273 !1523'
+      TFLAGS: '--min=1600 !250 !251 !1238 !1475 !1273 !1523'
+
+    - job_name: 'CM VS2012, Release, x86, Schannel, Shared, Build-tests PATCH-1'
+      APPVEYOR_BUILD_WORKER_IMAGE: 'Visual Studio 2015'
+      CMAKE_VERSION: 3.21.7  # manually bumped
+      CMAKE_SHA256: 4c4840e2dc2bf82e8a16081ff506bba54f3a228b91ce36317129fed4035ef2e3
+      CMAKE_GENERATOR: 'Visual Studio 11 2012'
+      CMAKE_GENERATE: '-A Win32 -DUSE_WIN32_IDN=ON'
+      TFLAGS: '--min=1600'
+      PATCH_1: 'yes'
 
     - job_name: 'CM VS2012, Release, x86, Schannel, Shared, Build-tests ref'
       APPVEYOR_BUILD_WORKER_IMAGE: 'Visual Studio 2015'
