@@ -2385,26 +2385,14 @@ static CURLMcode multistate_connect(struct Curl_multi *multi,
     *resultp = CURLE_OK;
     return mresult;
   }
-  else
-    multi_schedule_pending(data->multi);
 
   if(!result) {
-    /* after the connect has been sent off, go WAITCONNECT unless the
-       protocol connect is already done and we can go directly to WAITDO or
-       DO! */
     mresult = CURLM_CALL_MULTI_PERFORM;
-
-    if(connected) {
-      if(!data->conn->bits.reuse && Curl_conn_is_multiplex(data->conn)) {
-        /* new connection, can multiplex, wake pending handles */
-        multi_schedule_pending(data->multi);
-      }
-      multistate(data, MSTATE_PROTOCONNECT);
-    }
-    else {
-      multistate(data, MSTATE_CONNECTING);
-    }
+    multistate(data, connected ? MSTATE_PROTOCONNECT : MSTATE_CONNECTING);
+    if(connected && !data->conn->bits.reuse)
+      multi_schedule_pending(data->multi);
   }
+
   *resultp = result;
   return mresult;
 }
@@ -2573,11 +2561,11 @@ static CURLMcode multistate_connecting(struct Curl_easy *data,
   if(!Curl_xfer_recv_is_paused(data)) {
     *result = Curl_conn_connect(data, FALSE, &connected);
     if(connected && !*result) {
-      if(!data->conn->bits.reuse && Curl_conn_is_multiplex(data->conn)) {
-        /* new connection, can multiplex, wake pending handles */
+      multistate(data, MSTATE_PROTOCONNECT);
+      if(!data->conn->bits.reuse) {
+        /* new connection, wake pending handles */
         multi_schedule_pending(data->multi);
       }
-      multistate(data, MSTATE_PROTOCONNECT);
       return CURLM_CALL_MULTI_PERFORM;
     }
     else if(*result) {
