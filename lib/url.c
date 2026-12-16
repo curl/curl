@@ -71,6 +71,7 @@
 #include "vtls/vtls.h"
 #include "vssh/vssh.h"
 #include "transfer.h"
+#include "sendf.h"
 #include "curl_addrinfo.h"
 #include "curl_trc.h"
 #include "progress.h"
@@ -344,18 +345,11 @@ void Curl_init_userdefined(struct Curl_easy *data)
 
   Curl_u8_strset_init(&set->a.strings);
 
-#if defined(__clang__) && __clang_major__ >= 16
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wcast-function-type-strict"
-#endif
   /* use fwrite as default function to store output */
-  set->fwrite_func = (curl_write_callback)fwrite;
+  set->fwrite_func = Curl_default_fwrite;
 
   /* use fread as default function to read input */
-  set->fread_func_set = (curl_read_callback)fread;
-#if defined(__clang__) && __clang_major__ >= 16
-#pragma clang diagnostic pop
-#endif
+  set->fread_func_set = Curl_default_fread;
   set->is_fread_set = 0;
 
   set->seek_client = ZERO_NULL;
