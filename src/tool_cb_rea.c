@@ -34,6 +34,7 @@
 
 #include "tool_cfgable.h"
 #include "tool_cb_rea.h"
+#include "tool_doswin.h"
 #include "tool_operate.h"
 #include "tool_msgs.h"
 
@@ -127,6 +128,11 @@ size_t tool_read_cb(char *buffer, size_t sz, size_t nmemb, void *userdata)
       config->readbusy = TRUE;
       return CURL_READFUNC_PAUSE;
     }
+#ifdef USE_WINSOCK
+    /* Drain any data sent before the reader thread reported an error. */
+    if(!rc && win32_stdin_read_failed())
+      rc = -1;
+#endif
 #else
     warnf("per->infd != 0: FD == %d. "
           "This behavior is only supported on desktop Windows", per->infd);
