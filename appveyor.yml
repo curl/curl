@@ -84,7 +84,7 @@ environment:
       CMAKE_GENERATOR: 'Visual Studio 11 2012'
       CMAKE_GENERATE: '-A Win32 -DUSE_WIN32_IDN=ON'
       TFLAGS: '--min=1600'
-      PATCH_1: 'yes'
+      PATCH_2: 'yes'
 
     - job_name: 'CM VS2012, Release, x86, Schannel, Shared, Build-tests PATCH-1'
       APPVEYOR_BUILD_WORKER_IMAGE: 'Visual Studio 2015'
