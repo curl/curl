@@ -492,7 +492,6 @@ static int proxy_h2_on_frame_recv(nghttp2_session *session,
 
   if(!stream_id) {
     /* stream ID zero is for connection-oriented stuff */
-    DEBUGASSERT(data);
     switch(frame->hd.type) {
     case NGHTTP2_SETTINGS:
       /* Since the initial stream window is 64K, a request might be on HOLD,
