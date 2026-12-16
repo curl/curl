@@ -508,9 +508,10 @@ static DWORD WINAPI select_ws_wait_thread(void *lpParameter)
       /* peek into the pipe and retrieve the amount of data available */
       length = 0;
       if(PeekNamedPipe(handle, NULL, 0, NULL, &length, NULL)) {
-        /* if there is no data available, sleep and continue waiting */
         if(length == 0) {
-          SleepEx(0, FALSE);
+          /* Avoid spinning on an idle pipe. Wake immediately on abort. */
+          if(WaitForSingleObjectEx(handles[0], 1, FALSE) != WAIT_TIMEOUT)
+            break;
           continue;
         }
         else {
