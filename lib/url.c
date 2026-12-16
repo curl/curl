@@ -1541,6 +1541,11 @@ static CURLcode setup_connection_internals(struct Curl_easy *data,
     peer = Curl_conn_get_first_peer(conn);
     if(!peer)
       return CURLE_FAILED_INIT;
+    if(peer->zoneid && !peer->scopeid && peer->ipv6_linklocal) {
+      failf(data, "IPv6 zone '%s' not found for link-local address %s",
+            peer->zoneid, peer->hostname);
+      return CURLE_COULDNT_CONNECT;
+    }
     conn->scope_id = peer->scopeid;
   }
 #endif
