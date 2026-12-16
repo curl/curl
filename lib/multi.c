@@ -2534,6 +2534,9 @@ static CURLMcode multistate_init(struct Curl_easy *data, CURLcode *result)
   *result = Curl_pretransfer(data);
   if(*result)
     return CURLM_OK;
+  /* pretransfer resets the activations counter to 0, but we are
+   * already in runsingle() here. */
+  data->progress.activations = 1;
 
   /* after init, go SETUP */
   multistate(data, MSTATE_SETUP);
