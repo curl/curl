@@ -92,7 +92,7 @@ EXTRA_DIST =         \
   appveyor.pm        \
   azure.pm           \
   devtest.pl         \
-  dictserver.py      \
+  dictserver.pl      \
   directories.pm     \
   ech_combos.py      \
   ech_tests.sh       \
@@ -104,7 +104,7 @@ EXTRA_DIST =         \
   http3-server.pl    \
   memanalyze.pl      \
   memanalyzer.pm     \
-  negtelnetserver.py \
+  negtelnetserver.pl \
   nghttpx.conf       \
   pathhelp.pm        \
   processhelp.pm     \
@@ -120,7 +120,6 @@ EXTRA_DIST =         \
   testcurl.pl        \
   testutil.pm        \
   tftpserver.pl      \
-  util.py            \
   valgrind.pm        \
   valgrind.supp      \
   $(TESTSCRIPTS)     \

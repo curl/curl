@@ -18,7 +18,6 @@ telnet
 </server>
 <features>
 telnet
-python
 </features>
 <name>
 Basic TELNET negotiation
