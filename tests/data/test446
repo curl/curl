@@ -30,6 +30,15 @@ Strict-Transport-Security: max-age=6048000
 
 -baa-
 </data2>
+# The first STS field for this host disables HSTS.
+<data3 crlf="headers">
+HTTP/1.1 200 OK
+Content-Length: 6
+Strict-Transport-Security: max-age=0
+Strict-Transport-Security: max-age=100
+
+-zed-
+</data3>
 </reply>
 
 <client>
@@ -49,10 +58,10 @@ CURL_TIME=2000000000
 </setenv>
 
 <name>
-HSTS with two URLs
+HSTS with multiple URLs and duplicate headers
 </name>
 <command>
--x http://%HOSTIP:%PROXYPORT --hsts %LOGDIR/hsts%TESTNUMBER http://this.hsts.example./%TESTNUMBER http://another.example.com/%TESTNUMBER0002
+-x http://%HOSTIP:%PROXYPORT --hsts %LOGDIR/hsts%TESTNUMBER http://this.hsts.example./%TESTNUMBER http://another.example.com/%TESTNUMBER0002 http://third.example.com/%TESTNUMBER0003
 </command>
 </client>
 
@@ -67,6 +76,12 @@ Proxy-Connection: Keep-Alive
 
 GET http://another.example.com/%TESTNUMBER0002 HTTP/1.1
 Host: another.example.com
+User-Agent: curl/%VERSION
+Accept: */*
+Proxy-Connection: Keep-Alive
+
+GET http://third.example.com/%TESTNUMBER0003 HTTP/1.1
+Host: third.example.com
 User-Agent: curl/%VERSION
 Accept: */*
 Proxy-Connection: Keep-Alive

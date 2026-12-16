@@ -71,6 +71,7 @@
 #include "vtls/vtls.h"
 #include "vssh/vssh.h"
 #include "transfer.h"
+#include "sendf.h"
 #include "curl_addrinfo.h"
 #include "curl_trc.h"
 #include "progress.h"
@@ -270,6 +271,8 @@ CURLcode Curl_close(struct Curl_easy **datap)
   Curl_ssl_close_all(data);
   Curl_peer_unlink(&data->state.origin);
   Curl_peer_unlink(&data->state.initial_origin);
+  Curl_peer_unlink(&data->state.authhost_origin);
+  Curl_peer_unlink(&data->state.authproxy_peer);
 #ifndef CURL_DISABLE_RTSP
   Curl_peer_unlink(&data->state.rtsp_session_origin);
 #endif
@@ -293,7 +296,6 @@ CURLcode Curl_close(struct Curl_easy **datap)
   Curl_http_auth_cleanup_digest(data);
 #endif
   curlx_safefree(data->state.most_recent_ftp_entrypath);
-  curlx_safefree(data->info.contenttype);
   curlx_safefree(data->info.wouldredirect);
   curlx_safefree(data->info.effective_url);
 
@@ -345,18 +347,11 @@ void Curl_init_userdefined(struct Curl_easy *data)
 
   Curl_u8_strset_init(&set->a.strings);
 
-#if defined(__clang__) && __clang_major__ >= 16
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wcast-function-type-strict"
-#endif
   /* use fwrite as default function to store output */
-  set->fwrite_func = (curl_write_callback)fwrite;
+  set->fwrite_func = Curl_default_fwrite;
 
   /* use fread as default function to read input */
-  set->fread_func_set = (curl_read_callback)fread;
-#if defined(__clang__) && __clang_major__ >= 16
-#pragma clang diagnostic pop
-#endif
+  set->fread_func_set = Curl_default_fread;
   set->is_fread_set = 0;
 
   set->seek_client = ZERO_NULL;
@@ -1546,6 +1541,12 @@ static CURLcode setup_connection_internals(struct Curl_easy *data,
     peer = Curl_conn_get_first_peer(conn);
     if(!peer)
       return CURLE_FAILED_INIT;
+    if(peer->zoneid && !peer->scopeid && peer->ipv6_linklocal &&
+       strcmp(peer->zoneid, "0")) {
+      failf(data, "IPv6 zone '%s' not found for link-local address %s",
+            peer->zoneid, peer->hostname);
+      return CURLE_COULDNT_CONNECT;
+    }
     conn->scope_id = peer->scopeid;
   }
 #endif

@@ -24,7 +24,7 @@
 #include "unitcheck.h"
 #include "hash.h"
 
-static const size_t slots = 3;
+static const uint16_t slots1603 = 3;
 
 static void t1603_mydtor(void *p)
 {
@@ -44,7 +44,7 @@ static void my_elem_dtor(const void *key, size_t key_len, void *p)
 
 static CURLcode t1603_setup(struct Curl_hash *hash_static)
 {
-  Curl_hash_init(hash_static, slots, CURL_HASH_TYPE_BYTES, t1603_mydtor);
+  Curl_hash_init(hash_static, slots1603, CURL_HASH_TYPE_BYTES, t1603_mydtor);
   return CURLE_OK;
 }
 
@@ -57,7 +57,7 @@ static void t1603_test_socket_type(void)
 {
   struct Curl_hash hash;
   curl_socket_t key = 1;
-  curl_socket_t collision = (curl_socket_t)(slots + 1);
+  curl_socket_t collision = (curl_socket_t)(slots1603 + 1);
   int value = 1;
   int collision_value = 2;
   int replacement_value = 3;
@@ -66,7 +66,7 @@ static void t1603_test_socket_type(void)
   int high_value = 4;
 #endif
 
-  Curl_hash_init(&hash, slots, CURL_HASH_TYPE_SOCKET, t1603_mydtor);
+  Curl_hash_init(&hash, slots1603, CURL_HASH_TYPE_SOCKET, t1603_mydtor);
   fail_unless(!Curl_hash_add(&hash, &key, sizeof(key) - 1, &value),
               "invalid socket key length was accepted");
   fail_unless(!hash.table, "invalid socket key allocated a hash table");
@@ -128,10 +128,10 @@ static CURLcode test_unit1603(const char *arg)
   /* Ensure the key hashes are as expected in order to test both hash
      collisions and a full table. Unfortunately, the hashes can vary
      between architectures. */
-  if(hash_str(key1, strlen(key1), slots) != 1 ||
-     hash_str(key2, strlen(key2), slots) != 0 ||
-     hash_str(key3, strlen(key3), slots) != 2 ||
-     hash_str(key4, strlen(key4), slots) != 1)
+  if(hash_str(key1, strlen(key1), slots1603) != 1 ||
+     hash_str(key2, strlen(key2), slots1603) != 0 ||
+     hash_str(key3, strlen(key3), slots1603) != 2 ||
+     hash_str(key4, strlen(key4), slots1603) != 1)
     curl_mfprintf(stderr,
                   "Warning: hashes are not computed as expected on this "
                   "architecture; test coverage is less comprehensive\n");

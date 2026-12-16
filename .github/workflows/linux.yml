@@ -530,7 +530,7 @@ jobs:
 
       - name: 'install prereqs (i686)'
         if: ${{ contains(matrix.build.name, 'i686') }}
-        timeout-minutes: 2
+        timeout-minutes: 3
         uses: $/.github/actions/pkg-install
         with:
           apt: >-

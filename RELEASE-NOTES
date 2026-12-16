@@ -4,8 +4,8 @@ curl and libcurl 8.24.1
  Command line options:         278
  curl_easy_setopt() options:   312
  Public functions in libcurl:  100
- Authors:                      1623
- Contributors:                 3966
+ Authors:                      1626
+ Contributors:                 3970
 
 This release includes the following changes:
 
@@ -13,6 +13,8 @@ This release includes the following changes:
 This release includes the following bugfixes:
 
  o BINDINGS: add Gabriel for Swift [27]
+ o cmake: require a TLS backend for legacy LDAPS (including WinLDAP) [61]
+ o cmake: require TLS backend for LDAPS [65]
  o configure: without SSL, disable LDAPS too [52]
  o content_encoding: make raw deflate detection independent of splits [24]
  o cookie: expire immedately on negative overflow [11]
@@ -28,22 +30,33 @@ This release includes the following bugfixes:
  o ftp: pollset busy wait fix [44]
  o getinmemory: limit the response body to 1 MiB [23]
  o gnutls: finish a server-initiated renegotiation before reading data [35]
+ o gnutls: tweak quic priority list [74]
+ o gsasl: refuse excessive SCRAM iteration counts [75]
  o gtls: shutdown without reading from peer [57]
  o h1-proxy: clear newurl on exiting connect loop [32]
+ o http/rtsp: response header limits in writer [79]
  o http: close stream/connection on 417 [40]
+ o http: don't send "upgrade: h2c" to HTTP proxies [81]
  o http: fix `-Wunused-parameter` in !basic-auth + !bearer-auth builds [59]
  o http: fix unused arg/variable compiler warnings with auth methods disabled [28]
  o http_aws_sigv4: sign an empty payload after a redirect to GET [18]
+ o http_aws_sigv4: sign query parameters with an empty name [68]
  o http_aws_sigv4: wipe temporary secret and signing keys on exit [37]
+ o httpsig: refuse non-ASCII bytes in Signature-Input strings [71]
  o idn: avoid libidn2 fallback for deviation reasons [14]
  o lib: slist with less code, DoH with Accept: application/dns-message [30]
  o libssh2: fix handling with a broken syntax known_hosts file [62]
+ o mqtt: do not let incoming messages delay PINGREQ [69]
  o multi: clear transfer timers before detaching in curl_multi_cleanup [2]
+ o multi: close the connection when a transfer times out [70]
+ o multi: rewind an upload that was read after the response arrived [51]
  o multi: rewind the upload when downgrading to HTTP/1.1 [19]
+ o netrc: skip comments correctly [76]
  o openssl+sectrust: handling of tlsv1.2 sessions [26]
  o openssl: keep SSL_MODE_AUTO_RETRY for QUIC to process all session tickets [47]
  o openssl: report the negotiated group with BoringSSL and AWS-LC [48]
  o OS400: fix build: ccsidcurl [3]
+ o pingpong: allow slow uploads for IMAP and SMTP [80]
  o pytest dnsd: improved reliability [49]
  o setopt: a NULLed COOKIEFILE disables cookie engine proper [39]
  o setopt: HSTS stays enabled when dropping an HSTS share [17]
@@ -62,11 +75,15 @@ This release includes the following bugfixes:
  o tool_operate: allow subsequent transfers to continue [15]
  o tool_operate: fail transfer setups properly [16]
  o tool_writeout: remove superfluous check for non-NULL URL [56]
+ o transfer: flush old netrc cache on transfer start [67]
+ o transfer: flush unpaused in perform [77]
  o unittested: replace `find` and `grep` commands with Perl code [33]
+ o vauth: wipe temporary HTTP Digest credential material [64]
  o vdns: define `USE_CURL_ASYNC` macro early, from `curl_setup.h` [10]
  o vdns: fix !doh + https-rr + !threaded-resolver build error [60]
  o vdns: fix !doh + https-rr + !threaded-resolver compiler warnings [13]
  o winldap: check user/password unicode conversion results before auth [20]
+ o wolfssl: disable session reuse for ECH [73]
  o write-out: honor --proto-default for input URL parts [4]
  o ws: make curl_ws_recv() fail after a decode error [7]
 
@@ -87,13 +104,15 @@ Planned upcoming removals include:
 This release would not have looked like this without help, code, reports and
 advice from friends like these:
 
+Since curl-8_24_0:
   Andrew Hutson, Andrew Kirillov, Arsenio Zolotarini, AYMENJD, Bob Swanson,
-  Christian Sagstetter, Daniel Stenberg, etipton-splunk on github,
-  freedom-winds, Graham Campbell, Guido Iaquinti, Ion Bazan, Kirill Petunin,
-  lingyicute, Mehmet Rıfat Özkal, michael5757 on github, Nikhil Bharti,
-  pere-at-pere on github, Rainer Jung, renovate[bot], Stam Kapetanakis,
+  Christian Sagstetter, ᴄʜʀɪsᴛᴏᴘʜᴇʀ ᴍᴇɴɢ, Daniel Stenberg, Enfilade,
+  etipton-splunk on github, freedom-winds, Graham Campbell, Guido Iaquinti,
+  Ion Bazan, Kirill Petunin, lingyicute, Mehmet Rıfat Özkal,
+  michael5757 on github, Nikhil, Nikhil Bharti, pere-at-pere on github,
+  Rahil Sahu, Rainer Jung, renovate[bot], Scorpion, Stam Kapetanakis,
   Stefan Eissing, Viktor Szakats, whatchamacallem, Zheng Yu
-  (25 contributors)
+  (30 contributors)
 
 References to bug reports and discussions on issues:
 
@@ -146,6 +165,7 @@ References to bug reports and discussions on issues:
  [47] = https://curl.se/bug/?i=24414
  [48] = https://curl.se/bug/?i=24404
  [49] = https://curl.se/bug/?i=24440
+ [51] = https://curl.se/bug/?i=24449
  [52] = https://curl.se/bug/?i=24444
  [54] = https://curl.se/bug/?i=24442
  [56] = https://curl.se/bug/?i=24441
@@ -153,4 +173,20 @@ References to bug reports and discussions on issues:
  [58] = https://curl.se/bug/?i=24425
  [59] = https://curl.se/bug/?i=24437
  [60] = https://curl.se/bug/?i=24434
+ [61] = https://curl.se/bug/?i=24489
  [62] = https://curl.se/bug/?i=24420
+ [64] = https://curl.se/bug/?i=24482
+ [65] = https://curl.se/bug/?i=24448
+ [67] = https://curl.se/bug/?i=24467
+ [68] = https://curl.se/bug/?i=24456
+ [69] = https://curl.se/bug/?i=24446
+ [70] = https://curl.se/bug/?i=24458
+ [71] = https://curl.se/bug/?i=24459
+ [73] = https://curl.se/bug/?i=24393
+ [74] = https://curl.se/bug/?i=24473
+ [75] = https://curl.se/bug/?i=24466
+ [76] = https://curl.se/bug/?i=24464
+ [77] = https://curl.se/bug/?i=24435
+ [79] = https://curl.se/bug/?i=24474
+ [80] = https://curl.se/bug/?i=24461
+ [81] = https://curl.se/bug/?i=24463

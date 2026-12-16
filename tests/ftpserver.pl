@@ -2338,8 +2338,17 @@ sub RETR_ftp {
             $rest = 0; # reset REST offset again
         }
         if($retrweirdo) {
-            sendcontrol "150 Binary data connection for $testno () ($size bytes).\r\n",
-            "226 File transfer complete\r\n";
+            my $sz = "($size bytes)";
+            my $done = "File transfer complete";
+            if($retrnosize) {
+                # the size is only in the 226, with a thousands separator
+                (my $num = $size) =~ s/(\d)(?=(\d{3})+$)/$1,/g;
+                $sz = "size?";
+                $done = "Transfer complete. $num bytes transferred.";
+            }
+            # one write, so that both replies arrive at once
+            sendcontrol "150 Binary data connection for $testno () $sz.\r\n" .
+              "226 $done\r\n";
 
             for(@data) {
                 my $send = $_;

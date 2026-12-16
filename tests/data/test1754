@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP Basic auth
+CURLOPT_HTTPAUTH
+libtest
+</keywords>
+</info>
+
+<reply>
+<data1000 crlf="headers">
+HTTP/1.1 401 Authorization Required
+WWW-Authenticate: Basic realm="first"
+Content-Length: 0
+
+</data1000>
+<data1001 crlf="headers">
+HTTP/1.1 200 OK
+Content-Length: 6
+
+first
+</data1001>
+<data2000 crlf="headers">
+HTTP/1.1 401 Authorization Required
+WWW-Authenticate: Basic realm="second"
+Content-Length: 0
+
+</data2000>
+<data2001 crlf="headers">
+HTTP/1.1 200 OK
+Content-Length: 7
+
+second
+</data2001>
+</reply>
+
+<client>
+<server>
+http
+</server>
+<name>
+CURLAUTH_ANY, reused handle asks the next host before using Basic
+</name>
+<command>
+http://%HOSTIP:%HTTPPORT/%TESTNUMBER1000 http://second.host:%HTTPPORT/%TESTNUMBER2000 second.host:%HTTPPORT:%HOSTIP
+</command>
+</client>
+
+<verify>
+<protocol crlf="headers">
+GET /%TESTNUMBER1000 HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+Accept: */*
+
+GET /%TESTNUMBER1000 HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+Authorization: Basic %b64[iam:myself]b64%
+Accept: */*
+
+GET /%TESTNUMBER2000 HTTP/1.1
+Host: second.host:%HTTPPORT
+Accept: */*
+
+GET /%TESTNUMBER2000 HTTP/1.1
+Host: second.host:%HTTPPORT
+Authorization: Basic %b64[you:yours]b64%
+Accept: */*
+
+</protocol>
+</verify>
+</testcase>

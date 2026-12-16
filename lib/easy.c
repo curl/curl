@@ -74,6 +74,7 @@
 #include "bufref.h"
 #include "altsvc.h"
 #include "hsts.h"
+#include "headers.h"
 #include "curl_sspi.h" /* Curl_sspi_global_init()/Curl_sspi_global_cleanup() */
 #include "curlx/timeval.h" /* for curlx_now_init() */
 #include "curlx/version_win32.h" /* for curlx_verify_windows_init() */
@@ -1211,7 +1212,10 @@ void curl_easy_reset(CURL *curl)
     /* zero out authentication data: */
     memset(&data->state.authhost, 0, sizeof(struct auth));
     memset(&data->state.authproxy, 0, sizeof(struct auth));
+    Curl_peer_unlink(&data->state.authhost_origin);
+    Curl_peer_unlink(&data->state.authproxy_peer);
 
+    Curl_headers_cleanup(data);
 #if !defined(CURL_DISABLE_HTTP) && !defined(CURL_DISABLE_DIGEST_AUTH)
     Curl_http_auth_cleanup_digest(data);
 #endif

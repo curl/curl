@@ -12,12 +12,17 @@ mark the beginning and the end of all sections, and each label must be written
 in its own line. Comments are either XML-style (enclosed with `<!--` and
 `-->`) or shell script style (beginning with `#`) and must appear on their own
 lines and not alongside actual test data. Test data files are syntactically
-valid XML; lack of support for character entities is a big difference but macros
-like %CR fill that particular role here.
+valid XML; lack of support for character entities is a big difference but
+macros like `%CR` fill that particular role here.
 
 Each test case source exists as a file matching the format
 `tests/data/testNUM`, where `NUM` is the unique test number, and must begin
 with a `testcase` tag, which encompasses the remainder of the file.
+
+When creating a new test, pick a random number to reduce the risk of anyone
+else using the same test number at the same time. We offer the
+`./scripts/testnum` script to help with this. This script can also optionally
+provide a set of available consecutive numbers.
 
 # Preprocessing
 
@@ -198,6 +203,9 @@ Available substitute variables include:
 - `%HTTPUNIXPATH` - Path to the Unix socket of the HTTP server
 - `%IMAP6PORT` - IPv6 port number of the IMAP server
 - `%IMAPPORT` - Port number of the IMAP server
+- `%LDAP6PORT` - IPv6 port number of the LDAP server
+- `%LDAPPORT` - Port number of the LDAP server
+- `%LDAPSPORT` - Port number of the LDAPS server
 - `%LOGDIR` - Log directory relative to %PWD
 - `%MQTTPORT` - Port number of the MQTT server
 - `%MQTTSPORT` - Port number of the MQTTS server
@@ -391,7 +399,8 @@ issue.
 - `DELAY [command] [secs]` - Delay responding to this command for the given
   time
 - `RETRWEIRDO` - Enable the "weirdo" RETR case when multiple response lines
-   appear at once when a file is transferred
+   appear at once when a file is transferred. With `RETRNOSIZE`, the size is
+   only in the 226 response, as in "1,234 bytes transferred"
 - `RETRNOSIZE` - Make sure the RETR response does not contain the size of the
   file
 - `RETRSIZE [size]` - Force RETR response to contain the specified size
@@ -465,6 +474,9 @@ What server(s) this test case requires/uses. Available servers:
 - `https-mtls`
 - `http-unix`
 - `imap`
+- `ldap`
+- `ldap-ipv6`
+- `ldaps`
 - `mqtt`
 - `pop3`
 - `rtsp`

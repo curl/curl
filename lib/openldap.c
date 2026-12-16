@@ -452,7 +452,12 @@ static int ldapsb_tls_close(Sockbuf_IO_Desc *sbiod)
     if(conn) {
       struct ldapconninfo *li = Curl_conn_meta_get(conn, CURL_META_LDAP_CONN);
       if(li && (li->dupfd != CURL_SOCKET_BAD)) {
+#ifdef _WIN32
         sclose(li->dupfd);
+#else
+        /* dupfd was duplicated with fcntl()/dup(), untracked by memdebug */
+        CURL_SCLOSE(li->dupfd);
+#endif
         li->dupfd = CURL_SOCKET_BAD;
       }
     }
@@ -563,6 +568,14 @@ static CURLcode oldap_ssl_connect(struct Curl_easy *data, ldapstate newstate)
     if((ldap_get_option(li->ld, LDAP_OPT_SOCKBUF, &sb) != LDAP_OPT_SUCCESS) ||
        ber_sockbuf_add_io(sb, &ldapsb_tls, LBER_SBIOD_LEVEL_TRANSPORT, data))
       return CURLE_FAILED_INIT;
+    /* The TLS handler closes dupfd. Remove the SDK's own TCP handler so that
+       it does not shut down and close the same descriptor again on unbind. */
+    if(ber_sockbuf_remove_io(sb, &ber_sockbuf_io_tcp,
+                             LBER_SBIOD_LEVEL_PROVIDER)) {
+      (void)ber_sockbuf_remove_io(sb, &ldapsb_tls,
+                                  LBER_SBIOD_LEVEL_TRANSPORT);
+      return CURLE_FAILED_INIT;
+    }
     li->recv = conn->do_recv;
     li->send = conn->do_send;
   }
@@ -683,7 +696,7 @@ static CURLcode oldap_connect(struct Curl_easy *data, bool *done)
 #ifdef HAVE_FCNTL
     if((dupfd != CURL_SOCKET_BAD) &&
        (fcntl(dupfd, F_SETFD, FD_CLOEXEC) < 0)) {
-      sclose(dupfd);
+      CURL_SCLOSE(dupfd);
       dupfd = CURL_SOCKET_BAD;
     }
 #endif /* HAVE_FCNTL */
@@ -695,8 +708,13 @@ static CURLcode oldap_connect(struct Curl_easy *data, bool *done)
       goto out;
     }
     rc = ldap_init_fd((ber_socket_t)dupfd, li->proto, hosturl, &li->ld);
-    if(rc)
+    if(rc) {
+#ifdef _WIN32
       sclose(dupfd);
+#else
+      CURL_SCLOSE(dupfd);
+#endif
+    }
     else
       /* store the socket, as when this is used by TLS we close this ourselves
          and at this point the code does not yet know if this will use TLS or
@@ -1352,6 +1370,10 @@ static CURLcode oldap_recv(struct Curl_easy *data,
       result = client_write(data, STRCONST("\n"), NULL, 0, NULL, 0);
     if(!result)
       result = CURLE_AGAIN;
+    break;
+  case LDAP_RES_SEARCH_REFERENCE:
+    /* Referrals are disabled; ignore and keep reading */
+    result = CURLE_AGAIN;
     break;
   }
 

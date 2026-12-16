@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP PUT
+CURLOPT_KEEP_SENDING_ON_ERROR
+CURLOPT_FOLLOWLOCATION
+libtest
+</keywords>
+</info>
+
+# auth_required makes the server respond without waiting for the body. The
+# 100 Continue lets the client send the second body without waiting.
+<reply>
+<servercmd>
+auth_required
+</servercmd>
+<data crlf="headers">
+HTTP/1.1 307 Temporary Redirect
+Location: %TESTNUMBER0001
+Content-Length: 0
+
+</data>
+<data1 crlf="headers">
+HTTP/1.1 100 Continue
+
+HTTP/1.1 200 OK
+Content-Length: 6
+
+-bar-
+</data1>
+<datacheck crlf="headers">
+HTTP/1.1 307 Temporary Redirect
+Location: %TESTNUMBER0001
+Content-Length: 0
+
+HTTP/1.1 100 Continue
+
+HTTP/1.1 200 OK
+Content-Length: 6
+
+-bar-
+</datacheck>
+</reply>
+
+<client>
+<server>
+http
+</server>
+<name>
+HTTP PUT with CURLOPT_KEEP_SENDING_ON_ERROR and an early redirect
+</name>
+<command>
+http://%HOSTIP:%HTTPPORT/%TESTNUMBER
+</command>
+</client>
+
+<verify>
+<protocol crlf="yes" nonewline="yes">
+PUT /%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+Accept: */*
+Expect: 100-continue
+Content-Length: 38
+
+upload-that-is-sent-after-the-redirectPUT /%TESTNUMBER0001 HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+Accept: */*
+Expect: 100-continue
+Content-Length: 38
+
+upload-that-is-sent-after-the-redirect
+</protocol>
+</verify>
+</testcase>

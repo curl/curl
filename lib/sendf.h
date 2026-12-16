@@ -410,4 +410,12 @@ CURLcode Curl_creader_set_fread(struct Curl_easy *data, curl_off_t len);
 CURLcode Curl_creader_set_buf(struct Curl_easy *data,
                               const char *buf, size_t blen);
 
+/**
+ * Default write and read callbacks, calling fwrite() and fread().
+ */
+size_t Curl_default_fwrite(char *buffer, size_t size, size_t nitems,
+                           void *outstream);
+size_t Curl_default_fread(char *buffer, size_t size, size_t nitems,
+                          void *instream);
+
 #endif /* HEADER_CURL_SENDF_H */
