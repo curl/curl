@@ -1007,7 +1007,8 @@ static int mime_part_rewind(curl_mimepart *part)
   if(part->flags & MIME_BODY_ONLY)
     targetstate = MIMESTATE_BODY;
   cleanup_encoder_state(&part->encstate);
-  if(part->state.state > targetstate) {
+  /* A part without content has nothing to seek */
+  if((part->kind != MIMEKIND_NONE) && (part->state.state > targetstate)) {
     res = CURL_SEEKFUNC_CANTSEEK;
     if(part->seekfunc) {
       res = part->seekfunc(part->arg, (curl_off_t)0, SEEK_SET);
