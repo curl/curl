@@ -5204,6 +5204,7 @@ static CURLcode ossl_send(struct Curl_cfilter *cf,
       failf(data, OSSL_PACKAGE " SSL_write: %s, errno %d",
             error_buffer, sockerr);
       result = CURLE_SEND_ERROR;
+      connclose(data->conn); /* mark it for closure */
       goto out;
     }
     case SSL_ERROR_SSL: {
@@ -5213,6 +5214,7 @@ static CURLcode ossl_send(struct Curl_cfilter *cf,
       failf(data, "SSL_write() error: %s",
             ossl_strerror(sslerror, error_buffer, sizeof(error_buffer)));
       result = CURLE_SEND_ERROR;
+      connclose(data->conn); /* mark it for closure */
       goto out;
     }
     default:
@@ -5220,6 +5222,7 @@ static CURLcode ossl_send(struct Curl_cfilter *cf,
       failf(data, OSSL_PACKAGE " SSL_write: %s, errno %d",
             SSL_ERROR_to_str(err), SOCKERRNO);
       result = CURLE_SEND_ERROR;
+      connclose(data->conn); /* mark it for closure */
       goto out;
     }
   }
