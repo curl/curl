@@ -1565,6 +1565,12 @@ static CURLcode read_pkt_to_send(void *userp,
               nghttp3_strerror(rv));
         return CURLE_SEND_ERROR;
       }
+      /* the FIN only goes out together with the last of the data */
+      if(fin && ((uint64_t)ndatalen == nghttp3_vec_len(vec, veccnt))) {
+        struct h3_stream_ctx *stream = cf_ngtcp2_get_stream(ctx, stream_id);
+        if(stream)
+          stream->send_closed = TRUE;
+      }
     }
 
     if(n > 0) {
