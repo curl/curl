@@ -40,6 +40,9 @@ error 45.
 
 ##
 
+If the URL host is an IPv6 link-local address without a zone ID, curl uses
+the named interface as its zone.
+
 curl does not support using network interface names for this option on
 Windows.
 

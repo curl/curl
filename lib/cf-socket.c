@@ -387,6 +387,31 @@ int Curl_sock_nosigpipe(curl_socket_t sockfd)
 #endif /* USE_SO_NOSIGPIPE */
 
 #if defined(USE_IPV6) && defined(HAVE_SOCKADDR_IN6_SIN6_SCOPE_ID)
+/* Return the index of the network interface that CURLOPT_INTERFACE names,
+   or 0 if it names none */
+static uint32_t interface_scope_id(struct Curl_easy *data)
+{
+  uint32_t scope_id = 0;
+#if defined(HAVE_IF_NAMETOINDEX) && defined(HAVE_NET_IF_H)
+  char *dev = NULL, *iface = NULL;
+
+  if(data->conn->interface_opts &&
+     !Curl_parse_interface(data->conn->interface_opts, &dev, &iface, NULL)) {
+    const char *name = iface ? iface : dev;
+    if(name)
+      scope_id = (uint32_t)if_nametoindex(name);
+    if(scope_id)
+      infof(data, "using scope_id=%lu of interface %s for link-local address",
+            (unsigned long)scope_id, name);
+  }
+  curlx_free(dev);
+  curlx_free(iface);
+#else
+  (void)data;
+#endif
+  return scope_id;
+}
+
 static uint32_t get_scope_id(struct Curl_easy *data,
                              struct sockaddr_in6 *sa6)
 {
@@ -397,31 +422,35 @@ static uint32_t get_scope_id(struct Curl_easy *data,
   scope_id = sa6->sin6_scope_id;
   if(!scope_id && IN6_IS_ADDR_LINKLOCAL(&sa6->sin6_addr)) {
     /* The resolver did not set scope_id for this link-local address.
-     * Try to determine it from the system's network interfaces.
+     * Use the interface that CURLOPT_INTERFACE names, if any. Otherwise
+     * try to determine it from the system's network interfaces.
      * Without a scope_id, connect() to a link-local address fails
      * with EINVAL on Linux.
      * NOTE: On multi-homed hosts with several interfaces having
-     * link-local addresses, this picks the first one found, which
+     * link-local addresses, that guess picks the first one found, which
      * may not be the correct outgoing interface. */
+    scope_id = interface_scope_id(data);
 #if defined(HAVE_GETIFADDRS) && defined(HAVE_NET_IF_H)
-    struct ifaddrs *ifa, *ifa_list;
-    if(getifaddrs(&ifa_list) == 0) {
-      for(ifa = ifa_list; ifa; ifa = ifa->ifa_next) {
-        if(ifa->ifa_addr && ifa->ifa_addr->sa_family == AF_INET6 &&
-           (ifa->ifa_flags & IFF_UP) &&
-           !(ifa->ifa_flags & IFF_LOOPBACK)) {
-          struct sockaddr_in6 *s6 = (void *)ifa->ifa_addr;
-          if(IN6_IS_ADDR_LINKLOCAL(&s6->sin6_addr) && s6->sin6_scope_id) {
-            scope_id = s6->sin6_scope_id;
-            infof(data,
-                  "determined scope_id=%lu for link-local address "
-                  "from local interface",
-                  (unsigned long)scope_id);
-            break;
+    if(!scope_id) {
+      struct ifaddrs *ifa, *ifa_list;
+      if(getifaddrs(&ifa_list) == 0) {
+        for(ifa = ifa_list; ifa; ifa = ifa->ifa_next) {
+          if(ifa->ifa_addr && ifa->ifa_addr->sa_family == AF_INET6 &&
+             (ifa->ifa_flags & IFF_UP) &&
+             !(ifa->ifa_flags & IFF_LOOPBACK)) {
+            struct sockaddr_in6 *s6 = (void *)ifa->ifa_addr;
+            if(IN6_IS_ADDR_LINKLOCAL(&s6->sin6_addr) && s6->sin6_scope_id) {
+              scope_id = s6->sin6_scope_id;
+              infof(data,
+                    "determined scope_id=%lu for link-local address "
+                    "from local interface",
+                    (unsigned long)scope_id);
+              break;
+            }
           }
         }
+        freeifaddrs(ifa_list);
       }
-      freeifaddrs(ifa_list);
     }
 #endif /* HAVE_GETIFADDRS && HAVE_NET_IF_H */
   }

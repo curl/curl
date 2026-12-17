@@ -40,6 +40,9 @@ If `if!` or `ifhost!` is specified but the parameter does not match an existing
 interface, *CURLE_INTERFACE_FAILED* is returned from the libcurl function used
 to perform the transfer.
 
+If the URL host is an IPv6 link-local address without a zone ID, libcurl uses
+the named interface as its zone.
+
 libcurl does not support using network interface names for this option on
 Windows.
 
