@@ -35,6 +35,11 @@ bool Curl_ngh2_valid(struct curl_ngh2 *ngh2)
   return ngh2->s && !ngh2->fatal_rv;
 }
 
+bool Curl_ngh2_in_session(const struct curl_ngh2 *ngh2)
+{
+  return ngh2->in_send || ngh2->in_recv;
+}
+
 bool Curl_ngh2_is_fatal(struct curl_ngh2 *ngh2, int rv)
 {
   if(ngh2->fatal_rv)
@@ -171,7 +176,13 @@ int Curl_ngh2_session_send(struct curl_ngh2 *ngh2)
   int rv;
   if(ngh2->fatal_rv)
     return ngh2->fatal_rv;
+  if(Curl_ngh2_in_session(ngh2)) {
+    DEBUGASSERT(0);
+    return 0;
+  }
+  ngh2->in_send = TRUE;
   rv = ngh2_check(ngh2, nghttp2_session_send(ngh2->s));
+  ngh2->in_send = FALSE;
   /* a callback might trigger a fatal state without session_send()
    * noticing. Check again. */
   return ngh2->fatal_rv ? ngh2->fatal_rv : rv;
@@ -211,7 +222,13 @@ ssize_t Curl_ngh2_session_mem_recv(struct curl_ngh2 *ngh2, const uint8_t *in,
   ssize_t rv;
   if(ngh2->fatal_rv)
     return ngh2->fatal_rv;
+  if(Curl_ngh2_in_session(ngh2)) {
+    DEBUGASSERT(0);
+    return 0;
+  }
+  ngh2->in_recv = TRUE;
   rv = ngh2_checks(ngh2, nghttp2_session_mem_recv(ngh2->s, in, inlen));
+  ngh2->in_recv = FALSE;
   /* the session might encounter a fatal state in a callback,
    * but session_mem_rec() might not notice and return a non-error.
    * Check again. */

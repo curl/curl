@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP/2
+CURLOPT_CONNECT_ONLY
+CURLOPT_DEBUGFUNCTION
+curl_easy_pause
+libtest
+</keywords>
+</info>
+
+<reply>
+<data crlf="headers" nocheck="yes">
+HTTP/1.1 400 Bad Request
+Content-Length: 0
+
+</data>
+</reply>
+
+<client>
+<features>
+h2c
+verbose-strings
+</features>
+<server>
+http
+</server>
+<name>
+HTTP/2 curl_easy_pause from debug callback during GOAWAY send
+</name>
+<command>
+http://%HOSTIP:%HTTPPORT/%TESTNUMBER
+</command>
+</client>
+
+<verify>
+<stdout mode="text">
+pause: rc=0
+paused=1
+</stdout>
+</verify>
+</testcase>

@@ -332,6 +332,9 @@ static CURLcode cf_h2_update_local_win(struct Curl_cfilter *cf,
   int32_t dwsize;
   int rv;
 
+  if(stream->id <= 0 || stream->closed)
+    return CURLE_OK;
+
   dwsize = (stream->write_paused || stream->xfer_result) ?
            0 : cf_h2_get_desired_local_win(cf, data);
   if(dwsize != stream->local_window_size) {
@@ -465,7 +468,7 @@ static void http2_data_done(struct Curl_cfilter *cf, struct Curl_easy *data)
       flush_egress = TRUE;
     }
 
-    if(flush_egress) {
+    if(flush_egress && !Curl_ngh2_in_session(&ctx->ngh2)) {
       (void)Curl_ngh2_session_send(&ctx->ngh2);
       (void)nw_out_flush(cf, data);
     }
@@ -2677,8 +2680,11 @@ static CURLcode http2_data_pause(struct Curl_cfilter *cf,
     if(result)
       return result;
 
-    /* attempt to send the window update */
-    (void)h2_progress_egress(cf, data);
+    /* Attempt to send the window update, unless we are currently inside
+     * nghttp2 processing (e.g. a callback invoked curl_easy_pause()), in
+     * which case egress will run once the active nghttp2 call returns. */
+    if(!Curl_ngh2_in_session(&ctx->ngh2))
+      (void)h2_progress_egress(cf, data);
 
     if(!pause) {
       /* Unpausing a h2 transfer, requires it to be run again. The server
