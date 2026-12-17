@@ -1183,15 +1183,10 @@ static CURLcode follow_parse_url(struct Curl_easy *data, const char *newurl,
     }
 
 #ifndef CURL_DISABLE_DIGEST_AUTH
-    {
-      bool same_origin = Curl_url_same_origin(u, data->state.uh);
-      curl_url_cleanup(u);
-      if(!same_origin)
-        Curl_auth_digest_cleanup(&data->state.digest);
-    }
-#else
-    curl_url_cleanup(u);
+    if(data->state.digest && !Curl_url_same_origin(u, data->state.uh))
+      Curl_http_auth_cleanup_digest_one(data, FALSE);
 #endif
+    curl_url_cleanup(u);
   }
   return CURLE_OK;
 }

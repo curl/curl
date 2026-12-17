@@ -292,9 +292,7 @@ CURLcode Curl_close(struct Curl_easy **datap)
   if(!data->share || !data->share->hsts)
     Curl_hsts_cleanup(&data->hsts);
 #endif
-#if !defined(CURL_DISABLE_HTTP) && !defined(CURL_DISABLE_DIGEST_AUTH)
   Curl_http_auth_cleanup_digest(data);
-#endif
   curlx_safefree(data->state.most_recent_ftp_entrypath);
   curlx_safefree(data->info.wouldredirect);
   curlx_safefree(data->info.effective_url);
@@ -325,7 +323,8 @@ CURLcode Curl_close(struct Curl_easy **datap)
   Curl_freeset(data);
   Curl_headers_cleanup(data);
   Curl_netrc_cleanup(&data->state.netrc);
-#ifndef CURL_DISABLE_DIGEST_AUTH
+#if !defined(CURL_DISABLE_HTTP) && !defined(CURL_DISABLE_DIGEST_AUTH) && \
+  !defined(CURL_DISABLE_PROXY)
   curlx_free(data->state.envproxy);
 #endif
   curlx_memzero(data, sizeof(*data));

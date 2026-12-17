@@ -32,7 +32,7 @@
 #include "http_proxy.h"
 #include "strcase.h"
 #include "url.h"
-#include "vauth/vauth.h"
+#include "http_digest.h"
 #include "curlx/inet_pton.h"
 #include "curlx/strparse.h"
 
@@ -675,7 +675,7 @@ CURLcode Curl_proxy_init_conn(struct Curl_easy *data,
 #ifndef CURL_DISABLE_DIGEST_AUTH
     if(!Curl_safecmp(data->state.envproxy, proxy)) {
       /* proxy changed */
-      Curl_auth_digest_cleanup(&data->state.proxydigest);
+      Curl_http_auth_cleanup_digest_one(data, TRUE);
       curlx_free(data->state.envproxy);
       data->state.envproxy = curlx_strdup(proxy);
     }
