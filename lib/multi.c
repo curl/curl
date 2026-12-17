@@ -3051,6 +3051,9 @@ CURLMcode curl_multi_cleanup(CURLM *m)
     void *entry;
     uint32_t mid;
 
+    /* Do not wake pending transfers while tearing down the multi handle. */
+    Curl_uint32_bset_clear(&multi->pending);
+
     /* First remove all remaining easy handles,
      * close internal ones. admin handle is special */
     if(Curl_uint32_tbl_first(&multi->xfers, &mid, &entry)) {
