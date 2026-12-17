@@ -68,6 +68,7 @@
 #include "progress.h"
 #include "curlx/strdup.h"
 #include "curlx/strcopy.h"
+#include "curlx/win32-fopen.h"
 #ifdef USE_ECH
 #include "curlx/base64.h"
 #endif
@@ -561,6 +562,51 @@ out:
   return success;
 }
 
+#ifdef HAVE_CRL
+static CURLcode wssl_load_crl(WOLFSSL_CTX *ctx, const char *file)
+{
+  struct dynbuf crl;
+  char line[256];
+  bool loaded = FALSE;
+  CURLcode result = CURLE_OK;
+  FILE *fp;
+  if(wolfSSL_CTX_EnableCRL(ctx, WOLFSSL_CRL_CHECKALL) != WOLFSSL_SUCCESS)
+    return CURLE_SSL_CRL_BADFILE;
+#ifdef HAVE_CRL_IO
+  /* Only use the supplied CRLs. */
+  wolfSSL_CTX_SetCRL_IOCb(ctx, NULL);
+#endif
+  fp = curlx_fopen(file, FOPEN_READTEXT);
+  if(!fp)
+    return CURLE_SSL_CRL_BADFILE;
+
+  /* wolfSSL loads one PEM block at a time. */
+  curlx_dyn_init(&crl, DYN_CRLFILE_SIZE);
+  while(fgets(line, sizeof(line), fp)) {
+    if(!curlx_dyn_len(&crl) && !line[strspn(line, " \t\r\n")])
+      continue;
+    result = curlx_dyn_add(&crl, line);
+    if(result)
+      break;
+    if(!strncmp(line, "-----END X509 CRL-----", 22)) {
+      if(wolfSSL_CTX_LoadCRLBuffer(ctx, curlx_dyn_uptr(&crl),
+                                   (long)curlx_dyn_len(&crl),
+                                   WOLFSSL_FILETYPE_PEM) != WOLFSSL_SUCCESS) {
+        result = CURLE_SSL_CRL_BADFILE;
+        break;
+      }
+      loaded = TRUE;
+      curlx_dyn_reset(&crl);
+    }
+  }
+  if(!result && (!loaded || ferror(fp) || curlx_dyn_len(&crl)))
+    result = CURLE_SSL_CRL_BADFILE;
+  curlx_dyn_free(&crl);
+  curlx_fclose(fp);
+  return result;
+}
+#endif
+
 static CURLcode wssl_populate_x509_store(struct Curl_cfilter *cf,
                                          struct Curl_easy *data,
                                          WOLFSSL_X509_STORE *store,
@@ -643,6 +689,15 @@ static CURLcode wssl_populate_x509_store(struct Curl_cfilter *cf,
     infof(data, " CAfile: %s", ssl_cafile ? ssl_cafile : "none");
     infof(data, " CApath: %s", ssl_capath ? ssl_capath : "none");
   }
+#ifdef HAVE_CRL
+  if(conn_config->CRLfile) {
+    CURLcode result = wssl_load_crl(wssl->ssl_ctx, conn_config->CRLfile);
+    if(result) {
+      failf(data, "error loading CRL file: %s", conn_config->CRLfile);
+      return result;
+    }
+  }
+#endif
   (void)store;
   return CURLE_OK;
 }
@@ -1352,13 +1407,16 @@ CURLcode Curl_wssl_ctx_init(struct wssl_ctx *wctx,
       goto out;
   }
 
+  /* Load CRLs before the handshake so we can report file errors directly. */
+  if((conn_config->CRLfile || data->set.ssl_fsslctx) &&
+     !wctx->x509_store_setup) {
+    result = Curl_wssl_setup_x509_store(cf, data, wctx);
+    if(result)
+      goto out;
+  }
+
   /* give application a chance to interfere with SSL set up. */
   if(data->set.ssl_fsslctx) {
-    if(!wctx->x509_store_setup) {
-      result = Curl_wssl_setup_x509_store(cf, data, wctx);
-      if(result)
-        goto out;
-    }
     result = (*data->set.ssl_fsslctx)(data, wctx->ssl_ctx,
                                       data->set.ssl_fsslctxp);
     if(result) {
@@ -1699,6 +1757,14 @@ static CURLcode wssl_handshake(struct Curl_cfilter *cf, struct Curl_easy *data)
                   "continuing anyway");
       return CURLE_OK;
     }
+#ifdef HAVE_CRL
+    else if(detail == CRL_CERT_REVOKED || detail == CRL_MISSING) {
+      failf(data, "server verification failed: %s",
+            detail == CRL_CERT_REVOKED ? "certificate revoked" :
+            "missing CRL");
+      return CURLE_PEER_FAILED_VERIFICATION;
+    }
+#endif
     else if(detail == ASN_AFTER_DATE_E) {
       failf(data, "server verification failed: certificate has expired.");
       return CURLE_PEER_FAILED_VERIFICATION;
@@ -2203,6 +2269,9 @@ const struct Curl_ssl Curl_ssl_wolfssl = {
   SSLSUPP_HTTPS_PROXY |
 #endif
   SSLSUPP_CA_PATH |
+#ifdef HAVE_CRL
+  SSLSUPP_CRLFILE |
+#endif
   SSLSUPP_CAINFO_BLOB |
 #ifdef HAVE_WOLFSSL_CTX_GENERATEECHCONFIG
   SSLSUPP_ECH |

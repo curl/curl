@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTPS
+PEM certificate
+CRL
+</keywords>
+</info>
+
+<client>
+<features>
+wolfssl
+crlfile
+local-http
+</features>
+<server>
+https test-localhost.pem
+</server>
+<name>
+HTTPS with a CA certificate instead of a CRL
+</name>
+<command>
+-4 --cacert %CERTDIR/certs/test-ca.crt --crlfile %CERTDIR/certs/test-ca.crt https://localhost:%HTTPSPORT/%TESTNUMBER
+</command>
+</client>
+
+<verify>
+<errorcode>
+82
+</errorcode>
+</verify>
+</testcase>

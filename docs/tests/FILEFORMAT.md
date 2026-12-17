@@ -516,6 +516,7 @@ Features testable here are:
 - `CharConv`
 - `codeset-utf8` - if the running codeset is UTF-8 capable.
 - `cookies`
+- `crlfile` - the TLS backend supports certificate revocation list files
 - `crypto`
 - `cygwin`
 - `Debug`
