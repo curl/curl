@@ -4520,7 +4520,7 @@ static void infof_certstack(struct Curl_easy *data, const SSL *ssl)
     EVP_PKEY *current_pkey;
     int key_bits;
     int key_sec_bits;
-    int get_group_name;
+    int get_group_name = 0;
     const char *type_name;
 
     current_cert = sk_X509_value(certstack, cert_level);
@@ -4545,12 +4545,12 @@ static void infof_certstack(struct Curl_easy *data, const SSL *ssl)
       char group_name[80] = "";
       get_group_name = EVP_PKEY_get_group_name(current_pkey, group_name,
                                                sizeof(group_name), NULL);
-      curl_msnprintf(group_name_final, sizeof(group_name_final), "/%s",
-                     group_name);
+      if(get_group_name)
+        curl_msnprintf(group_name_final, sizeof(group_name_final), "/%s",
+                       group_name);
     }
     type_name = EVP_PKEY_get0_type_name(current_pkey);
 #else
-    get_group_name = 0;
     type_name = NULL;
 #endif
 
