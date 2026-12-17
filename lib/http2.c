@@ -733,6 +733,7 @@ static struct Curl_easy *h2_duphandle(struct Curl_cfilter *cf,
     http2_data_setup(cf, second, &second_stream);
     second->state.weight = data->state.weight;
     Curl_peer_link(&second->state.initial_origin, data->state.initial_origin);
+    Curl_peer_link(&second->state.origin, data->state.origin);
     if(data->share)
       (void)Curl_share_easy_link(second, data->share);
     /* Never retry this request should it fail */
