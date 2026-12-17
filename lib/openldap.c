@@ -436,7 +436,6 @@ static CURLcode oldap_perform_sasl(struct Curl_easy *data)
   return result;
 }
 
-#ifdef USE_SSL
 static int ldapsb_cfio_setup(Sockbuf_IO_Desc *sbiod, void *arg)
 {
   sbiod->sbiod_pvt = arg;
@@ -611,6 +610,7 @@ static CURLcode oldap_use_cf_io(struct Curl_easy *data)
   }
   return CURLE_OK;
 }
+
 static CURLcode oldap_cf_connect(struct Curl_easy *data, ldapstate newstate)
 {
   struct connectdata *conn = data->conn;
@@ -631,6 +631,7 @@ static CURLcode oldap_cf_connect(struct Curl_easy *data, ldapstate newstate)
   return result;
 }
 
+#ifdef USE_SSL
 /* Send the STARTTLS request */
 static CURLcode oldap_perform_starttls(struct Curl_easy *data)
 {
