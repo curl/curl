@@ -32,15 +32,39 @@
 #include "http_digest.h"
 #include "curlx/strparse.h"
 
+static void digest_free(struct digestdata **digestp)
+{
+  if(*digestp) {
+    Curl_auth_digest_cleanup(*digestp);
+    curlx_safefree(*digestp);
+  }
+}
+
+static bool digest_has_challenge(const struct digestdata *digest)
+{
+  if(!digest)
+    return FALSE;
+#ifdef USE_WINDOWS_SSPI
+  return !!digest->input_token;
+#else
+  return !!digest->nonce;
+#endif
+}
+
 /* Flush the Digest state if it was created for a different origin or with
    different credentials than the ones now in use, then link the current
    ones. */
 static void digest_flush_stale(struct Curl_easy *data,
-                               struct digestdata *digest,
+                               struct digestdata **digestp,
                                struct Curl_peer *peer,
                                struct Curl_creds *creds)
 {
+  struct digestdata *digest = *digestp;
   bool flush = FALSE;
+
+  if(!digest)
+    return;
+
   if(!digest->origin || !Curl_peer_equal(peer, digest->origin)) {
     CURL_TRC_M(data, "http_digest, reset on peer change to %s:%u",
                peer ? peer->hostname : "-",
@@ -55,7 +79,8 @@ static void digest_flush_stale(struct Curl_easy *data,
 
   if(flush) {
     /* flush Digest state */
-    Curl_auth_digest_cleanup(digest);
+    digest_free(digestp);
+    return;
   }
 
   Curl_peer_link(&digest->origin, peer);
@@ -72,27 +97,28 @@ CURLcode Curl_input_digest(struct Curl_easy *data,
                            const char *header) /* rest of the *-authenticate:
                                                   header */
 {
-  /* Point to the correct struct with this */
-  struct digestdata *digest;
+  /* Point to the correct struct pointer with this */
+  struct digestdata **digestp;
   struct Curl_peer *origin = NULL;
   CURLcode result;
 
   if(proxy) {
-    digest = &data->state.proxydigest;
 #ifdef CURL_DISABLE_PROXY
-    Curl_auth_digest_cleanup(digest);
+    (void)data;
+    (void)header;
     return CURLE_OK;  /* just ignore such a header without proxy support */
 #else
+    digestp = &data->state.proxydigest;
     origin = data->conn->http_proxy.peer;
 #endif
   }
   else {
-    digest = &data->state.digest;
+    digestp = &data->state.digest;
     origin = data->state.origin;
   }
 
   if(!checkprefix("Digest", header) || !ISBLANK(header[6])) {
-    Curl_auth_digest_cleanup(digest);
+    digest_free(digestp);
     return CURLE_AUTH_ERROR;
   }
 
@@ -103,15 +129,27 @@ CURLcode Curl_input_digest(struct Curl_easy *data,
      takes a challenge that arrives while it holds one as the rejection of
      its response and keeps that state, which then must not get tied to this
      origin below. */
-  if(!digest->origin || !Curl_peer_equal(origin, digest->origin))
-    Curl_auth_digest_cleanup(digest);
+  if(*digestp &&
+     (!(*digestp)->origin || !Curl_peer_equal(origin, (*digestp)->origin)))
+    Curl_auth_digest_cleanup(*digestp);
+
+  if(!*digestp) {
+    *digestp = curlx_calloc(1, sizeof(**digestp));
+    if(!*digestp)
+      return CURLE_OUT_OF_MEMORY;
+  }
 
   /* This resets the digest struct before decoding, except with SSPI when it
      already holds a challenge and this one is not marked stale */
-  result = Curl_auth_decode_digest_http_message(header, digest);
+  result = Curl_auth_decode_digest_http_message(header, *digestp);
+  if(result == CURLE_OUT_OF_MEMORY || !digest_has_challenge(*digestp)) {
+    digest_free(digestp);
+    return result;
+  }
+
   /* Remember only the peer, the data we take in has no relation to creds
    * at this time. We can use it even if creds change. */
-  Curl_peer_link(&digest->origin, origin);
+  Curl_peer_link(&(*digestp)->origin, origin);
   return result;
 }
 
@@ -128,15 +166,15 @@ CURLcode Curl_output_digest(struct Curl_easy *data,
   size_t len;
   /* Point to the address of the pointer that holds the header. */
   char **pauth_hd;
-  /* Point to the correct struct with this */
-  struct digestdata *digest;
+  /* Point to the correct struct pointer with this */
+  struct digestdata **digestp;
   struct auth *authp;
 
   if(proxy) {
 #ifdef CURL_DISABLE_PROXY
     return CURLE_NOT_BUILT_IN;
 #else
-    digest = &data->state.proxydigest;
+    digestp = &data->state.proxydigest;
     origin = data->conn->http_proxy.peer;
     pauth_hd = &data->req.hd_proxy_auth;
     authp = &data->state.authproxy;
@@ -144,26 +182,22 @@ CURLcode Curl_output_digest(struct Curl_easy *data,
   }
   else {
     DEBUGASSERT(data->state.origin);
-    digest = &data->state.digest;
+    digestp = &data->state.digest;
     origin = data->state.origin;
     pauth_hd = &data->req.hd_auth;
     authp = &data->state.authhost;
   }
 
-  digest_flush_stale(data, digest, origin, creds);
+  digest_flush_stale(data, digestp, origin, creds);
   curlx_safefree(*pauth_hd);
 
-#ifdef USE_WINDOWS_SSPI
-  if(!digest->input_token) {
-#else
-  if(!digest->nonce) {
-#endif
+  if(!digest_has_challenge(*digestp)) {
     authp->done = FALSE;
     return CURLE_OK;
   }
 
   result = Curl_auth_create_digest_http_message(data, creds, request,
-                                                uripath, digest,
+                                                uripath, *digestp,
                                                 &response, &len);
   if(result)
     return result;
@@ -178,10 +212,25 @@ CURLcode Curl_output_digest(struct Curl_easy *data,
   return CURLE_OK;
 }
 
+void Curl_http_auth_cleanup_digest_one(struct Curl_easy *data, bool proxy)
+{
+  if(proxy) {
+#ifndef CURL_DISABLE_PROXY
+    digest_free(&data->state.proxydigest);
+#else
+    (void)data;
+#endif
+  }
+  else
+    digest_free(&data->state.digest);
+}
+
 void Curl_http_auth_cleanup_digest(struct Curl_easy *data)
 {
-  Curl_auth_digest_cleanup(&data->state.digest);
-  Curl_auth_digest_cleanup(&data->state.proxydigest);
+  digest_free(&data->state.digest);
+#ifndef CURL_DISABLE_PROXY
+  digest_free(&data->state.proxydigest);
+#endif
 }
 
 #endif

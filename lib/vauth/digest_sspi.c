@@ -615,6 +615,9 @@ CURLcode Curl_auth_create_digest_http_message(struct Curl_easy *data,
  */
 void Curl_auth_digest_cleanup(struct digestdata *digest)
 {
+  if(!digest)
+    return;
+
   /* Free the input token */
   curlx_safefree(digest->input_token);
 

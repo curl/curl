@@ -34,10 +34,6 @@ struct Curl_creds;
 struct connectdata;
 struct Curl_peer;
 
-#ifndef CURL_DISABLE_DIGEST_AUTH
-struct digestdata;
-#endif
-
 #if (defined(HAVE_GSSAPI) || defined(USE_WINDOWS_SSPI)) && defined(USE_SPNEGO)
 struct negotiatedata;
 #endif
@@ -96,6 +92,28 @@ CURLcode Curl_auth_create_digest_md5_message(struct Curl_easy *data,
                                              struct Curl_creds *creds,
                                              const char *default_service,
                                              struct bufref *out);
+
+/* Struct used for HTTP Digest challenge-response authentication */
+struct digestdata {
+  struct Curl_creds *creds;
+  struct Curl_peer *origin;
+#ifdef USE_WINDOWS_SSPI
+  BYTE *input_token;
+  size_t input_token_len;
+  CtxtHandle *http_context;
+#else
+  char *nonce;
+  char *cnonce;
+  char *realm;
+  char *opaque;
+  char *qop;
+  char *algorithm;
+  uint32_t nc; /* nonce count */
+  uint8_t algo;
+  BIT(stale); /* set true for re-negotiation */
+  BIT(userhash);
+#endif
+};
 
 /* This is used to decode an HTTP DIGEST challenge message */
 CURLcode Curl_auth_decode_digest_http_message(const char *chlg,

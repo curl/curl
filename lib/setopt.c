@@ -48,7 +48,7 @@
 #include "curlx/strdup.h"
 #include "escape.h"
 #include "bufref.h"
-#include "vauth/vauth.h"
+#include "http_digest.h"
 
 static CURLcode setopt_set_timeout_sec(timediff_t *ptimeout_ms, long secs)
 {
@@ -951,7 +951,7 @@ static CURLcode setopt_long_ssl(struct Curl_easy *data, CURLoption option,
 #ifndef CURL_DISABLE_PROXY
 static void changeproxy(struct Curl_easy *data)
 {
-  Curl_auth_digest_cleanup(&data->state.proxydigest);
+  Curl_http_auth_cleanup_digest_one(data, TRUE);
   memset(&data->state.authproxy, 0, sizeof(data->state.authproxy));
 }
 
