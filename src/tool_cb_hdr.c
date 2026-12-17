@@ -282,6 +282,8 @@ static size_t save_etag(const char *etag_h, const char *endp,
         return CURL_WRITEFUNC_ERROR;
       curlx_free(per->etag);
       per->etag = etag;
+      curl_easy_getinfo(per->curl, CURLINFO_REDIRECT_COUNT,
+                        &per->etag_redirects);
     }
   }
   return 0; /* ok */

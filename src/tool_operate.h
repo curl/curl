@@ -54,6 +54,7 @@ struct per_transfer {
   struct OutStruct heads;
   struct OutStruct etag_save;
   char *etag;
+  long etag_redirects; /* redirect count when the ETag was received */
   struct HdrCbData hdrcbdata;
   long num_headers;
   struct curltime retry_start; /* when doing parallel transfers, a retry

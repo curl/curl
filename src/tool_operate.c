@@ -787,8 +787,15 @@ static CURLcode post_etag_save(struct per_transfer *per)
   struct OutStruct *etag_save = &per->etag_save;
 
   if(per->etag && etag_save->stream) {
-    size_t etag_length = strlen(per->etag);
+    long redirects = 0;
+    size_t etag_length;
 
+    /* Discard an ETag from a redirect we followed. */
+    curl_easy_getinfo(per->curl, CURLINFO_REDIRECT_COUNT, &redirects);
+    if(redirects != per->etag_redirects)
+      return CURLE_OK;
+
+    etag_length = strlen(per->etag);
     if(etag_save->regular_file) {
       curlx_struct_stat file;
       int fd = fileno(etag_save->stream);
