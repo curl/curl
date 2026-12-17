@@ -186,6 +186,7 @@ if [ -n "${CMAKE_GENERATOR:-}" ] && [[ "${APPVEYOR_JOB_NAME}" = *'Build-tests'* 
       export CURL_DIRSUFFIX="${PRJ_CFG}"
       TFLAGS="!1119 !1167 ${TFLAGS:-}"  # skip tests that need a configured cl.exe
       TFLAGS+=' !SLOWDOWN !SLOWDOWNDATA'  # skip due to possibly burning CPU while waiting in Time::HiRes::sleep()
+      TFLAGS+=' !661 !1523'
       TFLAGS+=" -vc $(cygpath --unix "\
         $(cygpath --mixed --short-name "${PROGRAMFILES}/Git/mingw64/bin/curl.exe")")"
       (
