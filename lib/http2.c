@@ -979,7 +979,7 @@ static void h2_xfer_write_resp(struct Curl_cfilter *cf,
                 "RST-ing stream",
                 stream->id, (int)stream->xfer_result, blen);
     Curl_ngh2_submit_rst_stream(
-      &ctx->ngh2, 0, stream->id, (uint32_t)NGHTTP2_ERR_CALLBACK_FAILURE);
+      &ctx->ngh2, 0, stream->id, NGHTTP2_PROTOCOL_ERROR);
   }
   else if(!stream->write_paused && Curl_xfer_write_is_paused(data)) {
     CURL_TRC_CF(data, cf, "[%d] stream output paused", stream->id);
