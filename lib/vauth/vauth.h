@@ -108,7 +108,7 @@ struct digestdata {
   char *opaque;
   char *qop;
   char *algorithm;
-  uint32_t nc; /* nonce count */
+  unsigned int nc; /* nonce count */
   uint8_t algo;
   BIT(stale); /* set true for re-negotiation */
   BIT(userhash);
