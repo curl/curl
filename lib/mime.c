@@ -1693,12 +1693,15 @@ static curl_off_t mime_size(curl_mimepart *part)
 
   if(size >= 0 && !(part->flags & MIME_BODY_ONLY)) {
     /* Compute total part size. */
-    size_t extra = slist_size(part->curlheaders, 2, NULL, 0) +
-      frzn_strs_size(part->userheaders, 2, STRCONST("Content-Type")) +
-      2;    /* CRLF after headers. */
+    size_t extra = slist_size(part->curlheaders, 2, NULL, 0);
     if(curlx_uztoso(extra) > CURL_OFF_T_MAX - size)
       return -1;  /* Too large to tell: same as an unknown size. */
     size += curlx_uztoso(extra);
+
+    extra = frzn_strs_size(part->userheaders, 2, STRCONST("Content-Type"));
+    if(curlx_uztoso(extra) > (CURL_OFF_T_MAX - 2) - size)
+      return -1;  /* Too large to tell: same as an unknown size. */
+    size += curlx_uztoso(extra) + 2;    /* CRLF after headers. */
   }
   return size;
 }
