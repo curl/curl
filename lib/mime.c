@@ -1667,8 +1667,12 @@ static curl_off_t multipart_size(curl_mime *mime)
     if(sz < 0)
       size = sz;
 
-    if(size >= 0)
-      size += boundarysize + sz;
+    if(size >= 0) {
+      if(sz > CURL_OFF_T_MAX - boundarysize - size)
+        size = -1;  /* Too large to tell: same as an unknown size. */
+      else
+        size += boundarysize + sz;
+    }
   }
 
   return size;
@@ -1689,9 +1693,12 @@ static curl_off_t mime_size(curl_mimepart *part)
 
   if(size >= 0 && !(part->flags & MIME_BODY_ONLY)) {
     /* Compute total part size. */
-    size += slist_size(part->curlheaders, 2, NULL, 0);
-    size += frzn_strs_size(part->userheaders, 2, STRCONST("Content-Type"));
-    size += 2;    /* CRLF after headers. */
+    size_t extra = slist_size(part->curlheaders, 2, NULL, 0) +
+      frzn_strs_size(part->userheaders, 2, STRCONST("Content-Type")) +
+      2;    /* CRLF after headers. */
+    if(curlx_uztoso(extra) > CURL_OFF_T_MAX - size)
+      return -1;  /* Too large to tell: same as an unknown size. */
+    size += curlx_uztoso(extra);
   }
   return size;
 }
