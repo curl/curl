@@ -400,6 +400,7 @@ CURLcode Curl_cfchain_connect(struct Curl_easy *data,
       VERBOSE(Curl_cfchain_trc(data, NULL, chain, "connected"));
       Curl_cfchain_remove_setup_filters(data, chain);
       VERBOSE(Curl_cfchain_trc(data, NULL, chain, "reduced to"));
+      data->conn->connect_start_ms = -1;
       goto out;
     }
     else if(result) {
@@ -454,8 +455,6 @@ CURLcode Curl_cfchain_connect(struct Curl_easy *data,
   }
 
 out:
-  if(result || *done)
-    data->conn->connect_start_ms = -1;
   Curl_pollset_cleanup(&ps);
   Curl_pollfds_cleanup(&cpfds);
   return result;
