@@ -100,7 +100,6 @@ struct ldapconninfo {
   struct berval *servercred; /* SASL data from server. */
   struct cf_call_data call_data; /* calling transfer */
   ldapstate state;           /* Current machine state. */
-  curl_socket_t dupfd;       /* duplicated socket */
   int proto;                 /* LDAP_PROTO_TCP/LDAP_PROTO_UDP/LDAP_PROTO_IPC */
   int msgid;                 /* Current message id. */
   BIT(send_blocked);         /* last TLS send returned CURLE_AGAIN */
@@ -451,22 +450,7 @@ static int ldapsb_cfio_remove(Sockbuf_IO_Desc *sbiod)
 /* if there is a duplicated socket to close, close it */
 static int ldapsb_cfio_close(Sockbuf_IO_Desc *sbiod)
 {
-  struct ldapconninfo *li = sbiod->sbiod_pvt;
-  struct Curl_easy *data = CF_DATA_CURRENT(li);
-  if(data) {
-    struct connectdata *conn = data->conn;
-    if(conn) {
-      if(li->dupfd != CURL_SOCKET_BAD) {
-#ifdef _WIN32
-        sclose(li->dupfd);
-#else
-        /* dupfd was duplicated with fcntl()/dup(), untracked by memdebug */
-        CURL_SCLOSE(li->dupfd);
-#endif
-        li->dupfd = CURL_SOCKET_BAD;
-      }
-    }
-  }
+  (void)sbiod->sbiod_pvt;
   return 0;
 }
 
@@ -591,16 +575,15 @@ static CURLcode oldap_use_cf_io(struct Curl_easy *data)
 
   if(!li->using_cfio) {
     Sockbuf *sb;
-    int sb_level = Curl_conn_is_ssl(conn) ?
-                   LBER_SBIOD_LEVEL_TRANSPORT : LBER_SBIOD_LEVEL_PROVIDER;
+    int sb_level = LBER_SBIOD_LEVEL_PROVIDER;
     /* Install the libcurl send/recv callbacks into the sockbuf. */
     if((ldap_get_option(li->ld, LDAP_OPT_SOCKBUF, &sb) != LDAP_OPT_SUCCESS) ||
         ber_sockbuf_add_io(sb, &oldap_cfio, sb_level, li)) {
-      failf(data, "error adding transport sockbuf");
+      failf(data, "error adding provider sockbuf");
       return CURLE_FAILED_INIT;
     }
-    /* The TLS handler closes dupfd. Remove the SDK's own TCP handler so that
-       it does not shut down and close the same descriptor again on unbind. */
+    /* Remove the SDK's own TCP handler so that it does not shut down
+     * and close our socket on unbind. */
     if(ber_sockbuf_remove_io(sb, &ber_sockbuf_io_tcp,
                              LBER_SBIOD_LEVEL_PROVIDER)) {
       (void)ber_sockbuf_remove_io(sb, &oldap_cfio, sb_level);
@@ -609,26 +592,6 @@ static CURLcode oldap_use_cf_io(struct Curl_easy *data)
     li->using_cfio = TRUE;
   }
   return CURLE_OK;
-}
-
-static CURLcode oldap_cf_connect(struct Curl_easy *data, ldapstate newstate)
-{
-  struct connectdata *conn = data->conn;
-  struct ldapconninfo *li = Curl_conn_meta_get(conn, CURL_META_LDAP_CONN);
-  bool connected = FALSE;
-  CURLcode result;
-
-  if(!li)
-    return CURLE_FAILED_INIT;
-  result = Curl_conn_connect(data, FALSE, &connected);
-  if(result)
-    return result;
-  oldap_state(data, li, newstate);
-
-  if(connected)
-    result = oldap_use_cf_io(data);
-
-  return result;
 }
 
 #ifdef USE_SSL
@@ -692,6 +655,7 @@ static CURLcode oldap_connect(struct Curl_easy *data, bool *done)
   struct cf_call_data save;
   CURLcode result;
   int rc = 0;
+  const struct Curl_scheme *oldap_scheme = conn->scheme;
 #ifdef CURL_OPENLDAP_DEBUG
   static int do_trace = -1;
 #endif
@@ -701,7 +665,6 @@ static CURLcode oldap_connect(struct Curl_easy *data, bool *done)
   li = curlx_calloc(1, sizeof(struct ldapconninfo));
   if(!li)
     return CURLE_OUT_OF_MEMORY;
-  li->dupfd = CURL_SOCKET_BAD;
 
   result = Curl_conn_meta_set(conn, CURL_META_LDAP_CONN, li, oldap_conn_dtor);
   if(result)
@@ -717,8 +680,16 @@ static CURLcode oldap_connect(struct Curl_easy *data, bool *done)
   if(result)
     goto out;
 
+#ifdef USE_SSL
+  if((oldap_scheme == &Curl_scheme_ldaps) && Curl_conn_is_ssl(conn)) {
+    /* We already have established SSL to the origin. Switch oldap's
+     * scheme to just ldap: so it does not try to do SSL itself. */
+    oldap_scheme = &Curl_scheme_ldap;
+  }
+#endif
+
   hosturl = curl_maprintf("%s://%s:%u",
-                          conn->scheme->name,
+                          oldap_scheme->name,
                           conn->origin->ipv6 ?
                           conn->origin->user_hostname :
                           conn->origin->hostname,
@@ -728,48 +699,8 @@ static CURLcode oldap_connect(struct Curl_easy *data, bool *done)
     goto out;
   }
 
-  {
-#ifdef _WIN32
-    SOCKET dupfd = INVALID_SOCKET;
-    WSAPROTOCOL_INFO pi;
-    if(WSADuplicateSocket(conn->chain.sock,
-                          GetCurrentProcessId(), &pi))
-      ; /* error */
-    else
-      dupfd = CURL_SOCKET(pi.iAddressFamily, pi.iSocketType, pi.iProtocol);
-#else
-#ifdef F_DUPFD_CLOEXEC
-    int dupfd = fcntl(conn->chain.sock, F_DUPFD_CLOEXEC, 0);
-#else
-    int dupfd = dup(conn->chain.sock);
-#ifdef HAVE_FCNTL
-    if((dupfd != CURL_SOCKET_BAD) &&
-       (fcntl(dupfd, F_SETFD, FD_CLOEXEC) < 0)) {
-      CURL_SCLOSE(dupfd);
-      dupfd = CURL_SOCKET_BAD;
-    }
-#endif /* HAVE_FCNTL */
-#endif /* F_DUPFD_CLOEXEC */
-#endif /* _WIN32 */
-
-    if(dupfd == CURL_SOCKET_BAD) {
-      result = CURLE_COULDNT_CONNECT;
-      goto out;
-    }
-    rc = ldap_init_fd((ber_socket_t)dupfd, li->proto, hosturl, &li->ld);
-    if(rc) {
-#ifdef _WIN32
-      sclose(dupfd);
-#else
-      CURL_SCLOSE(dupfd);
-#endif
-    }
-    else
-      /* store the socket, as when this is used by TLS we close this ourselves
-         and at this point the code does not yet know if this will use TLS or
-         not */
-      li->dupfd = dupfd;
-  }
+  rc = ldap_init_fd((ber_socket_t)conn->chain.sock,
+                       li->proto, hosturl, &li->ld);
   if(rc) {
     failf(data, "LDAP local: Cannot connect to %s, %s",
           hosturl, ldap_err2string(rc));
@@ -813,12 +744,11 @@ static CURLcode oldap_connect(struct Curl_easy *data, bool *done)
   }
 
 #ifdef USE_SSL
-  if(Curl_conn_is_ssl(conn)) {
-    result = oldap_cf_connect(data, OLDAP_SSL);
+  if(oldap_scheme == &Curl_scheme_ldaps) {
+    oldap_state(data, li, OLDAP_SSL);
     goto out;
   }
-
-  if(data->set.use_ssl) {
+  else if(data->set.use_ssl) {
     result = oldap_perform_starttls(data);
     if(!result || data->set.use_ssl != CURLUSESSL_TRY)
       goto out;
@@ -1047,8 +977,7 @@ static CURLcode oldap_connecting(struct Curl_easy *data, bool *done)
 
 #ifdef USE_SSL
   case OLDAP_SSL:
-    result = oldap_cf_connect(data, OLDAP_SSL);
-    if(!result && ssl_installed(conn)) {
+    if(ssl_installed(conn)) {
       if(li->sasl.prefmech != SASL_AUTH_NONE) {
         result = oldap_perform_mechs(data);
       }
@@ -1072,11 +1001,12 @@ static CURLcode oldap_connecting(struct Curl_easy *data, bool *done)
     if(result)
       break;
     FALLTHROUGH();
-  case OLDAP_TLS:
-    result = oldap_cf_connect(data, OLDAP_TLS);
+  case OLDAP_TLS: {
+    bool connected;
+    result = Curl_conn_connect(data, FALSE, &connected);
     if(result)
       result = oldap_map_error(code, CURLE_USE_SSL_FAILED);
-    else if(ssl_installed(conn)) {
+    else if(connected) {
       if(li->sasl.prefmech != SASL_AUTH_NONE)
         result = oldap_perform_mechs(data);
       else if(data->state.creds)
@@ -1088,6 +1018,7 @@ static CURLcode oldap_connecting(struct Curl_easy *data, bool *done)
       }
     }
     break;
+  }
 #endif
 
   case OLDAP_MECHS:
@@ -1316,8 +1247,6 @@ static CURLcode oldap_recv(struct Curl_easy *data,
       result = CURLE_LDAP_SEARCH_FAILED;
       goto out;
     }
-    if(info)
-      ldap_memfree(info);
     break;
   case LDAP_RES_SEARCH_ENTRY:
     lr->nument++;
@@ -1428,6 +1357,8 @@ static CURLcode oldap_recv(struct Curl_easy *data,
   }
 
 out:
+  if(info)
+    ldap_memfree(info);
   ber_free(ber, 0);
   ldap_msgfree(msg);
   CF_DATA_RESTORE(li, save);
