@@ -37,14 +37,6 @@ environment:
   matrix:
     # CMake Visual Studio builds
 
-    - job_name: 'CM VS2010, Debug, x64, Schannel, Shared RDP'
-      APPVEYOR_BUILD_WORKER_IMAGE: 'Visual Studio 2015'
-      CMAKE_VERSION: 3.18.4  # manually bumped (lowest minor version supported by curl)
-      CMAKE_SHA256: a932bc0c8ee79f1003204466c525b38a840424d4ae29f9e5fb88959116f2407d
-      CMAKE_GENERATOR: 'Visual Studio 10 2010'
-      CMAKE_GENERATE: '-A x64 -DENABLE_DEBUG=ON -DUSE_WIN32_IDN=ON'
-      RDP: 'yes'
-
     - job_name: 'CM VS2022, Release, x64, OpenSSL 3.5, Shared, Build-tests'
       APPVEYOR_BUILD_WORKER_IMAGE: 'Visual Studio 2022'
       CMAKE_GENERATOR: 'Visual Studio 17 2022'

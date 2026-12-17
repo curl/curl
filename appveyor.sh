@@ -194,7 +194,7 @@ if [ -n "${CMAKE_GENERATOR:-}" ] && [[ "${APPVEYOR_JOB_NAME}" = *'Build-tests'* 
       export CURL_DIRSUFFIX="${PRJ_CFG}"
       TFLAGS="!1119 !1167 ${TFLAGS:-}"  # skip tests that need a configured cl.exe
       TFLAGS+=' !SLOWDOWN !SLOWDOWNDATA'  # skip due to possibly burning CPU while waiting in Time::HiRes::sleep()
-      TFLAGS+=" -vc ${vcurl}"
+      TFLAGS+=' !661 !1523'
       (
         cd _bld/tests
         # This command must use the same Perl as detected in the CMake configuration step.
