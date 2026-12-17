@@ -447,6 +447,24 @@ void Curl_trc_ftp(struct Curl_easy *data, const char *fmt, ...)
 }
 #endif /* !CURL_DISABLE_FTP */
 
+#ifndef CURL_DISABLE_LDAP
+struct curl_trc_feat Curl_trc_feat_ldap = {
+  "LDAP",
+  CURL_LOG_LVL_NONE,
+};
+
+void Curl_trc_ldap(struct Curl_easy *data, const char *fmt, ...)
+{
+  DEBUGASSERT(!strchr(fmt, '\n'));
+  if(Curl_trc_ft_is_verbose(data, &Curl_trc_feat_ldap)) {
+    va_list ap;
+    va_start(ap, fmt);
+    trc_infof(data, &Curl_trc_feat_ldap, NULL, 0, fmt, ap);
+    va_end(ap);
+  }
+}
+#endif /* !CURL_DISABLE_LDAP */
+
 #ifndef CURL_DISABLE_SMTP
 struct curl_trc_feat Curl_trc_feat_smtp = {
   "SMTP",
@@ -545,6 +563,9 @@ static struct trc_feat_def trc_feats[] = {
 #endif
 #ifndef CURL_DISABLE_FTP
   { &Curl_trc_feat_ftp,       TRC_CT_PROTOCOL },
+#endif
+#ifndef CURL_DISABLE_LDAP
+  { &Curl_trc_feat_ldap,      TRC_CT_PROTOCOL },
 #endif
 #ifndef CURL_DISABLE_SMTP
   { &Curl_trc_feat_smtp,      TRC_CT_PROTOCOL },
@@ -751,6 +772,13 @@ void Curl_trc_read(struct Curl_easy *data, const char *fmt, ...)
 
 #ifndef CURL_DISABLE_FTP
 void Curl_trc_ftp(struct Curl_easy *data, const char *fmt, ...)
+{
+  (void)data;
+  (void)fmt;
+}
+#endif
+#ifndef CURL_DISABLE_LDAP
+void Curl_trc_ldap(struct Curl_easy *data, const char *fmt, ...)
 {
   (void)data;
   (void)fmt;
