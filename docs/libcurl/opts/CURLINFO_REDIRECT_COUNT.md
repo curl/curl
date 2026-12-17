@@ -32,6 +32,9 @@ CURLcode curl_easy_getinfo(CURL *handle, CURLINFO_REDIRECT_COUNT,
 Pass a pointer to a long to receive the total number of redirections that were
 actually followed.
 
+When libcurl requests the same URL again to do HTTP authentication, that is
+not a redirect and it is not counted.
+
 # %PROTOCOLS%
 
 # EXAMPLE

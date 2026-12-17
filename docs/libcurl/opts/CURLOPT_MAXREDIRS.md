@@ -34,6 +34,9 @@ CURLOPT_FOLLOWLOCATION(3) is used at the same time.
 
 Setting the limit to 0 makes libcurl refuse any redirect.
 
+When libcurl requests the same URL again to do HTTP authentication, that is
+not a redirect and it is not counted.
+
 Set it to -1 for an infinite number of redirects. This allows your application
 to get stuck in never-ending redirect loops.
 
