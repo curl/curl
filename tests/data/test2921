@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+httpsig
+RFC9421
+</keywords>
+</info>
+
+<reply>
+<data crlf="headers">
+HTTP/1.1 200 OK
+Content-Length: 6
+
+-foo-
+</data>
+</reply>
+
+<client>
+<server>
+http
+</server>
+<features>
+Debug
+httpsig
+IPv6
+sha256
+</features>
+<name>
+httpsig: @authority from the URL, lowercase, without the default port
+</name>
+<command>
+http://Example.COM/%TESTNUMBER --httpsig-algo ed25519 --httpsig-key @%SRCDIR/data/data-httpsig-ed25519.key --httpsig-keyid k1 --connect-to ::%HOSTIP:%HTTPPORT --next -H "Host: other.example" http://example.com/%TESTNUMBER --httpsig-algo ed25519 --httpsig-key @%SRCDIR/data/data-httpsig-ed25519.key --httpsig-keyid k1 --connect-to ::%HOSTIP:%HTTPPORT --next http://example.com/%TESTNUMBER --httpsig-algo ed25519 --httpsig-key @%SRCDIR/data/data-httpsig-ed25519.key --httpsig-keyid k1 --connect-to ::%HOSTIP:%HTTPPORT --next http://[2001:DB8::AB]:8080/%TESTNUMBER --httpsig-algo ed25519 --httpsig-key @%SRCDIR/data/data-httpsig-ed25519.key --httpsig-keyid k1 --connect-to ::%HOSTIP:%HTTPPORT --next http://example.com:0/%TESTNUMBER --httpsig-algo ed25519 --httpsig-key @%SRCDIR/data/data-httpsig-ed25519.key --httpsig-keyid k1 --connect-to ::%HOSTIP:%HTTPPORT
+</command>
+</client>
+
+<verify>
+<protocol crlf="headers">
+GET /%TESTNUMBER HTTP/1.1
+Host: Example.COM
+Signature-Input: sig1=("@method" "@authority" "@path");created=0;keyid="k1";alg="ed25519"
+Signature: sig1=:ugoYZspORJh83WXqn/ZRcvtUlvN1NnSpQNMPdARSBlII3upeScWmr3tOjhp7xpDkUPI4c4f0vjurQfZwzbT+Bg==:
+User-Agent: curl/%VERSION
+Accept: */*
+
+GET /%TESTNUMBER HTTP/1.1
+Host: other.example
+Signature-Input: sig1=("@method" "@authority" "@path");created=0;keyid="k1";alg="ed25519"
+Signature: sig1=:ugoYZspORJh83WXqn/ZRcvtUlvN1NnSpQNMPdARSBlII3upeScWmr3tOjhp7xpDkUPI4c4f0vjurQfZwzbT+Bg==:
+User-Agent: curl/%VERSION
+Accept: */*
+
+GET /%TESTNUMBER HTTP/1.1
+Host: example.com
+Signature-Input: sig1=("@method" "@authority" "@path");created=0;keyid="k1";alg="ed25519"
+Signature: sig1=:ugoYZspORJh83WXqn/ZRcvtUlvN1NnSpQNMPdARSBlII3upeScWmr3tOjhp7xpDkUPI4c4f0vjurQfZwzbT+Bg==:
+User-Agent: curl/%VERSION
+Accept: */*
+
+GET /%TESTNUMBER HTTP/1.1
+Host: [2001:db8::ab]:8080
+Signature-Input: sig1=("@method" "@authority" "@path");created=0;keyid="k1";alg="ed25519"
+Signature: sig1=:rMjiF9z6mIzypSFTfk+mIIsv2/uHq6mTK/2r79aTNWIi91ISywo8OggV9r0eteSJYDq54L5J/qmms5OoxThOCQ==:
+User-Agent: curl/%VERSION
+Accept: */*
+
+GET /%TESTNUMBER HTTP/1.1
+Host: example.com:0
+Signature-Input: sig1=("@method" "@authority" "@path");created=0;keyid="k1";alg="ed25519"
+Signature: sig1=:SJVQPWOhjyCbaWa3cIgaSi4j+z8qJ10L6WfDuEMKKqhlH6COu+vzvYu1lEPM9S710WNkhGhL99QccYuB4bXYDA==:
+User-Agent: curl/%VERSION
+Accept: */*
+
+</protocol>
+</verify>
+</testcase>
