@@ -559,12 +559,6 @@ static Sockbuf_IO oldap_cfio = {
   ldapsb_cfio_close
 };
 
-static bool ssl_installed(struct connectdata *conn)
-{
-  struct ldapconninfo *li = Curl_conn_meta_get(conn, CURL_META_LDAP_CONN);
-  return li && li->using_cfio;
-}
-
 static CURLcode oldap_use_cf_io(struct Curl_easy *data)
 {
   struct connectdata *conn = data->conn;
@@ -960,7 +954,7 @@ static CURLcode oldap_connecting(struct Curl_easy *data, bool *done)
     /* If protocol version 3 is not supported, fallback to version 2. */
     if(code == LDAP_PROTOCOL_ERROR && li->state != OLDAP_BINDV2 &&
 #ifdef USE_SSL
-       (ssl_installed(conn) || data->set.use_ssl <= CURLUSESSL_TRY) &&
+       (Curl_conn_is_ssl(conn) || data->set.use_ssl <= CURLUSESSL_TRY) &&
 #endif
        li->sasl.prefmech == SASL_AUTH_NONE) {
       static const int version = LDAP_VERSION2;
@@ -977,13 +971,11 @@ static CURLcode oldap_connecting(struct Curl_easy *data, bool *done)
 
 #ifdef USE_SSL
   case OLDAP_SSL:
-    if(ssl_installed(conn)) {
-      if(li->sasl.prefmech != SASL_AUTH_NONE) {
-        result = oldap_perform_mechs(data);
-      }
-      else {
-        result = oldap_perform_bind(data, OLDAP_BIND);
-      }
+    if(li->sasl.prefmech != SASL_AUTH_NONE) {
+      result = oldap_perform_mechs(data);
+    }
+    else {
+      result = oldap_perform_bind(data, OLDAP_BIND);
     }
     break;
   case OLDAP_STARTTLS:
