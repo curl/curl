@@ -250,6 +250,7 @@ TESTS_C = \
   lib1744.c \
   lib1745.c \
   lib1754.c \
+  lib1756.c \
   lib1791.c \
   lib1900.c \
   lib1901.c \
