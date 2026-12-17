@@ -15,6 +15,7 @@ TLS-backend:
   - GnuTLS
   - mbedTLS
   - OpenSSL
+  - wolfSSL
 Added-in: 7.52.0
 ---
 
@@ -43,6 +44,10 @@ passed to help in the verification process. When libcurl is built with OpenSSL
 support, X509_V_FLAG_CRL_CHECK and X509_V_FLAG_CRL_CHECK_ALL are both set,
 requiring CRL check against all the elements of the certificate chain if a CRL
 file is passed.
+
+wolfSSL needs CRL support enabled at build time. It verifies each CRL when
+loading the file, so the proxy CA store must already contain its issuer
+certificate.
 
 This option makes sense only when used in combination with the
 CURLOPT_PROXY_SSL_VERIFYPEER(3) option.
