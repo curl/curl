@@ -186,7 +186,7 @@ struct h3_stream_ctx {
   BIT(closed);                  /* TRUE on stream close */
   BIT(reset);                   /* TRUE on stream reset */
   BIT(sendbuf_eos);             /* sendbuf contains all there is to send */
-  BIT(send_closed);             /* stream is local closed */
+  BIT(send_closed);             /* no body, or its end is with ngtcp2 */
   BIT(quic_flow_blocked);       /* stream is blocked by QUIC flow control */
 };
 
