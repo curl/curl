@@ -29,6 +29,7 @@
 #ifdef USE_SCHANNEL
 
 #include "vtls/vtls.h"
+#include "bufq.h"
 #include "curl_sha256.h"
 
 #if defined(_MSC_VER) && (_MSC_VER <= 1700)
@@ -104,7 +105,7 @@ struct Curl_schannel_ctxt {
   CtxtHandle ctxt_handle;
 };
 
-/* handle encoding/decoding buffers */
+/* Contiguous buffer for encrypted input */
 struct sbuffer {
   size_t length;
   size_t offset;
@@ -115,7 +116,7 @@ struct schannel_ssl_backend_data {
   unsigned char *send_buffer;
   size_t send_buffer_len;
   struct sbuffer encdata;
-  struct sbuffer decdata;
+  struct bufq decdata;
   struct Curl_schannel_cred *cred;
   struct Curl_schannel_ctxt *ctxt;
   SecBuffer shutdown_token;
