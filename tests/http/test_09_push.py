@@ -51,6 +51,9 @@ class TestPush:
             '</Location>',
             '<Location /push/data2>',
             '  Header set Location "/push/data3"',
+            '  Header set Strict-Transport-Security "max-age=60"',
+            '  Header set Alt-Svc "h2=\\":443\\"; ma=60"',
+            '  Header set Set-Cookie "pushcookie=1; Path=/"',
             '  H2PushResource /push/data1',
             '  H2PushResource /push/data3',
             '</Location>',
@@ -86,3 +89,24 @@ class TestPush:
         assert os.path.exists(os.path.join(client.run_dir, 'push0')), r.dump_logs()
         redirect_url = f'https://localhost:{env.https_port}/push/data3'
         assert f'**** push redirect URL: {redirect_url}' in r.stderr
+
+    @pytest.mark.skipif(condition=not Env.have_h2_curl(), reason="curl without h2")
+    @pytest.mark.parametrize("mode,flag,feature", [
+        ("hsts-share", "-H", "HSTS"),
+        ("hsts-push", "-s", "HSTS"),
+        ("altsvc-push", "-a", "alt-svc"),
+        ("cookie-push", "-c", None),
+    ])
+    def test_09_03_h2_push_origin(self, env: Env, httpd, configures_httpd,
+                                  mode, flag, feature):
+        if feature and not env.curl_has_feature(feature):
+            pytest.skip(f'curl lacks {feature} support')
+        self.httpd_configure(env, httpd)
+        url = f'https://localhost:{env.https_port}/push/data1'
+        client = LocalClient(name='cli_h2_serverpush', env=env)
+        if not client.exists():
+            pytest.skip(f'example client not built: {client.name}')
+        r = client.run(args=[flag, url])
+        r.check_exit_code(0)
+        assert os.path.exists(client.download_file(0))
+        assert os.path.exists(os.path.join(client.run_dir, 'push0')), r.dump_logs()
