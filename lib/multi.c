@@ -2623,7 +2623,10 @@ static CURLMcode multistate_protoconnecting(struct Curl_easy *data,
   bool protocol_connected = FALSE;
 
   /* protocol-specific connect phase */
-  *result = protocol_connecting(data, &protocol_connected);
+  if(data->req.writer.needs_flush)
+    *result = Curl_client_flush(data, FALSE);
+  if(!*result)
+    *result = protocol_connecting(data, &protocol_connected);
   if(!*result && protocol_connected) {
     /* after the connect has completed, go WAITDO or DO */
     multistate(data, MSTATE_DO);
@@ -2646,7 +2649,10 @@ static CURLMcode multistate_doing(struct Curl_easy *data,
 
   /* we continue DOING until the DO phase is complete */
   DEBUGASSERT(data->conn);
-  *result = protocol_doing(data, &dophase_done);
+  if(data->req.writer.needs_flush)
+    *result = Curl_client_flush(data, FALSE);
+  if(!*result)
+    *result = protocol_doing(data, &dophase_done);
   if(!*result) {
     if(dophase_done) {
       /* after DO, go DO_DONE or DO_MORE */
@@ -2674,7 +2680,10 @@ static CURLMcode multistate_doing_more(struct Curl_easy *data,
    * When we are connected, DOING MORE and then go DID
    */
   DEBUGASSERT(data->conn);
-  *result = multi_do_more(data, &control);
+  if(data->req.writer.needs_flush)
+    *result = Curl_client_flush(data, FALSE);
+  if(!*result)
+    *result = multi_do_more(data, &control);
 
   if(!*result) {
     if(control != DOMORE_INCOMPLETE) {
@@ -2703,9 +2712,11 @@ static CURLMcode multistate_did(struct Curl_multi *multi,
     /* Check if we can move pending requests to send pipe */
     multi_schedule_pending(multi); /* multiplexed */
 
-  /* Only perform the transfer if there is a good socket to work with.
-     Having both BAD is a signal to skip immediately to DONE */
-  if(data->conn->bits.want_recv || data->conn->bits.want_send) {
+  /* Only perform the transfer if there is a good socket to work with,
+     or if client writes are still paused or waiting to be flushed.
+     Otherwise skip immediately to DONE */
+  if(data->conn->bits.want_recv || data->conn->bits.want_send ||
+     Curl_cwriter_is_paused(data) || data->req.writer.needs_flush) {
     multistate(data, MSTATE_PERFORMING);
     /* Do not return CURLM_CALL_MULTI_PERFORM to give other transfers
      * a chance to send off their requests.
