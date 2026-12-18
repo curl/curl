@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+FILE
+upload
+stdin
+</keywords>
+</info>
+
+<client>
+<features>
+!win32
+</features>
+<server>
+file
+</server>
+<name>
+Upload with write-only stdin
+</name>
+<command option="no-include">
+file://localhost%FILE_PWD/%LOGDIR/result%TESTNUMBER.txt -T - 0>/dev/null
+</command>
+</client>
+
+<verify>
+<errorcode>
+26
+</errorcode>
+</verify>
+</testcase>

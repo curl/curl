@@ -703,6 +703,14 @@ static void cleanup_tdata_sync(void)
   LeaveCriticalSection(&tdata.crit_sect);
 }
 
+/* The relay serves a single stdin for the lifetime of the process. */
+static LONG stdin_read_error;
+
+bool win32_stdin_read_failed(void)
+{
+  return InterlockedCompareExchange(&stdin_read_error, 0, 0) != 0;
+}
+
 static DWORD WINAPI win_stdin_thread_func(void *thread_data)
 {
   (void)thread_data;
@@ -719,8 +727,12 @@ static DWORD WINAPI win_stdin_thread_func(void *thread_data)
        - ReadFile fails with GetLastError ERROR_BROKEN_PIPE
        - ReadFile succeeds with 0 bytes read (seen on mingw) */
 
-    if(!ReadFile(tdata.stdin_handle, buffer, sizeof(buffer), &n, NULL))
+    if(!ReadFile(tdata.stdin_handle, buffer, sizeof(buffer), &n, NULL)) {
+      DWORD err = GetLastError();
+      if((err != ERROR_BROKEN_PIPE) && (err != ERROR_HANDLE_EOF))
+        InterlockedExchange(&stdin_read_error, 1);
       break;
+    }
     if(n == 0)
       break;
     nwritten = swrite(tdata.socket_w, buffer, n);

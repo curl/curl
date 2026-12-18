@@ -48,6 +48,7 @@ CURLcode win32_init(void);
 
 #ifndef CURL_WINDOWS_UWP
 curl_socket_t win32_stdin_read_thread(void);
+bool win32_stdin_read_failed(void);
 #endif
 
 #endif /* _WIN32 */
