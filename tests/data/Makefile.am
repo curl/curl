@@ -1839,6 +1839,7 @@ TESTCASES = \
   test2013 \
   test2014 \
   test2015 \
+  test2016 \
   test2023 \
   test2024 \
   test2026 \
