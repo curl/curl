@@ -35,6 +35,7 @@
 #include "curl_get_line.h"
 #include "parsedate.h"
 #include "curl_share.h"
+#include "slist.h"
 #include "curlx/strparse.h"
 #include "curlx/strcopy.h"
 
@@ -96,6 +97,7 @@ void Curl_hsts_cleanup(struct hsts **hp)
       hsts_free(sts);
     }
     curlx_free(h->filename);
+    Curl_slist_safefree(&h->loaded);
     curlx_free(h);
     *hp = NULL;
   }
@@ -586,7 +588,17 @@ static CURLcode hsts_pull(struct Curl_easy *data, struct hsts *h)
  * handling to work completely. It will ignore individual syntactical errors
  * etc.
  */
-static CURLcode hsts_load(struct hsts *h, const char *file)
+static bool hsts_file_loaded(const struct hsts *h, const char *file)
+{
+  const struct curl_slist *l;
+  for(l = h->loaded; l; l = l->next)
+    if(!strcmp(l->data, file))
+      return TRUE;
+  return FALSE;
+}
+
+/* With 'once' set, a file already read into this cache is not read again */
+static CURLcode hsts_load(struct hsts *h, const char *file, bool once)
 {
   CURLcode result = CURLE_OK;
   FILE *fp;
@@ -597,6 +609,13 @@ static CURLcode hsts_load(struct hsts *h, const char *file)
   h->filename = curlx_strdup(file);
   if(!h->filename)
     return CURLE_OUT_OF_MEMORY;
+
+  if(!hsts_file_loaded(h, file)) {
+    if(Curl_slist_add(&h->loaded, file))
+      return CURLE_OUT_OF_MEMORY;
+  }
+  else if(once)
+    return CURLE_OK;
 
   fp = curlx_fopen(file, FOPEN_READTEXT);
   if(fp) {
@@ -638,7 +657,7 @@ CURLcode Curl_hsts_loadfile(struct Curl_easy *data,
 {
   DEBUGASSERT(h);
   (void)data;
-  return hsts_load(h, file);
+  return hsts_load(h, file, FALSE);
 }
 
 /*
@@ -661,7 +680,8 @@ CURLcode Curl_hsts_loadfiles(struct Curl_easy *data,
     for(i = 0; i < Curl_frzn_strs_count(files); ++i) {
       const char *filepath = Curl_frzn_strs_get_str(files, i);
       if(filepath) {
-        result = Curl_hsts_loadfile(data, data->hsts, filepath);
+        /* this runs before every transfer, only read new files */
+        result = hsts_load(data->hsts, filepath, TRUE);
         if(result)
           break;
       }
