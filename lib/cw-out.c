@@ -389,37 +389,32 @@ static CURLcode cw_out_do_write(struct cw_out_ctx *ctx,
    * different type than what we are writing now, try to flush all */
   if(ctx->tail && ctx->tail->type != otype) {
     result = cw_out_flush_chain(ctx, data, TRUE);
-    if(result)
+    if(result && (result != CURLE_AGAIN))
       goto out;
   }
 
   if(ctx->buf) {
     /* still have buffered data, append and flush */
     result = cw_out_append(ctx, data, otype, buf, blen);
-    if(result)
-      goto out;
-    result = cw_out_flush_chain(ctx, data, flush_all);
-    if(result)
-      goto out;
+    if(!result)
+      result = cw_out_flush_chain(ctx, data, flush_all);
   }
   else {
     /* nothing buffered, try direct write */
     size_t consumed;
     result = cw_out_ptr_flush(ctx, data, otype, flush_all,
                               buf, blen, &consumed);
-    if(result && (result != CURLE_AGAIN))
-      return result;
-    if((result == CURLE_AGAIN) || (consumed < blen)) {
+    if((result == CURLE_AGAIN) || (!result && (consumed < blen))) {
       /* did not write all or paused, append the rest */
       result = cw_out_append(ctx, data, otype,
                              buf + consumed, blen - consumed);
-      if(result)
-        goto out;
     }
   }
 
 out:
-  if(result) {
+  if(result == CURLE_AGAIN)
+    result = CURLE_OK;
+  else if(result) {
     /* We do not want to invoke client callbacks a second time after
      * encountering an error. See issue #13337 */
     ctx->errored = TRUE;
