@@ -114,7 +114,8 @@ Remedies:
 
 Use the CURLOPT_MAXLIFETIME_CONN(3) option to limit the amount of time that
 connections are used after they have been successfully validated. Further
-transfers require a new connection with validation performed again.
+transfers require a new connection with validation performed again. Take
+CURLOPT_SSL_SESSIONID_CACHE(3) into account as well.
 
 # Redirects
 
