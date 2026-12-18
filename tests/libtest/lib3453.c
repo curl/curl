@@ -44,7 +44,7 @@ static size_t t3453_write(char *ptr, size_t size, size_t nmemb, void *userdata)
 
   (void)ptr;
   curl_mprintf("call %d: flags %x len %zu\n",
-               ++ctx->calls, meta ? meta->flags : 0, len);
+               ++ctx->calls, meta ? (unsigned)meta->flags : 0, len);
   ctx->paused = 1;
   if(curl_easy_pause(ctx->easy, CURLPAUSE_RECV))
     return CURL_WRITEFUNC_ERROR;
