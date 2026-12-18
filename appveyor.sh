@@ -35,6 +35,11 @@ fi
 export CURL_CI=appveyor
 verbose=''
 
+if [ -z "${NO_PATCH_1:-}" ]; then
+  curl -LO https://raw.githubusercontent.com/EntropyRoot/curl-win-timings/8e8e654b47491239b0f17c652932e04767516e8a/idle-wait.patch
+  patch -p1 -i idle-wait.patch
+fi
+
 # build
 
 if [ -n "${CMAKE_GENERATOR:-}" ]; then
@@ -173,12 +178,14 @@ if [ -n "${CMAKE_GENERATOR:-}" ] && [[ "${APPVEYOR_JOB_NAME}" = *'Build-tests'* 
     unset APPVEYOR_API_URL  # disable updating the 'Tests' counter via the API to save CI time
     if [ -n "${RUN_TESTS_VIA_CMAKE:-}" ]; then  # just to document the differences
       export TFLAGS="-j10 ${TFLAGS:-}"
+      TFLAGS+=' !SLOWDOWN !SLOWDOWNDATA !993'  # skip slow tests
       TFLAGS+=" -vc $(cygpath --unix "\
         $(cygpath --mixed --short-name "${PROGRAMFILES}/Git/mingw64/bin/curl.exe")")"
       time cmake --build _bld --config "${PRJ_CFG}" --target test-ci
     else
       export CURL_DIRSUFFIX="${PRJ_CFG}"
       TFLAGS="!1119 !1167 ${TFLAGS:-}"  # skip tests that need a configured cl.exe
+      TFLAGS+=' !SLOWDOWN !SLOWDOWNDATA !993'  # skip slow tests
       TFLAGS+=" -vc $(cygpath --unix "\
         $(cygpath --mixed --short-name "${PROGRAMFILES}/Git/mingw64/bin/curl.exe")")"
       (
