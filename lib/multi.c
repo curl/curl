@@ -722,9 +722,6 @@ static CURLcode multi_done(struct Curl_easy *data,
       result = CURLE_ABORTED_BY_CALLBACK;
   }
 
-  /* Make sure that transfer client writes are really done now. */
-  result = Curl_1st_fatal(result, Curl_xfer_write_done(data, premature));
-
   if(!result)
     result = Curl_req_done(&data->req, data, premature);
 
@@ -2730,21 +2727,24 @@ static CURLMcode multistate_did(struct Curl_multi *multi,
 }
 
 static CURLMcode multistate_finish(struct Curl_easy *data,
-                                      CURLcode *presult)
+                                   bool *stream_errorp,
+                                   CURLcode *presult)
 {
   if(*presult)
     goto out;
   while(data->req.writer.needs_flush && !data->req.writer.paused) {
     *presult = Curl_client_flush(data, FALSE);
-    if(!*presult)
+    if(*presult)
       goto out;
   }
   if(data->req.writer.paused) {
     CURL_TRC_M(data, "writer paused");
     return CURLM_OK;
   }
+  *presult = Curl_xfer_write_done(data, FALSE);
 
 out:
+  *stream_errorp = !!*presult;
   multistate(data, MSTATE_DONE);
   return CURLM_CALL_MULTI_PERFORM;
 }
@@ -2920,7 +2920,7 @@ static CURLMcode multi_runsingle(struct Curl_multi *multi,
       break;
 
     case MSTATE_FINISH:
-      mresult = multistate_finish(data, &result);
+      mresult = multistate_finish(data, &stream_error, &result);
       break;
 
     case MSTATE_DONE:
