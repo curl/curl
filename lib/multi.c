@@ -2674,7 +2674,7 @@ static CURLMcode multistate_doing_more(struct Curl_easy *data,
                                        bool *stream_error,
                                        CURLcode *result)
 {
-  domore control;
+  domore control = DOMORE_DONE;
 
   /*
    * When we are connected, DOING MORE and then go DID
