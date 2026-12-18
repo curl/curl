@@ -868,7 +868,7 @@ static CURLcode schannel_connect_step1(struct Curl_cfilter *cf,
                                        struct Curl_easy *data)
 {
   const size_t chunk_size = 16 * 1024;
-  const size_t chunks = (data->set.buffer_size + chunk_size - 1) / chunk_size;
+  const size_t chunks = (READBUFFER_MAX + chunk_size - 1) / chunk_size;
   size_t written = 0;
   struct ssl_connect_data *connssl = cf->ctx;
   struct schannel_ssl_backend_data *backend =
@@ -886,8 +886,9 @@ static CURLcode schannel_connect_step1(struct Curl_cfilter *cf,
   DEBUGF(infof(data, "schannel: SSL/TLS connection with %s port %d (step 1/3)",
                connssl->peer.origin->hostname, connssl->peer.origin->port));
 
-  /* Reuse enough chunks for a read plus one for a partially read record.
-     The soft limit lets us queue a whole record even on larger reads. */
+  /* Later transfers on this connection may use larger receive buffers.
+     bufq allocates on demand. Let it keep enough chunks for the largest
+     receive buffer plus one for a partially read record. */
   Curl_bufq_init2(&backend->decdata, chunk_size, chunks + 1,
                   BUFQ_OPT_SOFT_LIMIT);
 
