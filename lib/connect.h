@@ -31,8 +31,6 @@
 struct Curl_peer;
 struct Curl_str;
 
-enum alpnid Curl_alpn2alpnid(const unsigned char *name, size_t len);
-
 /* generic function that returns how much time there is left to run, according
    to the timeouts set */
 timediff_t Curl_timeleft_ms(struct Curl_easy *data);
