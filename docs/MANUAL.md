@@ -709,9 +709,9 @@ for the correct password before any data can be received.
 
 Many older HTTPS servers have problems with specific SSL or TLS versions,
 which newer versions of OpenSSL etc use, therefore it is sometimes useful to
-specify what TLS version curl should use.:
+specify what TLS version curl should use:
 
-    curl --tlv1.0 https://secure.example.com/
+    curl --tlsv1.0 https://secure.example.com/
 
 Otherwise, curl attempts to use a sensible TLS default version.
 
