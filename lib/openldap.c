@@ -927,7 +927,7 @@ static CURLcode oldap_connecting(struct Curl_easy *data, bool *done)
     rc = oldap_result(li, li->msgid, &msg);
     switch(rc) {
     case 0:                               /* Timed out. */
-      return CURLE_OK;
+      goto out;
     case LDAP_RES_SEARCH_ENTRY:
     case LDAP_RES_SEARCH_REFERENCE:
       break;
@@ -1054,6 +1054,7 @@ static CURLcode oldap_disconnect(struct Curl_easy *data,
   if(li && li->ld) {
     struct cf_call_data save;
     CF_DATA_SAVE(save, li, data);
+    li->cfio_fail = li->send_blocked;
     ldap_unbind_ext(li->ld, NULL, NULL);
     li->ld = NULL;
     CF_DATA_RESTORE(li, save);
