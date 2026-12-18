@@ -504,10 +504,10 @@ CURLcode Curl_pretransfer(struct Curl_easy *data)
   else
     data->state.infilesize = 0;
 
-  /* If there is a list of cookie files to read, do it now! */
+  /* Read the cookie files not already loaded into the jar */
   result = Curl_cookie_loadfiles(data,
                                  data->set.cookiesession ?
-                                 COOKIE_NOSESSION : 0);
+                                 COOKIE_NOSESSION : 0, FALSE);
   if(!result)
     Curl_cookie_run(data); /* activate */
 

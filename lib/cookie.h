@@ -74,6 +74,7 @@ struct Cookie {
 struct CookieInfo {
   /* linked lists of cookies we know of */
   struct Curl_llist cookielist[COOKIE_HASH_SIZE];
+  struct curl_slist *loaded;  /* cookie files already read into this jar */
   curl_off_t next_expiration; /* the next time at which expiration happens */
   unsigned int numcookies;    /* number of cookies in the "jar" */
   unsigned int lastct;        /* last creation-time used in the jar */
@@ -150,7 +151,7 @@ void Curl_cookie_clearsess(struct CookieInfo *ci);
 
 #if defined(CURL_DISABLE_HTTP) || defined(CURL_DISABLE_COOKIES)
 #define Curl_cookie_list(x)      NULL
-#define Curl_cookie_loadfiles(x, y) CURLE_OK
+#define Curl_cookie_loadfiles(x, y, z) CURLE_OK
 #define Curl_cookie_init()       NULL
 #define Curl_cookie_run(x)       Curl_nop_stmt
 #define Curl_cookie_cleanup(x)   Curl_nop_stmt
@@ -161,7 +162,7 @@ void Curl_cookie_cleanup(struct CookieInfo *ci);
 struct CookieInfo *Curl_cookie_init(void);
 struct curl_slist *Curl_cookie_list(struct Curl_easy *data);
 CURLcode Curl_cookie_loadfiles(struct Curl_easy *data,
-                               int flags) WARN_UNUSED_RESULT;
+                               int flags, bool reload) WARN_UNUSED_RESULT;
 void Curl_cookie_run(struct Curl_easy *data);
 #endif
 

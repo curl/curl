@@ -1559,7 +1559,7 @@ static CURLcode cookielist(struct Curl_easy *data, const char *ptr)
     /* reload cookies from file */
     return Curl_cookie_loadfiles(data, COOKIE_NOPSL |
                                  (data->set.cookiesession ?
-                                  COOKIE_NOSESSION : 0));
+                                  COOKIE_NOSESSION : 0), TRUE);
   }
   else {
     if(!data->cookies) {
