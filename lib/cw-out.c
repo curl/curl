@@ -246,10 +246,10 @@ static CURLcode cw_out_ptr_flush(struct cw_out_ctx *ctx,
   *pconsumed = 0;
   if(otype == CW_OUT_BODY_0LEN) {
     DEBUGASSERT(!blen);
-    if(!data->req.writer.paused) {
-      return cw_out_cb_write(data, wcb, wcb_data, otype,
-                             buf, blen, &nwritten);
-    }
+    if(data->req.writer.paused)
+      return CURLE_AGAIN;
+    return cw_out_cb_write(data, wcb, wcb_data, otype,
+                           buf, blen, &nwritten);
   }
   else {
     while(blen && !data->req.writer.paused) {
@@ -282,10 +282,12 @@ static CURLcode cw_out_ptr_flush(struct cw_out_ctx *ctx,
 static CURLcode cw_out_buf_flush(struct cw_out_ctx *ctx,
                                  struct Curl_easy *data,
                                  struct cw_out_buf *cwbuf,
-                                 bool flush_all)
+                                 bool flush_all,
+                                 bool *pdone)
 {
   CURLcode result = CURLE_OK;
 
+  *pdone = TRUE;
   if(curlx_dyn_len(&cwbuf->b) || (cwbuf->type == CW_OUT_BODY_0LEN)) {
     size_t consumed;
 
@@ -293,22 +295,32 @@ static CURLcode cw_out_buf_flush(struct cw_out_ctx *ctx,
                               curlx_dyn_ptr(&cwbuf->b),
                               curlx_dyn_len(&cwbuf->b),
                               &consumed);
-    if(result && (result != CURLE_AGAIN))
+    if(result && (result != CURLE_AGAIN)) {
+      *pdone = FALSE;
       return result;
-    result = CURLE_OK;
-
-    if(consumed) {
-      if(consumed == curlx_dyn_len(&cwbuf->b)) {
-        curlx_dyn_free(&cwbuf->b);
-      }
-      else {
-        DEBUGASSERT(consumed < curlx_dyn_len(&cwbuf->b));
-        result = curlx_dyn_tail(&cwbuf->b,
-                                curlx_dyn_len(&cwbuf->b) - consumed);
-        if(result)
-          return result;
-      }
     }
+
+    if(cwbuf->type == CW_OUT_BODY_0LEN) {
+      *pdone = (result == CURLE_OK);
+    }
+    else {
+      if(consumed) {
+        if(consumed == curlx_dyn_len(&cwbuf->b)) {
+          curlx_dyn_free(&cwbuf->b);
+        }
+        else {
+          DEBUGASSERT(consumed < curlx_dyn_len(&cwbuf->b));
+          result = curlx_dyn_tail(&cwbuf->b,
+                                  curlx_dyn_len(&cwbuf->b) - consumed);
+          if(result) {
+            *pdone = FALSE;
+            return result;
+          }
+        }
+      }
+      *pdone = !curlx_dyn_len(&cwbuf->b);
+    }
+    result = CURLE_OK;
   }
   return result;
 }
@@ -323,17 +335,18 @@ static CURLcode cw_out_flush_chain(struct cw_out_ctx *ctx,
   while(ctx->buf) {
     struct cw_out_buf *cwbuf = ctx->buf;
     size_t blen_before;
+    bool done;
 
     if(data->req.writer.paused)
       return CURLE_OK;
 
     blen_before = curlx_dyn_len(&cwbuf->b);
-    result = cw_out_buf_flush(ctx, data, cwbuf, flush_all);
+    result = cw_out_buf_flush(ctx, data, cwbuf, flush_all, &done);
     if(result)
       return result;
     ctx->buffered_len -= blen_before - curlx_dyn_len(&cwbuf->b);
 
-    if(data->req.writer.paused || curlx_dyn_len(&cwbuf->b))
+    if(!done)
       return CURLE_OK;
 
     ctx->buf = cwbuf->next;
@@ -359,9 +372,10 @@ static CURLcode cw_out_append(struct cw_out_ctx *ctx,
   }
 
   /* if we do not have a buffer, or it is of another type, make a new one
-   * and append it at the tail. For CW_OUT_HDS always make a new one, so
-   * we "replay" headers exactly as they came in */
-  if(!ctx->tail || (ctx->tail->type != otype) || (otype == CW_OUT_HDS)) {
+   * and append it at the tail. For CW_OUT_HDS and CW_OUT_BODY_0LEN always
+   * make a new one, so we "replay" headers and 0-len writes individually */
+  if(!ctx->tail || (ctx->tail->type != otype) || (otype == CW_OUT_HDS) ||
+     (otype == CW_OUT_BODY_0LEN)) {
     struct cw_out_buf *cwbuf = cw_out_buf_create(otype);
     if(!cwbuf)
       return CURLE_OUT_OF_MEMORY;
@@ -409,16 +423,16 @@ static CURLcode cw_out_do_write(struct cw_out_ctx *ctx,
     result = cw_out_ptr_flush(ctx, data, otype, flush_all,
                               buf, blen, &consumed);
     if(result && (result != CURLE_AGAIN))
-      return result;
-    result = CURLE_OK;
+      goto out;
     if((consumed < blen) ||
-       ((otype == CW_OUT_BODY_0LEN) && data->req.writer.paused)) {
+       ((otype == CW_OUT_BODY_0LEN) && (result == CURLE_AGAIN))) {
       /* did not write all or paused, append the rest */
       result = cw_out_append(ctx, data, otype,
                              buf + consumed, blen - consumed);
       if(result)
         goto out;
     }
+    result = CURLE_OK;
   }
 
 out:
