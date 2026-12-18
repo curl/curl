@@ -58,6 +58,7 @@ typedef enum {
   MSTATE_DID,          /* done sending off request */
   MSTATE_PERFORMING,   /* transfer data */
   MSTATE_RATELIMITING, /* wait because limit-rate exceeded */
+  MSTATE_FINISH,       /* closing down a successful transfer operation */
   MSTATE_DONE,         /* post data transfer operation */
   MSTATE_COMPLETED,    /* operation complete */
   MSTATE_MSGSENT,      /* the operation complete message is sent */

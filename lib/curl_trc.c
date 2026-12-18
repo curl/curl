@@ -371,6 +371,7 @@ static const char * const Curl_trc_mstate_names[] = {
   "DID",
   "PERFORMING",
   "RATELIMITING",
+  "FINISH",
   "DONE",
   "COMPLETED",
   "MSGSENT",
