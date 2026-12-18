@@ -61,7 +61,7 @@ pub fn build(b: *std.Build) void {
     const skip_tests = b.option(bool, "skip-tests", "Skip running tests in the default step (default: false)") orelse false;
 
     // Out-of-source build directory under .zig-cache for reuse/caching across invocations.
-    const build_dir = ".zig-cache/curl-build"; // the builded binary is in ./.zig-cache/curl-build/src/curl
+    const build_dir = ".zig-cache/curl-build"; // the built binary is in ./.zig-cache/curl-build/src/curl
 
     // Ensure build dir exists
     const mkdir_build = b.addSystemCommand(&.{ "sh", "-c", "mkdir -p .zig-cache/curl-build" });
@@ -151,7 +151,7 @@ pub fn build(b: *std.Build) void {
     b.step("install-curl", "make install into prefix").dependOn(&make_install.step);
     b.step("clean", "make clean in cached build dir").dependOn(&make_clean.step);
 
-    // Default: build + test (build without test use `-Dskip-tests=true)
+    // Default: build + test (build without test use `-Dskip-tests=true` )
     b.default_step.dependOn(&make_all.step);
     if (!skip_tests) {
         b.default_step.dependOn(&make_test.step);
