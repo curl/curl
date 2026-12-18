@@ -246,10 +246,10 @@ static CURLcode cw_out_ptr_flush(struct cw_out_ctx *ctx,
   *pconsumed = 0;
   if(otype == CW_OUT_BODY_0LEN) {
     DEBUGASSERT(!blen);
-    if(!data->req.writer.paused) {
-      return cw_out_cb_write(data, wcb, wcb_data, otype,
-                             buf, blen, &nwritten);
-    }
+    if(data->req.writer.paused)
+      return CURLE_AGAIN;
+    return cw_out_cb_write(data, wcb, wcb_data, otype,
+                            buf, blen, &nwritten);
   }
   else {
     while(blen && !data->req.writer.paused) {
@@ -293,9 +293,8 @@ static CURLcode cw_out_buf_flush(struct cw_out_ctx *ctx,
                               curlx_dyn_ptr(&cwbuf->b),
                               curlx_dyn_len(&cwbuf->b),
                               &consumed);
-    if(result && (result != CURLE_AGAIN))
+    if(result)
       return result;
-    result = CURLE_OK;
 
     if(consumed) {
       if(consumed == curlx_dyn_len(&cwbuf->b)) {
@@ -410,9 +409,7 @@ static CURLcode cw_out_do_write(struct cw_out_ctx *ctx,
                               buf, blen, &consumed);
     if(result && (result != CURLE_AGAIN))
       return result;
-    result = CURLE_OK;
-    if((consumed < blen) ||
-       ((otype == CW_OUT_BODY_0LEN) && data->req.writer.paused)) {
+    if((result == CURLE_AGAIN) || (consumed < blen)) {
       /* did not write all or paused, append the rest */
       result = cw_out_append(ctx, data, otype,
                              buf + consumed, blen - consumed);
@@ -471,7 +468,7 @@ static CURLcode cw_out_do_flush(struct Curl_easy *data,
 
     CURL_TRC_WRITE(data, "[OUT] flush");
     result = cw_out_flush_chain(ctx, data, flush_all);
-    if(result) {
+    if(result && (result != CURLE_AGAIN)) {
       ctx->errored = TRUE;
       cw_out_bufs_free(ctx);
       return result;
