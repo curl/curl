@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+WebSockets
+CURLPAUSE_RECV
+libtest
+</keywords>
+</info>
+
+<reply>
+<data crlf="headers" nocheck="yes" nonewline="yes">
+HTTP/1.1 101 Switching Protocols swsclose
+Server: server/%TESTNUMBER
+Upgrade: websocket
+Connection: Upgrade
+Sec-WebSocket-Accept: HkPsVga7+8LuxM4RGQ5p9tZHeYs=
+
+%hex[%81%00%81%02hi%88%02%03%e8]hex%
+</data>
+<servercmd>
+upgrade
+</servercmd>
+</reply>
+
+<client>
+<features>
+ws
+</features>
+<server>
+http
+</server>
+<name>
+WebSockets empty frame paused via curl_easy_pause() in write callback
+</name>
+<command>
+ws://%HOSTIP:%HTTPPORT/%TESTNUMBER
+</command>
+</client>
+
+<verify>
+<stdout mode="text">
+call 1: flags 1 len 0
+call 2: flags 1 len 2
+call 3: flags 8 len 2
+done: 3 calls, running 0, result 0
+</stdout>
+</verify>
+</testcase>
