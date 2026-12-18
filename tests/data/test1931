@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+cookies
+CURLOPT_COOKIESESSION
+CURLOPT_COOKIELIST
+libtest
+</keywords>
+</info>
+
+<reply>
+<data crlf="headers" nocheck="yes">
+HTTP/1.1 200 OK
+Content-Length: 3
+Content-Type: text/plain
+
+ok
+</data>
+</reply>
+
+<client>
+<server>
+http
+</server>
+<name>
+Cookie file read again after COOKIESESSION and COOKIELIST changes
+</name>
+<command>
+http://%HOSTIP:%HTTPPORT/%TESTNUMBER %LOGDIR/cookies%TESTNUMBER
+</command>
+<features>
+cookies
+</features>
+<file name="%LOGDIR/cookies%TESTNUMBER" mode="text">
+# Netscape HTTP Cookie File
+%HOSTIP	FALSE	/	FALSE	22147483647	keep	1
+%HOSTIP	FALSE	/	FALSE	0	sess	1
+</file>
+</client>
+
+<verify>
+<protocol crlf="headers">
+GET /%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+Accept: */*
+Cookie: keep=1
+
+GET /%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+Accept: */*
+Cookie: sess=1; keep=1
+
+GET /%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+Accept: */*
+Cookie: sess=1; keep=1
+
+GET /%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+Accept: */*
+Cookie: sess=1; keep=1
+
+</protocol>
+</verify>
+</testcase>
