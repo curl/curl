@@ -1758,10 +1758,12 @@ static CURLcode wssl_handshake(struct Curl_cfilter *cf, struct Curl_easy *data)
       return CURLE_OK;
     }
 #ifdef HAVE_CRL
-    else if(detail == CRL_CERT_REVOKED || detail == CRL_MISSING) {
-      failf(data, "server verification failed: %s",
-            detail == CRL_CERT_REVOKED ? "certificate revoked" :
-            "missing CRL");
+else if(detail == CRL_CERT_REVOKED || detail == CRL_MISSING ||
+            detail == CRL_CERT_DATE_ERR) {
+      const char *reason = detail == CRL_CERT_REVOKED ?
+        "certificate revoked" : detail == CRL_MISSING ? "missing CRL" :
+        "CRL has expired";
+      failf(data, "server verification failed: %s", reason);
       return CURLE_PEER_FAILED_VERIFICATION;
     }
 #endif
