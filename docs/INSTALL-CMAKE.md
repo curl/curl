@@ -113,6 +113,8 @@ To avoid this, tell CMake to ignore the MSYS2 prefix:
 
     -DCMAKE_IGNORE_PREFIX_PATH=C:/msys64/ucrt64
 
+*Note: This applies to all dependencies found under that prefix, not only zstd.*
+
 Alternatively, remove the MSYS2 directory from `PATH` or disable the
 affected dependency, for example with `-DCURL_ZSTD=OFF`.
 
@@ -127,6 +129,10 @@ may load another `libcurl.dll` found in `PATH`, and `curl -V` then shows:
 To avoid this, build libcurl statically into the curl tool:
 
     -DBUILD_SHARED_LIBS=OFF
+
+To see which `libcurl.dll` files are found in `PATH`, run:
+
+    where libcurl.dll
 
 ## Static builds
 
