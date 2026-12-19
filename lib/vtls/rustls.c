@@ -887,12 +887,14 @@ init_config_builder_keylog(struct Curl_easy *data,
 
 static CURLcode
 init_config_builder_client_auth(struct Curl_easy *data,
+                                const struct rustls_crypto_provider *provider,
                                 const struct ssl_filter_config *conn_config,
                                 struct rustls_client_config_builder *builder)
 {
   struct dynbuf cert_contents;
   struct dynbuf key_contents;
   rustls_result rr;
+  struct rustls_signing_key *key = NULL;
   const struct rustls_certified_key *certified_key = NULL;
   CURLcode result = CURLE_OK;
   const bool have_cert = conn_config->clientcert || conn_config->cert_blob;
@@ -955,11 +957,26 @@ init_config_builder_client_auth(struct Curl_easy *data,
     goto cleanup;
   }
 
-  rr = rustls_certified_key_build(curlx_dyn_uptr(&cert_contents),
-                                  curlx_dyn_len(&cert_contents),
-                                  curlx_dyn_uptr(&key_contents),
-                                  curlx_dyn_len(&key_contents),
-                                  &certified_key);
+  if(!curlx_dyn_len(&cert_contents)) {
+    failf(data, "rustls: empty client certificate");
+    result = CURLE_SSL_CERTPROBLEM;
+    goto cleanup;
+  }
+  rr = rustls_crypto_provider_load_key(provider,
+                                       curlx_dyn_uptr(&key_contents),
+                                       curlx_dyn_len(&key_contents),
+                                       &key);
+  if(rr != RUSTLS_RESULT_OK) {
+    rustls_failf(data, rr, "rustls: failed to load private key");
+    result = CURLE_SSL_CERTPROBLEM;
+    goto cleanup;
+  }
+  /* With a non-NULL certificate buffer this consumes key even on error. */
+  rr = rustls_certified_key_build_with_signing_key(
+    curlx_dyn_uptr(&cert_contents),
+    curlx_dyn_len(&cert_contents),
+    key,
+    &certified_key);
   if(rr != RUSTLS_RESULT_OK) {
     rustls_failf(data, rr, "rustls: failed to build certified key");
     result = CURLE_SSL_CERTPROBLEM;
@@ -1154,6 +1171,7 @@ static CURLcode cr_init_backend(struct Curl_cfilter *cf,
   if(conn_config->clientcert || conn_config->cert_blob ||
      conn_config->key || conn_config->key_blob) {
     result = init_config_builder_client_auth(data,
+                                             provider,
                                              conn_config,
                                              config_builder);
     if(result != CURLE_OK) {
