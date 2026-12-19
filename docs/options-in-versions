@@ -239,6 +239,7 @@
 --socks5-hostname                    7.18.0
 --speed-limit (-Y)                   4.7
 --speed-time (-y)                    4.7
+--split                              8.24.0
 --ssl                                7.20.0
 --ssl-allow-beast                    7.25.0
 --ssl-auto-client-cert               7.77.0

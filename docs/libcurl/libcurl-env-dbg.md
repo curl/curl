@@ -171,6 +171,28 @@ Used to set the CURLOPT_FORBID_REUSE flag on each transfer initiated
 by the curl command line tool. The value of the environment variable
 does not matter.
 
+## `CURL_DBG_SPLIT`
+
+Used by the curl command line tool for --split downloads. A comma-separated
+list of file offsets: the download is split exactly at these offsets, in
+order, as soon as possible, instead of when the time and speed rules say so.
+The response checks still apply.
+
+## `CURL_DBG_SPLIT_UNDO`
+
+Used by the curl command line tool for --split downloads, together with
+`CURL_DBG_SPLIT`. Each new part is given back to the transfer before it right
+after it has been accepted, as when an added connection does not make the
+download faster. The value of the environment variable does not matter.
+
+## `CURL_DBG_SPLIT_FAIL`
+
+Used by the curl command line tool for --split downloads, together with
+`CURL_DBG_SPLIT`. The transfer of each new part fails right after its reply
+has been accepted, as when its connection breaks. Set to 2, it fails only
+once the transfer before it has stopped where the new part starts, so that
+one cannot take the bytes back.
+
 ## `CURL_GRACEFUL_SHUTDOWN`
 
 Make a blocking, graceful shutdown of all remaining connections when

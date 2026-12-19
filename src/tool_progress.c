@@ -25,6 +25,7 @@
 
 #include "tool_operate.h"
 #include "tool_progress.h"
+#include "tool_split.h"
 
 /* The point of this function would be to return a string of the input data,
    but never longer than 5 columns (+ one zero byte).
@@ -88,6 +89,8 @@ int xferinfo_cb(void *clientp,
   add_offt(&per->dlnow, per->dlretry);
   per->ultotal = ultotal;
   per->ulnow = ulnow;
+  if(per->seg)
+    split_progress(per);
 
   if(per->abort)
     return 1;
@@ -203,6 +206,8 @@ bool progress_meter(CURLM *multi, struct curltime *start, bool final)
     add_offt(&all_ulnow, all_ulalready);
 
     for(per = transfers; per; per = per->next) {
+      if(!split_counted(per))
+        continue;
       add_offt(&all_dlnow, per->dlnow);
       add_offt(&all_ulnow, per->ulnow);
       if(!per->dltotal)
