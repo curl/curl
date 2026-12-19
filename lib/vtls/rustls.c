@@ -745,6 +745,7 @@ cleanup:
 
 static CURLcode
 init_config_builder_verifier(struct Curl_easy *data,
+                             const struct rustls_crypto_provider *provider,
                              struct rustls_client_config_builder *builder,
                              const struct ssl_filter_config *conn_config,
                              const struct curl_blob *ca_info_blob,
@@ -787,7 +788,9 @@ init_config_builder_verifier(struct Curl_easy *data,
     goto cleanup;
   }
 
-  verifier_builder = rustls_web_pki_server_cert_verifier_builder_new(roots);
+  verifier_builder =
+    rustls_web_pki_server_cert_verifier_builder_new_with_provider(provider,
+                                                                  roots);
   if(!verifier_builder) {
     result = CURLE_OUT_OF_MEMORY;
     goto cleanup;
@@ -831,27 +834,32 @@ cleanup:
 
 static CURLcode init_config_builder_platform_verifier(
   struct Curl_easy *data,
+  const struct rustls_crypto_provider *provider,
   struct rustls_client_config_builder *builder)
 {
   struct rustls_server_cert_verifier *server_cert_verifier = NULL;
-  CURLcode result = CURLE_OK;
-  rustls_result rr;
-
-  rr = rustls_platform_server_cert_verifier(&server_cert_verifier);
+#ifdef RUSTLS_VERSION_NUMBER /* rustls-ffi 0.15.1 and later */
+  rustls_result rr = rustls_platform_server_cert_verifier_try_with_provider(
+    provider,
+    &server_cert_verifier);
   if(rr != RUSTLS_RESULT_OK) {
     rustls_failf(data, rr, "failed to create platform certificate verifier");
-    result = CURLE_SSL_CACERT_BADFILE;
-    goto cleanup;
+    return CURLE_SSL_CACERT_BADFILE;
   }
+#else
+  server_cert_verifier =
+    rustls_platform_server_cert_verifier_with_provider(provider);
+  if(!server_cert_verifier) {
+    failf(data, "rustls: failed to create platform certificate verifier");
+    return CURLE_SSL_CACERT_BADFILE;
+  }
+#endif
 
   rustls_client_config_builder_set_server_verifier(builder,
                                                    server_cert_verifier);
 
-cleanup:
-  if(server_cert_verifier) {
-    rustls_server_cert_verifier_free(server_cert_verifier);
-  }
-  return result;
+  rustls_server_cert_verifier_free(server_cert_verifier);
+  return CURLE_OK;
 }
 
 static CURLcode
@@ -1124,13 +1132,16 @@ static CURLcode cr_init_backend(struct Curl_cfilter *cf,
       result = CURLE_NOT_BUILT_IN;
       goto cleanup;
     }
-    result = init_config_builder_platform_verifier(data, config_builder);
+    result = init_config_builder_platform_verifier(data,
+                                                   provider,
+                                                   config_builder);
     if(result != CURLE_OK) {
       goto cleanup;
     }
   }
   else if(ca_info_blob || ssl_cafile) {
     result = init_config_builder_verifier(data,
+                                          provider,
                                           config_builder,
                                           conn_config,
                                           ca_info_blob,
