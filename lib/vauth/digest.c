@@ -715,6 +715,18 @@ CURLcode Curl_auth_decode_digest_http_message(const char *chlg,
     (void)curlx_str_single(&chlg, ',');
   }
 
+#ifndef CURL_HAVE_MD5
+  /* A challenge without an algorithm token defaults to MD5
+     (RFC 7616, section 3.3), which is not built in here. Decline it
+     like an explicit MD5 challenge: forget the half-parsed challenge
+     so that it is not used to generate a response or left behind for
+     later transfers on this handle. */
+  if(digest->algo == ALGO_MD5) {
+    Curl_auth_digest_cleanup(digest); /* forget this challenge */
+    return CURLE_NOT_BUILT_IN;
+  }
+#endif
+
   /* We had a nonce since before, and we got another one now without
      'stale=true'. This means we provided bad credentials in the previous
      request */

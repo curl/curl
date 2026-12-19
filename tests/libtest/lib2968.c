@@ -24,16 +24,16 @@
 #include "first.h"
 
 /*
- * In a build without MD5 support, a Digest challenge that lists nonce
- * before algorithm=MD5 is declined. The half-parsed challenge state
- * must be cleaned up so that a second transfer on the same handle is
- * not affected: https://github.com/curl/curl/issues/24163
+ * In a build without MD5 support, two kinds of Digest challenges are
+ * declined: one without an algorithm token (which defaults to MD5)
+ * and one that lists nonce before algorithm=MD5. The half-parsed
+ * challenge state must be cleaned up so that later transfers on the
+ * same handle are not affected:
+ * https://github.com/curl/curl/issues/24163
  *
- * First URL: 401 with an MD5 Digest challenge (declined, ends in 401)
- * Second URL: 401 with a SHA-256 Digest challenge, then 200
- *
- * With the bug, the second perform fails with
- * CURLE_BAD_CONTENT_ENCODING (61) and the request is never sent.
+ * First URL: 401 with an algorithm-less Digest challenge (declined)
+ * Second URL: 401 with an MD5 Digest challenge (declined, ends in 401)
+ * Third URL: 401 with a SHA-256 Digest challenge, then 200
  */
 
 static CURLcode test_lib2968(const char *URL)
@@ -57,7 +57,7 @@ static CURLcode test_lib2968(const char *URL)
   easy_setopt(curl, CURLOPT_USERPWD, "user:pass");
   easy_setopt(curl, CURLOPT_HTTPAUTH, CURLAUTH_DIGEST);
 
-  /* first transfer: the MD5 challenge is declined */
+  /* first transfer: the algorithm-less challenge is declined */
   easy_setopt(curl, CURLOPT_URL, URL);
   result = curl_easy_perform(curl);
   if(result)
@@ -70,14 +70,27 @@ static CURLcode test_lib2968(const char *URL)
     goto test_cleanup;
   }
 
-  /* second transfer on the same handle: SHA-256 must work */
+  /* second transfer: the MD5 challenge is declined */
   easy_setopt(curl, CURLOPT_URL, libtest_arg2);
   result = curl_easy_perform(curl);
   if(result)
     goto test_cleanup;
   curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &httpcode);
+  if(httpcode != 401) {
+    curl_mfprintf(stderr, "second transfer: expected 401, got %ld\n",
+                  httpcode);
+    result = TEST_ERR_FAILURE;
+    goto test_cleanup;
+  }
+
+  /* third transfer on the same handle: SHA-256 must work */
+  easy_setopt(curl, CURLOPT_URL, libtest_arg3);
+  result = curl_easy_perform(curl);
+  if(result)
+    goto test_cleanup;
+  curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &httpcode);
   if(httpcode != 200) {
-    curl_mfprintf(stderr, "second transfer: expected 200, got %ld\n",
+    curl_mfprintf(stderr, "third transfer: expected 200, got %ld\n",
                   httpcode);
     result = TEST_ERR_FAILURE;
     goto test_cleanup;
