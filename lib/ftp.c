@@ -1671,6 +1671,12 @@ static CURLcode ftp_state_ul_setup(struct Curl_easy *data,
       return result;
     }
 
+    if(data->state.infilesize != -1 &&
+       data->state.resume_from > data->state.infilesize) {
+      failf(data, "Resume point beyond source size");
+      return CURLE_BAD_DOWNLOAD_RESUME;
+    }
+
     /* enable append */
     append = TRUE;
 
