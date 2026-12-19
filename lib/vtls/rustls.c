@@ -160,7 +160,7 @@ static ssize_t tls_recv_more(struct Curl_cfilter *cf,
   struct io_ctx io_ctx;
   size_t tls_bytes_read = 0;
   rustls_io_result io_error;
-  rustls_result rresult = 0;
+  rustls_result rresult = RUSTLS_RESULT_OK;
 
   io_ctx.cf = cf;
   io_ctx.data = data;
@@ -203,7 +203,7 @@ static CURLcode cr_recv(struct Curl_cfilter *cf, struct Curl_easy *data,
   struct rustls_connection *rconn = NULL;
   CURLcode result = CURLE_OK;
   size_t n = 0;
-  rustls_result rresult = 0;
+  rustls_result rresult = RUSTLS_RESULT_OK;
   bool eof = FALSE;
 
   DEBUGASSERT(backend);
@@ -1481,7 +1481,7 @@ static size_t cr_version(char *buffer, size_t size)
 static CURLcode cr_random(struct Curl_easy *data, unsigned char *entropy,
                           size_t length)
 {
-  rustls_result rresult = 0;
+  rustls_result rresult = RUSTLS_RESULT_OK;
   (void)data;
   rresult = rustls_default_crypto_provider_random(entropy, length);
   return map_error(rresult);
