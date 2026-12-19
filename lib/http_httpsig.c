@@ -123,43 +123,57 @@ static CURLcode decode_hex_key(struct Curl_easy *data,
   return CURLE_OK;
 }
 
-/* @authority matches the Host header field-value when available (RFC 9421).
+/* @authority matches the Host header field-value when available, normalized
+   as RFC 9421 section 2.2.3 says: lowercase, without the default port.
    data->state.http_host is produced by http_set_aptr_host() before auth. */
 static CURLcode httpsig_authority(struct Curl_easy *data,
                                   struct connectdata *conn,
                                   struct dynbuf *authority_buf)
 {
   const char *h = data->state.http_host;
+  const char *value = NULL;
+  uint16_t defport = conn->origin->scheme->defport;
+  CURLcode result;
 
   if(h && curl_strnequal(h, "host:", 5)) {
-    const char *value = h + 5;
-    const char *end;
-
+    value = h + 5;
     while(ISBLANK(*value))
       value++;
-    if(*value) {
-      CURLcode result;
-
-      end = value;
-      while(*end && !ISNEWLINE(*end))
-        end++;
-      while(end > value && ISBLANK(end[-1]))
-        end--;
-      result = curlx_dyn_addn(authority_buf, value, (size_t)(end - value));
-      if(result)
-        return result;
-      return CURLE_OK;
-    }
   }
 
-  {
+  if(value && *value) {
+    const char *end = value;
+    char port[8];
+    size_t len;
+    size_t plen;
+
+    while(*end && !ISNEWLINE(*end))
+      end++;
+    while(end > value && ISBLANK(end[-1]))
+      end--;
+    len = (size_t)(end - value);
+    /* a custom Host header may have the default port */
+    plen = (size_t)curl_msnprintf(port, sizeof(port), ":%u",
+                                  (unsigned int)defport);
+    if((len > plen) && !memcmp(&value[len - plen], port, plen))
+      len -= plen;
+    result = curlx_dyn_addn(authority_buf, value, len);
+  }
+  else {
     const char *hostname = conn->origin->hostname;
     uint16_t port = conn->origin->port;
 
-    if((conn->origin->scheme->defport != port) && port)
-      return curlx_dyn_addf(authority_buf, "%s:%u", hostname, port);
-    return curlx_dyn_add(authority_buf, hostname);
+    if((defport != port) && port)
+      result = curlx_dyn_addf(authority_buf, "%s:%u", hostname, port);
+    else
+      result = curlx_dyn_add(authority_buf, hostname);
   }
+
+  if(!result) {
+    char *p = curlx_dyn_ptr(authority_buf);
+    Curl_strntolower(p, p, curlx_dyn_len(authority_buf));
+  }
+  return result;
 }
 
 static CURLcode sf_append_quoted(struct dynbuf *buf, const char *str)

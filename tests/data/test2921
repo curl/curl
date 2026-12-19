@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+httpsig
+RFC9421
+</keywords>
+</info>
+
+<reply>
+<data crlf="headers">
+HTTP/1.1 200 OK
+Content-Length: 6
+
+-foo-
+</data>
+</reply>
+
+<client>
+<server>
+http
+</server>
+<features>
+Debug
+httpsig
+sha256
+</features>
+<name>
+httpsig: @authority is lowercase and omits the default port
+</name>
+<command>
+http://Example.COM/%TESTNUMBER --httpsig-algo ed25519 --httpsig-key @%SRCDIR/data/data-httpsig-ed25519.key --httpsig-keyid k1 --connect-to ::%HOSTIP:%HTTPPORT --next -H "Host: example.com:80" http://example.com/%TESTNUMBER --httpsig-algo ed25519 --httpsig-key @%SRCDIR/data/data-httpsig-ed25519.key --httpsig-keyid k1 --connect-to ::%HOSTIP:%HTTPPORT --next http://example.com/%TESTNUMBER --httpsig-algo ed25519 --httpsig-key @%SRCDIR/data/data-httpsig-ed25519.key --httpsig-keyid k1 --connect-to ::%HOSTIP:%HTTPPORT
+</command>
+</client>
+
+<verify>
+<protocol crlf="headers">
+GET /%TESTNUMBER HTTP/1.1
+Host: Example.COM
+Signature-Input: sig1=("@method" "@authority" "@path");created=0;keyid="k1";alg="ed25519"
+Signature: sig1=:ugoYZspORJh83WXqn/ZRcvtUlvN1NnSpQNMPdARSBlII3upeScWmr3tOjhp7xpDkUPI4c4f0vjurQfZwzbT+Bg==:
+User-Agent: curl/%VERSION
+Accept: */*
+
+GET /%TESTNUMBER HTTP/1.1
+Host: example.com:80
+Signature-Input: sig1=("@method" "@authority" "@path");created=0;keyid="k1";alg="ed25519"
+Signature: sig1=:ugoYZspORJh83WXqn/ZRcvtUlvN1NnSpQNMPdARSBlII3upeScWmr3tOjhp7xpDkUPI4c4f0vjurQfZwzbT+Bg==:
+User-Agent: curl/%VERSION
+Accept: */*
+
+GET /%TESTNUMBER HTTP/1.1
+Host: example.com
+Signature-Input: sig1=("@method" "@authority" "@path");created=0;keyid="k1";alg="ed25519"
+Signature: sig1=:ugoYZspORJh83WXqn/ZRcvtUlvN1NnSpQNMPdARSBlII3upeScWmr3tOjhp7xpDkUPI4c4f0vjurQfZwzbT+Bg==:
+User-Agent: curl/%VERSION
+Accept: */*
+
+</protocol>
+</verify>
+</testcase>
