@@ -113,7 +113,7 @@ To avoid this, tell CMake to ignore the MSYS2 prefix:
 
     -DCMAKE_IGNORE_PREFIX_PATH=C:/msys64/ucrt64
 
-*Note: This applies to all dependencies found under that prefix, not only zstd.*
+This applies to all dependencies found under that prefix, not only zstd.
 
 Alternatively, remove the MSYS2 directory from `PATH` or disable the
 affected dependency, for example with `-DCURL_ZSTD=OFF`.
