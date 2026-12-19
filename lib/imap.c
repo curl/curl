@@ -1731,6 +1731,26 @@ static bool imap_is_bchar(char ch)
 
 /***********************************************************************
  *
+ * imap_is_seqnum()
+ *
+ * Checks that a UID or MAILINDEX value identifies a single message: a number
+ * without leading zeroes or "*", the "seq-number" of RFC 9051. A range or a
+ * list would make the server send several messages while only the first one
+ * can be downloaded.
+ */
+static bool imap_is_seqnum(const char *str)
+{
+  if(!strcmp(str, "*"))
+    return TRUE;
+  if(!ISDIGIT(*str) || *str == '0')
+    return FALSE;
+  while(ISDIGIT(*str))
+    str++;
+  return !*str;
+}
+
+/***********************************************************************
+ *
  * imap_parse_url_options()
  *
  * Parse the URL login options.
@@ -1864,10 +1884,12 @@ static CURLcode imap_parse_url_path(struct Curl_easy *data,
        and PARTIAL) stripping of the trailing slash character if it is
        present.
 
-       Note: Unknown parameters trigger a URL_MALFORMAT error. */
+       Note: Unknown parameters, and a UID or MAILINDEX that is empty or not
+       a single message, trigger a URL_MALFORMAT error. */
     if(valuelen > 0 && value[valuelen - 1] == '/')
       value[valuelen - 1] = '\0';
-    if(valuelen) {
+    if(valuelen || curl_strequal(name, "UID") ||
+       curl_strequal(name, "MAILINDEX")) {
       if(curl_strequal(name, "UIDVALIDITY") && !imap->uidvalidity_set) {
         curl_off_t num;
         const char *p = (const char *)value;
@@ -1877,10 +1899,12 @@ static CURLcode imap_parse_url_path(struct Curl_easy *data,
         }
         curlx_free(value);
       }
-      else if(curl_strequal(name, "UID") && !imap->uid) {
+      else if(curl_strequal(name, "UID") && !imap->uid &&
+              imap_is_seqnum(value)) {
         imap->uid = value;
       }
-      else if(curl_strequal(name, "MAILINDEX") && !imap->mindex) {
+      else if(curl_strequal(name, "MAILINDEX") && !imap->mindex &&
+              imap_is_seqnum(value)) {
         imap->mindex = value;
       }
       else if(curl_strequal(name, "SECTION") && !imap->section) {
