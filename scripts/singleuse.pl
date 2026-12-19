@@ -156,6 +156,7 @@ my %api = (
     'curl_version' => 'API',
     'curl_version_info' => 'API',
     'curl_easy_header' => 'API',
+    'curl_easy_header_origin' => 'API',
     'curl_easy_nextheader' => 'API',
     'curl_ws_meta' => 'API',
     'curl_ws_recv' => 'API',
