@@ -154,6 +154,7 @@ static void mstate(struct Curl_easy *data, uint8_t state
     mstate_enter_did,          /* DID */
     NULL,                      /* PERFORMING */
     NULL,                      /* RATELIMITING */
+    NULL,                      /* FINISH */
     mstate_enter_done,         /* DONE */
     mstate_enter_completed,    /* COMPLETED */
     NULL                       /* MSGSENT */
@@ -721,9 +722,6 @@ static CURLcode multi_done(struct Curl_easy *data,
       result = CURLE_ABORTED_BY_CALLBACK;
   }
 
-  /* Make sure that transfer client writes are really done now. */
-  result = Curl_1st_fatal(result, Curl_xfer_write_done(data, premature));
-
   if(!result)
     result = Curl_req_done(&data->req, data, premature);
 
@@ -1194,6 +1192,7 @@ CURLMcode Curl_multi_pollset(struct Curl_easy *data,
 
     case MSTATE_DID: /* same as PERFORMING in regard to polling */
     case MSTATE_PERFORMING:
+    case MSTATE_FINISH:
       result = mstate_perform_pollset(data, ps);
       break;
 
@@ -2179,7 +2178,7 @@ static CURLMcode multistate_performing(struct Curl_easy *data,
       }
 
       if(!result) {
-        multistate(data, MSTATE_DONE);
+        multistate(data, MSTATE_FINISH);
         mresult = CURLM_CALL_MULTI_PERFORM;
       }
     }
@@ -2222,7 +2221,7 @@ static CURLMcode multistate_do(struct Curl_easy *data,
   }
 
   if(data->set.connect_only && !data->set.connect_only_ws) {
-    multistate(data, MSTATE_DONE);
+    multistate(data, MSTATE_FINISH);
     mresult = CURLM_CALL_MULTI_PERFORM;
   }
   else {
@@ -2240,8 +2239,8 @@ static CURLMcode multistate_do(struct Curl_easy *data,
             /* skip some states if it is important */
             multi_done(data, CURLE_OK, FALSE);
 
-            /* if there is no connection left, skip the DONE state */
-            multistate(data, data->conn ? MSTATE_DONE : MSTATE_COMPLETED);
+            /* if there is no connection left, skip the FINISH state */
+            multistate(data, data->conn ? MSTATE_FINISH : MSTATE_COMPLETED);
             mresult = CURLM_CALL_MULTI_PERFORM;
             goto end;
           }
@@ -2722,9 +2721,32 @@ static CURLMcode multistate_did(struct Curl_multi *multi,
       data->wildcard->state = CURLWC_DONE;
     }
 #endif
-    multistate(data, MSTATE_DONE);
+    multistate(data, MSTATE_FINISH);
     return CURLM_CALL_MULTI_PERFORM;
   }
+}
+
+static CURLMcode multistate_finish(struct Curl_easy *data,
+                                   bool *stream_errorp,
+                                   CURLcode *presult)
+{
+  if(*presult)
+    goto out;
+  while(data->req.writer.needs_flush && !data->req.writer.paused) {
+    *presult = Curl_client_flush(data, FALSE);
+    if(*presult)
+      goto out;
+  }
+  if(data->req.writer.paused) {
+    CURL_TRC_M(data, "writer paused");
+    return CURLM_OK;
+  }
+  *presult = Curl_xfer_write_done(data, FALSE);
+
+out:
+  *stream_errorp = !!*presult;
+  multistate(data, MSTATE_DONE);
+  return CURLM_CALL_MULTI_PERFORM;
 }
 
 static CURLMcode multistate_done(struct Curl_easy *data, CURLcode *presult)
@@ -2895,6 +2917,10 @@ static CURLMcode multi_runsingle(struct Curl_multi *multi,
 
     case MSTATE_PERFORMING:
       mresult = multistate_performing(data, &stream_error, &result);
+      break;
+
+    case MSTATE_FINISH:
+      mresult = multistate_finish(data, &stream_error, &result);
       break;
 
     case MSTATE_DONE:
