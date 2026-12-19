@@ -2964,6 +2964,9 @@ CURLcode Curl_http(struct Curl_easy *data, bool *done)
 out:
   if(result == CURLE_TOO_LARGE)
     failf(data, "HTTP request too large");
+  else if(result == CURLE_SEND_ERROR)
+    /* don't reuse this connection */
+    connclose(data->conn);
 
   curlx_dyn_free(&req);
   return result;
