@@ -10,7 +10,6 @@ proxytunnel
 </keywords>
 </info>
 
-# Server-side
 <reply>
 <connect crlf="headers">
 HTTP/1.1 200 OK
@@ -54,7 +53,6 @@ Total number of headers = 13
 
 </reply>
 
-# Client-side
 <client>
 <server>
 http
@@ -74,7 +72,6 @@ proxy
 </features>
 </client>
 
-# Verify data after the test has been "shot"
 <verify>
 <proxy crlf="headers">
 CONNECT the.old.moo.%TESTNUMBER:%HTTPPORT HTTP/1.1
