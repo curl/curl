@@ -570,20 +570,14 @@ static CURLcode
 init_config_builder(struct Curl_cfilter *cf,
                     struct Curl_easy *data,
                     const struct ssl_filter_config *conn_config,
+                    const struct rustls_crypto_provider *provider,
                     struct rustls_client_config_builder **config_builder)
 {
-  const struct rustls_supported_ciphersuite **cipher_suites = NULL;
-  struct rustls_crypto_provider_builder *custom_provider_builder = NULL;
-  const struct rustls_crypto_provider *custom_provider = NULL;
-
   uint16_t tls_versions[2] = {
     RUSTLS_TLS_VERSION_TLSV1_2,
     RUSTLS_TLS_VERSION_TLSV1_3,
   };
   size_t tls_versions_len = 2;
-  size_t cipher_suites_len = rustls_default_crypto_provider_ciphersuites_len();
-
-  CURLcode result = CURLE_OK;
   rustls_result rr;
 
   DEBUGASSERT(conn_config->version != CURL_SSLVERSION_DEFAULT);
@@ -599,8 +593,7 @@ init_config_builder(struct Curl_cfilter *cf,
     break;
   default:
     failf(data, "rustls: unsupported minimum TLS version value");
-    result = CURLE_BAD_FUNCTION_ARGUMENT;
-    goto cleanup;
+    return CURLE_BAD_FUNCTION_ARGUMENT;
   }
 
   switch(conn_config->version_max) {
@@ -618,8 +611,7 @@ init_config_builder(struct Curl_cfilter *cf,
   case CURL_SSLVERSION_MAX_TLSv1_0:
   default:
     failf(data, "rustls: unsupported maximum TLS version value");
-    result = CURLE_BAD_FUNCTION_ARGUMENT;
-    goto cleanup;
+    return CURLE_BAD_FUNCTION_ARGUMENT;
   }
 
 #ifdef USE_ECH
@@ -632,6 +624,29 @@ init_config_builder(struct Curl_cfilter *cf,
   (void)cf;
 #endif /* USE_ECH */
 
+  rr = rustls_client_config_builder_new_custom(provider,
+                                               tls_versions,
+                                               tls_versions_len,
+                                               config_builder);
+  if(rr != RUSTLS_RESULT_OK) {
+    rustls_failf(data, rr, "failed to create client config builder");
+    return CURLE_SSL_CIPHER;
+  }
+  return CURLE_OK;
+}
+
+static CURLcode
+init_provider(struct Curl_easy *data,
+              const struct ssl_filter_config *conn_config,
+              const struct rustls_crypto_provider **provider)
+{
+  struct rustls_crypto_provider_builder *builder = NULL;
+  const struct rustls_supported_ciphersuite **cipher_suites = NULL;
+  size_t cipher_suites_len = 0;
+  CURLcode result = CURLE_OK;
+  rustls_result rr = RUSTLS_RESULT_OK;
+
+  cipher_suites_len = rustls_default_crypto_provider_ciphersuites_len();
   cipher_suites = curlx_malloc(sizeof(*cipher_suites) * cipher_suites_len);
   if(!cipher_suites) {
     result = CURLE_OUT_OF_MEMORY;
@@ -648,8 +663,7 @@ init_config_builder(struct Curl_cfilter *cf,
     goto cleanup;
   }
 
-  rr = rustls_crypto_provider_builder_new_from_default(
-    &custom_provider_builder);
+  rr = rustls_crypto_provider_builder_new_from_default(&builder);
   if(rr != RUSTLS_RESULT_OK) {
     rustls_failf(data, rr,
                  "failed to create crypto provider builder from default");
@@ -657,11 +671,9 @@ init_config_builder(struct Curl_cfilter *cf,
     goto cleanup;
   }
 
-  rr =
-    rustls_crypto_provider_builder_set_cipher_suites(
-      custom_provider_builder,
-      cipher_suites,
-      cipher_suites_len);
+  rr = rustls_crypto_provider_builder_set_cipher_suites(builder,
+                                                        cipher_suites,
+                                                        cipher_suites_len);
   if(rr != RUSTLS_RESULT_OK) {
     rustls_failf(data, rr,
                  "failed to set ciphersuites for crypto provider builder");
@@ -669,34 +681,15 @@ init_config_builder(struct Curl_cfilter *cf,
     goto cleanup;
   }
 
-  rr = rustls_crypto_provider_builder_build(custom_provider_builder,
-                                            &custom_provider);
+  rr = rustls_crypto_provider_builder_build(builder, provider);
   if(rr != RUSTLS_RESULT_OK) {
     rustls_failf(data, rr, "failed to build custom crypto provider");
     result = CURLE_SSL_CIPHER;
-    goto cleanup;
-  }
-
-  rr = rustls_client_config_builder_new_custom(custom_provider,
-                                               tls_versions,
-                                               tls_versions_len,
-                                               config_builder);
-  if(rr != RUSTLS_RESULT_OK) {
-    rustls_failf(data, rr, "failed to create client config builder");
-    result = CURLE_SSL_CIPHER;
-    goto cleanup;
   }
 
 cleanup:
-  if(cipher_suites) {
-    curlx_free(cipher_suites);
-  }
-  if(custom_provider_builder) {
-    rustls_crypto_provider_builder_free(custom_provider_builder);
-  }
-  if(custom_provider) {
-    rustls_crypto_provider_free(custom_provider);
-  }
+  rustls_crypto_provider_builder_free(builder);
+  curlx_free(cipher_suites);
   return result;
 }
 
@@ -1091,6 +1084,7 @@ static CURLcode cr_init_backend(struct Curl_cfilter *cf,
     Curl_ssl_cf_get_filter_config(cf);
   struct rustls_connection *rconn = NULL;
   struct rustls_client_config_builder *config_builder = NULL;
+  const struct rustls_crypto_provider *provider = NULL;
 
   const struct curl_blob *ca_info_blob = conn_config->ca_info_blob;
   const char * const ssl_cafile =
@@ -1102,7 +1096,15 @@ static CURLcode cr_init_backend(struct Curl_cfilter *cf,
   DEBUGASSERT(backend);
   rconn = backend->conn;
 
-  result = init_config_builder(cf, data, conn_config, &config_builder);
+  result = init_provider(data, conn_config, &provider);
+  if(result != CURLE_OK) {
+    return result;
+  }
+  result = init_config_builder(cf,
+                               data,
+                               conn_config,
+                               provider,
+                               &config_builder);
   if(result != CURLE_OK) {
     goto cleanup;
   }
@@ -1189,6 +1191,7 @@ cleanup:
   if(config_builder) {
     rustls_client_config_builder_free(config_builder);
   }
+  rustls_crypto_provider_free(provider);
   return result;
 }
 
