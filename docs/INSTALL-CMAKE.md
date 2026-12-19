@@ -84,6 +84,56 @@ Build (you have to specify the build directory).
 
     $ cmake --build ../curl-build
 
+## Building on Windows
+
+### MSVC and vcpkg dependencies
+
+To build curl from the source tree with the Microsoft C compiler (MSVC)
+while taking third-party dependencies from
+[vcpkg](https://learn.microsoft.com/vcpkg/), install the dependencies first
+and then point CMake to the vcpkg toolchain file. This requires Visual
+Studio or the Build Tools for Visual Studio. The IDE itself is not needed.
+
+    > vcpkg install zlib brotli zstd nghttp2 libpsl --triplet x64-windows
+    > cmake -B build -DCMAKE_TOOLCHAIN_FILE=<vcpkg>/scripts/buildsystems/vcpkg.cmake -DCURL_USE_SCHANNEL=ON -DUSE_WIN32_IDN=ON
+    > cmake --build build --config Release
+
+Replace `<vcpkg>` with the path to your vcpkg installation.
+
+### MinGW packages from MSYS2
+
+If MSYS2 is installed and one of its directories (for example
+`C:/msys64/ucrt64/bin`) is in `PATH`, CMake may find MinGW builds of
+dependencies such as zstd and use them in an MSVC build. This fails with an
+error like:
+
+    winnt.h(144,1): error C1189: #error:  No supported target architecture.
+
+To avoid this, tell CMake to ignore the MSYS2 prefix:
+
+    -DCMAKE_IGNORE_PREFIX_PATH=C:/msys64/ucrt64
+
+This applies to all dependencies found under that prefix, not only zstd.
+
+Alternatively, remove the MSYS2 directory from `PATH` or disable the
+affected dependency, for example with `-DCURL_ZSTD=OFF`.
+
+### Mismatching libcurl DLL
+
+With the default shared build, `curl.exe` and `libcurl.dll` are placed in
+different directories. When running `build\src\Release\curl.exe`, Windows
+may load another `libcurl.dll` found in `PATH`, and `curl -V` then shows:
+
+    WARNING: curl and libcurl versions do not match. Functionality may be affected.
+
+To avoid this, build libcurl statically into the curl tool:
+
+    -DBUILD_SHARED_LIBS=OFF
+
+To see which `libcurl.dll` files are found in `PATH`, run:
+
+    where libcurl.dll
+
 ## Static builds
 
 The CMake build setup is primarily done to work with shared/dynamic third
