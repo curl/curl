@@ -1104,7 +1104,7 @@ static CURLcode cr_init_backend(struct Curl_cfilter *cf,
 
   result = init_config_builder(cf, data, conn_config, &config_builder);
   if(result != CURLE_OK) {
-    return result;
+    goto cleanup;
   }
 
   if(connssl->alpn) {
@@ -1119,13 +1119,12 @@ static CURLcode cr_init_backend(struct Curl_cfilter *cf,
     if(conn_config->CRLfile) {
       failf(data, "rustls: CRL file not supported with native CA store; "
             "the platform verifier has no CRL attachment API");
-      rustls_client_config_builder_free(config_builder);
-      return CURLE_NOT_BUILT_IN;
+      result = CURLE_NOT_BUILT_IN;
+      goto cleanup;
     }
     result = init_config_builder_platform_verifier(data, config_builder);
     if(result != CURLE_OK) {
-      rustls_client_config_builder_free(config_builder);
-      return result;
+      goto cleanup;
     }
   }
   else if(ca_info_blob || ssl_cafile) {
@@ -1135,8 +1134,7 @@ static CURLcode cr_init_backend(struct Curl_cfilter *cf,
                                           ca_info_blob,
                                           ssl_cafile);
     if(result != CURLE_OK) {
-      rustls_client_config_builder_free(config_builder);
-      return result;
+      goto cleanup;
     }
   }
 
@@ -1146,8 +1144,7 @@ static CURLcode cr_init_backend(struct Curl_cfilter *cf,
                                              conn_config,
                                              config_builder);
     if(result != CURLE_OK) {
-      rustls_client_config_builder_free(config_builder);
-      return result;
+      goto cleanup;
     }
   }
 
@@ -1155,22 +1152,22 @@ static CURLcode cr_init_backend(struct Curl_cfilter *cf,
   if(Curl_ssl_ech_enabled(cf)) {
     result = init_config_builder_ech(data, cf, config_builder);
     if((result != CURLE_OK) && (conn_config->ech == CURLECH_HARD)) {
-      rustls_client_config_builder_free(config_builder);
-      return result;
+      goto cleanup;
     }
   }
 #endif /* USE_ECH */
 
   result = init_config_builder_keylog(data, config_builder);
   if(result != CURLE_OK) {
-    rustls_client_config_builder_free(config_builder);
-    return result;
+    goto cleanup;
   }
 
   rr = rustls_client_config_builder_build(config_builder, &backend->config);
+  config_builder = NULL; /* consumed by the build call above, even on error */
   if(rr != RUSTLS_RESULT_OK) {
     rustls_failf(data, rr, "failed to build client config");
-    return CURLE_SSL_CONNECT_ERROR;
+    result = CURLE_SSL_CONNECT_ERROR;
+    goto cleanup;
   }
 
   DEBUGASSERT(!rconn);
@@ -1181,12 +1178,17 @@ static CURLcode cr_init_backend(struct Curl_cfilter *cf,
     rustls_failf(data, rr, "rustls_client_connection_new");
     rustls_client_config_free(backend->config);
     backend->config = NULL;
-    return CURLE_COULDNT_CONNECT;
+    result = CURLE_COULDNT_CONNECT;
+    goto cleanup;
   }
   DEBUGASSERT(rconn);
   rustls_connection_set_userdata(rconn, backend);
   backend->conn = rconn;
 
+cleanup:
+  if(config_builder) {
+    rustls_client_config_builder_free(config_builder);
+  }
   return result;
 }
 
