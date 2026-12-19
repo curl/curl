@@ -11,7 +11,7 @@ Multi: single
 See-also:
   - upload-file
 Example:
-  - --upload-flags Flagged,!Seen --upload-file local/dir/file $URL
+  - --upload-flags flagged,-seen --upload-file local/dir/file $URL
 ---
 
 # `--upload-flags`
