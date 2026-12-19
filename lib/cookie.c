@@ -1347,11 +1347,24 @@ static CURLcode cookie_load(struct Curl_easy *data, const char *file,
   return result;
 }
 
+static bool cookie_file_loaded(const struct CookieInfo *ci, const char *file)
+{
+  const struct curl_slist *l;
+  for(l = ci->loaded; l; l = l->next)
+    if(!strcmp(l->data, file))
+      return TRUE;
+  return FALSE;
+}
+
 /*
  * Load cookies from all given cookie files (CURLOPT_COOKIEFILE).
+ *
+ * This runs before every transfer. A file already read into the jar is
+ * skipped unless 'reload' is set, as reading it again is costly for a big jar
+ * and only adds back what the jar already holds.
  */
 CURLcode Curl_cookie_loadfiles(struct Curl_easy *data,
-                               int flags)
+                               int flags, bool reload)
 {
   CURLcode result = CURLE_OK;
   struct curl_slist *list = data->state.cookielist;
@@ -1364,7 +1377,13 @@ CURLcode Curl_cookie_loadfiles(struct Curl_easy *data,
     else {
       data->state.cookie_engine = TRUE;
       while(list) {
-        result = cookie_load(data, list->data, data->cookies, flags);
+        if(!cookie_file_loaded(data->cookies, list->data)) {
+          result = cookie_load(data, list->data, data->cookies, flags);
+          if(!result)
+            result = Curl_slist_add(&data->cookies->loaded, list->data);
+        }
+        else if(reload)
+          result = cookie_load(data, list->data, data->cookies, flags);
         if(result)
           break;
         list = list->next;
@@ -1718,6 +1737,7 @@ void Curl_cookie_cleanup(struct CookieInfo *ci)
 {
   if(ci) {
     Curl_cookie_clearall(ci);
+    Curl_slist_safefree(&ci->loaded);
     curlx_free(ci); /* free the base struct as well */
   }
 }
