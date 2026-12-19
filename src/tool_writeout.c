@@ -455,6 +455,7 @@ static int writeOffset(FILE *stream, const struct writeoutvar *wovar,
    Variable names MUST be in alphabetical order.
    */
 static const struct writeoutvar variables[] = {
+  { "activations", VAR_ACTIVATIONS, CURLINFO_ACTIVATIONS, writeOffset },
   { "certs", VAR_CERT, CURLINFO_NONE, writeString },
   { "conn_id", VAR_CONN_ID, CURLINFO_CONN_ID, writeOffset },
   { "content_type", VAR_CONTENT_TYPE, CURLINFO_CONTENT_TYPE, writeString },

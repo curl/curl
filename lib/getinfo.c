@@ -47,6 +47,7 @@ void Curl_initinfo(struct Curl_easy *data)
   memset(&pro->delta, 0, sizeof(pro->delta));
   memset(&pro->total, 0, sizeof(pro->total));
   pro->startransfer_added = FALSE;
+  pro->activations = 0;
 
   info->httpcode = 0;
   info->httpproxycode = 0;
@@ -464,11 +465,23 @@ static CURLcode getinfo_offt(struct Curl_easy *data, CURLINFO info,
       return CURLE_OK;
     }
     break;
+  case CURLINFO_ACTIVATIONS:
+    envstr = getenv("CURL_ACTIVATIONS");
+    if(envstr) {
+      curl_off_t val;
+      curlx_str_number(&envstr, &val, CURL_OFF_T_MAX);
+      *param_offt = (curl_off_t)val;
+      return CURLE_OK;
+    }
+    break;
   default:
     break;
   }
 #endif
   switch(info) {
+  case CURLINFO_ACTIVATIONS:
+    *param_offt = data->progress.activations;
+    break;
   case CURLINFO_FILETIME_T:
     *param_offt = (curl_off_t)data->info.filetime;
     break;

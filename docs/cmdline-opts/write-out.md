@@ -59,6 +59,9 @@ possible.
 
 The variables available are:
 
+## `activations`
+Number of times the transfer was selected for processing. (Added in 8.25.0)
+
 ## `certs`
 Output the certificate chain with details. Supported only by the OpenSSL,
 GnuTLS, Schannel and Rustls backends. (Added in 7.88.0)

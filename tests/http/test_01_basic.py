@@ -95,6 +95,7 @@ class TestBasic:
         # ports are reported correctly
         assert r.stats[0]['remote_port'] == env.port_for(proto), f'{r.dump_logs()}'
         assert r.stats[0]['local_port'] > 0, f'{r.dump_logs()}'
+        assert 0 < r.stats[0]['activations'] < 20, f'{r.stats[0]}'
 
     # simple https: HEAD
     @pytest.mark.parametrize("proto", Env.http_protos())

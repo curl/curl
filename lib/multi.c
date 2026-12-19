@@ -2524,6 +2524,9 @@ static CURLMcode multistate_init(struct Curl_easy *data, CURLcode *result)
   *result = Curl_pretransfer(data);
   if(*result)
     return CURLM_OK;
+  /* pretransfer resets the activations counter to 0, but we are
+   * already in runsingle() here. */
+  data->progress.activations = 1;
 
   /* after init, go SETUP */
   multistate(data, MSTATE_SETUP);
@@ -2778,6 +2781,7 @@ static CURLMcode multi_runsingle(struct Curl_multi *multi,
   /* transfer runs now, clear the dirty bit. This may be set
    * again during processing, triggering a re-run later. */
   Curl_uint32_bset_remove(&multi->dirty, data->mid);
+  data->progress.activations++;
 
   if(data == multi->admin) {
 #ifdef ENABLE_INTERNAL_WAKEUP
