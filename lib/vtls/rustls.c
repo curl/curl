@@ -446,12 +446,22 @@ UNITTEST CURLcode rustls_test_init(void *sslctx, size_t buffer_limit)
 {
   struct ssl_connect_data *connssl = sslctx;
   struct rustls_ssl_backend_data *backend = connssl->backend;
-  struct rustls_client_config_builder *builder;
+  struct rustls_client_config_builder *builder = NULL;
+  const struct rustls_crypto_provider *provider = NULL;
   rustls_result rr;
 
-  builder = rustls_client_config_builder_new();
-  if(!builder)
-    return CURLE_OUT_OF_MEMORY;
+  rr = cr_get_default_provider(&provider);
+  if(rr != RUSTLS_RESULT_OK) {
+    return map_error(rr);
+  }
+  rr = rustls_client_config_builder_new_custom(provider,
+                                               RUSTLS_DEFAULT_VERSIONS,
+                                               RUSTLS_DEFAULT_VERSIONS_LEN,
+                                               &builder);
+  rustls_crypto_provider_free(provider);
+  if(rr != RUSTLS_RESULT_OK) {
+    return map_error(rr);
+  }
   rr = rustls_client_config_builder_dangerous_set_certificate_verifier(
     builder, cr_verify_none);
   if(rr != RUSTLS_RESULT_OK) {
@@ -1557,9 +1567,13 @@ static size_t cr_version(char *buffer, size_t size)
 static CURLcode cr_random(struct Curl_easy *data, unsigned char *entropy,
                           size_t length)
 {
-  rustls_result rresult = RUSTLS_RESULT_OK;
+  const struct rustls_crypto_provider *provider = NULL;
+  rustls_result rresult = cr_get_default_provider(&provider);
   (void)data;
-  rresult = rustls_default_crypto_provider_random(entropy, length);
+  if(rresult == RUSTLS_RESULT_OK) {
+    rresult = rustls_crypto_provider_random(provider, entropy, length);
+    rustls_crypto_provider_free(provider);
+  }
   return map_error(rresult);
 }
 
