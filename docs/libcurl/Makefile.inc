@@ -29,6 +29,7 @@ man_MANS = \
   curl_easy_escape.3 \
   curl_easy_getinfo.3 \
   curl_easy_header.3 \
+  curl_easy_header_origin.3 \
   curl_easy_init.3 \
   curl_easy_nextheader.3 \
   curl_easy_option_by_id.3 \
