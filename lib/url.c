@@ -2302,6 +2302,7 @@ static CURLcode url_find_or_create_conn(struct Curl_easy *data,
   struct connectdata *needle = NULL;
   struct url_conn_match match;
   bool match_initialized = FALSE;
+  uint8_t limit = CPOOL_LIMIT_OK;
   CURLcode result;
 
   /* create the template connection for transfer data. Use this needle to
@@ -2334,7 +2335,7 @@ static CURLcode url_find_or_create_conn(struct Curl_easy *data,
       goto out;
 
     /* Setup a "faked" transfer that will do nothing */
-    result = Curl_cpool_add(data, needle, 0, 0, pnow);
+    result = Curl_cpool_add(data, needle, 0, 0, pnow, NULL);
     Curl_attach_connection(data, needle, TRUE);
     needle = NULL;
     if(!result) {
@@ -2414,7 +2415,7 @@ static CURLcode url_find_or_create_conn(struct Curl_easy *data,
     result = Curl_cpool_add(data, needle,
                             data->multi->max_total_connections,
                             data->multi->max_host_connections,
-                            pnow);
+                            pnow, &limit);
     if(result)
       goto out;
 
@@ -2466,8 +2467,20 @@ static CURLcode url_find_or_create_conn(struct Curl_easy *data,
 out:
   if(match_initialized)
     url_match_destroy(&match);
-  if(needle)
+  if(needle) {
+    if(result == CURLE_NO_CONNECTION_AVAILABLE) {
+      /* Leave for the multi handle what this transfer is going to wait
+       * for: a connection to its destination and the limit that did not
+       * allow a new one. Without a limit in the way, it waits for a
+       * connection to tell if it multiplexes. */
+      DEBUGASSERT(!data->req.pending_dest);
+      data->req.pending_cpool = Curl_cpool_key(data);
+      data->req.pending_dest = needle->destination;
+      needle->destination = NULL;
+      data->req.pending_limit = limit;
+    }
     Curl_conn_free(data, needle);
+  }
   DEBUGASSERT(result || data->conn);
   return result;
 }

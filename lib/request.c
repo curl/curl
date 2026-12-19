@@ -114,6 +114,7 @@ void Curl_req_hard_reset(struct SingleRequest *req, struct Curl_easy *data)
 {
   struct curltime t0 = { 0, 0 };
 
+  curlx_safefree(req->pending_dest);
   curlx_safefree(req->newurl);
   curlx_safefree(req->hd_auth);
 #ifndef CURL_DISABLE_PROXY
@@ -142,6 +143,10 @@ void Curl_req_hard_reset(struct SingleRequest *req, struct Curl_easy *data)
   req->httpcode = 0;
   req->io_flags = 0;
   req->upgr101 = UPGR101_NONE;
+  req->pending_cpool = NULL;
+  req->pending_limit = CPOOL_LIMIT_OK;
+  req->pending_wake = MPEND_WAKE_NONE;
+  req->pending_pass = 0;
   req->sendbuf_hds_len = 0;
   req->timeofdoc = 0;
   req->location = NULL;
@@ -175,6 +180,7 @@ void Curl_req_hard_reset(struct SingleRequest *req, struct Curl_easy *data)
 
 void Curl_req_free(struct SingleRequest *req, struct Curl_easy *data)
 {
+  curlx_safefree(req->pending_dest);
   curlx_safefree(req->newurl);
   curlx_safefree(req->hd_auth);
 #ifndef CURL_DISABLE_PROXY

@@ -103,7 +103,8 @@ void Curl_cfchain_report_failed(struct Curl_easy *data,
                                 struct Curl_cfchain *chain);
 
 /* Set conn to allow multiplexing with http version installed. */
-void Curl_conn_set_multiplex(struct Curl_cfchain *chain, uint8_t http_version);
+void Curl_conn_set_multiplex(struct Curl_easy *data,
+                             struct Curl_cfchain *chain, uint8_t http_version);
 
 /* Get the origin peer of the connection. */
 struct Curl_peer *Curl_conn_get_origin(struct connectdata *conn);

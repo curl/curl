@@ -1249,7 +1249,7 @@ static int on_frame_recv(nghttp2_session *session, const nghttp2_frame *frame,
           /* only signal change if the value actually changed */
           CURL_TRC_CF(data, cf, "[0] notify MAX_CONCURRENT_STREAMS: %u",
                       ctx->max_concurrent_streams);
-          Curl_multi_connchanged(data->multi);
+          Curl_multi_connchanged_dest(data, CF_CONN(cf)->destination);
         }
         /* Since the initial stream window is 64K, a request might be on HOLD,
          * due to exhaustion. The (initial) SETTINGS may announce a much larger
@@ -1268,7 +1268,7 @@ static int on_frame_recv(nghttp2_session *session, const nghttp2_frame *frame,
       if(data) {
         infof(data, "received GOAWAY, error=%u, last_stream=%d",
               ctx->goaway_error, ctx->remote_max_sid);
-        Curl_multi_connchanged(data->multi);
+        Curl_multi_connchanged_dest(data, CF_CONN(cf)->destination);
       }
       break;
     default:
@@ -2728,7 +2728,7 @@ static CURLcode cf_h2_cntrl(struct Curl_cfilter *cf,
     break;
   case CF_CTRL_CONN_INFO_UPDATE:
     if(cf->connected)
-      Curl_conn_set_multiplex(cf->chain, 20);
+      Curl_conn_set_multiplex(data, cf->chain, 20);
     break;
   default:
     break;

@@ -72,6 +72,9 @@ void Curl_cpool_init(struct cpool *cpool,
 void Curl_cpool_destroy(struct cpool *cpool,
                         struct Curl_easy *admin);
 
+/* Opaque identity for grouping pending transfers. */
+const struct cpool *Curl_cpool_key(struct Curl_easy *data);
+
 /* Init the transfer to be used within its connection pool.
  * Assigns `data->id`. */
 void Curl_cpool_xfer_init(struct Curl_easy *data);
@@ -80,12 +83,23 @@ void Curl_cpool_xfer_init(struct Curl_easy *data);
  * if there was one and it still exists. */
 struct connectdata *Curl_cpool_get_last_conn(struct Curl_easy *data);
 
-/* Add the connection to the pool. */
+/* The connection limit that does not allow a new connection */
+#define CPOOL_LIMIT_OK     0
+#define CPOOL_LIMIT_DEST   1 /* the one on connections to its destination */
+#define CPOOL_LIMIT_TOTAL  2 /* the one on all connections */
+
+/* Add the connection to the pool. With CURLE_NO_CONNECTION_AVAILABLE,
+ * `*plimit` tells which limit did not allow it. May be NULL. */
 CURLcode Curl_cpool_add(struct Curl_easy *data,
                         struct connectdata *conn,
                         uint32_t max_total,
                         uint32_t max_host,
-                        const struct curltime *pnow) WARN_UNUSED_RESULT;
+                        const struct curltime *pnow,
+                        uint8_t *plimit) WARN_UNUSED_RESULT;
+
+/* TRUE if a connection to `destination`, in use by the transfer's multi
+ * handle, can take one more transfer. */
+bool Curl_cpool_has_stream(struct Curl_easy *data, const char *destination);
 
 /* Connection was used at the given time. */
 void Curl_cpool_conn_was_used(struct Curl_easy *data,

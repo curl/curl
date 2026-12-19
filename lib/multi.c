@@ -58,7 +58,11 @@
 #define CURL_TLS_SESSION_SIZE 25
 
 static void move_pending_to_connect(struct Curl_multi *multi,
-                                    struct Curl_easy *data);
+                                    struct Curl_easy *data, uint8_t wake);
+static void multi_pending_remove(struct Curl_multi *multi,
+                                 struct Curl_easy *data);
+static void multi_pending_destroy(struct Curl_multi *multi);
+static void multi_pending_forget(struct Curl_easy *data);
 static CURLMcode add_next_timeout(const struct curltime *pnow,
                                   struct Curl_multi *multi,
                                   struct Curl_easy *data);
@@ -80,7 +84,9 @@ typedef void (*mstate_enter_func)(struct Curl_easy *data,
 static void mstate_enter_connect(struct Curl_easy *data,
                                  CURLMstate from_state)
 {
-  (void)from_state;
+  if(from_state != MSTATE_PENDING)
+    /* not woken from waiting for a connection */
+    multi_pending_forget(data);
   Curl_init_CONNECT(data);
 }
 
@@ -120,7 +126,7 @@ static void mstate_enter_completed(struct Curl_easy *data,
   /* changing to COMPLETED means it is in process and needs to go */
   DEBUGASSERT(Curl_uint32_bset_contains(&data->multi->process, data->mid));
   Curl_uint32_bset_remove(&data->multi->process, data->mid);
-  Curl_uint32_bset_remove(&data->multi->pending, data->mid); /* to be sure */
+  multi_pending_remove(data->multi, data); /* to be sure */
 
   if(Curl_uint32_bset_empty(&data->multi->process)) {
     /* free the transfer buffer when we have no more active transfers */
@@ -244,6 +250,7 @@ struct Curl_multi *Curl_multi_handle(uint32_t xfer_table_size,
   Curl_uint32_tbl_init(&multi->xfers);
   Curl_uint32_bset_init(&multi->process);
   Curl_uint32_bset_init(&multi->dirty);
+  Curl_llist_init(&multi->changed, NULL);
   Curl_uint32_bset_init(&multi->pending);
   Curl_uint32_bset_init(&multi->msgsent);
   Curl_hash_init(&multi->proto_hash, 23, CURL_HASH_TYPE_BYTES, ph_freeentry);
@@ -475,7 +482,7 @@ CURLMcode Curl_multi_add_handle(struct Curl_multi *multi,
     multi->dead = FALSE;
     Curl_uint32_bset_clear(&multi->process);
     Curl_uint32_bset_clear(&multi->dirty);
-    Curl_uint32_bset_clear(&multi->pending);
+    multi_pending_destroy(multi);
     Curl_uint32_bset_clear(&multi->msgsent);
   }
 
@@ -586,7 +593,287 @@ CURLMcode curl_multi_add_handle(CURLM *m, CURL *curl)
   return mresult;
 }
 
+/* Waiters take turns within a destination and destinations take turns
+ * within a pool when a connection slot becomes available. */
+struct multi_waitq {
+  struct uint32_spbset mids;
+  struct Curl_llist_node total_node;
+  struct Curl_llist_node changed_node;
+  uint32_t last_mid;
+  uint32_t nlimit; /* waiters blocked by a connection limit */
+};
+
+struct multi_pending {
+  struct multi_pending *next;
+  const struct cpool *cpool; /* identity only */
+  struct Curl_hash dests;  /* destination -> multi_waitq */
+  struct Curl_llist total; /* destinations waiting for a slot */
+};
+
+static void multi_waitq_free(void *entry)
+{
+  struct multi_waitq *wq = entry;
+  if(Curl_node_llist(&wq->total_node))
+    Curl_node_remove(&wq->total_node);
+  if(Curl_node_llist(&wq->changed_node))
+    Curl_node_remove(&wq->changed_node);
+  Curl_uint32_spbset_destroy(&wq->mids);
+  curlx_free(wq);
+}
+
+/* A multi can use its own pool and any number of shared pools. */
+static struct multi_pending *multi_pending_get(struct Curl_multi *multi,
+                                               const struct cpool *cpool)
+{
+  struct multi_pending *pend = multi->pend;
+  while(pend && pend->cpool != cpool)
+    pend = pend->next;
+  return pend;
+}
+
+static void multi_pending_free(struct Curl_multi *multi,
+                               struct multi_pending *pend)
+{
+  struct multi_pending **link = &multi->pend;
+  while(*link != pend)
+    link = &(*link)->next;
+  *link = pend->next;
+  Curl_hash_destroy(&pend->dests);
+  curlx_free(pend);
+}
+
+static struct multi_waitq *multi_waitq_get(struct multi_pending *pend,
+                                           const char *destination)
+{
+  return (pend && destination) ?
+    Curl_hash_pick(&pend->dests, destination, strlen(destination)) : NULL;
+}
+
+/* Index a waiter by the pool and destination used by Curl_connect(). */
+static CURLcode multi_pending_add(struct Curl_multi *multi,
+                                  struct Curl_easy *data)
+{
+  const struct cpool *cpool = data->req.pending_cpool;
+  struct multi_pending *pend = multi_pending_get(multi, cpool);
+  const char *dest = data->req.pending_dest;
+  struct multi_waitq *wq;
+
+  DEBUGASSERT(dest && cpool);
+  if(!dest || !cpool)
+    return CURLE_FAILED_INIT;
+  if(!pend) {
+    /* First waiter in this pool. */
+    pend = curlx_calloc(1, sizeof(*pend));
+    if(!pend)
+      return CURLE_OUT_OF_MEMORY;
+    Curl_hash_init(&pend->dests, CURL_CONNECTION_HASH_SIZE,
+                   CURL_HASH_TYPE_BYTES, multi_waitq_free);
+    Curl_llist_init(&pend->total, NULL);
+    pend->cpool = cpool;
+    pend->next = multi->pend;
+    multi->pend = pend;
+  }
+
+  wq = multi_waitq_get(pend, dest);
+  if(!wq) {
+    wq = curlx_calloc(1, sizeof(*wq));
+    if(!wq)
+      goto fail;
+    Curl_uint32_spbset_init(&wq->mids);
+    if(!Curl_uint32_spbset_add(&wq->mids, data->mid) ||
+       !Curl_hash_add(&pend->dests, dest, strlen(dest), wq)) {
+      multi_waitq_free(wq);
+      goto fail;
+    }
+  }
+  else if(!Curl_uint32_spbset_add(&wq->mids, data->mid))
+    return CURLE_OUT_OF_MEMORY;
+  Curl_uint32_bset_add(&multi->pending, data->mid);
+
+  /* A host limit rules out a new connection for this destination.
+     PIPEWAIT alone does not put it in the total rotation. */
+  if(data->req.pending_limit)
+    wq->nlimit++;
+  if(data->req.pending_limit == CPOOL_LIMIT_TOTAL) {
+    if(!Curl_node_llist(&wq->total_node))
+      Curl_llist_append(&pend->total, wq, &wq->total_node);
+  }
+  else if(((data->req.pending_limit == CPOOL_LIMIT_DEST) || !wq->nlimit) &&
+          Curl_node_llist(&wq->total_node))
+    Curl_node_remove(&wq->total_node);
+  return CURLE_OK;
+
+fail:
+  if(!Curl_hash_count(&pend->dests))
+    multi_pending_free(multi, pend);
+  return CURLE_OUT_OF_MEMORY;
+}
+
+/* Keep the wait key in data->req until the next connection attempt. */
+static void multi_pending_remove(struct Curl_multi *multi,
+                                 struct Curl_easy *data)
+{
+  const char *dest = data->req.pending_dest;
+  struct multi_pending *pend;
+  struct multi_waitq *wq;
+  uint32_t mid;
+
+  if(!Curl_uint32_bset_contains(&multi->pending, data->mid))
+    return;
+  Curl_uint32_bset_remove(&multi->pending, data->mid);
+  pend = multi_pending_get(multi, data->req.pending_cpool);
+  wq = multi_waitq_get(pend, dest);
+  DEBUGASSERT(wq);
+  if(wq) {
+    Curl_uint32_spbset_remove(&wq->mids, data->mid);
+    if(data->req.pending_limit) {
+      /* The destination keeps its place in the total rotation. What is
+         left may be PIPEWAIT waiters that lost their connection. */
+      DEBUGASSERT(wq->nlimit);
+      wq->nlimit--;
+    }
+    if(!Curl_uint32_spbset_first(&wq->mids, &mid)) {
+      Curl_hash_delete(&pend->dests, dest, strlen(dest));
+      if(!Curl_hash_count(&pend->dests))
+        multi_pending_free(multi, pend);
+    }
+  }
+}
+
+static void multi_pending_destroy(struct Curl_multi *multi)
+{
+  Curl_uint32_bset_clear(&multi->pending);
+  while(multi->pend)
+    multi_pending_free(multi, multi->pend);
+}
+
+static void multi_pending_forget(struct Curl_easy *data)
+{
+  curlx_safefree(data->req.pending_dest);
+  data->req.pending_cpool = NULL;
+  data->req.pending_limit = CPOOL_LIMIT_OK;
+  data->req.pending_wake = MPEND_WAKE_NONE;
+  data->req.pending_pass = 0;
+}
+
+/* Each free stream gets its own pass. Limit a fresh pass (UINT32_MAX)
+ * to one lap and exclude a transfer that just requeued. */
+static void multi_waitq_wake(struct Curl_multi *multi,
+                             struct multi_waitq *wq, uint8_t wake,
+                             uint32_t pass, uint32_t skip_mid)
+{
+  uint32_t mid = wq->last_mid;
+
+  while(Curl_uint32_spbset_next(&wq->mids, mid, &mid) ||
+        Curl_uint32_spbset_first(&wq->mids, &mid)) {
+    struct Curl_easy *data = Curl_multi_get_easy(multi, mid);
+    if(!data || (data->mstate != MSTATE_PENDING)) {
+      DEBUGASSERT(0);
+      Curl_uint32_bset_remove(&multi->pending, mid);
+      Curl_uint32_spbset_remove(&wq->mids, mid);
+      continue;
+    }
+    if(wake == MPEND_WAKE_DEST) {
+      uint32_t count = Curl_uint32_spbset_count(&wq->mids);
+      if(skip_mid) {
+        if(!pass || (count <= 1))
+          return;
+        if(mid == skip_mid)
+          continue;
+        pass--;
+        count--;
+      }
+      data->req.pending_pass = CURLMIN(pass, count - 1);
+    }
+    wq->last_mid = mid;
+    move_pending_to_connect(multi, data, wake); /* may free wq */
+    return;
+  }
+}
+
+/* Rotate destinations waiting for room in this pool. */
+static void multi_schedule_pending_total(struct Curl_multi *multi,
+                                         struct multi_pending *pend)
+{
+  struct Curl_llist_node *e = Curl_llist_head(&pend->total);
+  if(e) {
+    struct multi_waitq *wq = Curl_node_elem(e);
+    Curl_node_remove(e);
+    Curl_llist_append(&pend->total, wq, &wq->total_node);
+    multi_waitq_wake(multi, wq, MPEND_WAKE_TOTAL, 0, 0);
+  }
+}
+
+/* A free stream helps only its own destination. An idle or closed
+ * connection also makes room for a new connection. Give destinations
+ * waiting for that room a turn before the one that just had it.
+ * Returns FALSE when nobody waits for either. */
+static bool multi_schedule_pending_dest(struct Curl_multi *multi,
+                                        const struct cpool *cpool,
+                                        const char *destination,
+                                        bool conn_freed)
+{
+  struct multi_pending *pend = multi_pending_get(multi, cpool);
+  struct multi_waitq *wq = multi_waitq_get(pend, destination);
+
+  if(conn_freed && pend && Curl_llist_count(&pend->total)) {
+    /* Even PIPEWAIT waiters have lost the connection they waited on. */
+    if(wq && !Curl_node_llist(&wq->total_node))
+      Curl_llist_append(&pend->total, wq, &wq->total_node);
+    multi_schedule_pending_total(multi, pend);
+  }
+  else if(wq)
+    multi_waitq_wake(multi, wq, MPEND_WAKE_DEST, UINT32_MAX, 0);
+  else
+    return FALSE;
+  return TRUE;
+}
+
+static void multi_pending_pass(struct Curl_easy *data, uint8_t wake,
+                               uint32_t pass, const struct cpool *cpool,
+                               const char *destination)
+{
+  struct Curl_multi *multi = data->multi;
+  struct multi_pending *pend = multi_pending_get(multi, cpool);
+  struct multi_waitq *wq;
+
+  switch(wake) {
+  case MPEND_WAKE_DEST:
+    wq = multi_waitq_get(pend, destination);
+    if(wq) {
+      /* Cancellation and destination changes leave the turn unused. */
+      uint32_t skip = Curl_uint32_spbset_contains(&wq->mids, data->mid) ?
+        data->mid : 0;
+      multi_waitq_wake(multi, wq, wake, pass, skip);
+    }
+    break;
+  case MPEND_WAKE_TOTAL:
+    if(pend)
+      multi_schedule_pending_total(multi, pend);
+    break;
+  case MPEND_WAKE_ANY:
+    multi_schedule_pending(multi);
+    break;
+  default:
+    break;
+  }
+}
+
+/* Pass on a wake-up lost to removal or failure before a retry. */
+static bool multi_pending_pass_on(struct Curl_easy *data)
+{
+  uint8_t wake = data->req.pending_wake;
+
+  if(wake)
+    multi_pending_pass(data, wake, data->req.pending_pass,
+                       data->req.pending_cpool, data->req.pending_dest);
+  multi_pending_forget(data);
+  return wake != MPEND_WAKE_NONE;
+}
+
 struct multi_done_ctx {
+  cpool_do_result action;
+  BIT(connect_only);
   BIT(premature);
 };
 
@@ -640,10 +927,9 @@ static cpool_do_result multi_done_locked(struct Curl_easy *data,
     /* Stop if still used. */
     CURL_TRC_M(data, "Connection still in use %u, no more multi_done now!",
                conn->attached_xfers);
-    return CPOOL_DO_KEEP;
+    mdctx->action = CPOOL_DO_KEEP;
   }
-
-  if(multi_conn_should_close(conn, data, (bool)mdctx->premature)) {
+  else if(multi_conn_should_close(conn, data, (bool)mdctx->premature)) {
     CURL_TRC_M(data, "multi_done, terminating conn #%" FMT_OFF_T " to %s:%u, "
                "forbid=%d, close=%d, premature=%d, conn_multiplex=%d",
                conn->connection_id, conn->origin->user_hostname,
@@ -651,18 +937,19 @@ static cpool_do_result multi_done_locked(struct Curl_easy *data,
                data->set.reuse_forbid, conn->bits.close, mdctx->premature,
                Curl_conn_is_multiplex(conn));
     connclose(conn);
-    return mdctx->premature ? CPOOL_DO_TERMINATE : CPOOL_DO_CLOSE;
+    mdctx->action = mdctx->premature ? CPOOL_DO_TERMINATE : CPOOL_DO_CLOSE;
   }
   else if(!Curl_conn_get_max_concurrent(data, conn)) {
     CURL_TRC_M(data, "multi_done, conn #%" FMT_OFF_T " to %s:%u was shutdown"
                " by server, not reusing", conn->connection_id,
                conn->origin->user_hostname, conn->origin->port);
     connclose(conn);
-    return mdctx->premature ? CPOOL_DO_TERMINATE : CPOOL_DO_CLOSE;
+    mdctx->action = mdctx->premature ? CPOOL_DO_TERMINATE : CPOOL_DO_CLOSE;
   }
-  else {
-    return CPOOL_DO_IDLE;
-  }
+  else
+    mdctx->action = CPOOL_DO_IDLE;
+  mdctx->connect_only = conn->bits.connect_only;
+  return mdctx->action;
 }
 
 static CURLcode multi_done(struct Curl_easy *data,
@@ -730,6 +1017,16 @@ static CURLcode multi_done(struct Curl_easy *data,
   if(conn) {
     /* Detach connection and decide what to do with it. */
     struct multi_done_ctx mdctx;
+    char *dest = NULL;
+    struct Curl_multi *multi = data->multi;
+    const struct cpool *cpool = NULL;
+
+    /* Returning the connection can destroy it. Keep the key until after
+       the pool lock is released, when it is safe to wake another easy. */
+    if(multi && multi->pend && conn->destination) {
+      cpool = Curl_cpool_key(data);
+      dest = curlx_strdup(conn->destination);
+    }
 
     /* Inform connection filters that this transfer is done and they
      * need to give up any references to `data`. */
@@ -740,9 +1037,16 @@ static CURLcode multi_done(struct Curl_easy *data,
     memset(&mdctx, 0, sizeof(mdctx));
     mdctx.premature = premature;
     Curl_cpool_return(data, conn, multi_done_locked, &mdctx, pnow);
-
-    if(data->multi)
-      multi_schedule_pending(data->multi);
+    /* An idle CONNECT_ONLY connection still belongs to the application. */
+    if(cpool && ((mdctx.action != CPOOL_DO_IDLE) || !mdctx.connect_only)) {
+      /* Out of memory, or nobody waits for this: the next one of them all
+         gets a try, like before. What it waits for can be held outside of
+         this multi handle, which does not tell when that gets free. */
+      if(!dest || !multi_schedule_pending_dest(multi, cpool, dest,
+                                               mdctx.action != CPOOL_DO_KEEP))
+        multi_schedule_pending(multi);
+    }
+    curlx_free(dest);
   }
 
   /* flush the netrc cache */
@@ -772,6 +1076,10 @@ CURLMcode Curl_multi_remove_handle(struct Curl_multi *multi,
     DEBUGASSERT(0);
     return CURLM_INTERNAL_ERROR;
   }
+
+  /* Cancel the wait or pass on an unused wake-up. */
+  multi_pending_remove(multi, data);
+  (void)multi_pending_pass_on(data);
 
   if(data->conn) {
     bool premature = (data->mstate < MSTATE_COMPLETED);
@@ -836,8 +1144,12 @@ CURLMcode Curl_multi_remove_handle(struct Curl_multi *multi,
          Better close the connection here, at once. */
       struct connectdata *conn;
       (void)Curl_getconnectinfo(data, &conn);
-      if(conn)
+      if(conn) {
+        /* that leaves room for another connection */
+        (void)multi_schedule_pending_dest(multi, Curl_cpool_key(data),
+                                          conn->destination, TRUE);
         Curl_conn_close(data, conn, TRUE);
+      }
     }
   }
 
@@ -853,14 +1165,11 @@ CURLMcode Curl_multi_remove_handle(struct Curl_multi *multi,
   Curl_uint32_tbl_remove(&multi->xfers, mid);
   Curl_uint32_bset_remove(&multi->process, mid);
   Curl_uint32_bset_remove(&multi->dirty, mid);
-  Curl_uint32_bset_remove(&multi->pending, mid);
   Curl_uint32_bset_remove(&multi->msgsent, mid);
   data->multi = NULL;
   data->mid = UINT32_MAX;
   data->master_mid = UINT32_MAX;
 
-  /* A pending transfer *might* be able to run now. */
-  multi_schedule_pending(multi);
   mresult = Curl_update_timer(multi);
   if(mresult)
     return mresult;
@@ -1735,38 +2044,55 @@ void Curl_multi_wakeup_internal(struct Curl_multi *multi)
 }
 #endif
 
-/*
- * multi_ischanged() is called
- *
- * Returns TRUE/FALSE whether the state is changed to trigger a CONNECT_PEND
- * => CONNECT action.
- *
- * Set 'clear' to TRUE to have it also clear the state variable.
- */
-static bool multi_ischanged(struct Curl_multi *multi, bool clear)
+/* The state machine must keep running while either kind of change waits. */
+static bool multi_ischanged(struct Curl_multi *multi)
 {
-  bool retval = FALSE;
-  DEBUGASSERT(multi);
-  if(multi) {
-    retval = (bool)multi->recheckstate;
-    if(clear)
-      multi->recheckstate = FALSE;
-  }
-  return retval;
+  return multi->recheckstate || Curl_llist_count(&multi->changed);
 }
 
-/*
- * Curl_multi_connchanged() is called to tell that there is a connection in
- * this multi handle that has changed state (multiplexing become possible, the
- * number of allowed streams changed or similar), and a subsequent use of this
- * multi handle should move CONNECT_PEND handles back to CONNECT to have them
- * retry.
- */
+static void multi_process_changes(struct Curl_multi *multi)
+{
+  while(Curl_llist_count(&multi->changed)) {
+    struct Curl_llist_node *node = Curl_llist_head(&multi->changed);
+    struct multi_waitq *wq = Curl_node_elem(node);
+    Curl_node_remove(node);
+    multi_waitq_wake(multi, wq, MPEND_WAKE_DEST, UINT32_MAX, 0);
+  }
+  if(multi->recheckstate) {
+    multi->recheckstate = FALSE;
+    multi_schedule_pending(multi);
+  }
+}
+
+/* Connection shutdown completed. Recheck pending transfers on the next
+ * run of this multi handle. */
 void Curl_multi_connchanged(struct Curl_multi *multi)
 {
-  /* May be invoked for a `data->multi` when no multi is present. */
   if(multi)
     multi->recheckstate = TRUE;
+}
+
+/* Multiplex updates can arrive from a protocol callback under the pool
+ * lock. Coalesce them here without running another transfer's callbacks. */
+void Curl_multi_connchanged_dest(struct Curl_easy *data,
+                                 const char *destination)
+{
+  struct Curl_multi *multi = data ? data->multi : NULL;
+  struct multi_pending *pend;
+  const struct cpool *cpool;
+
+  if(!multi || !multi->pend)
+    return;
+  cpool = Curl_cpool_key(data);
+  /* The admin handle cannot identify the pool. */
+  pend = cpool ? multi_pending_get(multi, cpool) : multi->pend;
+  for(; pend; pend = pend->next) {
+    struct multi_waitq *wq = multi_waitq_get(pend, destination);
+    if(wq && !Curl_node_llist(&wq->changed_node))
+      Curl_llist_append(&multi->changed, wq, &wq->changed_node);
+    if(cpool)
+      break;
+  }
 }
 
 CURLMcode Curl_multi_add_perform(struct Curl_multi *multi,
@@ -2375,24 +2701,71 @@ static CURLMcode multistate_connect(struct Curl_multi *multi,
      be entered from SETUP and from PENDING. */
   bool connected;
   CURLMcode mresult = CURLM_OK;
-  CURLcode result = Curl_connect(data, &connected);
+  /* coming from PENDING: what it was woken for and where, kept across
+     Curl_connect() which resets data->req */
+  const struct cpool *woken_cpool = data->req.pending_cpool;
+  char *woken_dest = data->req.pending_dest;
+  uint8_t wake = data->req.pending_wake;
+  uint32_t pass = data->req.pending_pass;
+  const struct cpool *cur_cpool = Curl_cpool_key(data);
+  CURLcode result;
+
+  data->req.pending_dest = NULL;
+  result = Curl_connect(data, &connected);
   if(result == CURLE_NO_CONNECTION_AVAILABLE) {
     /* There was no connection available. We will go to the pending state and
        wait for an available connection. */
-    multistate(data, MSTATE_PENDING);
-    /* move from process to pending set */
-    Curl_uint32_bset_remove(&multi->process, data->mid);
-    Curl_uint32_bset_remove(&multi->dirty, data->mid);
-    Curl_uint32_bset_add(&multi->pending, data->mid);
-    *resultp = CURLE_OK;
-    return mresult;
+    result = multi_pending_add(multi, data);
+    if(!result) {
+      multistate(data, MSTATE_PENDING);
+      /* move from process to pending set */
+      Curl_uint32_bset_remove(&multi->process, data->mid);
+      Curl_uint32_bset_remove(&multi->dirty, data->mid);
+    }
+    else
+      curlx_safefree(data->req.pending_dest);
   }
-
-  if(!result) {
+  else if(!result) {
     mresult = CURLM_CALL_MULTI_PERFORM;
     multistate(data, connected ? MSTATE_PROTOCONNECT : MSTATE_CONNECTING);
-    if(connected && !data->conn->bits.reuse)
-      multi_schedule_pending(data->multi);
+    if(connected && !data->conn->bits.reuse && !data->conn->bits.connect_only)
+      (void)multi_schedule_pending_dest(multi, cur_cpool,
+                                        data->conn->destination, FALSE);
+  }
+
+  if(result) {
+    /* Preserve the wake-up for is_finished() to pass on. */
+    data->req.pending_cpool = woken_cpool;
+    data->req.pending_dest = woken_dest;
+    data->req.pending_wake = wake;
+    data->req.pending_pass = pass;
+  }
+  else {
+    bool unused = FALSE;
+    switch(wake) {
+    case MPEND_WAKE_DEST:
+      /* HSTS or Alt-Svc can change the destination on retry. A transfer
+         that waits again passes its turn on only while a connection there
+         has a stream to spare, one it could not use. */
+      unused = (woken_cpool != cur_cpool) ||
+        (data->conn ?
+         (!data->conn->destination ||
+          strcmp(woken_dest, data->conn->destination)) :
+         (!data->req.pending_dest ||
+          strcmp(woken_dest, data->req.pending_dest) ||
+          Curl_cpool_has_stream(data, woken_dest)));
+      break;
+    case MPEND_WAKE_TOTAL:
+      unused = (woken_cpool != cur_cpool) ||
+        (data->conn ? (connected && data->conn->bits.reuse) :
+         (data->req.pending_limit != CPOOL_LIMIT_TOTAL));
+      break;
+    default:
+      break;
+    }
+    if(unused)
+      multi_pending_pass(data, wake, pass, woken_cpool, woken_dest);
+    curlx_free(woken_dest);
   }
 
   *resultp = result;
@@ -2417,7 +2790,8 @@ static CURLcode is_finished(struct Curl_multi *multi,
          connection detach and termination happens only here */
 
       /* Check if we can move pending requests to send pipe */
-      multi_schedule_pending(multi); /* connection */
+      if(!multi_pending_pass_on(data))
+        multi_schedule_pending(multi); /* connection */
 
       if(data->conn) {
         if(stream_error) {
@@ -2493,7 +2867,7 @@ static void handle_completed(struct Curl_multi *multi,
   /* remove from the other sets */
   Curl_uint32_bset_remove(&multi->process, data->mid);
   Curl_uint32_bset_remove(&multi->dirty, data->mid);
-  Curl_uint32_bset_remove(&multi->pending, data->mid);
+  multi_pending_remove(multi, data);
   if(msg_to_app)
     multi_addmsg(multi, data);
   if(data->state.really_alive) {
@@ -2564,9 +2938,10 @@ static CURLMcode multistate_connecting(struct Curl_easy *data,
     *result = Curl_conn_connect(data, FALSE, &connected);
     if(connected && !*result) {
       multistate(data, MSTATE_PROTOCONNECT);
-      if(!data->conn->bits.reuse) {
-        /* new connection, wake pending handles */
-        multi_schedule_pending(data->multi);
+      if(!data->conn->bits.reuse && !data->conn->bits.connect_only) {
+        /* new connection that others may get to use, wake pending handles */
+        (void)multi_schedule_pending_dest(data->multi, Curl_cpool_key(data),
+                                          data->conn->destination, FALSE);
       }
       return CURLM_CALL_MULTI_PERFORM;
     }
@@ -2699,9 +3074,9 @@ static CURLMcode multistate_did(struct Curl_multi *multi,
                                 struct Curl_easy *data)
 {
   DEBUGASSERT(data->conn);
-  if(data->conn->bits.multiplex)
-    /* Check if we can move pending requests to send pipe */
-    multi_schedule_pending(multi); /* multiplexed */
+  if(data->conn->bits.multiplex && !data->conn->bits.connect_only)
+    (void)multi_schedule_pending_dest(multi, Curl_cpool_key(data),
+                                      data->conn->destination, FALSE);
 
   /* Only perform the transfer if there is a good socket to work with.
      Having both BAD is a signal to skip immediately to DONE */
@@ -2800,10 +3175,8 @@ static CURLMcode multi_runsingle(struct Curl_multi *multi,
     mresult = CURLM_OK;
     pnow = NULL;
 
-    if(multi_ischanged(multi, TRUE)) {
-      CURL_TRC_M(data, "multi changed, check CONNECT_PEND queue");
-      multi_schedule_pending(multi); /* multiplexed */
-    }
+    if(multi_ischanged(multi))
+      multi_process_changes(multi);
 
     if(data->mstate > MSTATE_CONNECT &&
        data->mstate < MSTATE_COMPLETED) {
@@ -2919,7 +3292,7 @@ static CURLMcode multi_runsingle(struct Curl_multi *multi,
        (Curl_is_connecting(data) ||
         (data->conn && data->conn->connect_start_ms >= 0)) &&
        mresult != CURLM_CALL_MULTI_PERFORM &&
-       !multi_ischanged(multi, FALSE)) {
+       !multi_ischanged(multi)) {
       /* We now handle stream timeouts if and only if this will be the last
        * loop iteration. We only check this on the last iteration to ensure
        * that if we know we have additional work to do immediately
@@ -2946,7 +3319,7 @@ statemachine_end:
       goto out;
     }
   } while((mresult == CURLM_CALL_MULTI_PERFORM) ||
-          multi_ischanged(multi, FALSE));
+          multi_ischanged(multi));
 
 out:
   data->done = (uint8_t)result;
@@ -2983,8 +3356,8 @@ static CURLMcode multi_perform(struct Curl_multi *multi,
   }
   sigpipe_restore(&sigpipe_ctx);
 
-  if(multi_ischanged(multi, TRUE))
-    multi_schedule_pending(multi);
+  if(multi_ischanged(multi))
+    multi_process_changes(multi);
 
   if(!returncode && CURL_MNTFY_HAS_ENTRIES(multi))
     returncode = Curl_mntfy_dispatch_all(multi);
@@ -3013,7 +3386,7 @@ static CURLMcode multi_perform(struct Curl_multi *multi,
       if(multi_handle_timeout(data, Curl_pgrs_now(data),
                               &stream_unused, &result_unused, TRUE)) {
         infof(data, "PENDING handle timeout");
-        move_pending_to_connect(multi, data);
+        move_pending_to_connect(multi, data, MPEND_WAKE_NONE);
       }
     }
   }
@@ -3052,7 +3425,7 @@ CURLMcode curl_multi_cleanup(CURLM *m)
     uint32_t mid;
 
     /* Do not wake pending transfers while tearing down the multi handle. */
-    Curl_uint32_bset_clear(&multi->pending);
+    multi_pending_destroy(multi);
 
     /* First remove all remaining easy handles,
      * close internal ones. admin handle is special */
@@ -3082,6 +3455,7 @@ CURLMcode curl_multi_cleanup(CURLM *m)
         Curl_expire_clear_all(data);
         data->multi = NULL; /* clear the association */
         Curl_uint32_tbl_remove(&multi->xfers, mid);
+        multi_pending_forget(data);
         data->mid = UINT32_MAX;
 
 #ifdef USE_LIBPSL
@@ -3277,7 +3651,7 @@ static CURLMcode multi_run_dirty(struct Curl_multi *multi,
         if(!Curl_uint32_bset_contains(&multi->process, mid)) {
           if(Curl_uint32_bset_contains(&multi->pending, mid)) {
             /* Something happened on the pending transfer, act on it. */
-            move_pending_to_connect(multi, data);
+            move_pending_to_connect(multi, data, MPEND_WAKE_NONE);
           }
           else {
             /* We are no longer processing this transfer */
@@ -3378,8 +3752,8 @@ static CURLMcode multi_socket(struct Curl_multi *multi,
 out:
   sigpipe_restore(&pipe_ctx);
 
-  if(multi_ischanged(multi, TRUE))
-    multi_schedule_pending(multi);
+  if(multi_ischanged(multi))
+    multi_process_changes(multi);
 
   if(!mresult && CURL_MNTFY_HAS_ENTRIES(multi))
     mresult = Curl_mntfy_dispatch_all(multi);
@@ -3394,6 +3768,25 @@ out:
   return mresult;
 }
 
+/* The application changed a connection limit. Each pending transfer has
+ * to find out what that means for it. */
+static bool multi_pending_retry(struct Curl_multi *multi)
+{
+  uint32_t mid;
+  bool moved = FALSE;
+
+  if(Curl_uint32_bset_first(&multi->pending, &mid)) {
+    do {
+      struct Curl_easy *data = Curl_multi_get_easy(multi, mid);
+      if(data) {
+        move_pending_to_connect(multi, data, MPEND_WAKE_NONE);
+        moved = TRUE;
+      }
+    } while(Curl_uint32_bset_next(&multi->pending, mid, &mid));
+  }
+  return moved;
+}
+
 #undef curl_multi_setopt
 CURLMcode curl_multi_setopt(CURLM *m, CURLMoption option, ...)
 {
@@ -3402,6 +3795,8 @@ CURLMcode curl_multi_setopt(CURLM *m, CURLMoption option, ...)
 
   if(CURL_MAPI_ENTER(&guard, m, multi_setopt, &mresult)) {
     struct Curl_multi *multi = m;
+    uint32_t max_host = multi->max_host_connections;
+    uint32_t max_total = multi->max_total_connections;
     va_list param;
     unsigned long uarg;
     size_t szarg;
@@ -3521,6 +3916,10 @@ CURLMcode curl_multi_setopt(CURLM *m, CURLMoption option, ...)
       break;
     }
     va_end(param);
+    if(((max_host != multi->max_host_connections) ||
+        (max_total != multi->max_total_connections)) &&
+       multi_pending_retry(multi) && !mresult)
+      mresult = Curl_update_timer(multi);
   }
   CURL_MAPI_LEAVE(&guard);
   return mresult;
@@ -3946,20 +4345,23 @@ CURLMcode curl_multi_assign(CURLM *m, curl_socket_t sockfd,
 }
 
 static void move_pending_to_connect(struct Curl_multi *multi,
-                                    struct Curl_easy *data)
+                                    struct Curl_easy *data, uint8_t wake)
 {
   DEBUGASSERT(data->mstate == MSTATE_PENDING);
 
   /* Remove this node from the pending set, add into process set */
-  Curl_uint32_bset_remove(&multi->pending, data->mid);
+  multi_pending_remove(multi, data);
   Curl_uint32_bset_add(&multi->process, data->mid);
 
+  data->req.pending_wake = wake;
   multistate(data, MSTATE_CONNECT);
   Curl_multi_mark_dirty(data); /* make it run */
 }
 
 /* multi_schedule_pending() moves a handle from PENDING back into the process
-   list and change state to CONNECT.
+   list and change state to CONNECT: the next one of them all, whatever it
+   waits for. This is for when nothing more is known about what came up, see
+   multi_schedule_pending_dest() and multi_schedule_pending_total().
 
    We do not move all transfers because that can be a significant amount.
    Since this is tried every now and then doing too many too often becomes a
@@ -3967,10 +4369,7 @@ static void move_pending_to_connect(struct Curl_multi *multi,
 
    When there is a change for connection limits like max host connections etc,
    this likely only allows one new transfer. When there is a pipewait change,
-   it can potentially allow hundreds of new transfers.
-
-   We could consider an improvement where we store the queue reason and allow
-   more pipewait rechecks than others. */
+   it can potentially allow hundreds of new transfers. */
 static void multi_schedule_pending(struct Curl_multi *multi)
 {
   uint32_t mid = multi->last_pending_mid;
@@ -3979,7 +4378,7 @@ static void multi_schedule_pending(struct Curl_multi *multi)
     while(Curl_uint32_bset_next(&multi->pending, mid, &mid)) {
       struct Curl_easy *data = Curl_multi_get_easy(multi, mid);
       if(data) {
-        move_pending_to_connect(multi, data);
+        move_pending_to_connect(multi, data, MPEND_WAKE_ANY);
         multi->last_pending_mid = mid;
         return;
       }
@@ -3996,7 +4395,7 @@ static void multi_schedule_pending(struct Curl_multi *multi)
     do {
       struct Curl_easy *data = Curl_multi_get_easy(multi, mid);
       if(data) {
-        move_pending_to_connect(multi, data);
+        move_pending_to_connect(multi, data, MPEND_WAKE_ANY);
         multi->last_pending_mid = mid;
         return;
       }

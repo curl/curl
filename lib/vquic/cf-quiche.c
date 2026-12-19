@@ -1265,7 +1265,7 @@ static CURLcode cf_quiche_cntrl(struct Curl_cfilter *cf,
     break;
   case CF_CTRL_CONN_INFO_UPDATE:
     if(cf->connected)
-      Curl_conn_set_multiplex(cf->chain, 30);
+      Curl_conn_set_multiplex(data, cf->chain, 30);
     break;
   case CF_CTRL_REPORT_STATS:
     if(cf->connected && !ctx->stats_reported &&

@@ -468,15 +468,15 @@ CURLcode Curl_conn_connect(struct Curl_easy *data,
                               blocking, done);
 }
 
-void Curl_conn_set_multiplex(struct Curl_cfchain *chain, uint8_t http_version)
+void Curl_conn_set_multiplex(struct Curl_easy *data,
+                             struct Curl_cfchain *chain, uint8_t http_version)
 {
   if(chain->primary) {
     chain->conn->httpversion_seen = http_version;
     if(!chain->conn->bits.multiplex) {
       chain->conn->bits.multiplex = TRUE;
-      if(chain->conn->attached_multi) {
-        Curl_multi_connchanged(chain->conn->attached_multi);
-      }
+      if(!chain->conn->bits.connect_only)
+        Curl_multi_connchanged_dest(data, chain->conn->destination);
     }
   }
 }

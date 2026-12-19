@@ -4060,7 +4060,7 @@ out:
                             http_write_header(data, last_hd, last_hd_len));
   if(conn_changed)
     /* poke the multi handle to allow pending pipewait to retry */
-    Curl_multi_connchanged(data->multi);
+    Curl_multi_connchanged_dest(data, conn->destination);
   return result;
 }
 

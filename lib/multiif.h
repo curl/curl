@@ -46,6 +46,8 @@ CURLcode Curl_preconnect(struct Curl_easy *data);
 bool Curl_is_connecting(struct Curl_easy *data);
 
 void Curl_multi_connchanged(struct Curl_multi *multi);
+void Curl_multi_connchanged_dest(struct Curl_easy *data,
+                                 const char *destination);
 
 CURLMcode Curl_multi_add_handle(struct Curl_multi *multi,
                                 struct Curl_easy *data);
