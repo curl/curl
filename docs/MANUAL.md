@@ -299,8 +299,8 @@ Post a simple `name` and `phone` guestbook.
 
 Or automatically [URL encode the data](https://everything.curl.dev/http/post/url-encode.html).
 
-    curl --data-urlencode "name=Rafael Sagula&phone=3320780"
-      https://www.example.com/guest.cgi
+    curl --data-urlencode "name=Rafael Sagula" \
+      --data-urlencode "phone=3320780" https://www.example.com/guest.cgi
 
 How to post a form with curl, lesson #1:
 
