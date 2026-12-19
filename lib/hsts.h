@@ -50,6 +50,7 @@ struct stsentry {
 struct hsts {
   struct Curl_llist list;
   char *filename;
+  struct curl_slist *loaded; /* files already read into this cache */
 };
 
 struct hsts *Curl_hsts_init(void);
