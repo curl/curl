@@ -936,8 +936,8 @@ addresses can also be specified directly in URLs using the syntax:
 
     https://[2001:1890:1112:1::20]/overview.html
 
-When this style is used, the `-g` option must be given to stop curl from
-interpreting the square brackets as special globbing characters. Link local
+When this style is used, curl does not interpret the square brackets as
+special globbing characters, so the `-g` option is not needed. Link local
 and site local addresses including a scope identifier, such as `fe80::1234%1`,
 may also be used, but the scope portion must be numeric or match an existing
 network interface on Linux and the percent character must be URL escaped. The
