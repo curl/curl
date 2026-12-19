@@ -2052,6 +2052,7 @@ TESTCASES = \
   test2722 \
   test2723 \
   test2724 \
+  test2725 \
   test2785 \
   test2786 \
   test2805 \

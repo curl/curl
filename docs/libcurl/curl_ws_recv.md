@@ -128,6 +128,11 @@ Instead of blocking, the function returns **CURLE_AGAIN**. The correct
 behavior is then to wait for the socket to signal readability before calling
 this function again.
 
+The function also returns **CURLE_AGAIN** after it has answered a full receive
+buffer of PING frames with automatic PONG frames without getting a frame to
+return, so that a server sending PING frames without pause cannot keep the
+call from returning.
+
 Any other non-zero return value indicates an error. See the libcurl-errors(3)
 man page for the full list with descriptions.
 
