@@ -1021,7 +1021,7 @@ CURLcode Curl_http_input_auth(struct Curl_easy *data, bool proxy,
 
   while(*auth) {
 #ifdef USE_SPNEGO
-    /* [MS-N2HT] uses the "Nego2" variant; if the server sends this
+    /* For the "Nego2" variant; if the server sends this
      * we have to answer using it too. */
     if(authcmp("Negotiate", auth))
       result = auth_spnego(data, proxy, false, auth, authp, availp);

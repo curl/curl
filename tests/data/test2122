@@ -4,14 +4,14 @@
 <keywords>
 HTTP
 HTTP GET
-HTTP Negotiate auth (stub krb5)
-Nego2 (MS-N2HT)
+HTTP Negotiate auth
+Nego2
 </keywords>
 </info>
 
 <reply>
 # Client is using --anyauth so it sends the first request, to which the server
-# answers with a [MS-N2HT] Nego2 initial token (+ normal Negotiate for testing).
+# answers with a Nego2 initial token (+ normal Negotiate for testing).
 <data crlf="headers">
 HTTP/1.1 401 Unauthorized swsbounce
 Server: Microsoft-IIS/10.0
@@ -59,7 +59,7 @@ GSS-API
 Debug
 </features>
 <name>
-HTTP Nego2 (MS-N2HT) authentication with stub krb5
+HTTP Nego2 authentication
 </name>
 <setenv>
 CURL_STUB_GSS_CREDS="KRB5_Alice"

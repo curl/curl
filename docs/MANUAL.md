@@ -124,8 +124,8 @@ HTTP offers many different methods of authentication and curl supports
 several: Basic, Digest and Negotiate (SPNEGO). Without telling which method to
 use, curl defaults to Basic. You can also ask curl to pick the most secure
 ones out of the ones that the server accepts for the given URL, by using
-`--anyauth`. An additional method called Nego2 (\[MS-N2HT\]) is supported
-when anyauth is used.
+`--anyauth`. An additional method called Nego2 (from the \[MS-N2HT\] doc) is
+supported when anyauth is used.
 
 **Note**! According to the URL specification, HTTP URLs can not contain a user
 and password, so that style does not work when using curl via a proxy, even
