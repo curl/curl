@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP/2
+multi
+CURLMOPT_MAX_TOTAL_CONNECTIONS
+CURLOPT_PIPEWAIT
+libtest
+</keywords>
+</info>
+
+<reply>
+<data crlf="headers" nocheck="yes">
+HTTP/1.1 200 OK
+Content-Length: 6
+
+-foo-
+</data>
+<servercmd>
+idle
+</servercmd>
+</reply>
+
+<client>
+<server>
+http
+</server>
+<features>
+h2c
+</features>
+<tool>
+lib3237
+</tool>
+<name>
+total limit: queued transfer runs with others in CURLOPT_PIPEWAIT
+</name>
+<command>
+- %HOSTIP %HTTPPORT
+</command>
+</client>
+
+<verify>
+<strip>
+^HTTP2-Settings: .*
+</strip>
+<protocol crlf="headers">
+GET /%TESTNUMBER HTTP/1.1
+Host: one.example.curl:%HTTPPORT
+Accept: */*
+Upgrade: %H2CVER
+Connection: Upgrade, HTTP2-Settings
+
+GET /%TESTNUMBER HTTP/1.1
+Host: two.example.curl:%HTTPPORT
+Accept: */*
+
+GET /%TESTNUMBER HTTP/1.1
+Host: two.example.curl:%HTTPPORT
+Accept: */*
+
+</protocol>
+</verify>
+</testcase>

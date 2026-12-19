@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP/2
+multi
+CURLMOPT_MAX_TOTAL_CONNECTIONS
+CURLOPT_PIPEWAIT
+CONNECT_ONLY
+libtest
+</keywords>
+</info>
+
+<reply>
+<data crlf="headers" nocheck="yes">
+HTTP/1.1 200 OK
+Content-Length: 6
+
+-foo-
+</data>
+<servercmd>
+idle
+</servercmd>
+</reply>
+
+<client>
+<server>
+http
+</server>
+<features>
+h2c
+</features>
+<tool>
+lib3237
+</tool>
+<name>
+PIPEWAIT: keep the turn when a limited transfer gives up
+</name>
+<command>
+- %HOSTIP %HTTPPORT
+</command>
+</client>
+</testcase>

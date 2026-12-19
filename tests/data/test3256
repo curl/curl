@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP/2
+multi
+CURLMOPT_MAX_HOST_CONNECTIONS
+CURLMOPT_MAX_TOTAL_CONNECTIONS
+CURLMOPT_MAX_CONCURRENT_STREAMS
+libtest
+</keywords>
+</info>
+
+<reply>
+<data crlf="headers" nocheck="yes">
+HTTP/1.1 200 OK
+Content-Length: 6
+
+-foo-
+</data>
+</reply>
+
+<client>
+<features>
+http/2
+nghttpx
+</features>
+<server>
+http/2
+</server>
+<tool>
+lib3237
+</tool>
+<name>
+free HTTP/2 stream: skip a waiter that requires HTTP/1.1
+</name>
+<command>
+- %HOSTIP %HTTP2PORT
+</command>
+</client>
+
+<verify>
+<strip>
+^X-Forwarded-Proto:.*
+^Via:.*
+</strip>
+<protocol crlf="headers">
+GET /%TESTNUMBER HTTP/1.1
+Host: one.example.curl:%HTTP2PORT
+Accept: */*
+
+GET /%TESTNUMBER HTTP/1.1
+Host: one.example.curl:%HTTP2PORT
+Accept: */*
+
+GET /%TESTNUMBER HTTP/1.1
+Host: one.example.curl:%HTTP2PORT
+Accept: */*
+
+</protocol>
+</verify>
+</testcase>
