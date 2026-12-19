@@ -59,6 +59,40 @@ struct rustls_ssl_backend_data {
   BIT(sent_shutdown);
 };
 
+/* Let rustls-ffi select its built-in provider on first use.
+ * The caller owns the returned provider and must eventually
+ * free it with rustls_crypto_provider_free. */
+static rustls_result
+cr_get_default_provider(const struct rustls_crypto_provider **provider)
+{
+  struct rustls_crypto_provider_builder *builder = NULL;
+  rustls_result rr = RUSTLS_RESULT_OK;
+
+#ifdef CURL_HAVE_DIAG
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+#elif defined(_MSC_VER)
+#pragma warning(push)
+#pragma warning(disable: 4996)
+#endif
+  /*
+   * rustls-ffi deprecated the process-wide default crypto provider in
+   * 0.15.8. When it removes that API, call rustls_aws_lc_rs_crypto_provider()
+   * here to make the same choice as the rustls-ffi release builds.
+   */
+  rr = rustls_crypto_provider_builder_new_from_default(&builder);
+#ifdef CURL_HAVE_DIAG
+#pragma GCC diagnostic pop
+#elif defined(_MSC_VER)
+#pragma warning(pop)
+#endif
+  if(rr == RUSTLS_RESULT_OK) {
+    rr = rustls_crypto_provider_builder_build(builder, provider);
+    rustls_crypto_provider_builder_free(builder);
+  }
+  return rr;
+}
+
 /* For a given rustls_result error code, return the best-matching CURLcode. */
 static CURLcode map_error(const rustls_result r)
 {
@@ -460,24 +494,23 @@ static int read_file_into(const char *filename, struct dynbuf *out)
 
 static void
 cr_get_selected_ciphers(struct Curl_easy *data,
+                        const struct rustls_crypto_provider *provider,
                         const char *ciphers12,
                         const char *ciphers13,
                         const struct rustls_supported_ciphersuite **selected,
                         size_t *selected_size)
 {
   const size_t supported_len = *selected_size;
-  const size_t default_len = rustls_default_crypto_provider_ciphersuites_len();
   const struct rustls_supported_ciphersuite *entry = NULL;
-  const char *ciphers = ciphers12;
+  const char *ciphers = ciphers13 ? ciphers13 : ciphers12;
   size_t count = 0, default13_count = 0, i, j;
   const char *ptr, *end;
 
-  DEBUGASSERT(default_len <= supported_len);
-
+  DEBUGASSERT(ciphers);
   if(!ciphers13) {
     /* Add default TLSv1.3 ciphers to selection */
-    for(j = 0; j < default_len; j++) {
-      entry = rustls_default_crypto_provider_ciphersuites_get(j);
+    for(j = 0; j < supported_len; j++) {
+      entry = rustls_crypto_provider_ciphersuites_get(provider, j);
       if(rustls_supported_ciphersuite_protocol_version(entry) !=
          RUSTLS_TLS_VERSION_TLSV1_3)
         continue;
@@ -486,12 +519,7 @@ cr_get_selected_ciphers(struct Curl_easy *data,
     }
 
     default13_count = count;
-
-    if(!ciphers)
-      ciphers = "";
   }
-  else
-    ciphers = ciphers13;
 
 add_ciphers:
   for(ptr = ciphers; ptr[0] != '\0' && count < supported_len; ptr = end) {
@@ -500,7 +528,7 @@ add_ciphers:
     /* Check if cipher is supported */
     if(id) {
       for(i = 0; i < supported_len; i++) {
-        entry = rustls_default_crypto_provider_ciphersuites_get(i);
+        entry = rustls_crypto_provider_ciphersuites_get(provider, i);
         if(rustls_supported_ciphersuite_get_suite(entry) == id)
           break;
       }
@@ -527,15 +555,15 @@ add_ciphers:
     selected[count++] = entry;
   }
 
-  if(ciphers == ciphers13 && ciphers12) {
+  if(ciphers12 && ciphers != ciphers12) {
     ciphers = ciphers12;
     goto add_ciphers;
   }
 
   if(!ciphers12) {
     /* Add default TLSv1.2 ciphers to selection */
-    for(j = 0; j < default_len; j++) {
-      entry = rustls_default_crypto_provider_ciphersuites_get(j);
+    for(j = 0; j < supported_len; j++) {
+      entry = rustls_crypto_provider_ciphersuites_get(provider, j);
       if(rustls_supported_ciphersuite_protocol_version(entry) ==
          RUSTLS_TLS_VERSION_TLSV1_3)
         continue;
@@ -640,13 +668,25 @@ init_provider(struct Curl_easy *data,
               const struct ssl_filter_config *conn_config,
               const struct rustls_crypto_provider **provider)
 {
+  const struct rustls_crypto_provider *base = NULL;
   struct rustls_crypto_provider_builder *builder = NULL;
   const struct rustls_supported_ciphersuite **cipher_suites = NULL;
   size_t cipher_suites_len = 0;
   CURLcode result = CURLE_OK;
   rustls_result rr = RUSTLS_RESULT_OK;
 
-  cipher_suites_len = rustls_default_crypto_provider_ciphersuites_len();
+  rr = cr_get_default_provider(&base);
+  if(rr != RUSTLS_RESULT_OK) {
+    rustls_failf(data, rr, "failed to get default crypto provider");
+    return CURLE_SSL_CIPHER;
+  }
+  if(!conn_config->cipher_list && !conn_config->cipher_list13) {
+    *provider = base;
+    return CURLE_OK;
+  }
+
+  /* The selected suites borrow from base until the builder copies them. */
+  cipher_suites_len = rustls_crypto_provider_ciphersuites_len(base);
   cipher_suites = curlx_malloc(sizeof(*cipher_suites) * cipher_suites_len);
   if(!cipher_suites) {
     result = CURLE_OUT_OF_MEMORY;
@@ -654,19 +694,20 @@ init_provider(struct Curl_easy *data,
   }
 
   cr_get_selected_ciphers(data,
+                          base,
                           conn_config->cipher_list,
                           conn_config->cipher_list13,
-                          cipher_suites, &cipher_suites_len);
+                          cipher_suites,
+                          &cipher_suites_len);
   if(cipher_suites_len == 0) {
     failf(data, "rustls: no supported cipher in list");
     result = CURLE_SSL_CIPHER;
     goto cleanup;
   }
 
-  rr = rustls_crypto_provider_builder_new_from_default(&builder);
-  if(rr != RUSTLS_RESULT_OK) {
-    rustls_failf(data, rr,
-                 "failed to create crypto provider builder from default");
+  builder = rustls_crypto_provider_builder_new_with_base(base);
+  if(!builder) {
+    failf(data, "rustls: failed to create crypto provider builder");
     result = CURLE_SSL_CIPHER;
     goto cleanup;
   }
@@ -690,6 +731,7 @@ init_provider(struct Curl_easy *data,
 cleanup:
   rustls_crypto_provider_builder_free(builder);
   curlx_free(cipher_suites);
+  rustls_crypto_provider_free(base);
   return result;
 }
 
