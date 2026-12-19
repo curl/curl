@@ -42,8 +42,7 @@ static size_t t1871_read_cb(char *ptr, size_t size, size_t nmemb, void *stream)
   return t1871_datalen;
 }
 
-static size_t headercb1871(const char *ptr, size_t size,
-                           size_t nmemb, void *stream)
+static size_t headercb1871(char *ptr, size_t size, size_t nmemb, void *stream)
 {
   struct t1871_headerinfo *info = (struct t1871_headerinfo *)stream;
   const char *origin_str;
