@@ -2160,7 +2160,36 @@ TESTCASES = \
   test3234 \
   test3235 \
   test3236 \
+  test3237 \
+  test3238 \
+  test3239 \
   test3240 \
+  test3241 \
+  test3242 \
+  test3243 \
+  test3244 \
+  test3245 \
+  test3246 \
+  test3247 \
+  test3248 \
+  test3249 \
+  test3250 \
+  test3251 \
+  test3252 \
+  test3253 \
+  test3254 \
+  test3255 \
+  test3256 \
+  test3257 \
+  test3258 \
+  test3259 \
+  test3260 \
+  test3261 \
+  test3262 \
+  test3263 \
+  test3264 \
+  test3265 \
+  test3266 \
   test3271 \
   test3300 \
   test3301 \

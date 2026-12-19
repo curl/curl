@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+multi
+CURLOPT_SHARE
+CURLMOPT_MAX_TOTAL_CONNECTIONS
+libtest
+</keywords>
+</info>
+
+<reply>
+<data crlf="headers" nocheck="yes">
+HTTP/1.1 200 OK
+Content-Length: 6
+
+-foo-
+</data>
+</reply>
+
+<client>
+<server>
+http
+</server>
+<tool>
+lib3237
+</tool>
+<name>
+total limit: free room in the default pool while the share is busy
+</name>
+<command>
+- %HOSTIP %HTTPPORT
+</command>
+</client>
+
+<verify>
+<protocol crlf="headers">
+GET /%TESTNUMBER HTTP/1.1
+Host: one.example.curl:%HTTPPORT
+Accept: */*
+
+GET /%TESTNUMBER HTTP/1.1
+Host: two.example.curl:%HTTPPORT
+Accept: */*
+
+GET /%TESTNUMBER HTTP/1.1
+Host: four.example.curl:%HTTPPORT
+Accept: */*
+
+</protocol>
+</verify>
+</testcase>

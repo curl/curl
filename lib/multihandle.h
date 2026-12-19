@@ -83,6 +83,14 @@ struct Curl_fixed_buf {
   char data[1];   /* the actual buffer */
 };
 
+struct multi_pending;
+
+/* What a transfer leaving PENDING was woken for */
+#define MPEND_WAKE_NONE   0 /* not woken for a connection (timeout, dirty) */
+#define MPEND_WAKE_DEST   1 /* a connection to its destination */
+#define MPEND_WAKE_TOTAL  2 /* room for a new connection */
+#define MPEND_WAKE_ANY    3 /* generic fallback wake-up */
+
 /* This is the struct known as CURLM on the outside */
 struct Curl_multi {
   /* First a simple identifier to more easily detect if a user mixes up
@@ -103,6 +111,8 @@ struct Curl_multi {
   struct uint32_bset dirty; /* transfer to be run NOW, e.g. ASAP. */
   struct uint32_bset pending; /* transfers in waiting (conn limit etc.) */
   struct uint32_bset msgsent; /* transfers with unread application messages */
+  struct Curl_llist changed; /* destinations to recheck */
+  struct multi_pending *pend; /* what those in `pending` wait for, lazy */
 
   struct Curl_mapi_stack callstack; /* multi api calls ongoing */
 

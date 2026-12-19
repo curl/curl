@@ -301,6 +301,12 @@ static struct cpool *cpool_get_instance(struct Curl_easy *data)
   return NULL;
 }
 
+/* Admin handles have no pool of their own. */
+const struct cpool *Curl_cpool_key(struct Curl_easy *data)
+{
+  return data->mid ? cpool_get_instance(data) : NULL;
+}
+
 void Curl_cpool_xfer_init(struct Curl_easy *data)
 {
   struct cpool *cpool = cpool_get_instance(data);
@@ -467,10 +473,6 @@ static void cpool_evict_conn(struct cpool *cpool,
     cpool_conn_close(cpool, admin, conn, FALSE);
 }
 
-#define CPOOL_LIMIT_OK     0
-#define CPOOL_LIMIT_DEST   1
-#define CPOOL_LIMIT_TOTAL  2
-
 static int cpool_check_limits(struct Curl_easy *data,
                               uint32_t max_total,
                               struct connectdata *to_add,
@@ -568,12 +570,14 @@ CURLcode Curl_cpool_add(struct Curl_easy *data,
                         struct connectdata *conn,
                         uint32_t max_total,
                         uint32_t max_host,
-                        const struct curltime *pnow)
+                        const struct curltime *pnow,
+                        uint8_t *plimit)
 {
   CURLcode result = CURLE_OK;
   struct cpool_bundle *bundle = NULL;
   struct cpool *cpool = cpool_get_instance(data);
   uint32_t capacity, cpid;
+  uint8_t limit = CPOOL_LIMIT_OK;
   DEBUGASSERT(conn);
 
   DEBUGASSERT(cpool);
@@ -591,11 +595,13 @@ CURLcode Curl_cpool_add(struct Curl_easy *data,
   switch(cpool_check_limits(data, max_total, conn, max_host, bundle, pnow)) {
   case CPOOL_LIMIT_DEST:
     infof(data, "No more connections allowed to host");
+    limit = CPOOL_LIMIT_DEST;
     result = CURLE_NO_CONNECTION_AVAILABLE;
     goto out;
   case CPOOL_LIMIT_TOTAL:
     infof(data, "No connections available, total of %u reached.",
           data->multi->max_total_connections);
+    limit = CPOOL_LIMIT_TOTAL;
     result = CURLE_NO_CONNECTION_AVAILABLE;
     goto out;
   default:
@@ -606,6 +612,7 @@ CURLcode Curl_cpool_add(struct Curl_easy *data,
   capacity = Curl_uint32_tbl_capacity(&cpool->conns);
   if(capacity == UINT32_MAX) {
     infof(data, "No connections available, pool at max capacity");
+    limit = CPOOL_LIMIT_TOTAL;
     result = CURLE_NO_CONNECTION_AVAILABLE;
     goto out;
   }
@@ -656,6 +663,8 @@ out:
   cpool_bundle_unlink(&bundle);
   CPOOL_UNLOCK(cpool, data);
 
+  if(plimit)
+    *plimit = limit;
   return result;
 }
 
@@ -833,6 +842,35 @@ bool Curl_cpool_find(struct Curl_easy *data,
 out:
   if(done_cb) {
     found = done_cb(userdata);
+  }
+  cpool_bundle_unlink(&bundle);
+  CPOOL_UNLOCK(cpool, data);
+  return found;
+}
+
+bool Curl_cpool_has_stream(struct Curl_easy *data, const char *destination)
+{
+  struct cpool *cpool = cpool_get_instance(data);
+  struct cpool_bundle *bundle;
+  bool found = FALSE;
+  uint32_t cpid;
+
+  if(!cpool)
+    return FALSE;
+  CPOOL_LOCK(cpool, data);
+  bundle = cpool_get_bundle(cpool, destination);
+  if(bundle && Curl_uint32_spbset_first(&bundle->ids, &cpid)) {
+    do {
+      struct connectdata *conn = Curl_uint32_tbl_get(&cpool->conns, cpid);
+      /* in use by this multi handle, multiplexing and not full */
+      found = conn && CONN_INUSE(conn) && conn->bits.multiplex &&
+        (conn->attached_multi == data->multi) &&
+        !conn->bits.connect_only && !conn->bits.close &&
+        !conn->bits.no_reuse &&
+        (conn->attached_xfers <
+         Curl_multi_max_concurrent_streams(data->multi)) &&
+        (conn->attached_xfers < Curl_conn_get_max_concurrent(data, conn));
+    } while(!found && Curl_uint32_spbset_next(&bundle->ids, cpid, &cpid));
   }
   cpool_bundle_unlink(&bundle);
   CPOOL_UNLOCK(cpool, data);

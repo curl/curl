@@ -91,10 +91,16 @@ struct SingleRequest {
                                    first one */
   int httpcode;                 /* error code from the 'HTTP/1.? XXX' or
                                    'RTSP/1.? XXX' line */
+  uint32_t pending_pass;        /* remaining destination retries */
   uint8_t httpversion_sent;     /* Version in request (09, 10, 11, etc.) */
   uint8_t httpversion;          /* Version in response (09, 10, 11, etc.) */
   uint8_t upgr101;              /* 101 upgrade state */
   uint8_t io_flags;             /* REQ_IO_RECV | REQ_IO_SEND */
+  uint8_t pending_limit;        /* CPOOL_LIMIT_*: the connection limit in the
+                                   way when Curl_connect() found no
+                                   connection to be available */
+  uint8_t pending_wake;         /* MPEND_WAKE_*: what the transfer was woken
+                                   for when it left PENDING */
 
   /* Client Writer stack, handles transfer- and content-encodings, protocol
    * checks, pausing by client callbacks. */
@@ -111,6 +117,10 @@ struct SingleRequest {
   struct bufq sendbuf; /* data which needs to be send to the server */
   size_t sendbuf_hds_len; /* amount of header bytes in sendbuf */
   time_t timeofdoc;
+  const struct cpool *pending_cpool; /* identity only */
+  char *pending_dest; /* When Curl_connect() found no connection to be
+                         available: the destination one is needed to. Kept
+                         until the transfer tries again. */
   char *location;   /* This points to an allocated version of the Location:
                        header data */
   char *newurl;     /* Set to the new URL to use when a redirect or a retry is

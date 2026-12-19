@@ -367,6 +367,7 @@ TESTS_C = \
   lib3234.c \
   lib3235.c \
   lib3236.c \
+  lib3237.c \
   lib3451.c \
   lib3595.c \
   lib3596.c \
