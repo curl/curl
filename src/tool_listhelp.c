@@ -371,7 +371,7 @@ const struct helptxt helptext[] = {
     "Specify knownhosts path",
     CURLHELP_SFTP | CURLHELP_SCP | CURLHELP_SSH },
   { "    --krb <level>",
-    "Enable Kerberos with security <level>",
+    "Deprecated option; has no function",
     CURLHELP_DEPRECATED },
   { "    --libcurl <file>",
     "Generate libcurl code for this command line",
