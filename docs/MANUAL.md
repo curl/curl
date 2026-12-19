@@ -430,7 +430,7 @@ headers that looks like `Set-Cookie: <data>` where the data part then
 typically contains a set of `NAME=VALUE` pairs (separated by semicolons `;`
 like `NAME1=VALUE1; NAME2=VALUE2;`). The server can also specify for what path
 the cookie should be used for (by specifying `path=value`), when the cookie
-should expire (`expire=DATE`), for what domain to use it (`domain=NAME`) and
+should expire (`expires=DATE`), for what domain to use it (`domain=NAME`) and
 if it should be used on secure connections only (`secure`).
 
 If you have received a page from a server that contains a header like:
@@ -450,7 +450,7 @@ curl also has the ability to use previously received cookies in following
 sessions. If you get cookies from a server and store them in a file in a
 manner similar to:
 
-    curl --dump-header headers www.example.com
+    curl --dump-header headers.txt www.example.com
 
 ... you can then in a second connect to that (or another) site, use the
 cookies from the `headers.txt` file like:
