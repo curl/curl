@@ -2224,6 +2224,7 @@ TESTCASES = \
   test4039 \
   test4040 \
   test4217 \
+  test4218 \
   test4271 \
   test4272 \
   test4273 \
