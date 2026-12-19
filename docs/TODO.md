@@ -921,12 +921,9 @@ and it should become even more portable.
 
 ## Use the RFC 6265 test suite
 
-A test suite made for HTTP cookies (RFC 6265) by Adam Barth [is
-available](https://github.com/abarth/http-state/tree/master/tests).
-
-It would be good if someone would write a script/setup that would run curl
-with that test suite and detect deviance. Ideally, that would even be
-incorporated into our regular test suite.
+The [cookie parser comparison](tests/TEST-SUITE.md#rfc-6265-cookie-parser-comparison)
+can run the external cases on demand. Consider incorporating the comparison
+into the regular test suite.
 
 ## Run web-platform-tests URL tests
 
