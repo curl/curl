@@ -864,19 +864,6 @@ ending newline:
 
     curl -w 'We downloaded %{size_download} bytes\n' www.example.com
 
-## Kerberos FTP Transfer
-
-curl supports kerberos4 and kerberos5/GSSAPI for FTP transfers. You need the
-kerberos package installed and used at curl build time for it to be available.
-
-First, get the krb-ticket the normal way, like with the `kinit`/`kauth` tool.
-Then use curl in way similar to:
-
-    curl --krb private ftp://krb4site.example.com -u username:fakepwd
-
-There is no use for a password on the `-u` switch, but a blank one makes curl
-ask for one and you already entered the real password to `kinit`/`kauth`.
-
 ## TELNET
 
 The curl telnet support is basic and easy to use. curl passes all data passed
