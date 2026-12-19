@@ -67,6 +67,7 @@ int main(void)
     struct customdata custom;
     custom.easy = curl;
     custom.ptr = NULL;
+    curl_easy_setopt(curl, CURLOPT_URL, "https://example.com/");
     curl_easy_setopt(curl, CURLOPT_HEADERFUNCTION, headercb);
     curl_easy_setopt(curl, CURLOPT_HEADERDATA, &custom);
 
