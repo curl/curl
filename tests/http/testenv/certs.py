@@ -28,8 +28,8 @@ import os
 import re
 import shutil
 import subprocess
-from datetime import datetime, timedelta, timezone
-from typing import Any, List, Optional, Union
+from datetime import UTC, datetime, timedelta
+from typing import Any, Optional
 
 from cryptography import x509
 from cryptography.hazmat.backends import default_backend
@@ -82,16 +82,16 @@ def _private_key(key_type):
 
 class CertificateSpec:
 
-    def __init__(self, name: Optional[str] = None,
-                 domains: Optional[List[str]] = None,
-                 email: Optional[str] = None,
-                 key_type: Optional[str] = None,
+    def __init__(self, name: str | None = None,
+                 domains: list[str] | None = None,
+                 email: str | None = None,
+                 key_type: str | None = None,
                  single_file: bool = False,
                  valid_from: timedelta = timedelta(days=-1),
                  valid_to: timedelta = timedelta(days=89),
                  client: bool = False,
                  check_valid: bool = True,
-                 sub_specs: Optional[List['CertificateSpec']] = None,
+                 sub_specs: list['CertificateSpec'] | None = None,
                  domain_in_common_name_only: bool = False):
         self._name = name
         self.domains = domains
@@ -106,7 +106,7 @@ class CertificateSpec:
         self.domain_in_common_name_only = domain_in_common_name_only
 
     @property
-    def name(self) -> Optional[str]:
+    def name(self) -> str | None:
         if self._name:
             return self._name
         if self.domains:
@@ -114,7 +114,7 @@ class CertificateSpec:
         return None
 
     @property
-    def type(self) -> Optional[str]:
+    def type(self) -> str | None:
         if self.domains and len(self.domains):
             return "server"
         if self.client:
@@ -195,8 +195,8 @@ class Credentials:
     def set_store(self, store: 'CertStore'):
         self._store = store
 
-    def set_files(self, cert_file: str, pkey_file: Optional[str] = None,
-                  combined_file: Optional[str] = None):
+    def set_files(self, cert_file: str, pkey_file: str | None = None,
+                  combined_file: str | None = None):
         self._cert_file = cert_file
         self._pkey_file = pkey_file
         self._combined_file = combined_file
@@ -206,11 +206,11 @@ class Credentials:
         return self._cert_file
 
     @property
-    def pkey_file(self) -> Optional[str]:
+    def pkey_file(self) -> str | None:
         return self._pkey_file
 
     @property
-    def combined_file(self) -> Optional[str]:
+    def combined_file(self) -> str | None:
         return self._combined_file
 
     @property
@@ -221,15 +221,15 @@ class Credentials:
         creds = self._store.get_credentials_for_name(name) if self._store else []
         return creds[0] if creds else None
 
-    def get_credentials_for_name(self, name) -> List['Credentials']:
+    def get_credentials_for_name(self, name) -> list['Credentials']:
         return self._store.get_credentials_for_name(name) if self._store else []
 
-    def issue_certs(self, specs: List[CertificateSpec],
-                    chain: Optional[List['Credentials']] = None) -> List['Credentials']:
+    def issue_certs(self, specs: list[CertificateSpec],
+                    chain: list['Credentials'] | None = None) -> list['Credentials']:
         return [self.issue_cert(spec=spec, chain=chain) for spec in specs]
 
     def issue_cert(self, spec: CertificateSpec,
-                   chain: Optional[List['Credentials']] = None) -> 'Credentials':
+                   chain: list['Credentials'] | None = None) -> 'Credentials':
         key_type = spec.key_type or self.key_type
         creds = None
         if self._store:
@@ -274,8 +274,8 @@ class CertStore:
     def path(self) -> str:
         return self._store_dir
 
-    def save(self, creds: Credentials, name: Optional[str] = None,
-             chain: Optional[List[Credentials]] = None,
+    def save(self, creds: Credentials, name: str | None = None,
+             chain: list[Credentials] | None = None,
              single_file: bool = False) -> None:
         name = name if name is not None else creds.name
         cert_file = self.get_cert_file(name=name, key_type=creds.key_type)
@@ -317,7 +317,7 @@ class CertStore:
             self._creds_by_name[name] = []
         self._creds_by_name[name].append(creds)
 
-    def get_credentials_for_name(self, name) -> List[Credentials]:
+    def get_credentials_for_name(self, name) -> list[Credentials]:
         return self._creds_by_name.get(name, [])
 
     def get_cert_file(self, name: str, key_type=None) -> str:
@@ -341,7 +341,7 @@ class CertStore:
 
     def load_credentials(self, name: str, key_type=None,
                          single_file: bool = False,
-                         issuer: Optional[Credentials] = None,
+                         issuer: Credentials | None = None,
                          check_valid: bool = False):
         cert_file = self.get_cert_file(name=name, key_type=key_type)
         pkey_file = cert_file if single_file else self.get_pkey_file(name=name, key_type=key_type)
@@ -354,9 +354,9 @@ class CertStore:
                 after = cert.not_valid_after_utc
             except AttributeError:  # cryptography < 42.0.0
                 # the timestamps are already returned in UTC, just missing the time zone
-                before = cert.not_valid_before.replace(tzinfo=timezone.utc)
-                after = cert.not_valid_after.replace(tzinfo=timezone.utc)
-            now = datetime.now(timezone.utc)
+                before = cert.not_valid_before.replace(tzinfo=UTC)
+                after = cert.not_valid_after.replace(tzinfo=UTC)
+            now = datetime.now(UTC)
             if check_valid and ((after < now) or (before > now)):
                 return None
             creds = Credentials(name=name, cert=cert, pkey=pkey, issuer=issuer)
@@ -405,7 +405,7 @@ class TestCA:
         raise CertError(f"unrecognized certificate specification: {spec}")
 
     @staticmethod
-    def _make_x509_name(org_name: Optional[str] = None, common_name: Optional[str] = None, parent: Optional[x509.Name] = None) -> x509.Name:
+    def _make_x509_name(org_name: str | None = None, common_name: str | None = None, parent: x509.Name | None = None) -> x509.Name:
         name_pieces = []
         if org_name:
             oid = NameOID.ORGANIZATIONAL_UNIT_NAME if parent else NameOID.ORGANIZATION_NAME
@@ -420,17 +420,17 @@ class TestCA:
     def _make_csr(
             subject: x509.Name,
             pkey: Any,
-            issuer_subject: Optional[Union[Credentials, x509.Name]],
-            valid_from_delta: Optional[timedelta] = None,
-            valid_until_delta: Optional[timedelta] = None
+            issuer_subject: Credentials | x509.Name | None,
+            valid_from_delta: timedelta | None = None,
+            valid_until_delta: timedelta | None = None
     ) -> x509.CertificateBuilder:
         pubkey = pkey.public_key()
         issuer_subject = issuer_subject if issuer_subject is not None else subject
 
-        valid_from = datetime.now(timezone.utc)
+        valid_from = datetime.now(UTC)
         if valid_until_delta is not None:
             valid_from += valid_from_delta
-        valid_until = datetime.now(timezone.utc)
+        valid_until = datetime.now(UTC)
         if valid_until_delta is not None:
             valid_until += valid_until_delta
 
@@ -475,7 +475,7 @@ class TestCA:
         )
 
     @staticmethod
-    def _add_leaf_usages(csr: Any, domains: List[str], issuer: Credentials,
+    def _add_leaf_usages(csr: Any, domains: list[str], issuer: Credentials,
                          domain_in_common_name_only: bool = False) -> Any:
         names = []
         for name in domains:
@@ -509,7 +509,7 @@ class TestCA:
         )
 
     @staticmethod
-    def _add_client_usages(csr: Any, issuer: Credentials, rfc82name: Optional[str] = None) -> Any:
+    def _add_client_usages(csr: Any, issuer: Credentials, rfc82name: str | None = None) -> Any:
         cert = csr.add_extension(
             x509.BasicConstraints(ca=False, path_length=None),
             critical=True,
@@ -534,7 +534,7 @@ class TestCA:
 
     @classmethod
     def _make_ca_credentials(cls, name: str, key_type: Any,
-                             issuer: Optional[Credentials] = None,
+                             issuer: Credentials | None = None,
                              valid_from: timedelta = timedelta(days=-1),
                              valid_to: timedelta = timedelta(days=89),
                              ) -> Credentials:
@@ -557,7 +557,7 @@ class TestCA:
 
     @classmethod
     def _make_server_credentials(cls,
-                                 name: str, domains: List[str], issuer: Credentials,
+                                 name: str, domains: list[str], issuer: Credentials,
                                  key_type: Any,
                                  valid_from: timedelta = timedelta(days=-1),
                                  valid_to: timedelta = timedelta(days=89),
@@ -587,7 +587,7 @@ class TestCA:
     @classmethod
     def _make_client_credentials(cls,
                                  name: str,
-                                 issuer: Credentials, email: Optional[str],
+                                 issuer: Credentials, email: str | None,
                                  key_type: Any,
                                  valid_from: timedelta = timedelta(days=-1),
                                  valid_to: timedelta = timedelta(days=89),
