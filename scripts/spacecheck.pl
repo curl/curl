@@ -64,6 +64,7 @@ my @longline = (
     '^\.github/workflows/windows\.yml$',
     '^docs/DISTROS\.md$',
     '^projects/Windows/tmpl/.+\.vcxproj$',
+    '^build.zig$',
     '^tests/data/test',
 );
 

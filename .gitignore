@@ -30,6 +30,8 @@
 /build/
 /stats/
 __pycache__
+.zig-cache/
+zig-out/
 Debug
 INSTALL
 Makefile
