@@ -194,6 +194,10 @@ void Curl_freeset(struct Curl_easy *data)
   Curl_bufref_free(&data->state.url);
 
 #if !defined(CURL_DISABLE_MIME) || !defined(CURL_DISABLE_FORM_API)
+#ifndef CURL_DISABLE_HTTP
+  /* The HTTP POST reader may still refer to the MIME root. */
+  data->state.mimepost = NULL;
+#endif
   Curl_mime_cleanpart(data->set.a.mimepostp);
   curlx_safefree(data->set.a.mimepostp);
 #endif
