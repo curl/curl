@@ -5,7 +5,7 @@ Title: CURLOPT_GSSAPI_DELEGATION
 Section: 3
 Source: libcurl
 Protocol:
-  - HTTP
+  - All
 See-also:
   - CURLOPT_HTTPAUTH (3)
   - CURLOPT_PROXYAUTH (3)
@@ -33,6 +33,10 @@ default since 7.21.7. Set the parameter to
 flag is set in the service ticket in case this feature is supported by the
 GSS-API implementation and the definition of *GSS_C_DELEG_POLICY_FLAG* was
 available at compile-time.
+
+Delegation also applies to HTTP proxies using Negotiate and, in GSS-API
+builds, to SOCKS5 proxies using GSS-API. A proxy can use delegated
+credentials to authenticate to other services on the user's behalf.
 
 # DEFAULT
 
