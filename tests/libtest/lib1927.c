@@ -58,7 +58,9 @@ static CURLcode test_lib1927(const char *URL)
   if(result)
     goto test_cleanup;
 
-  /* the next transfer must not read the file again */
+  /* 1927: the file was read by the first transfer, the next one must not
+     read it again. 1930: the file did not exist for the first transfer, so
+     the next one must read it */
   if(!t1927_replace(libtest_arg3, libtest_arg2)) {
     result = TEST_ERR_FOPEN;
     goto test_cleanup;

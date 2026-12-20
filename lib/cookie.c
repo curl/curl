@@ -1267,9 +1267,12 @@ struct CookieInfo *Curl_cookie_init(void)
  *
  * If 'flags' has the COOKIE_NOSESSION bit set, discard all "session cookies"
  * read from file.
+ *
+ * '*readp' is set TRUE if the file could be opened and was read. A missing
+ * file or a directory is not an error, but leaves it FALSE.
  */
 static CURLcode cookie_load(struct Curl_easy *data, const char *file,
-                            struct CookieInfo *ci, int flags)
+                            struct CookieInfo *ci, int flags, bool *readp)
 {
   FILE *handle = NULL;
   CURLcode result = CURLE_OK;
@@ -1279,6 +1282,7 @@ static CURLcode cookie_load(struct Curl_easy *data, const char *file,
   DEBUGASSERT(file);
 
   ci->running = FALSE; /* this is not running, this is init */
+  *readp = FALSE;
 
   if(file && *file) {
     if(!strcmp(file, "-"))
@@ -1340,6 +1344,7 @@ static CURLcode cookie_load(struct Curl_easy *data, const char *file,
 
     if(handle)
       curlx_fclose(handle);
+    *readp = TRUE;
   }
   data->state.cookie_engine = TRUE;
   ci->running = TRUE; /* now, we are running */
@@ -1361,7 +1366,8 @@ static bool cookie_file_loaded(const struct CookieInfo *ci, const char *file)
  *
  * This runs before every transfer. A file already read into the jar is
  * skipped unless 'reload' is set, as reading it again is costly for a big jar
- * and only adds back what the jar already holds.
+ * and only adds back what the jar already holds. A file that could not be
+ * read is tried again next time.
  */
 CURLcode Curl_cookie_loadfiles(struct Curl_easy *data,
                                int flags, bool reload)
@@ -1377,13 +1383,14 @@ CURLcode Curl_cookie_loadfiles(struct Curl_easy *data,
     else {
       data->state.cookie_engine = TRUE;
       while(list) {
-        if(!cookie_file_loaded(data->cookies, list->data)) {
-          result = cookie_load(data, list->data, data->cookies, flags);
-          if(!result)
+        bool loaded = cookie_file_loaded(data->cookies, list->data);
+        if(!loaded || reload) {
+          bool fileread;
+          result = cookie_load(data, list->data, data->cookies, flags,
+                               &fileread);
+          if(!result && fileread && !loaded)
             result = Curl_slist_add(&data->cookies->loaded, list->data);
         }
-        else if(reload)
-          result = cookie_load(data, list->data, data->cookies, flags);
         if(result)
           break;
         list = list->next;
