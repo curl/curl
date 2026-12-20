@@ -40,8 +40,9 @@ SMTP and IMAP protocols to provide the email data to send/upload.
 This option is the preferred way of posting an HTTP form, replacing and
 extending the CURLOPT_HTTPPOST(3) option.
 
-When setting CURLOPT_MIMEPOST(3) to NULL, libcurl sends an empty HTTP POST.
-To make another kind of request, set the desired request method explicitly.
+When setting CURLOPT_MIMEPOST(3) to NULL, libcurl clears the data to send but
+the method remains a POST. To make another kind of request, set the desired
+request method explicitly.
 
 # %PROTOCOLS%
 
