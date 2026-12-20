@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTPS
+httpsrr
+</keywords>
+</info>
+
+<client>
+<features>
+SSL
+HTTPSRR
+</features>
+<name>
+HTTPS-RR resolve of a name to a port nobody listens on
+</name>
+<command>
+https://localhost:%NOLISTENPORT/%TESTNUMBER
+</command>
+</client>
+
+<verify>
+<errorcode>
+7
+</errorcode>
+</verify>
+</testcase>

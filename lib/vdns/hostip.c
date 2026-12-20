@@ -345,6 +345,11 @@ static bool can_resolve_dns_queries(struct Curl_easy *data,
   (void)data;
   if((CURL_DNSQ_IS_ADDR(dns_queries) == CURL_DNSQ_AAAA) && !ipv6works(data))
     return FALSE;
+#ifndef CURLRES_ASYNCH
+  /* the synchronous resolvers only resolve addresses, not HTTPS-RR */
+  if(!CURL_DNSQ_IS_ADDR(dns_queries))
+    return FALSE;
+#endif
   return TRUE;
 }
 
