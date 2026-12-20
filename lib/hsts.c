@@ -580,14 +580,6 @@ static CURLcode hsts_pull(struct Curl_easy *data, struct hsts *h)
   return CURLE_OK;
 }
 
-/*
- * Load the HSTS cache from the given file. The text based line-oriented file
- * format is documented here: https://curl.se/docs/hsts.html
- *
- * This function only returns error on major problems that prevent hsts
- * handling to work completely. It will ignore individual syntactical errors
- * etc.
- */
 static bool hsts_file_loaded(const struct hsts *h, const char *file)
 {
   const struct curl_slist *l;
@@ -597,7 +589,18 @@ static bool hsts_file_loaded(const struct hsts *h, const char *file)
   return FALSE;
 }
 
-/* With 'once' set, a file already read into this cache is not read again */
+/*
+ * Load the HSTS cache from the given file. The text based line-oriented file
+ * format is documented here: https://curl.se/docs/hsts.html
+ *
+ * This function only returns error on major problems that prevent hsts
+ * handling to work completely. It will ignore individual syntactical errors
+ * etc.
+ *
+ * With 'once' set, a file already read into this cache is not read again. A
+ * file is only marked as read after it was opened and read without error, so
+ * a missing file or a failed read is tried again on the next call.
+ */
 static CURLcode hsts_load(struct hsts *h, const char *file, bool once)
 {
   CURLcode result = CURLE_OK;
@@ -610,11 +613,7 @@ static CURLcode hsts_load(struct hsts *h, const char *file, bool once)
   if(!h->filename)
     return CURLE_OUT_OF_MEMORY;
 
-  if(!hsts_file_loaded(h, file)) {
-    if(Curl_slist_add(&h->loaded, file))
-      return CURLE_OUT_OF_MEMORY;
-  }
-  else if(once)
+  if(once && hsts_file_loaded(h, file))
     return CURLE_OK;
 
   fp = curlx_fopen(file, FOPEN_READTEXT);
@@ -642,6 +641,8 @@ static CURLcode hsts_load(struct hsts *h, const char *file, bool once)
       curlx_dyn_free(&buf); /* free the line buffer */
     }
     curlx_fclose(fp);
+    if(!result && !hsts_file_loaded(h, file))
+      result = Curl_slist_add(&h->loaded, file);
   }
   return result;
 }

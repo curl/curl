@@ -58,8 +58,10 @@ static CURLcode test_lib1928(const char *URL)
   if(result)
     goto test_cleanup;
 
-  /* the next transfer must not read the file again, so the entry added
-     here is not in the cache saved on cleanup */
+  /* 1928: the file was read by the first transfer and must not be read
+     again, so the entry added here is not in the cache saved on cleanup.
+     1929: the file did not exist for the first transfer, so the second
+     one must read it */
   if(!t1928_replace(libtest_arg3, libtest_arg2)) {
     result = TEST_ERR_FOPEN;
     goto test_cleanup;
