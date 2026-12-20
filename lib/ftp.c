@@ -646,11 +646,9 @@ static CURLcode getftpresponse(struct Curl_easy *data,
    * Alas, read as much as possible, split up into lines, use the ending
    * line in a response or continue reading. */
 
-  struct connectdata *conn = data->conn;
-  curl_socket_t sockfd = conn->chain.sock;
   CURLcode result = CURLE_OK;
   struct cf_ftp_ctx *ftpc = ftp_get_cf_ctx(data->conn);
-  struct pingpong *pp = &ftpc->pp;
+  struct pingpong *pp;
   size_t nread;
   int cache_skip = 0;
   DEBUGASSERT(ftpcodep);
@@ -662,9 +660,11 @@ static CURLcode getftpresponse(struct Curl_easy *data,
   if(!ftpc)
     return CURLE_FAILED_INIT;
 
+  pp = &ftpc->pp;
   while(!*ftpcodep && !result) {
     /* check and reset timeout value every lap */
     timediff_t timeout = Curl_pp_state_timeleft_ms(data, pp);
+    bool flush = Curl_pp_needs_flush(data, pp);
     timediff_t interval_ms;
 
     if(timeout <= 0) {
@@ -676,48 +676,19 @@ static CURLcode getftpresponse(struct Curl_easy *data,
     if(timeout < interval_ms)
       interval_ms = timeout;
 
-    /*
-     * Since this function is blocking, we need to wait here for input on the
-     * connection and only then we call the response reading function. We do
-     * timeout at least every second to make the timeout check run.
-     *
-     * A caution here is that the ftp_readresp() function has a cache that may
-     * contain pieces of a response from the previous invoke and we need to
-     * make sure we do not wait for input while there is unhandled data in
-     * that cache. Also, if the cache is there, we call ftp_readresp() and
-     * the cache was not good enough to continue we must not busy-loop around
-     * this function.
-     *
-     */
-
-    if(curlx_dyn_len(&pp->recvbuf) && (cache_skip < 2) &&
-       !Curl_pp_needs_flush(data, pp)) {
-      /*
-       * There is a cache left since before. We then skipping the wait for
-       * socket action, unless this is the same cache like the previous round
-       * as then the cache was deemed not enough to act on and we then need to
-       * wait for more data anyway.
-       */
-    }
-    else if(Curl_pp_needs_flush(data, pp) || !Curl_conn_data_pending(data)) {
-      /* While a command is partly sent, only wait until more of it can be
-         sent. Also waiting for input would spin on an early reply. */
-      bool flush = Curl_pp_needs_flush(data, pp);
-      int ev = Curl_socket_check(flush ? CURL_SOCKET_BAD : sockfd,
-                                 flush ? sockfd : CURL_SOCKET_BAD,
-                                 interval_ms);
-      if(ev < 0) {
-        failf(data, "FTP response aborted due to select/poll error: %d",
-              SOCKERRNO);
-        return CURLE_RECV_ERROR;
-      }
-      else if(ev == 0) {
+    /* Try a cached reply before polling, unless we still have a command
+       to send or the cache has already failed to yield a reply twice. */
+    if(flush || !curlx_dyn_len(&pp->recvbuf) || (cache_skip >= 2)) {
+      result = pp->do_poll(data, pp->io_user_data, flush, !flush, interval_ms);
+      if(result == CURLE_AGAIN) {
         result = Curl_pgrsUpdate(data);
-        continue; /* continue in our loop for the timeout duration */
+        continue;
       }
+      if(result)
+        return result;
     }
 
-    if(Curl_pp_needs_flush(data, pp)) {
+    if(flush) {
       result = Curl_pp_flushsend(data, pp);
       if(result)
         break;
@@ -4634,21 +4605,32 @@ static CURLcode cf_ftp_ctl_poll(struct Curl_easy *data, void *io_user_data,
                                  timediff_t timeout_ms)
 {
   struct Curl_cfilter *cf = io_user_data;
+  int rc;
   if(!cf->next)
     return CURLE_FAILED_INIT;
-  if(cf->next->cft->has_data_pending(cf->next, data))
-    return CURLE_OK;
-  else {
-    curl_socket_t sock = cf->chain->sock;
-    int rc = Curl_socket_check(want_recv ? sock : CURL_SOCKET_BAD,
-                               want_send ? sock : CURL_SOCKET_BAD,
-                               timeout_ms);
-    if(rc == -1) {
-      failf(data, "select/poll error");
-      return want_send ? CURLE_SEND_ERROR : CURLE_RECV_ERROR;
-    }
-    return rc ? CURLE_OK : CURLE_AGAIN;
+  if(want_send) {
+    /* An early FTP reply must not wake a blocked send. Let the control
+       filters override the direction if a TLS write needs input. */
+    struct easy_pollset ps;
+    CURLcode result;
+    Curl_pollset_init(&ps);
+    result = Curl_pollset_set(data, &ps, cf->chain->sock, want_recv, TRUE);
+    if(!result)
+      result = Curl_conn_cf_adjust_pollset(cf->next, data, &ps);
+    rc = result ? -1 : Curl_pollset_poll(data, &ps, timeout_ms);
+    Curl_pollset_cleanup(&ps);
+    if(result)
+      return result;
   }
+  else if(cf->next->cft->has_data_pending(cf->next, data))
+    return CURLE_OK;
+  else
+    rc = SOCKET_READABLE(cf->chain->sock, timeout_ms);
+  if(rc == -1) {
+    failf(data, "select/poll error");
+    return want_send ? CURLE_SEND_ERROR : CURLE_RECV_ERROR;
+  }
+  return rc ? CURLE_OK : CURLE_AGAIN;
 }
 
 static CURLcode cf_ftp_create(struct Curl_cfilter **pcf,
