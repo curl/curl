@@ -37,7 +37,12 @@ a curl_easy_setopt(3) call or added as a multipart in another mime
 handle's part using curl_mime_subparts(3).
 
 *easy_handle* is used for part separator randomization and error
-reporting. Since 7.87.0, it does not need to be the final target handle.
+reporting. Since 7.87.0, it is only used during this call and does not need to
+be the final target handle. Before 7.87.0, it must remain valid for as long as
+the mime structure is used, except by curl_mime_free(3).
+
+Since 7.87.0, *easy_handle* can be NULL, in which case the part separator is
+still random but no error details are reported if generating it fails.
 
 Using a mime handle is the recommended way to post an HTTP form, format and
 send a multi-part email with SMTP or upload such an email to an IMAP server.
