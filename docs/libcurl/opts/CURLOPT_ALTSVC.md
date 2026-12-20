@@ -28,9 +28,9 @@ CURLcode curl_easy_setopt(CURL *handle, CURLOPT_ALTSVC, char *filename);
 
 # DESCRIPTION
 
-Pass in a pointer to a *filename* to instruct libcurl to use that file as
-the Alt-Svc cache to read existing cache contents from and possibly also write
-it back to after a transfer, unless **CURLALTSVC_READONLYFILE** is set in
+Pass in a pointer to a *filename* to instruct libcurl to use that file as the
+Alt-Svc cache to read existing cache contents from and possibly also write it
+back to after a transfer, unless **CURLALTSVC_READONLYFILE** is set in
 CURLOPT_ALTSVC_CTRL(3).
 
 Specify a blank filename ("") to make libcurl not load from a file at all.
@@ -50,6 +50,11 @@ particularly sensitive if you save files using elevated privileges.
 libcurl creates the file to store the alt-svc cache in using default file
 permissions, meaning that on *nix systems you may need to restrict your umask
 to prevent other users on the same system to access the file.
+
+If libcurl encounters errors while reading alt-svc information from the
+provided file, it may abort the operation prematurely without parsing all the
+data. Consequently, if libcurl later saves updated data back to that same
+file, previously stored entries may be lost.
 
 # DEFAULT
 

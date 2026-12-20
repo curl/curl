@@ -2128,7 +2128,9 @@ static CURLMcode multistate_performing(struct Curl_easy *data,
     multi_posttransfer(data);
     multi_done(data, result, TRUE);
   }
-  else if(data->req.done && !Curl_cwriter_is_paused(data)) {
+  else if(data->req.done && !Curl_cwriter_is_paused(data) &&
+          /* the client may pause again on the pending flush */
+          !data->req.writer.needs_flush) {
     const struct Curl_scheme *handler = data->conn->scheme;
 
     /* call this even if the readwrite function returned error */
@@ -3048,6 +3050,9 @@ CURLMcode curl_multi_cleanup(CURLM *m)
     struct Curl_multi *multi = m;
     void *entry;
     uint32_t mid;
+
+    /* Do not wake pending transfers while tearing down the multi handle. */
+    Curl_uint32_bset_clear(&multi->pending);
 
     /* First remove all remaining easy handles,
      * close internal ones. admin handle is special */

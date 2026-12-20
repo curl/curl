@@ -1216,9 +1216,7 @@ void curl_easy_reset(CURL *curl)
     Curl_peer_unlink(&data->state.authproxy_peer);
 
     Curl_headers_cleanup(data);
-#if !defined(CURL_DISABLE_HTTP) && !defined(CURL_DISABLE_DIGEST_AUTH)
     Curl_http_auth_cleanup_digest(data);
-#endif
 #ifndef CURL_DISABLE_RTSP
     curlx_safefree(data->state.session_id);
 #endif

@@ -172,6 +172,7 @@ void Curl_cfchain_trc(struct Curl_easy *data,
 }
 #endif /* CURLVERBOSE */
 
+/* @unittest 2608 */
 void Curl_conn_cf_discard_chain(struct Curl_cfilter **pcf,
                                 struct Curl_easy *data)
 {
@@ -345,6 +346,8 @@ void Curl_cfchain_reset(struct Curl_cfchain *chain,
   chain->sock = CURL_SOCKET_BAD;
   chain->shutdown_start_ms = -1;
   chain->ipv6 = FALSE;
+  if(!chain->parent && chain->conn)
+    chain->conn->connect_start_ms = -1;
 }
 
 /* @unittest 2606 */

@@ -927,7 +927,7 @@ static CURLcode auth_create_digest_http_message(
 
   if(digest->qop)
     hashthis = curl_maprintf("%s:%s:%08x:%s:%s:%s", ha1, digest->nonce,
-                             (unsigned int)digest->nc, digest->cnonce,
+                             digest->nc, digest->cnonce,
                              digest->qop, ha2);
   else
     hashthis = curl_maprintf("%s:%s:%s", ha1, digest->nonce, ha2);
@@ -994,7 +994,7 @@ static CURLcode auth_create_digest_http_message(
                             nonce_quoted,
                             uri_quoted,
                             digest->cnonce,
-                            (unsigned int)digest->nc,
+                            digest->nc,
                             digest->qop,
                             request_digest);
 
@@ -1141,6 +1141,8 @@ CURLcode Curl_auth_create_digest_http_message(struct Curl_easy *data,
  */
 void Curl_auth_digest_cleanup(struct digestdata *digest)
 {
+  if(!digest)
+    return;
   Curl_peer_unlink(&digest->origin);
   Curl_creds_unlink(&digest->creds);
   curlx_safefree(digest->nonce);

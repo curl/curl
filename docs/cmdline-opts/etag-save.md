@@ -19,7 +19,9 @@ Example:
 Save an HTTP ETag to the specified file. An ETag is a caching related header,
 usually returned in a response. Use this option with a single URL only.
 
-If no ETag is sent by the server, an empty file is created.
+When following redirects, curl saves only the ETag from the final response.
+If the response has no ETag, curl leaves an existing file unchanged or
+creates an empty one.
 
 In many situations you want to use an existing etag in the request to avoid
 downloading the same resource again but also save the new etag if it has

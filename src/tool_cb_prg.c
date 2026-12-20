@@ -124,6 +124,7 @@ int tool_progress_cb(void *clientp,
   struct per_transfer *per = clientp;
   struct OperationConfig *config = per->config;
   struct ProgressData *bar = &per->progressbar;
+  const curl_off_t initial_size = per->resume_from;
   curl_off_t total;
   curl_off_t point;
   curl_off_t totalall;
@@ -140,29 +141,29 @@ int tool_progress_cb(void *clientp,
 
   /* Calculate expected transfer size. initial_size can be less than zero when
      indicating that we are expecting to get the filesize from the remote */
-  if(bar->initial_size < 0) {
+  if(initial_size < 0) {
     if(dltotal || ultotal)
       total = totalall;
     else
       total = CURL_OFF_T_MAX;
   }
-  else if((CURL_OFF_T_MAX - bar->initial_size) < totalall)
+  else if((CURL_OFF_T_MAX - initial_size) < totalall)
     total = CURL_OFF_T_MAX;
   else
-    total = totalall + bar->initial_size;
+    total = totalall + initial_size;
 
   /* Calculate the current progress. initial_size can be less than zero when
      indicating that we are expecting to get the filesize from the remote */
-  if(bar->initial_size < 0) {
+  if(initial_size < 0) {
     if(dltotal || ultotal)
       point = nowall;
     else
       point = CURL_OFF_T_MAX;
   }
-  else if((CURL_OFF_T_MAX - bar->initial_size) < nowall)
+  else if((CURL_OFF_T_MAX - initial_size) < nowall)
     point = CURL_OFF_T_MAX;
   else
-    point = nowall + bar->initial_size;
+    point = nowall + initial_size;
 
   if(bar->calls) {
     /* after first call... */
@@ -230,15 +231,9 @@ int tool_progress_cb(void *clientp,
   return 0;
 }
 
-void progressbarinit(struct ProgressData *bar, struct OperationConfig *config)
+void progressbarinit(struct ProgressData *bar)
 {
   memset(bar, 0, sizeof(struct ProgressData));
-
-  /* pass the resume from value through to the progress function so it can
-   * display progress towards total file not the part that is left. */
-  if(config->use_resume)
-    bar->initial_size = config->resume_from;
-
   bar->out = tool_stderr;
   bar->tick = 150;
   bar->barmove = 1;

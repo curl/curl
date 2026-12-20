@@ -48,7 +48,7 @@
 #include "curlx/strdup.h"
 #include "escape.h"
 #include "bufref.h"
-#include "vauth/vauth.h"
+#include "http_digest.h"
 
 static CURLcode setopt_set_timeout_sec(timediff_t *ptimeout_ms, long secs)
 {
@@ -951,7 +951,7 @@ static CURLcode setopt_long_ssl(struct Curl_easy *data, CURLoption option,
 #ifndef CURL_DISABLE_PROXY
 static void changeproxy(struct Curl_easy *data)
 {
-  Curl_auth_digest_cleanup(&data->state.proxydigest);
+  Curl_http_auth_cleanup_digest_one(data, TRUE);
   memset(&data->state.authproxy, 0, sizeof(data->state.authproxy));
 }
 
@@ -1836,14 +1836,18 @@ static CURLcode setopt_copypostfields(const char *ptr, struct UserDefined *s)
   if(s->postfieldsize < -1)
     return CURLE_BAD_FUNCTION_ARGUMENT;
   if(!ptr || s->postfieldsize == -1) {
-    if(ptr && (strlen(ptr) > CURL_MAX_INPUT_LENGTH))
-      return CURLE_BAD_FUNCTION_ARGUMENT;
-    curlx_safefree(s->a.str_copypostfields);
+    char *p = NULL;
     if(ptr) {
-      s->a.str_copypostfields = curlx_strdup(ptr);
-      if(!s->a.str_copypostfields)
+      if(strlen(ptr) > CURL_MAX_INPUT_LENGTH)
+        return CURLE_BAD_FUNCTION_ARGUMENT;
+      /* duplicate first, so that a failure keeps the previous copy that
+         s->postfields still points to */
+      p = curlx_strdup(ptr);
+      if(!p)
         return CURLE_OUT_OF_MEMORY;
     }
+    curlx_free(s->a.str_copypostfields);
+    s->a.str_copypostfields = p;
   }
   else {
     size_t pflen = curlx_sotouz_range(s->postfieldsize, 0, SIZE_MAX);

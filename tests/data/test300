@@ -12,9 +12,9 @@ HTTP GET
 HTTP/1.1 200 OK
 Date: Tue, 09 Nov 2010 14:49:00 GMT
 Server: test-server/fake
-Content-Length: 7
+Content-Length: 30001
 
-MooMoo
+%repeat[3000 x 0123456789]%
 </data>
 </reply>
 
@@ -26,8 +26,12 @@ SSL
 https
 </server>
 <name>
-simple HTTPS GET
+HTTPS GET across multiple TLS records
 </name>
+<setenv>
+# In debug builds, read in pieces that do not divide a TLS record evenly.
+CURL_BUFFERSIZE=1025
+</setenv>
 # Using '-k' over '--insecure' to also test the short form
 <command>
 -k https://%HOSTIP:%HTTPSPORT/%TESTNUMBER

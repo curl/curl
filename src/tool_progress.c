@@ -154,6 +154,23 @@ static unsigned int speedindex;
 static bool indexwrapped;
 static struct speedcount speedstore[SPEEDCNT];
 
+static void progress_percent(char *buf, size_t buflen,
+                             curl_off_t now, curl_off_t total)
+{
+  curl_off_t perc;
+  if(now <= 0 || total <= 0)
+    perc = 0;
+  else if(now >= total)
+    perc = 100;
+  else if(now < (CURL_OFF_T_MAX / 100))
+    perc = now * 100 / total;
+  else
+    /* this branch cannot be reached with 'total' being less than 100 so there
+       is no division by zero risk */
+    perc = now / (total / 100);
+  curl_msnprintf(buf, buflen, "%3" CURL_FORMAT_CURL_OFF_T, perc);
+}
+
 /*
    |DL% UL%  Dled  Uled  Xfers  Live Total     Current  Left    Speed
    |  6 --   9.9G     0     2     2   0:00:40  0:00:02  0:00:37 4087M
@@ -215,16 +232,10 @@ bool progress_meter(CURLM *multi, struct curltime *start, bool final)
         add_offt(&all_ultotal, per->ultotal);
     }
     if(dlknown && all_dltotal)
-      curl_msnprintf(dlpercen, sizeof(dlpercen), "%3" CURL_FORMAT_CURL_OFF_T,
-                     all_dlnow < (CURL_OFF_T_MAX / 100) ?
-                     (all_dlnow * 100 / all_dltotal) :
-                     (all_dlnow / (all_dltotal / 100)));
+      progress_percent(dlpercen, sizeof(dlpercen), all_dlnow, all_dltotal);
 
     if(ulknown && all_ultotal)
-      curl_msnprintf(ulpercen, sizeof(ulpercen), "%3" CURL_FORMAT_CURL_OFF_T,
-                     all_ulnow < (CURL_OFF_T_MAX / 100) ?
-                     (all_ulnow * 100 / all_ultotal) :
-                     (all_ulnow / (all_ultotal / 100)));
+      progress_percent(ulpercen, sizeof(ulpercen), all_ulnow, all_ultotal);
 
     /* get the transfer speed, the higher of the two */
 

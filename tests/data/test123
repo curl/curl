@@ -8,6 +8,9 @@ Resume
 </keywords>
 </info>
 <reply>
+<size>
+52
+</size>
 </reply>
 
 <client>
@@ -15,10 +18,11 @@ Resume
 ftp
 </server>
 <name>
-FTP upload resume with whole file already downloaded
+FTP upload resume at EOF and beyond the source size
 </name>
 <command>
 ftp://%HOSTIP:%FTPPORT/%TESTNUMBER -T %LOGDIR/upload%TESTNUMBER -C 51
+--next ftp://%HOSTIP:%FTPPORT/%TESTNUMBER -T %LOGDIR/upload%TESTNUMBER -C -
 </command>
 <file name="%LOGDIR/upload%TESTNUMBER">
 --------------------------------------------------
@@ -32,6 +36,11 @@ PASS ftp@example.com
 PWD
 EPSV
 TYPE I
+EPSV
+SIZE %TESTNUMBER
 </protocol>
+<errorcode>
+36
+</errorcode>
 </verify>
 </testcase>
