@@ -95,7 +95,7 @@ and then point CMake to the vcpkg toolchain file. This requires Visual
 Studio or the Build Tools for Visual Studio. The IDE itself is not needed.
 
     > vcpkg install zlib brotli zstd nghttp2 libpsl --triplet x64-windows
-    > cmake -B build -DCMAKE_TOOLCHAIN_FILE=<vcpkg>/scripts/buildsystems/vcpkg.cmake -DCURL_USE_SCHANNEL=ON -DUSE_WIN32_IDN=ON
+> cmake -B build -A x64 -DCMAKE_TOOLCHAIN_FILE=<vcpkg>/scripts/buildsystems/vcpkg.cmake -DCURL_USE_SCHANNEL=ON -DUSE_WIN32_IDN=ON
     > cmake --build build --config Release
 
 Replace `<vcpkg>` with the path to your vcpkg installation.
