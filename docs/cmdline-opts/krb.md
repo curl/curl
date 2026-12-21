@@ -3,16 +3,13 @@ c: Copyright (C) Daniel Stenberg, <daniel@haxx.se>, et al.
 SPDX-License-Identifier: curl
 Long: krb
 Arg: <level>
-Help: Enable Kerberos with security <level>
-Protocols: FTP
+Help: Deprecated option; has no function
 Category: deprecated
 Added: 7.3
 Multi: single
 See-also:
   - delegation
   - ssl
-Example:
-  - --krb clear ftp://example.com/
 ---
 
 # `--krb`
