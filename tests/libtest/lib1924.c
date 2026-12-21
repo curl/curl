@@ -59,6 +59,7 @@ static CURLcode test_lib1924(const char *URL)
   easy_init(busy);
   easy_setopt(busy, CURLOPT_URL, URL);
   easy_setopt(busy, CURLOPT_WRITEFUNCTION, t1924_write_pause);
+  easy_setopt(busy, CURLOPT_VERBOSE, 1L);
 
   easy_init(queued);
   easy_setopt(queued, CURLOPT_URL, URL);

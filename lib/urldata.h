@@ -1191,8 +1191,9 @@ struct Curl_easy {
   struct curl_tlssessioninfo tsi; /* Information about the TLS session, only
                                      valid after a client has asked for it */
   uint32_t master_mid; /* if set, this transfer belongs to a master */
-  uint8_t mstate;  /* the handle's state (CURLMstate) */
-  uint8_t done;  /* previous result (CURLcode), passed on to multi_done() */
+  uint8_t mstate;  /* the handle's multi state (CURLMstate) */
+  uint8_t mstate_prev;  /* the handle's previous multi state (CURLMstate) */
+  uint8_t mstate_result;  /* previous result of mstate (CURLcode) */
 };
 
 #define CURL_EASY_STR(d, id) \
