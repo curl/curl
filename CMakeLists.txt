@@ -1161,7 +1161,6 @@ if(USE_OPENSSL)
 endif()
 
 option(USE_HTTPSRR "Enable HTTPS RR support (experimental)" OFF)
-
 option(USE_ECH "Enable ECH support (experimental)" OFF)
 if(USE_ECH)
   if(USE_OPENSSL OR USE_WOLFSSL OR USE_RUSTLS)
