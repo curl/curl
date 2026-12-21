@@ -62,6 +62,18 @@ static CURLcode test_unit1979(const char *arg)
       "/bucket/test%3Akey"
     },
     {
+      "test-encoded-unreserved-noencode",
+      FALSE,
+      "/bucket/a%7Eb",
+      "/bucket/a~b"
+    },
+    {
+      "test-encoded-slash-noencode",
+      FALSE,
+      "/bucket/dir%2Ffile",
+      "/bucket/dir/file"
+    },
+    {
       "test-s3-tables",
       TRUE,
       "/tables/arn%3Aaws%3As3tables%3Aus-east-1%3A022954301426%3Abucket%2Fja"
