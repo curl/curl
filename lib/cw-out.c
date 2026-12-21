@@ -397,7 +397,7 @@ static CURLcode cw_out_do_write(struct cw_out_ctx *ctx,
     /* There is buffered data, but we cannot append in place, try flush */
     result = cw_out_flush_chain(ctx, data, TRUE);
     if(result == CURLE_AGAIN) {
-      /* Could not flush alll, append and leave */
+      /* Could not flush all, append and leave */
       DEBUGASSERT(ctx->buf);
       DEBUGASSERT(data->req.writer.paused);
       result = cw_out_append(ctx, data, otype, buf, blen);
