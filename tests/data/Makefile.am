@@ -175,9 +175,11 @@ TESTCASES = \
   test152 \
   test153 \
   test154 \
+  test155 \
   test156 \
   test157 \
   test158 \
+  test159 \
   test160 \
   test161 \
   test163 \
