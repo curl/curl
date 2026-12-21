@@ -14,7 +14,7 @@ unittest
 Schannel
 </features>
 <name>
-Schannel shutdown retries retain unsent TLS records
+Schannel buffered reads and shutdown retries
 </name>
 </client>
 </testcase>

@@ -37,6 +37,8 @@ static struct {
   unsigned int generated;
   unsigned int freed;
   unsigned int sends;
+  unsigned int reads;
+  const char *next_record;
   unsigned int blocks;
   size_t accepted;
   size_t first_write;
@@ -128,12 +130,103 @@ static CURLcode t4782_send(struct Curl_cfilter *cf, struct Curl_easy *data,
 static CURLcode t4782_recv(struct Curl_cfilter *cf, struct Curl_easy *data,
                            char *buffer, size_t length, size_t *received)
 {
+  static const char first[] = { 'a', 'b', 'c', 'd', 'e', 'f', 'g' };
+  static const char last[] = { 'i', 'j', 'k', 'l' };
+
   (void)cf;
   (void)data;
-  (void)buffer;
-  (void)length;
   *received = 0;
-  return CURLE_AGAIN;
+  /* Three two-byte records and the start of a fourth. */
+  switch(++t4782.reads) {
+  case 1:
+    if(length < sizeof(first))
+      return CURLE_RECV_ERROR;
+    memcpy(buffer, first, sizeof(first));
+    *received = sizeof(first);
+    t4782.next_record = buffer;
+    return CURLE_OK;
+  case 3:
+    if(!length)
+      return CURLE_RECV_ERROR;
+    buffer[0] = 'h';
+    *received = 1;
+    return CURLE_OK;
+  case 4:
+    if(length < sizeof(last))
+      return CURLE_RECV_ERROR;
+    memcpy(buffer, last, sizeof(last));
+    *received = sizeof(last);
+    return CURLE_OK;
+  case 5:
+    return CURLE_RECV_ERROR;
+  default:
+    return CURLE_AGAIN;
+  }
+}
+
+static SECURITY_STATUS SEC_ENTRY t4782_decrypt(PCtxtHandle context,
+                                              PSecBufferDesc desc,
+                                              unsigned long seq,
+                                              unsigned long *qop)
+{
+  SecBuffer *in = desc->pBuffers;
+  (void)context;
+  (void)seq;
+  (void)qop;
+  if(in[0].cbBuffer < 2) {
+    fail_unless(t4782.reads == 1, "do not retry without new input");
+    return SEC_E_INCOMPLETE_MESSAGE;
+  }
+  if(t4782.reads == 1) {
+    fail_unless(in[0].pvBuffer == t4782.next_record, "record in place");
+    t4782.next_record += 2;
+  }
+  in[1].BufferType = SECBUFFER_DATA;
+  in[1].pvBuffer = in[0].pvBuffer;
+  in[1].cbBuffer = 2;
+  if(in[0].cbBuffer > 2) {
+    in[3].BufferType = SECBUFFER_EXTRA;
+    in[3].cbBuffer = in[0].cbBuffer - 2;
+  }
+  return SEC_E_OK;
+}
+
+static void t4782_read_records(struct Curl_cfilter *cf, CURL *easy)
+{
+  const struct Curl_ssl *ssl = &Curl_ssl_schannel;
+  char buf[4];
+  size_t n;
+  CURLcode result;
+
+  result = ssl->recv_plain(cf, easy, buf, sizeof(buf), &n);
+  fail_unless(!result && n == 4 && !memcmp(buf, "abcd", 4), "two records");
+  fail_unless(ssl->data_pending(cf, easy), "more buffered input");
+
+  result = ssl->recv_plain(cf, easy, buf, 2, &n);
+  fail_unless(!result && n == 2 && !memcmp(buf, "ef", 2), "third record");
+  fail_unless(t4782.reads == 1, "no read for a buffered record");
+
+  result = ssl->recv_plain(cf, easy, buf, 1, &n);
+  fail_unless(result == CURLE_AGAIN && !n, "partial record needs input");
+  fail_unless(t4782.reads == 2, "tried to complete the partial record");
+  fail_if(ssl->data_pending(cf, easy), "waiting for the socket");
+
+  result = ssl->recv_plain(cf, easy, buf, 1, &n);
+  fail_unless(!result && n == 1 && buf[0] == 'g', "partial record completed");
+  fail_unless(ssl->data_pending(cf, easy), "queued plaintext");
+  result = ssl->recv_plain(cf, easy, buf, 1, &n);
+  fail_unless(!result && n == 1 && buf[0] == 'h', "last byte");
+  fail_if(ssl->data_pending(cf, easy), "all records consumed");
+
+  /* One queued byte and one encrypted record satisfy the next read. */
+  result = ssl->recv_plain(cf, easy, buf, 1, &n);
+  fail_unless(!result && n == 1 && buf[0] == 'i', "first byte");
+  result = ssl->recv_plain(cf, easy, buf, 3, &n);
+  fail_unless(!result && n == 3 && !memcmp(buf, "jkl", 3), "both buffers");
+  fail_unless(t4782.reads == 4, "no socket read until buffers are empty");
+
+  result = ssl->recv_plain(cf, easy, buf, 1, &n);
+  fail_unless(result == CURLE_RECV_ERROR && !n, "socket error after data");
 }
 
 static void t4782_destroy(struct Curl_cfilter *cf, struct Curl_easy *data)
@@ -190,6 +283,7 @@ static CURLcode test_unit4782(const char *arg)
 
   original = Curl_pSecFn;
   functions = *original;
+  functions.DecryptMessage = t4782_decrypt;
   functions.ApplyControlToken = t4782_apply;
   functions.InitializeSecurityContext = t4782_generate;
   functions.FreeContextBuffer = t4782_free;
@@ -197,7 +291,7 @@ static CURLcode test_unit4782(const char *arg)
   functions.FreeCredentialsHandle = t4782_free_cred;
   Curl_pSecFn = &functions;
 
-  for(scenario = 0; scenario < 6; scenario++) {
+  for(scenario = 0; scenario < 7; scenario++) {
     struct schannel_ssl_backend_data backend;
     struct ssl_connect_data ssl;
     struct connectdata connection;
@@ -224,7 +318,6 @@ static CURLcode test_unit4782(const char *arg)
       break;
     }
     backend.cred->refcount = 1;
-    backend.recv_sspi_close_notify = TRUE;
     ssl.backend = &backend;
     ssl.peer.origin = &origin;
     origin.hostname = hostname;
@@ -235,6 +328,14 @@ static CURLcode test_unit4782(const char *arg)
     cf.next = &lower;
     lower.cft = &t4782_filter;
 
+    if(scenario == 6) {
+      Curl_bufq_init(&backend.decdata, 16, 1);
+      t4782_read_records(&cf, easy);
+      Curl_ssl_schannel.close(&cf, easy);
+      continue;
+    }
+
+    backend.recv_sspi_close_notify = TRUE;
     if(scenario == 0 || scenario == 2)
       t4782.blocks = 2;
     if(scenario == 1)
