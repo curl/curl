@@ -41,10 +41,14 @@
 struct curl_ngh2 {
   nghttp2_session *s;
   int fatal_rv; /* != 0 once nghttp2 session has entered FATAL state */
+  BIT(in_send); /* TRUE while inside nghttp2_session_send() */
+  BIT(in_recv); /* TRUE while inside nghttp2_session_mem_recv() */
 };
 
 /* True if nghttp2 session exists and is not in fatal state */
 bool Curl_ngh2_valid(struct curl_ngh2 *ngh2);
+/* True while currently inside nghttp2_session_send() or _mem_recv() */
+bool Curl_ngh2_in_session(const struct curl_ngh2 *ngh2);
 /* True if `rv` is fatal or nghttp2 session already is in fatal state */
 bool Curl_ngh2_is_fatal(struct curl_ngh2 *ngh2, int rv);
 /* != 0 and the fatal error if nghttp2 is in fatal state */
@@ -66,6 +70,8 @@ int32_t Curl_ngh2_session_get_local_window_size(struct curl_ngh2 *ngh2);
 int32_t Curl_ngh2_session_get_stream_remote_window_size(struct curl_ngh2 *ngh2,
                                                         int32_t stream_id);
 int32_t Curl_ngh2_session_get_remote_window_size(struct curl_ngh2 *ngh2);
+int Curl_ngh2_session_get_stream_local_close(struct curl_ngh2 *ngh2,
+                                             int32_t stream_id);
 int Curl_ngh2_session_set_local_window_size(struct curl_ngh2 *ngh2,
                                             uint8_t flags, int32_t stream_id,
                                             int32_t window_size);

@@ -1661,7 +1661,7 @@ static CURLcode ftp_state_ul_setup(struct Curl_easy *data,
        3. pass file-size number of bytes in the source file
        4. lower the infilesize counter */
     /* => transfer as usual */
-    int seekerr = CURL_SEEKFUNC_OK;
+    int seekerr = CURL_SEEKFUNC_CANTSEEK;
 
     if(data->state.resume_from < 0) {
       /* Got no given size to start from, figure it out */
@@ -1669,6 +1669,12 @@ static CURLcode ftp_state_ul_setup(struct Curl_easy *data,
       if(!result)
         ftp_state(data, ftpc, FTP_STOR_SIZE);
       return result;
+    }
+
+    if(data->state.infilesize != -1 &&
+       data->state.resume_from > data->state.infilesize) {
+      failf(data, "Resume point beyond source size");
+      return CURLE_BAD_DOWNLOAD_RESUME;
     }
 
     /* enable append */
@@ -2790,8 +2796,9 @@ static CURLcode ftp_state_get_resp(struct Curl_easy *data,
        * of data is not the same as this line tells, why using this number in
        * those cases only confuses us.
        *
-       * Example D above makes this parsing a little tricky */
-      size_t len = curlx_dyn_len(&ftpc->pp.recvbuf);
+       * Example D above makes this parsing a little tricky. Only scan the
+       * 150/125 line, the buffer may also hold the following reply. */
+      size_t len = ftpc->pp.nfinal;
       if(len >= 7) { /* "1 bytes" is 7 characters */
         size_t i;
         for(i = 0; i < len - 7; i++) {

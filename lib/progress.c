@@ -168,6 +168,7 @@ UNITTEST CURLcode pgrs_speedcheck(struct Curl_easy *data,
   return CURLE_OK;
 }
 
+/* @unittest 2608 */
 const struct curltime *Curl_pgrs_now(struct Curl_easy *data)
 {
   curlx_pnow(&data->progress.now);
@@ -345,6 +346,8 @@ void Curl_pgrsTimeWas(struct Curl_easy *data, timerid timer,
 /*
  * Curl_pgrsTime(). Store the current time at the given label. This fetches a
  * fresh "now" and returns it.
+ *
+ * @unittest 2608
  */
 void Curl_pgrsTime(struct Curl_easy *data, timerid timer)
 {

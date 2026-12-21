@@ -1565,6 +1565,12 @@ static CURLcode read_pkt_to_send(void *userp,
               nghttp3_strerror(rv));
         return CURLE_SEND_ERROR;
       }
+      /* the FIN only goes out together with the last of the data */
+      if(fin && ((uint64_t)ndatalen == nghttp3_vec_len(vec, veccnt))) {
+        struct h3_stream_ctx *stream = cf_ngtcp2_get_stream(ctx, stream_id);
+        if(stream)
+          stream->send_closed = TRUE;
+      }
     }
 
     if(n > 0) {
@@ -1985,6 +1991,8 @@ void Curl_cf_ngtcp2_h3_stream_close(struct Curl_cfilter *cf,
     stream->closed = TRUE;
     (void)Curl_ngtcp2_conn_shutdown_stream(
       &ctx->qconn, 0, stream->id, NGHTTP3_H3_REQUEST_CANCELLED);
+    /* the transfer is gone, nghttp3 must not ask it for more body */
+    nghttp3_conn_shutdown_stream_write(ctx->h3conn, stream->id);
     result = Curl_ngtcp2_restricted(&ctx->qconn) ? CURLE_OK :
       Curl_cf_ngtcp2_progress_egress(cf, data, NULL);
     if(result)

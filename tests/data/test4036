@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+FTP
+RETR
+</keywords>
+</info>
+
+<reply>
+<data>
+%repeat[1234 x a]%
+</data>
+<servercmd>
+REPLY SIZE 500 command not understood
+RETRWEIRDO
+RETRNOSIZE
+</servercmd>
+</reply>
+
+<client>
+<server>
+ftp
+</server>
+<name>
+FTP RETR without SIZE, 226 with the size arrives with the 150
+</name>
+<command>
+ftp://%HOSTIP:%FTPPORT/%TESTNUMBER
+</command>
+</client>
+
+<verify>
+<protocol crlf="yes">
+USER anonymous
+PASS ftp@example.com
+PWD
+EPSV
+TYPE I
+SIZE %TESTNUMBER
+RETR %TESTNUMBER
+</protocol>
+</verify>
+</testcase>

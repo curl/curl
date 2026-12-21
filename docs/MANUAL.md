@@ -299,8 +299,8 @@ Post a simple `name` and `phone` guestbook.
 
 Or automatically [URL encode the data](https://everything.curl.dev/http/post/url-encode.html).
 
-    curl --data-urlencode "name=Rafael Sagula&phone=3320780"
-      https://www.example.com/guest.cgi
+    curl --data-urlencode "name=Rafael Sagula" \
+      --data-urlencode "phone=3320780" https://www.example.com/guest.cgi
 
 How to post a form with curl, lesson #1:
 
@@ -709,9 +709,9 @@ for the correct password before any data can be received.
 
 Many older HTTPS servers have problems with specific SSL or TLS versions,
 which newer versions of OpenSSL etc use, therefore it is sometimes useful to
-specify what TLS version curl should use.:
+specify what TLS version curl should use:
 
-    curl --tlv1.0 https://secure.example.com/
+    curl --tlsv1.0 https://secure.example.com/
 
 Otherwise, curl attempts to use a sensible TLS default version.
 
@@ -864,19 +864,6 @@ ending newline:
 
     curl -w 'We downloaded %{size_download} bytes\n' www.example.com
 
-## Kerberos FTP Transfer
-
-curl supports kerberos4 and kerberos5/GSSAPI for FTP transfers. You need the
-kerberos package installed and used at curl build time for it to be available.
-
-First, get the krb-ticket the normal way, like with the `kinit`/`kauth` tool.
-Then use curl in way similar to:
-
-    curl --krb private ftp://krb4site.example.com -u username:fakepwd
-
-There is no use for a password on the `-u` switch, but a blank one makes curl
-ask for one and you already entered the real password to `kinit`/`kauth`.
-
 ## TELNET
 
 The curl telnet support is basic and easy to use. curl passes all data passed
@@ -949,8 +936,8 @@ addresses can also be specified directly in URLs using the syntax:
 
     https://[2001:1890:1112:1::20]/overview.html
 
-When this style is used, the `-g` option must be given to stop curl from
-interpreting the square brackets as special globbing characters. Link local
+When this style is used, curl does not interpret the square brackets as
+special globbing characters, so the `-g` option is not needed. Link local
 and site local addresses including a scope identifier, such as `fe80::1234%1`,
 may also be used, but the scope portion must be numeric or match an existing
 network interface on Linux and the percent character must be URL escaped. The

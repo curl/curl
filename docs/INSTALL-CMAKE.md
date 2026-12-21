@@ -290,7 +290,6 @@ target_link_libraries(my_target PRIVATE CURL::libcurl)
 - `CURL_DISABLE_IPFS`:                      Disable IPFS. Default: `OFF`
 - `CURL_DISABLE_KERBEROS_AUTH`:             Disable Kerberos authentication. Default: `OFF`
 - `CURL_DISABLE_LDAP`:                      Disable LDAP. Default: `OFF`
-- `CURL_DISABLE_LDAPS`:                     Disable LDAPS. Default: =`CURL_DISABLE_LDAP`
 - `CURL_DISABLE_LIBCURL_OPTION`:            Disable `--libcurl` option from the curl tool. Default: `OFF`
 - `CURL_DISABLE_MIME`:                      Disable MIME support. Default: `OFF`
 - `CURL_DISABLE_MQTT`:                      Disable MQTT. Default: `OFF`

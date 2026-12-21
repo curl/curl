@@ -393,7 +393,11 @@ static CURLcode mqtt_recv_atleast(struct Curl_easy *data, size_t nbytes)
     unsigned char readbuf[1024];
     size_t nread;
 
+    /* the assert catches the programming error in debug builds, the
+       runtime check protects release builds where DEBUGASSERT is a no-op */
     DEBUGASSERT(nbytes - rlen < sizeof(readbuf));
+    if(nbytes - rlen > sizeof(readbuf))
+      return CURLE_TOO_LARGE;
     result = Curl_xfer_recv(data, (char *)readbuf, nbytes - rlen, &nread);
     if(result)
       return result;

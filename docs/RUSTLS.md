@@ -56,14 +56,14 @@ Once downloaded, build `curl` using `--with-rustls` and the path to the extracte
 Building `rustls-ffi` from source requires both a rust compiler, and the [cargo-c] cargo plugin.
 
 To install a Rust compiler, use [rustup] or your package manager to install
-the **1.73** or newer toolchain.
+the **1.85** or newer toolchain.
 
 To install `cargo-c`, use your [package manager][cargo-c pkg], download
 [a pre-built archive][cargo-c prebuilt], or build it from source with `cargo install cargo-c`.
 
 Next, check out, build, and install the appropriate version of `rustls-ffi` using `cargo`:
 
-    % git clone --depth 1 --branch v0.15.3 https://github.com/rustls/rustls-ffi
+    % git clone --depth 1 --branch v0.15.8 https://github.com/rustls/rustls-ffi
     % cd rustls-ffi
     % cargo capi install --release --prefix=${HOME}/rustls-ffi-built
 

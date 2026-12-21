@@ -37,6 +37,9 @@ static CURLcode test_lib653(const char *URL)
   field = curl_mime_addpart(mime);
   curl_mime_name(field, "name");
   curl_mime_data(field, "short value", CURL_ZERO_TERMINATED);
+  if(testnum == 2637)
+    /* a part without content must not prevent the resend */
+    curl_mime_name(curl_mime_addpart(mime), "empty");
 
   easy_setopt(curl, CURLOPT_URL, URL);
   easy_setopt(curl, CURLOPT_HEADER, 1L);

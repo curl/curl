@@ -676,8 +676,7 @@ class TestSSLUse:
 
     # The server asks for a client certificate on one location only. For
     # TLSv1.2 it does that with a renegotiation after it has read the
-    # request, which the client has to complete before it reads the
-    # response. A client without a certificate still gets the response.
+    # request. Both OpenSSL and GnuTLS disable renegotiation and refuse it.
     def test_17_26_tls12_renegotiate(self, env: Env, httpd, configures_httpd):
         if not env.curl_uses_any_libs(['openssl', 'gnutls']):
             pytest.skip("renegotiation test only for OpenSSL and GnuTLS")
@@ -692,5 +691,11 @@ class TestSSLUse:
         url = f'https://{env.authority_for(env.domain1, "http/1.1")}/data.json'
         r = curl.http_get(url=url, alpn_proto='http/1.1',
                           extra_args=['--tls-max', '1.2'])
-        r.check_response(http_status=200)
-        assert r.json['server'] == env.domain1, f'{r.dump_logs()}'
+        if env.curl_uses_lib('gnutls'):
+            # CURLE_RECV_ERROR: GnuTLS disables TLS renegotiation
+            assert r.exit_code == 56, f'{r.dump_logs()}'
+        else:
+            # OpenSSL sends a no_renegotiation alert and refuses to renegotiate
+            assert r.exit_code == 56 or (
+                r.exit_code == 0 and r.response['status'] == 403
+            ), f'{r.dump_logs()}'

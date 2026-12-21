@@ -293,6 +293,7 @@ static CURLcode test_lib582(const char *URL)
   easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
 
   easy_setopt(curl, CURLOPT_INFILESIZE_LARGE, (curl_off_t)file_info.st_size);
+  easy_setopt(curl, CURLOPT_RESUME_FROM_LARGE, (curl_off_t)5);
   curl_mfprintf(stderr, "easy is setup\n");
 
   multi_init(multi);

@@ -138,7 +138,6 @@ uint8_t Curl_resolv_dns_queries(struct Curl_easy *data, uint8_t ip_version)
   }
 }
 
-#ifdef CURLVERBOSE
 const char *Curl_resolv_query_str(uint8_t dns_queries)
 {
   switch(dns_queries) {
@@ -163,7 +162,6 @@ const char *Curl_resolv_query_str(uint8_t dns_queries)
     return "???";
   }
 }
-#endif
 
 /*
  * Curl_printable_address() stores a printable version of the 1st address
@@ -458,16 +456,6 @@ static CURLcode hostip_resolv_take_result(struct Curl_easy *data,
   }
 
   return result;
-}
-
-timediff_t Curl_resolv_elapsed_ms(struct Curl_easy *data,
-                                  uint32_t resolv_id,
-                                  const struct curltime *pnow)
-{
-  struct Curl_resolv_async *async = Curl_async_get(data, resolv_id);
-  if(!async)
-    return CURL_TIMEOUT_RESOLVE_MS;
-  return curlx_ptimediff_ms(pnow, &async->start);
 }
 
 bool Curl_resolv_has_answers(struct Curl_easy *data,

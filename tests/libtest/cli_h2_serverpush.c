@@ -26,8 +26,16 @@
 #include "testtrace.h"
 
 static FILE *out_download = NULL;
+static FILE *out_push = NULL;
 
-static int setup_h2_serverpush(CURL *curl, const char *url)
+struct h2_serverpush_ctx {
+  int transfers;
+  int push_hsts;
+  int push_altsvc;
+  int push_cookie;
+};
+
+static int setup_h2_serverpush(CURL *curl, const char *url, CURLSH *share)
 {
   out_download = curlx_fopen("download_0.data", "wb");
   if(!out_download)
@@ -37,6 +45,8 @@ static int setup_h2_serverpush(CURL *curl, const char *url)
   curl_easy_setopt(curl, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_2_0);
   curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
   curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
+  if(share)
+    curl_easy_setopt(curl, CURLOPT_SHARE, share);
 
   curl_easy_setopt(curl, CURLOPT_WRITEDATA, out_download);
 
@@ -51,8 +61,6 @@ static int setup_h2_serverpush(CURL *curl, const char *url)
   return 0; /* all is good */
 }
 
-static FILE *out_push = NULL;
-
 /* called when there is an incoming push */
 static int server_push_callback(CURL *parent,
                                 CURL *curl,
@@ -62,7 +70,7 @@ static int server_push_callback(CURL *parent,
 {
   const char *headp;
   size_t i;
-  int *transfers = (int *)userp;
+  struct h2_serverpush_ctx *ctx = (struct h2_serverpush_ctx *)userp;
   char filename[128];
   static unsigned int count = 0;
 
@@ -81,6 +89,16 @@ static int server_push_callback(CURL *parent,
   /* write to this file */
   curl_easy_setopt(curl, CURLOPT_WRITEDATA, out_push);
 
+  if(ctx->push_hsts)
+    curl_easy_setopt(curl, CURLOPT_HSTS_CTRL, (long)CURLHSTS_ENABLE);
+  if(ctx->push_altsvc)
+    curl_easy_setopt(curl, CURLOPT_ALTSVC_CTRL,
+                     (long)(CURLALTSVC_H1 | CURLALTSVC_H2));
+  if(ctx->push_cookie) {
+    curl_easy_setopt(curl, CURLOPT_COOKIEFILE, "");
+    curl_easy_setopt(curl, CURLOPT_COOKIEJAR, "push_cookies.txt");
+  }
+
   curl_mfprintf(stderr, "**** push callback approves stream %u, "
                 "got %zu headers!\n", count, num_headers);
 
@@ -95,7 +113,7 @@ static int server_push_callback(CURL *parent,
                   headp /* skip :path + colon */);
   }
 
-  (*transfers)++; /* one more */
+  ctx->transfers++; /* one more */
 
   return CURL_PUSH_OK;
 }
@@ -106,21 +124,61 @@ static int server_push_callback(CURL *parent,
 static CURLcode test_cli_h2_serverpush(const char *URL)
 {
   CURL *curl = NULL;
-  CURLM *multi;
-  int transfers = 1; /* we start with one */
+  CURLM *multi = NULL;
+  CURLSH *share = NULL;
+  struct h2_serverpush_ctx ctx;
+  int share_hsts = 0;
+  const char *url;
+  int ch;
   CURLcode result = CURLE_OK;
+
+  (void)URL;
+  memset(&ctx, 0, sizeof(ctx));
+  ctx.transfers = 1; /* we start with one */
 
   debug_config.nohex = TRUE;
   debug_config.tracetime = FALSE;
 
-  if(!URL) {
+  while((ch = cgetopt(test_argc, test_argv, "Hsac")) != -1) {
+    switch(ch) {
+    case 'H':
+      share_hsts = 1;
+      break;
+    case 's':
+      ctx.push_hsts = 1;
+      break;
+    case 'a':
+      ctx.push_altsvc = 1;
+      break;
+    case 'c':
+      ctx.push_cookie = 1;
+      break;
+    default:
+      curl_mfprintf(stderr, "invalid option\n");
+      return (CURLcode)1;
+    }
+  }
+  test_argc -= coptind;
+  test_argv += coptind;
+
+  if(test_argc != 1) {
     curl_mfprintf(stderr, "need URL as argument\n");
     return (CURLcode)2;
   }
+  url = test_argv[0];
 
   if(curl_global_init(CURL_GLOBAL_ALL) != CURLE_OK) {
     curl_mfprintf(stderr, "curl_global_init() failed\n");
     return (CURLcode)3;
+  }
+
+  if(share_hsts) {
+    share = curl_share_init();
+    if(!share) {
+      result = (CURLcode)1;
+      goto cleanup;
+    }
+    curl_share_setopt(share, CURLSHOPT_SHARE, CURL_LOCK_DATA_HSTS);
   }
 
   multi = curl_multi_init();
@@ -135,7 +193,7 @@ static CURLcode test_cli_h2_serverpush(const char *URL)
     goto cleanup;
   }
 
-  if(setup_h2_serverpush(curl, URL)) {
+  if(setup_h2_serverpush(curl, url, share)) {
     curl_mfprintf(stderr, "failed\n");
     result = (CURLcode)1;
     goto cleanup;
@@ -143,7 +201,7 @@ static CURLcode test_cli_h2_serverpush(const char *URL)
 
   curl_multi_setopt(multi, CURLMOPT_PIPELINING, CURLPIPE_MULTIPLEX);
   curl_multi_setopt(multi, CURLMOPT_PUSHFUNCTION, server_push_callback);
-  curl_multi_setopt(multi, CURLMOPT_PUSHDATA, &transfers);
+  curl_multi_setopt(multi, CURLMOPT_PUSHDATA, &ctx);
 
   curl_multi_add_handle(multi, curl);
 
@@ -176,17 +234,19 @@ static CURLcode test_cli_h2_serverpush(const char *URL)
             curl_mfprintf(stderr, "**** push redirect URL: %s\n",
                           redirect_url);
         }
-        transfers--;
+        ctx.transfers--;
         curl_multi_remove_handle(multi, easy);
         curl_easy_cleanup(easy);
       }
     } while(m);
 
-  } while(transfers); /* as long as we have transfers going */
+  } while(ctx.transfers); /* as long as we have transfers going */
 
 cleanup:
 
   curl_multi_cleanup(multi);
+  if(share)
+    curl_share_cleanup(share);
 
   if(out_download)
     curlx_fclose(out_download);

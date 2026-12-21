@@ -426,6 +426,34 @@ static int cb_h3_stop_sending(nghttp3_conn *conn, int64_t stream_id,
   return 0;
 }
 
+static int cb_h3_end_stream(nghttp3_conn *conn, int64_t stream_id,
+                            void *user_data, void *stream_user_data)
+{
+  struct Curl_cfilter *cf = user_data;
+  struct cf_ngtcp2_ctx *ctx = cf->ctx;
+  struct h3_stream_ctx *stream;
+  struct Curl_easy *data =
+    Curl_cf_ngtcp2_get_xfer(cf, stream_user_data, &stream);
+  int rv;
+  (void)conn;
+
+  if(data && stream && !stream->send_closed &&
+     (stream->status_code >= 300)) {
+    /* The response is complete, but the stream only closes once our side
+     * has ended as well. Use H3_NO_ERROR: ngtcp2 before 1.25.0 reports our
+     * own code in the stream close callback. */
+    rv = Curl_ngtcp2_conn_shutdown_stream_write(&ctx->qconn, 0, stream_id,
+                                                NGHTTP3_H3_NO_ERROR);
+    CURL_TRC_CF(data, cf, "[%" PRId64 "] end of response, reset "
+                "unfinished upload -> %d", stream_id, rv);
+    if(rv && rv != NGTCP2_ERR_STREAM_NOT_FOUND) {
+      return NGHTTP3_ERR_CALLBACK_FAILURE;
+    }
+  }
+
+  return 0;
+}
+
 static int cb_h3_reset_stream(nghttp3_conn *conn, int64_t stream_id,
                               uint64_t app_error_code, void *user_data,
                               void *stream_user_data)
@@ -463,7 +491,7 @@ static nghttp3_callbacks ngh3_callbacks = {
   cb_h3_recv_trailer,
   NULL, /* end_trailers */
   cb_h3_stop_sending,
-  NULL, /* end_stream */
+  cb_h3_end_stream,
   cb_h3_reset_stream,
   NULL, /* shutdown */
   NULL, /* recv_settings (deprecated) */
@@ -695,7 +723,6 @@ static nghttp3_ssize cb_h3_read_req_body(nghttp3_conn *conn, int64_t stream_id,
   if(stream->sendbuf_eos &&
      (stream->tx_in_flight_size == Curl_bufq_len(&stream->sendbuf))) {
     *pflags = NGHTTP3_DATA_FLAG_EOF;
-    stream->send_closed = TRUE;
   }
   else if(!nwritten) {
     /* Not EOF, and nothing to give, we signal WOULDBLOCK. */

@@ -201,7 +201,7 @@ const struct Curl_scheme Curl_scheme_ldap = {
 
 const struct Curl_scheme Curl_scheme_ldaps = {
   "ldaps",                              /* scheme */
-#if defined(CURL_DISABLE_LDAP) || !defined(HAVE_LDAP_SSL)
+#if defined(CURL_DISABLE_LDAP) || !defined(USE_SSL)
   ZERO_NULL,
 #else
   &Curl_protocol_ldap,

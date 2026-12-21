@@ -55,9 +55,7 @@ struct Curl_peer;
 #define CURL_DNSQ_ADDR        (uint8_t)(CURL_DNSQ_A | CURL_DNSQ_AAAA)
 #define CURL_DNSQ_IS_ADDR(x)  (uint8_t)((x)&(CURL_DNSQ_ADDR))
 
-#ifdef CURLVERBOSE
 const char *Curl_resolv_query_str(uint8_t dns_queries);
-#endif
 
 /* Return CURL_DNSQ_* bits for the transfer and ip_version. */
 uint8_t Curl_resolv_dns_queries(struct Curl_easy *data, uint8_t ip_version);
@@ -137,12 +135,6 @@ CURLcode Curl_resolv_take_result(struct Curl_easy *data, uint32_t resolv_id,
 
 void Curl_resolv_destroy(struct Curl_easy *data, uint32_t resolv_id);
 
-/* How much time has gone by since start of resolve.
- * Returns CURL_TIMEOUT_RESOLVE_MS if `resolv_id` is no longer valid. */
-timediff_t Curl_resolv_elapsed_ms(struct Curl_easy *data,
-                                  uint32_t resolv_id,
-                                  const struct curltime *pnow);
-
 /* Return TRUE if `resolv_id` has answers (positive or negative) to
  * all queries in `dns_queries`.
  * Queries not requested are considered answered. */
@@ -177,16 +169,13 @@ bool Curl_resolv_knows_https(struct Curl_easy *data, uint32_t resolv_id);
 #define Curl_resolv_shutdown_all(x)         Curl_nop_stmt
 #define Curl_resolv_destroy_all(x)          Curl_nop_stmt
 #define Curl_resolv_take_result(x, y, z)    CURLE_NOT_BUILT_IN
-#define Curl_resolv_elapsed_ms(x, y, z)     CURL_TIMEOUT_RESOLVE_MS
 #define Curl_resolv_has_answers(x, y, z)    TRUE
 #define Curl_resolv_get_ai(x, y, z, a)      NULL
 #define Curl_resolv_pollset(x, y)           CURLE_OK
 #define Curl_resolv_destroy(x, y)           Curl_nop_stmt
-#ifdef USE_HTTPSRR
 #define Curl_resolv_https(x, y, z, a, b, c) CURLE_NOT_BUILT_IN
 #define Curl_resolv_get_https(x, y)         ((void)(x), (void)(y), NULL)
 #define Curl_resolv_knows_https(x, y)       ((void)(x), (void)(y), TRUE)
-#endif /* USE_HTTPSRR */
 #endif /* USE_CURL_ASYNC */
 
 #ifdef CURLRES_SYNCH

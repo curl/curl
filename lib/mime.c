@@ -1007,7 +1007,8 @@ static int mime_part_rewind(curl_mimepart *part)
   if(part->flags & MIME_BODY_ONLY)
     targetstate = MIMESTATE_BODY;
   cleanup_encoder_state(&part->encstate);
-  if(part->state.state > targetstate) {
+  /* A part without content has nothing to seek */
+  if((part->kind != MIMEKIND_NONE) && (part->state.state > targetstate)) {
     res = CURL_SEEKFUNC_CANTSEEK;
     if(part->seekfunc) {
       res = part->seekfunc(part->arg, (curl_off_t)0, SEEK_SET);
@@ -1620,7 +1621,8 @@ static CURLcode mime_rewind(curl_mimepart *part)
          CURLE_OK : CURLE_SEND_FAIL_REWIND;
 }
 
-/* Compute header list size. */
+/* Compute header list size. This cannot overflow the counter since this is
+   all data held in memory. */
 static size_t slist_size(struct curl_slist *s,
                          size_t overhead, const char *skip, size_t skiplen)
 {
@@ -1632,6 +1634,8 @@ static size_t slist_size(struct curl_slist *s,
   return size;
 }
 
+/* Compute frozen strings size. This cannot overflow the counter since this is
+   all data held in memory. */
 static size_t frzn_strs_size(struct Curl_frzn_strs *hds,
                              size_t overhead,
                              const char *skip, size_t skiplen)
@@ -1666,8 +1670,12 @@ static curl_off_t multipart_size(curl_mime *mime)
     if(sz < 0)
       size = sz;
 
-    if(size >= 0)
-      size += boundarysize + sz;
+    if(size >= 0) {
+      if(sz > CURL_OFF_T_MAX - boundarysize - size)
+        size = -1;  /* Too large to tell: same as an unknown size. */
+      else
+        size += boundarysize + sz;
+    }
   }
 
   return size;
@@ -1688,9 +1696,15 @@ static curl_off_t mime_size(curl_mimepart *part)
 
   if(size >= 0 && !(part->flags & MIME_BODY_ONLY)) {
     /* Compute total part size. */
-    size += slist_size(part->curlheaders, 2, NULL, 0);
-    size += frzn_strs_size(part->userheaders, 2, STRCONST("Content-Type"));
-    size += 2;    /* CRLF after headers. */
+    size_t extra = slist_size(part->curlheaders, 2, NULL, 0);
+    if(curlx_uztoso(extra) > CURL_OFF_T_MAX - size)
+      return -1;  /* Too large to tell: same as an unknown size. */
+    size += curlx_uztoso(extra);
+
+    extra = frzn_strs_size(part->userheaders, 2, STRCONST("Content-Type"));
+    if(curlx_uztoso(extra) > (CURL_OFF_T_MAX - 2) - size)
+      return -1;  /* Too large to tell: same as an unknown size. */
+    size += curlx_uztoso(extra) + 2;    /* CRLF after headers. */
   }
   return size;
 }
@@ -2055,7 +2069,7 @@ static CURLcode cr_mime_read(struct Curl_easy *data,
      * and use that until empty. */
     CURL_TRC_READ(data, "cr_mime_read(len=%zu), small read, using tmp", blen);
     nread = Curl_mime_read(tmp, 1, sizeof(tmp), ctx->part);
-    if(nread <= sizeof(tmp)) {
+    if(nread && nread <= sizeof(tmp)) {
       size_t n;
       result = Curl_bufq_write(&ctx->tmpbuf, (unsigned char *)tmp, nread, &n);
       if(result) {

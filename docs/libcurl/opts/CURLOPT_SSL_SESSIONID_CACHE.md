@@ -9,6 +9,7 @@ See-also:
   - CURLOPT_MAXAGE_CONN (3)
   - CURLOPT_MAXLIFETIME_CONN (3)
   - CURLOPT_SSLVERSION (3)
+  - CURLOPT_SSL_VERIFYPEER (3)
 Protocol:
   - TLS
 TLS-backend:
@@ -37,9 +38,26 @@ enabled. While nothing ever should get hurt by attempting to reuse SSL
 session-IDs, there seem to be or have been broken SSL implementations in the
 wild that may require you to disable this in order for you to succeed.
 
+When TLS session resumption is enabled and a new connection resumes a cached
+session (via a session-ID or session ticket), the full TLS handshake is
+skipped. With the some TLS backends (like OpenSSL), the server's certificate
+is not re-verified; in particular, certificate expiration is not re-checked
+against the current time on a resumed session. Users of that backend should
+expect that as long as a cached session remains valid and the server accepts
+resuming it, subsequent connections can continue to succeed even after the
+server's certificate has expired since the original handshake. Verification
+behavior for resumed sessions is backend-dependent.
+
+If your application requires the server certificate and its expiration to be
+re-verified on every new TLS connection, disable session caching by setting
+this option to 0.
+
+A TLS 1.3 session is cached up to 7 days. A TLS 1.2 session never more than
+twenty-four hours.
+
 # DEFAULT
 
-1
+1 (enabled)
 
 # %PROTOCOLS%
 

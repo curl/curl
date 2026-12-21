@@ -1876,6 +1876,9 @@ static bool multi_handle_timeout(struct Curl_easy *data,
       /* Force connection closed if the connection has indeed been used */
       if(data->mstate > MSTATE_DO) {
         streamclose(data->conn);
+        /* A multiplexed connection may have stalled. Leave it to the
+           transfers still using it, but do not give it to new ones. */
+        data->conn->bits.no_reuse = TRUE;
         *stream_error = TRUE;
       }
       (void)multi_done(data, *result, TRUE);
@@ -2128,7 +2131,9 @@ static CURLMcode multistate_performing(struct Curl_easy *data,
     multi_posttransfer(data);
     multi_done(data, result, TRUE);
   }
-  else if(data->req.done && !Curl_cwriter_is_paused(data)) {
+  else if(data->req.done && !Curl_cwriter_is_paused(data) &&
+          /* the client may pause again on the pending flush */
+          !data->req.writer.needs_flush) {
     const struct Curl_scheme *handler = data->conn->scheme;
 
     /* call this even if the readwrite function returned error */
@@ -2385,26 +2390,14 @@ static CURLMcode multistate_connect(struct Curl_multi *multi,
     *resultp = CURLE_OK;
     return mresult;
   }
-  else
-    multi_schedule_pending(data->multi);
 
   if(!result) {
-    /* after the connect has been sent off, go WAITCONNECT unless the
-       protocol connect is already done and we can go directly to WAITDO or
-       DO! */
     mresult = CURLM_CALL_MULTI_PERFORM;
-
-    if(connected) {
-      if(!data->conn->bits.reuse && Curl_conn_is_multiplex(data->conn)) {
-        /* new connection, can multiplex, wake pending handles */
-        multi_schedule_pending(data->multi);
-      }
-      multistate(data, MSTATE_PROTOCONNECT);
-    }
-    else {
-      multistate(data, MSTATE_CONNECTING);
-    }
+    multistate(data, connected ? MSTATE_PROTOCONNECT : MSTATE_CONNECTING);
+    if(connected && !data->conn->bits.reuse)
+      multi_schedule_pending(data->multi);
   }
+
   *resultp = result;
   return mresult;
 }
@@ -2573,11 +2566,11 @@ static CURLMcode multistate_connecting(struct Curl_easy *data,
   if(!Curl_xfer_recv_is_paused(data)) {
     *result = Curl_conn_connect(data, FALSE, &connected);
     if(connected && !*result) {
-      if(!data->conn->bits.reuse && Curl_conn_is_multiplex(data->conn)) {
-        /* new connection, can multiplex, wake pending handles */
+      multistate(data, MSTATE_PROTOCONNECT);
+      if(!data->conn->bits.reuse) {
+        /* new connection, wake pending handles */
         multi_schedule_pending(data->multi);
       }
-      multistate(data, MSTATE_PROTOCONNECT);
       return CURLM_CALL_MULTI_PERFORM;
     }
     else if(*result) {
@@ -3060,6 +3053,9 @@ CURLMcode curl_multi_cleanup(CURLM *m)
     struct Curl_multi *multi = m;
     void *entry;
     uint32_t mid;
+
+    /* Do not wake pending transfers while tearing down the multi handle. */
+    Curl_uint32_bset_clear(&multi->pending);
 
     /* First remove all remaining easy handles,
      * close internal ones. admin handle is special */

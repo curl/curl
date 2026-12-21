@@ -867,6 +867,8 @@ static CURLcode schannel_acquire_credential_handle(struct Curl_cfilter *cf,
 static CURLcode schannel_connect_step1(struct Curl_cfilter *cf,
                                        struct Curl_easy *data)
 {
+  const size_t chunk_size = 16 * 1024;
+  const size_t chunks = (READBUFFER_MAX + chunk_size - 1) / chunk_size;
   size_t written = 0;
   struct ssl_connect_data *connssl = cf->ctx;
   struct schannel_ssl_backend_data *backend =
@@ -883,6 +885,12 @@ static CURLcode schannel_connect_step1(struct Curl_cfilter *cf,
   DEBUGASSERT(backend);
   DEBUGF(infof(data, "schannel: SSL/TLS connection with %s port %d (step 1/3)",
                connssl->peer.origin->hostname, connssl->peer.origin->port));
+
+  /* Later transfers on this connection may use larger receive buffers.
+     bufq allocates on demand. Let it keep enough chunks for the largest
+     receive buffer plus one for a partially read record. */
+  Curl_bufq_init2(&backend->decdata, chunk_size, chunks + 1,
+                  BUFQ_OPT_SOFT_LIMIT);
 
   backend->use_alpn = connssl->alpn && s_win_has_alpn;
 
@@ -1218,34 +1226,14 @@ static CURLcode ensure_encoding_size(struct Curl_easy *data,
   return CURLE_OK;
 }
 
-static CURLcode ensure_decoding_size(struct Curl_easy *data,
-                                     struct sbuffer *decdata,
-                                     size_t nowsize,
-                                     size_t len)
+/* Keep the unprocessed suffix at the front for the next read or handshake. */
+static void schannel_keep_extra(struct sbuffer *encdata, size_t remaining)
 {
-  size_t size = nowsize > CURL_SCHANNEL_BUFFER_FREE_SIZE ?
-    nowsize : CURL_SCHANNEL_BUFFER_FREE_SIZE;
-  DEBUGASSERT(decdata->length >= decdata->offset);
-  if(decdata->length < decdata->offset)
-    return CURLE_FAILED_INIT;
-  else if(decdata->length - decdata->offset < size ||
-          decdata->length < len) {
-    /* increase internal decrypted data buffer */
-    size_t length = decdata->offset + size;
-    unsigned char *buffer;
-    /* make sure that the requested amount of data fits */
-    if(length < len)
-      length = len;
-
-    buffer = curlx_realloc(decdata->buffer, length);
-    if(!buffer) {
-      failf(data, "schannel: unable to re-allocate memory");
-      return CURLE_OUT_OF_MEMORY;
-    }
-    decdata->buffer = buffer;
-    decdata->length = length;
-  }
-  return CURLE_OK;
+  DEBUGASSERT(remaining <= encdata->offset);
+  if(remaining && remaining < encdata->offset)
+    memmove(encdata->buffer, encdata->buffer + (encdata->offset - remaining),
+            remaining);
+  encdata->offset = remaining;
 }
 
 static CURLcode schannel_connect_step2(struct Curl_cfilter *cf,
@@ -1275,17 +1263,6 @@ static CURLcode schannel_connect_step2(struct Curl_cfilter *cf,
 
   if(!backend->cred || !backend->ctxt)
     return CURLE_SSL_CONNECT_ERROR;
-
-  /* buffer to store previously received and decrypted data */
-  if(!backend->decdata.buffer) {
-    backend->decdata.offset = 0;
-    backend->decdata.length = CURL_SCHANNEL_BUFFER_INIT_SIZE;
-    backend->decdata.buffer = curlx_malloc(backend->decdata.length);
-    if(!backend->decdata.buffer) {
-      failf(data, "schannel: unable to allocate memory");
-      return CURLE_OUT_OF_MEMORY;
-    }
-  }
 
   /* buffer to store previously received and encrypted data */
   if(!backend->encdata.buffer) {
@@ -1455,10 +1432,7 @@ static CURLcode schannel_connect_step2(struct Curl_cfilter *cf,
       /* check if the remaining data is less than the total amount
          and therefore begins after the already processed data */
       if(backend->encdata.offset > inbuf[1].cbBuffer) {
-        memmove(backend->encdata.buffer,
-                (backend->encdata.buffer + backend->encdata.offset) -
-                inbuf[1].cbBuffer, inbuf[1].cbBuffer);
-        backend->encdata.offset = inbuf[1].cbBuffer;
+        schannel_keep_extra(&backend->encdata, inbuf[1].cbBuffer);
         if(sspi_status == SEC_I_CONTINUE_NEEDED) {
           doread = FALSE;
           continue;
@@ -2171,60 +2145,18 @@ static CURLcode schannel_recv_encrypted(
 static CURLcode schannel_recv_save_decrypted(
   struct Curl_easy *data,
   struct schannel_ssl_backend_data *backend,
-  const SecBuffer *inbuf,
-  size_t len)
+  const SecBuffer *inbuf)
 {
-  /* check for successfully decrypted data, even before actual renegotiation or
-     shutdown of the connection context */
-  if(inbuf[1].BufferType == SECBUFFER_DATA) {
-    size_t size;
-    CURLcode result;
-
-    SCH_DEV(infof(data, "schannel: decrypted data length: %lu",
-                  inbuf[1].cbBuffer));
-
-    /* ensure the decode buffer fits the received amount of data */
-    result = ensure_decoding_size(data, &backend->decdata,
-                                  inbuf[1].cbBuffer, len);
-    if(result)
+  if(inbuf[1].BufferType == SECBUFFER_DATA && inbuf[1].cbBuffer) {
+    size_t nwritten;
+    CURLcode result = Curl_bufq_write(&backend->decdata, inbuf[1].pvBuffer,
+                                      inbuf[1].cbBuffer, &nwritten);
+    if(result) {
+      failf(data, "schannel: failed to buffer decrypted data");
       return result;
-
-    /* copy decrypted data to internal buffer */
-    size = inbuf[1].cbBuffer;
-    if(size) {
-      memcpy(backend->decdata.buffer + backend->decdata.offset,
-             inbuf[1].pvBuffer, size);
-      backend->decdata.offset += size;
     }
-
-    SCH_DEV(infof(data, "schannel: decrypted data added: %zu", size));
-    SCH_DEV(infof(data,
-                  "schannel: decrypted cached: offset %zu length %zu",
-                  backend->decdata.offset, backend->decdata.length));
-  }
-
-  /* check for remaining encrypted data */
-  if(inbuf[3].BufferType == SECBUFFER_EXTRA && inbuf[3].cbBuffer > 0) {
-    SCH_DEV(infof(data, "schannel: encrypted data length: %lu",
-                  inbuf[3].cbBuffer));
-
-    /* check if the remaining data is less than the total amount and therefore
-       begins after the already processed data */
-    if(backend->encdata.offset > inbuf[3].cbBuffer) {
-      /* move remaining encrypted data forward to the beginning of buffer */
-      memmove(backend->encdata.buffer,
-              (backend->encdata.buffer + backend->encdata.offset) -
-              inbuf[3].cbBuffer, inbuf[3].cbBuffer);
-      backend->encdata.offset = inbuf[3].cbBuffer;
-    }
-
-    SCH_DEV(infof(data,
-                  "schannel: encrypted cached: offset %zu length %zu",
-                  backend->encdata.offset, backend->encdata.length));
-  }
-  else {
-    /* reset encrypted buffer offset, because there is no data remaining */
-    backend->encdata.offset = 0;
+    DEBUGASSERT(nwritten == inbuf[1].cbBuffer);
+    SCH_DEV(infof(data, "schannel: decrypted data added: %zu", nwritten));
   }
 
   return CURLE_OK;
@@ -2239,18 +2171,21 @@ static CURLcode schannel_recv_decrypt(
 {
   SecBuffer inbuf[4];
   SecBufferDesc inbuf_desc;
-  SECURITY_STATUS sspi_status = SEC_E_OK;
+  struct sbuffer *encdata = &backend->encdata;
+  size_t remaining = encdata->offset;
 
   SCH_DEV(infof(data, "schannel: encrypted data buffer: offset %zu length %zu",
-                backend->encdata.offset, backend->encdata.length));
+                encdata->offset, encdata->length));
 
-  /* decrypt loop */
-  while(backend->encdata.offset > 0 && sspi_status == SEC_E_OK &&
-        (!len || backend->decdata.offset < len ||
+  /* Decrypt successive records in place. Only move the unread suffix when
+     leaving the loop or handing the buffer to the handshake. */
+  while(remaining &&
+        (!len || Curl_bufq_len(&backend->decdata) < len ||
          backend->recv_connection_closed)) {
-    /* prepare data buffer for DecryptMessage call */
-    InitSecBuffer(&inbuf[0], SECBUFFER_DATA, backend->encdata.buffer,
-                  curlx_uztoul(backend->encdata.offset));
+    SECURITY_STATUS sspi_status;
+    InitSecBuffer(&inbuf[0], SECBUFFER_DATA,
+                  encdata->buffer + (encdata->offset - remaining),
+                  curlx_uztoul(remaining));
 
     /* we need 3 more empty input buffers for possible output */
     InitSecBuffer(&inbuf[1], SECBUFFER_EMPTY, NULL, 0);
@@ -2267,13 +2202,22 @@ static CURLcode schannel_recv_decrypt(
        or shutdown the connection context) */
     if(sspi_status == SEC_E_OK || sspi_status == SEC_I_RENEGOTIATE ||
        sspi_status == SEC_I_CONTEXT_EXPIRED) {
-      CURLcode dresult = schannel_recv_save_decrypted(data, backend, inbuf,
-                                                      len);
-      if(dresult)
-        return dresult;
+      CURLcode dresult = schannel_recv_save_decrypted(data, backend, inbuf);
+      if(dresult) {
+        result = dresult;
+        break;
+      }
+
+      if(inbuf[3].BufferType != SECBUFFER_EXTRA)
+        remaining = 0;
+      else if(inbuf[3].cbBuffer < remaining) {
+        remaining = inbuf[3].cbBuffer;
+        SCH_DEV(infof(data, "schannel: encrypted data left: %zu", remaining));
+      }
 
       /* check if server wants to renegotiate the connection context */
       if(sspi_status == SEC_I_RENEGOTIATE) {
+        schannel_keep_extra(encdata, remaining);
         infof(data, "schannel: remote party requests renegotiation");
         if(result && result != CURLE_AGAIN) {
           infof(data, "schannel: cannot renegotiate, an error is pending");
@@ -2285,9 +2229,8 @@ static CURLcode schannel_recv_decrypt(
         if(result)
           return result;
 
-        /* now retry receiving data */
-        sspi_status = SEC_E_OK;
-        continue;
+        /* The handshake may have read or consumed more records. */
+        remaining = encdata->offset;
       }
       /* check if the server closed the connection */
       else if(sspi_status == SEC_I_CONTEXT_EXPIRED) {
@@ -2303,7 +2246,7 @@ static CURLcode schannel_recv_decrypt(
           result = CURLE_OK;
         infof(data,
               "schannel: server close notification received (close_notify)");
-        return result;
+        break;
       }
     }
     else if(sspi_status == SEC_E_INCOMPLETE_MESSAGE) {
@@ -2311,21 +2254,23 @@ static CURLcode schannel_recv_decrypt(
       if(!result)
         result = CURLE_AGAIN;
       SCH_DEV(infof(data, "schannel: failed to decrypt data, need more data"));
-      return result;
+      break;
     }
     else {
       char buffer[STRERROR_LEN];
       failf(data, "schannel: failed to read data from server: %s",
             Curl_sspi_strerror(sspi_status, buffer, sizeof(buffer)));
-      return CURLE_RECV_ERROR;
+      result = CURLE_RECV_ERROR;
+      break;
     }
   }
 
+  schannel_keep_extra(encdata, remaining);
   SCH_DEV(infof(data, "schannel: encrypted data buffer: offset %zu length %zu",
-                backend->encdata.offset, backend->encdata.length));
+                encdata->offset, encdata->length));
 
-  SCH_DEV(infof(data, "schannel: decrypted data buffer: offset %zu length %zu",
-                backend->decdata.offset, backend->decdata.length));
+  SCH_DEV(infof(data, "schannel: decrypted data buffered: %zu",
+                Curl_bufq_len(&backend->decdata)));
 
   return result;
 }
@@ -2338,8 +2283,6 @@ static CURLcode schannel_recv_finish(
   size_t *pnread,
   CURLcode result)
 {
-  size_t size;
-
   /* Warning- there is no guarantee the encdata state is valid at this point */
   SCH_DEV(infof(data, "schannel: schannel_recv cleanup"));
 
@@ -2348,8 +2291,8 @@ static CURLcode schannel_recv_finish(
      The behavior here is a matter of debate. We do not want to be vulnerable
      to a truncation attack however there is some browser precedent for
      ignoring the close_notify for compatibility reasons. */
-  if(len && !backend->decdata.offset && backend->recv_connection_closed &&
-     !backend->recv_sspi_close_notify) {
+  if(len && Curl_bufq_is_empty(&backend->decdata) &&
+     backend->recv_connection_closed && !backend->recv_sspi_close_notify) {
     result = CURLE_RECV_ERROR;
     failf(data, "schannel: server closed abruptly (missing close_notify)");
   }
@@ -2358,19 +2301,8 @@ static CURLcode schannel_recv_finish(
   if(result && result != CURLE_AGAIN)
     backend->recv_unrecoverable_err = result;
 
-  size = CURLMIN(len, backend->decdata.offset);
-  if(size) {
-    memcpy(buf, backend->decdata.buffer, size);
-    memmove(backend->decdata.buffer, backend->decdata.buffer + size,
-            backend->decdata.offset - size);
-    backend->decdata.offset -= size;
-    SCH_DEV(infof(data, "schannel: decrypted data returned %zu", size));
-    SCH_DEV(infof(data,
-                  "schannel: decrypted data buffer: offset %zu length %zu",
-                  backend->decdata.offset, backend->decdata.length));
-    *pnread = size;
-    return CURLE_OK;
-  }
+  if(len && !Curl_bufq_is_empty(&backend->decdata))
+    return Curl_bufq_cread(&backend->decdata, buf, len, pnread);
 
   if(!result && !backend->recv_connection_closed)
     result = CURLE_AGAIN;
@@ -2416,7 +2348,7 @@ static CURLcode schannel_recv(struct Curl_cfilter *cf, struct Curl_easy *data,
 
   SCH_DEV(infof(data, "schannel: client wants to read %zu bytes", len));
 
-  if(len && len <= backend->decdata.offset) {
+  if(len && len <= Curl_bufq_len(&backend->decdata)) {
     SCH_DEV(infof(data,
                   "schannel: enough decrypted data is already available"));
     decrypt = FALSE;
@@ -2456,7 +2388,7 @@ static bool schannel_data_pending(struct Curl_cfilter *cf,
   DEBUGASSERT(backend);
 
   if(backend->ctxt) /* SSL/TLS is in use */
-    return backend->decdata.offset > 0 ||
+    return !Curl_bufq_is_empty(&backend->decdata) ||
            (backend->encdata.offset > 0 && !backend->encdata_is_incomplete) ||
            backend->recv_connection_closed ||
            backend->recv_sspi_close_notify ||
@@ -2674,12 +2606,7 @@ static void schannel_close(struct Curl_cfilter *cf, struct Curl_easy *data)
     backend->encdata_is_incomplete = FALSE;
   }
 
-  /* free internal buffer for received decrypted data */
-  if(backend->decdata.buffer) {
-    curlx_safefree(backend->decdata.buffer);
-    backend->decdata.length = 0;
-    backend->decdata.offset = 0;
-  }
+  Curl_bufq_free(&backend->decdata);
 }
 
 static int schannel_init(void)

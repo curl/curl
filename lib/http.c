@@ -713,6 +713,22 @@ static CURLcode output_auth_headers(struct Curl_easy *data,
   return result;
 }
 
+/* The methods a peer offered and the one picked among them apply to that
+   peer only. Forget them when the request goes to another peer, unless told
+   to keep them, so that the new peer is asked first when more than one
+   method is allowed. */
+static void auth_tie_to_peer(struct auth *auth, struct Curl_peer **pauth_peer,
+                             struct Curl_peer *peer, bool keep)
+{
+  if(!Curl_peer_equal(*pauth_peer, peer)) {
+    if(!keep) {
+      auth->picked = CURLAUTH_NONE;
+      auth->avail = CURLAUTH_NONE;
+    }
+    Curl_peer_link(pauth_peer, peer);
+  }
+}
+
 CURLcode Curl_http_output_auth(struct Curl_easy *data,
                                struct connectdata *conn,
                                Curl_HttpReq httpreq,
@@ -731,6 +747,17 @@ CURLcode Curl_http_output_auth(struct Curl_easy *data,
   DEBUGASSERT(data);
   authhost = &data->state.authhost;
   authproxy = &data->state.authproxy;
+
+  /* With CURLOPT_UNRESTRICTED_AUTH, the method picked for an origin keeps
+     getting used for the origins it redirects to. */
+  auth_tie_to_peer(authhost, &data->state.authhost_origin, data->state.origin,
+                   data->set.allow_auth_to_other_hosts &&
+                   data->state.this_is_a_follow);
+#ifndef CURL_DISABLE_PROXY
+  if(conn->http_proxy.peer)
+    auth_tie_to_peer(authproxy, &data->state.authproxy_peer,
+                     conn->http_proxy.peer, FALSE);
+#endif
 
   if(
 #ifndef CURL_DISABLE_PROXY
@@ -1156,15 +1183,10 @@ static CURLcode follow_parse_url(struct Curl_easy *data, const char *newurl,
     }
 
 #ifndef CURL_DISABLE_DIGEST_AUTH
-    {
-      bool same_origin = Curl_url_same_origin(u, data->state.uh);
-      curl_url_cleanup(u);
-      if(!same_origin)
-        Curl_auth_digest_cleanup(&data->state.digest);
-    }
-#else
-    curl_url_cleanup(u);
+    if(data->state.digest && !Curl_url_same_origin(u, data->state.uh))
+      Curl_http_auth_cleanup_digest_one(data, FALSE);
 #endif
+    curl_url_cleanup(u);
   }
   return CURLE_OK;
 }
@@ -1316,11 +1338,10 @@ CURLcode Curl_http_follow(struct Curl_easy *data, const char *newurl,
     }
   }
 
-  if((type != FOLLOW_RETRY) &&
-     (data->req.httpcode != 401) && (data->req.httpcode != 407) &&
+  if((type != FOLLOW_RETRY) && (data->req.httpcode / 100 == 3) &&
      Curl_is_absolute_url(newurl, NULL, 0, FALSE)) {
-    /* If this is not redirect due to a 401 or 407 response and an absolute
-       URL: do not allow a custom port number */
+    /* If this is a redirect to an absolute URL: do not allow a custom port
+       number. Other responses only make us request the same URL again. */
     disallowport = TRUE;
   }
 
@@ -1837,12 +1858,13 @@ CURLcode Curl_add_timecondition(struct Curl_easy *data,
 
   /* format: "Tue, 15 Nov 1994 12:45:26 GMT" */
   curl_msnprintf(datestr, sizeof(datestr),
-                 "%s: %s, %02d %s %4d %02d:%02d:%02d GMT\r\n",
+                 "%s: %s, %02d %s %4" FMT_OFF_T " %02d:%02d:%02d GMT\r\n",
                  condp,
                  Curl_wkday[tm->tm_wday ? tm->tm_wday - 1 : 6],
                  tm->tm_mday,
                  Curl_month[tm->tm_mon],
-                 tm->tm_year + 1900,
+                 /* for ridiculous CURLOPT_TIMEVALUE_LARGE values */
+                 (curl_off_t)tm->tm_year + 1900,
                  tm->tm_hour,
                  tm->tm_min,
                  tm->tm_sec);

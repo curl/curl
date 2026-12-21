@@ -337,6 +337,8 @@ static CURLcode altsvc_out(struct altsvc *as, FILE *fp)
                 dst6_pre, as->dst.host, dst6_post,
                 as->dst.port,
 
+                /* the year is limited to 9999 when reading from file,
+                   and 'ma' maxes at two years, so using 'int' is fine */
                 stamp.tm_year + 1900, stamp.tm_mon + 1, stamp.tm_mday,
                 stamp.tm_hour, stamp.tm_min, stamp.tm_sec,
                 as->persist);

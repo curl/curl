@@ -23,208 +23,137 @@
  ***************************************************************************/
 #include "first.h"
 
-struct t3236_stats {
-  size_t calls;
-  size_t rtp_calls;
-  size_t max_call;
-  size_t total;
-  int check_limit;
-  int verify_pkt;
-  int bad_data;
-  int pause;
-};
-
-static size_t t3236_write_cb(char *ptr, size_t size, size_t nmemb,
-                             void *userdata)
+/* Pause the first transfer on each host so its connection stays busy. */
+static size_t t3236_write_cb(char *buf, size_t size, size_t nmemb,
+                             void *userp)
 {
-  struct t3236_stats *st = userdata;
-  size_t n = size * nmemb;
-
-  if(st->verify_pkt) {
-    size_t i;
-    for(i = 0; i < n; i++) {
-      size_t pos = st->total + i;
-      unsigned char expected;
-      if(pos == 0)
-        expected = '$';
-      else if(pos == 1)
-        expected = 0x00;
-      else if(pos == 2)
-        expected = 0x4e;
-      else if(pos == 3)
-        expected = 0x20;
-      else if(pos < 20004)
-        expected = 'A';
-      else if(pos == 20004)
-        expected = 'x';
-      else
-        expected = '\n';
-      if((unsigned char)ptr[i] != expected) {
-        st->bad_data = 1;
-        break;
-      }
-    }
-  }
-  if(st->total < 20004)
-    st->rtp_calls++;
-  st->calls++;
-  if(n > st->max_call)
-    st->max_call = n;
-  st->total += n;
-
-  if(st->check_limit && (n > CURL_MAX_WRITE_SIZE)) {
-    curl_mfprintf(stderr, "write callback exceeded CURL_MAX_WRITE_SIZE: "
-                  "%zu > %d\n", n, CURL_MAX_WRITE_SIZE);
-    return CURL_WRITEFUNC_ERROR;
-  }
-  if(st->pause)
-    return CURL_WRITEFUNC_PAUSE;
-  return n;
+  bool *paused = userp;
+  (void)buf;
+  (void)size;
+  (void)nmemb;
+  *paused = TRUE;
+  return CURL_WRITEFUNC_PAUSE;
 }
 
-static CURLcode t3236_do_options(CURL *curl, const char *URL, int part)
+static CURLcode t3236_wait(CURLM *multi, const bool *flag, int want_pending)
 {
-  CURLcode result;
-  char *uri = tutil_suburl(URL, part);
-  if(!uri)
-    return TEST_ERR_MAJOR_BAD;
+  CURLcode result = CURLE_OK;
 
-  result = curl_easy_setopt(curl, CURLOPT_URL, uri);
-  if(!result)
-    result = curl_easy_setopt(curl, CURLOPT_RTSP_STREAM_URI, uri);
-  if(!result)
-    result = curl_easy_setopt(curl, CURLOPT_RTSP_REQUEST,
-                              CURL_RTSPREQ_OPTIONS);
-  curl_free(uri);
-  if(result)
-    return result;
+  for(;;) {
+    CURLMsg *msg;
+    curl_off_t pending = -1;
+    int running, left, numfds;
 
-  return curl_easy_perform(curl);
+    multi_perform(multi, &running);
+    msg = curl_multi_info_read(multi, &left);
+    while(msg) {
+      if(msg->msg == CURLMSG_DONE) {
+        result = msg->data.result ? msg->data.result : TEST_ERR_FAILURE;
+        goto test_cleanup;
+      }
+      msg = curl_multi_info_read(multi, &left);
+    }
+    if(flag && *flag)
+      break;
+    if(want_pending >= 0 &&
+       !curl_multi_get_offt(multi, CURLMINFO_XFERS_PENDING, &pending) &&
+       pending == want_pending)
+      break;
+    if(!running) {
+      result = TEST_ERR_FAILURE;
+      break;
+    }
+    multi_poll(multi, NULL, 0, 50, &numfds);
+    abort_on_test_timeout();
+  }
+
+test_cleanup:
+  return result;
 }
 
 static CURLcode test_lib3236(const char *URL)
 {
-  CURL *curl = NULL;
+  CURLM *multi = NULL;
+  CURL *easy[4] = { NULL };
+  struct curl_slist *resolve = NULL;
+  struct curl_slist *list;
+  bool paused[2] = { FALSE, FALSE };
+  char entry[256];
+  char url[2][256];
   CURLcode result = CURLE_OK;
-  CURLcode perform_res;
-  struct t3236_stats body_st;
-  struct t3236_stats rtp_st;
-  curl_off_t delivered = 0;
-  curl_off_t dl = 0;
+  int i;
 
+  (void)URL;
+  start_test_timing();
   global_init(CURL_GLOBAL_ALL);
-  easy_init(curl);
 
-  easy_setopt(curl, CURLOPT_WRITEFUNCTION, t3236_write_cb);
-  easy_setopt(curl, CURLOPT_WRITEDATA, &body_st);
-  easy_setopt(curl, CURLOPT_TIMEOUT, 30L);
+  curl_msnprintf(entry, sizeof(entry), "one.example.curl:%s:%s",
+                 libtest_arg3, libtest_arg2);
+  list = curl_slist_append(resolve, entry);
+  if(!list) {
+    result = TEST_ERR_MAJOR_BAD;
+    goto test_cleanup;
+  }
+  resolve = list;
 
-  /* Case 1: 20004-byte interleaved block via CURLOPT_WRITEFUNCTION must be
-     chunked to at most CURL_MAX_WRITE_SIZE per call with intact payload. */
-  memset(&body_st, 0, sizeof(body_st));
-  body_st.check_limit = 1;
-  body_st.verify_pkt = 1;
-  easy_setopt(curl, CURLOPT_INTERLEAVEFUNCTION, NULL);
-  easy_setopt(curl, CURLOPT_MAXFILESIZE, 0L);
+  curl_msnprintf(entry, sizeof(entry), "two.example.curl:%s:%s",
+                 libtest_arg3, libtest_arg2);
+  list = curl_slist_append(resolve, entry);
+  if(!list) {
+    result = TEST_ERR_MAJOR_BAD;
+    goto test_cleanup;
+  }
+  resolve = list;
 
-  result = t3236_do_options(curl, URL, 1);
+  curl_msnprintf(url[0], sizeof(url[0]), "http://one.example.curl:%s/%d",
+                 libtest_arg3, testnum);
+  curl_msnprintf(url[1], sizeof(url[1]), "http://two.example.curl:%s/%d",
+                 libtest_arg3, testnum);
+
+  multi_init(multi);
+  multi_setopt(multi, CURLMOPT_MAX_HOST_CONNECTIONS, 1L);
+
+  /* Queue two pending transfers on host one between two busy transfers on
+   * different hosts, then clean up the multi handle directly. */
+  for(i = 0; i < 4; i++) {
+    easy_init(easy[i]);
+    easy_setopt(easy[i], CURLOPT_URL, url[i == 3 ? 1 : 0]);
+    easy_setopt(easy[i], CURLOPT_RESOLVE, resolve);
+    easy_setopt(easy[i], CURLOPT_VERBOSE, 1L);
+    if(i == 0 || i == 3) {
+      easy_setopt(easy[i], CURLOPT_WRITEFUNCTION, t3236_write_cb);
+      easy_setopt(easy[i], CURLOPT_WRITEDATA, &paused[i == 3 ? 1 : 0]);
+    }
+  }
+
+  multi_add_handle(multi, easy[0]);
+  result = t3236_wait(multi, &paused[0], -1);
   if(result)
     goto test_cleanup;
 
-  result = curl_easy_getinfo(curl, CURLINFO_SIZE_DELIVERED, &delivered);
-  if(!result)
-    result = curl_easy_getinfo(curl, CURLINFO_SIZE_DOWNLOAD_T, &dl);
+  multi_add_handle(multi, easy[1]);
+  multi_add_handle(multi, easy[2]);
+  result = t3236_wait(multi, NULL, 2);
   if(result)
     goto test_cleanup;
 
-  curl_mprintf("case1: rtp_calls=%zu max=%zu total=%zu bad=%d delivered=%"
-               CURL_FORMAT_CURL_OFF_T " dl=%" CURL_FORMAT_CURL_OFF_T "\n",
-               body_st.rtp_calls, body_st.max_call, body_st.total,
-               body_st.bad_data, delivered, dl);
-
-  /* Case 2: with CURLOPT_INTERLEAVEFUNCTION set, the full 20004-byte block
-     must arrive in one call while the response body goes to write_cb. */
-  memset(&body_st, 0, sizeof(body_st));
-  memset(&rtp_st, 0, sizeof(rtp_st));
-  body_st.check_limit = 1;
-  easy_setopt(curl, CURLOPT_INTERLEAVEFUNCTION, t3236_write_cb);
-  easy_setopt(curl, CURLOPT_INTERLEAVEDATA, &rtp_st);
-  easy_setopt(curl, CURLOPT_MAXFILESIZE, 0L);
-
-  result = t3236_do_options(curl, URL, 2);
+  multi_add_handle(multi, easy[3]);
+  result = t3236_wait(multi, &paused[1], -1);
   if(result)
     goto test_cleanup;
 
-  result = curl_easy_getinfo(curl, CURLINFO_SIZE_DELIVERED, &delivered);
-  if(!result)
-    result = curl_easy_getinfo(curl, CURLINFO_SIZE_DOWNLOAD_T, &dl);
-  if(result)
-    goto test_cleanup;
-
-  curl_mprintf("case2: rtp_calls=%zu rtp_max=%zu rtp_total=%zu body=%zu "
-               "delivered=%" CURL_FORMAT_CURL_OFF_T
-               " dl=%" CURL_FORMAT_CURL_OFF_T "\n",
-               rtp_st.calls, rtp_st.max_call, rtp_st.total, body_st.total,
-               delivered, dl);
-
-  /* Case 3: CURLOPT_MAXFILESIZE rejects an oversized interleaved block via
-     CURLOPT_WRITEFUNCTION before delivering even a first chunk (limit is
-     above CURL_MAX_WRITE_SIZE but below the 20004-byte block). */
-  memset(&body_st, 0, sizeof(body_st));
-  body_st.check_limit = 1;
-  easy_setopt(curl, CURLOPT_INTERLEAVEFUNCTION, NULL);
-  easy_setopt(curl, CURLOPT_MAXFILESIZE, 18000L);
-
-  perform_res = t3236_do_options(curl, URL, 3);
-  curl_mprintf("case3: result=%d total=%zu\n", (int)perform_res,
-               body_st.total);
-
-  /* Case 4: CURLOPT_MAXFILESIZE rejects an oversized interleaved block via
-     CURLOPT_INTERLEAVEFUNCTION before delivering any bytes of it. */
-  memset(&body_st, 0, sizeof(body_st));
-  memset(&rtp_st, 0, sizeof(rtp_st));
-  body_st.check_limit = 1;
-  easy_setopt(curl, CURLOPT_INTERLEAVEFUNCTION, t3236_write_cb);
-  easy_setopt(curl, CURLOPT_INTERLEAVEDATA, &rtp_st);
-  easy_setopt(curl, CURLOPT_MAXFILESIZE, 10000L);
-
-  perform_res = t3236_do_options(curl, URL, 4);
-  curl_mprintf("case4: result=%d rtp_total=%zu body=%zu\n",
-               (int)perform_res, rtp_st.total, body_st.total);
-
-  /* Case 5: cumulative CURLOPT_MAXFILESIZE across multiple small blocks. */
-  memset(&body_st, 0, sizeof(body_st));
-  body_st.check_limit = 1;
-  easy_setopt(curl, CURLOPT_INTERLEAVEFUNCTION, NULL);
-  easy_setopt(curl, CURLOPT_MAXFILESIZE, 1000L);
-
-  perform_res = t3236_do_options(curl, URL, 5);
-  result = curl_easy_getinfo(curl, CURLINFO_SIZE_DELIVERED, &delivered);
-  if(!result)
-    result = curl_easy_getinfo(curl, CURLINFO_SIZE_DOWNLOAD_T, &dl);
-  if(result)
-    goto test_cleanup;
-
-  curl_mprintf("case5: result=%d calls=%zu total=%zu delivered=%"
-               CURL_FORMAT_CURL_OFF_T " dl=%" CURL_FORMAT_CURL_OFF_T "\n",
-               (int)perform_res, body_st.calls, body_st.total,
-               delivered, dl);
-
-  /* Case 6: CURLOPT_INTERLEAVEFUNCTION cannot pause, returning
-     CURL_WRITEFUNC_PAUSE from it fails the transfer. */
-  memset(&body_st, 0, sizeof(body_st));
-  memset(&rtp_st, 0, sizeof(rtp_st));
-  rtp_st.pause = 1;
-  easy_setopt(curl, CURLOPT_INTERLEAVEFUNCTION, t3236_write_cb);
-  easy_setopt(curl, CURLOPT_INTERLEAVEDATA, &rtp_st);
-  easy_setopt(curl, CURLOPT_MAXFILESIZE, 0L);
-
-  perform_res = t3236_do_options(curl, URL, 6);
-  curl_mprintf("case6: result=%d rtp_calls=%zu body=%zu\n",
-               (int)perform_res, rtp_st.calls, body_st.total);
+  curl_multi_cleanup(multi);
+  multi = NULL;
 
 test_cleanup:
-  curl_easy_cleanup(curl);
+  if(multi) {
+    for(i = 0; i < 4; i++)
+      curl_multi_remove_handle(multi, easy[i]);
+    curl_multi_cleanup(multi);
+  }
+  for(i = 0; i < 4; i++)
+    curl_easy_cleanup(easy[i]);
+  curl_slist_free_all(resolve);
   curl_global_cleanup();
   return result;
 }

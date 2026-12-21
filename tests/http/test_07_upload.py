@@ -195,6 +195,26 @@ class TestUpload:
         r.check_exit_code(0)
         self.check_downloads(client, r, ["x" * upload_size], count)
 
+    # upload parallel, abort each after n bytes, none fails from another abort
+    @pytest.mark.parametrize("proto", Env.http_mplx_protos())
+    def test_07_18_hx_put_abort(self, env: Env, httpd, nghttpx, proto):
+        count = 20
+        upload_size = 1024 * 1024
+        abort_offset = 100 * 1024
+        url = f'https://localhost:{env.https_port}/curltest/put'
+        client = LocalClient(name='cli_hx_upload', env=env)
+        if not client.exists():
+            pytest.skip(f'example client not built: {client.name}')
+        r = client.run(args=[
+             '-n', f'{count}', '-m', f'{count}', '-S', f'{upload_size}',
+             '-A', f'{abort_offset}', '-V', proto, url
+        ])
+        r.check_exit_code(0)
+        results = [int(m.group(1)) for line in r.trace_lines
+                   if (m := re.match(r'^\[t-\d+] FINISHED, result=(\d+)', line))]
+        # all CURLE_ABORTED_BY_CALLBACK
+        assert results == [42] * count, f'{results}\n{r.dump_logs()}'
+
     # upload data parallel, check that they were echoed
     @pytest.mark.parametrize("proto", Env.http_mplx_protos())
     def test_07_20_upload_parallel(self, env: Env, httpd, nghttpx, proto):

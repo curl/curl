@@ -332,6 +332,9 @@ static CURLcode cf_h2_update_local_win(struct Curl_cfilter *cf,
   int32_t dwsize;
   int rv;
 
+  if(stream->id <= 0 || stream->closed)
+    return CURLE_OK;
+
   dwsize = (stream->write_paused || stream->xfer_result) ?
            0 : cf_h2_get_desired_local_win(cf, data);
   if(dwsize != stream->local_window_size) {
@@ -465,7 +468,7 @@ static void http2_data_done(struct Curl_cfilter *cf, struct Curl_easy *data)
       flush_egress = TRUE;
     }
 
-    if(flush_egress) {
+    if(flush_egress && !Curl_ngh2_in_session(&ctx->ngh2)) {
       (void)Curl_ngh2_session_send(&ctx->ngh2);
       (void)nw_out_flush(cf, data);
     }
@@ -733,6 +736,7 @@ static struct Curl_easy *h2_duphandle(struct Curl_cfilter *cf,
     http2_data_setup(cf, second, &second_stream);
     second->state.weight = data->state.weight;
     Curl_peer_link(&second->state.initial_origin, data->state.initial_origin);
+    Curl_peer_link(&second->state.origin, data->state.origin);
     if(data->share)
       (void)Curl_share_easy_link(second, data->share);
     /* Never retry this request should it fail */
@@ -975,7 +979,7 @@ static void h2_xfer_write_resp(struct Curl_cfilter *cf,
                 "RST-ing stream",
                 stream->id, (int)stream->xfer_result, blen);
     Curl_ngh2_submit_rst_stream(
-      &ctx->ngh2, 0, stream->id, (uint32_t)NGHTTP2_ERR_CALLBACK_FAILURE);
+      &ctx->ngh2, 0, stream->id, NGHTTP2_PROTOCOL_ERROR);
   }
   else if(!stream->write_paused && Curl_xfer_write_is_paused(data)) {
     CURL_TRC_CF(data, cf, "[%d] stream output paused", stream->id);
@@ -1087,8 +1091,9 @@ static CURLcode on_stream_frame(struct Curl_cfilter *cf,
   }
 
   if(frame->hd.flags & NGHTTP2_FLAG_END_STREAM) {
-    if(!stream->closed && !stream->body_eos &&
-       ((stream->status_code >= 400) || (stream->status_code < 200))) {
+    if(!stream->closed &&
+       ((stream->status_code >= 300) || (stream->status_code < 200)) &&
+       !Curl_ngh2_session_get_stream_local_close(&ctx->ngh2, stream->id)) {
       /* The server did not give us a positive response and we are not
        * done uploading the request body. We need to stop doing that and
        * also inform the server that we aborted our side. */
@@ -1386,6 +1391,9 @@ static int on_stream_close(nghttp2_session *session, int32_t stream_id,
     return NGHTTP2_ERR_CALLBACK_FAILURE;
   }
 
+  /* Our own RST after a complete response must not fail the transfer */
+  if(stream->closed && !stream->reset && !stream->reset_by_server)
+    error_code = NGHTTP2_NO_ERROR;
   stream->closed = TRUE;
   stream->error = error_code;
   if(stream->error) {
@@ -2676,8 +2684,11 @@ static CURLcode http2_data_pause(struct Curl_cfilter *cf,
     if(result)
       return result;
 
-    /* attempt to send the window update */
-    (void)h2_progress_egress(cf, data);
+    /* Attempt to send the window update, unless we are currently inside
+     * nghttp2 processing (e.g. a callback invoked curl_easy_pause()), in
+     * which case egress will run once the active nghttp2 call returns. */
+    if(!Curl_ngh2_in_session(&ctx->ngh2))
+      (void)h2_progress_egress(cf, data);
 
     if(!pause) {
       /* Unpausing a h2 transfer, requires it to be run again. The server

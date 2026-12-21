@@ -41,6 +41,7 @@ struct Curl_peer {
   BIT(unix_socket); /* hostname is a UDS path without the prefix */
   BIT(abstract_uds); /* only TRUE when `unix_socket` also TRUE */
   BIT(ipv6); /* hostname is an IPv6 address stripped of '[]' */
+  BIT(ipv6_linklocal); /* IPv6 address is a linklocal one */
   char user_hostname[1]; /* hostname supplied by user/url */
 };
 
