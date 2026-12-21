@@ -24,5 +24,5 @@ verification step and proceed without checking.
 **WARNING**: using this option makes the DoH transfer and name resolution
 insecure.
 
-This option is equivalent to --insecure and --proxy-insecure but used for DoH
-(DNS-over-HTTPS) only.
+This option is equivalent to --insecure but used for DoH (DNS-over-HTTPS)
+only. It does not affect the verification of an HTTPS proxy.
