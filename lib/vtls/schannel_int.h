@@ -107,8 +107,9 @@ struct Curl_schannel_ctxt {
 
 /* Contiguous buffer for encrypted input */
 struct sbuffer {
-  size_t length;
-  size_t offset;
+  size_t length; /* allocated size */
+  size_t start;  /* first unread byte */
+  size_t offset; /* next write position */
   unsigned char *buffer;
 };
 
