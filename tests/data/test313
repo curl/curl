@@ -22,11 +22,20 @@ https test-localhost.pem
 CRL test
 </name>
 <command>
+%if wolfssl
+-4 --cacert %CERTDIR/certs/test-ca.crt --crlfile %CERTDIR/certs/test-ca.crt https://localhost:%HTTPSPORT/%TESTNUMBER -w '%{exitcode}\n' --next
+%endif
 -4 --cacert %CERTDIR/certs/test-ca.crt --crlfile %CERTDIR/certs/test-localhost.crl https://localhost:%HTTPSPORT/%TESTNUMBER
 </command>
 </client>
 
 <verify>
+%if wolfssl
+# A CA certificate passed as a CRL must fail to load.
+<stdout mode="text">
+82
+</stdout>
+%endif
 <errorcode>
 60
 </errorcode>
