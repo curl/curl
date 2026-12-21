@@ -680,7 +680,7 @@ sub single {
                 print STDERR "ERROR: no 'Category:' in $f\n";
                 return 2;
             }
-            if(!$examples[0]) {
+            if(!$examples[0] && ($category ne "deprecated")) {
                 print STDERR "$f:$line:1:ERROR: no 'Example:' present\n";
                 return 2;
             }
