@@ -5007,6 +5007,9 @@ dnl *************************************************************
 dnl check whether HTTPSRR support if desired
 dnl
 if test "$want_httpsrr" != "no"; then
+  if test "$want_threaded_resolver" != "yes" && test "$USE_ARES" != "1"; then
+    AC_MSG_ERROR([HTTPS-RR and ECH require threaded resolver or c-ares.])
+  fi
   AC_MSG_RESULT([yes])
   AC_DEFINE(USE_HTTPSRR, 1, [enable HTTPS RR support])
   experimental="$experimental HTTPSRR"
