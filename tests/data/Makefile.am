@@ -780,6 +780,8 @@ TESTCASES = \
   test772 \
   test773 \
   test774 \
+  test775 \
+  test776 \
   test777 \
   test778 \
   test779 \

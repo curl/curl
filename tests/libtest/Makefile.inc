@@ -164,6 +164,7 @@ TESTS_C = \
   lib757.c \
   lib758.c \
   lib766.c \
+  lib775.c \
   lib1156.c \
   lib1301.c \
   lib1308.c \
