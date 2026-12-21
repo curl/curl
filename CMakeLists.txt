@@ -1190,7 +1190,7 @@ if(USE_ECH)
 endif()
 
 if(USE_HTTPSRR AND NOT USE_RESOLV_THREADED AND NOT USE_RESOLV_ARES)
-  message(FATAL_ERROR "HTTPS-RR requires threaded resolver or c-ares")
+  message(FATAL_ERROR "HTTPS-RR and ECH require threaded resolver or c-ares")
 endif()
 
 if(NOT CURL_DISABLE_HTTPSIG AND NOT USE_GNUTLS AND NOT USE_OPENSSL AND NOT USE_WOLFSSL)
