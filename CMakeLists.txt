@@ -1181,8 +1181,7 @@ if(USE_ECH)
       message(FATAL_ERROR "ECH support missing in AWS-LC/BoringSSL/OpenSSL/Rustls/wolfSSL")
     else()
       message(STATUS "ECH enabled")
-      # ECH wants HTTPSRR
-      set(USE_HTTPSRR ON)
+      set(USE_HTTPSRR ON)  # ECH wants HTTPSRR
       message(STATUS "HTTPSRR enabled")
     endif()
   else()
@@ -1191,8 +1190,7 @@ if(USE_ECH)
 endif()
 
 if(USE_HTTPSRR AND NOT USE_RESOLV_THREADED AND NOT USE_RESOLV_ARES)
-  message(WARNING "HTTPS-RR requires threaded resolver or c-ares. HTTPS-RR support disabled.")
-  set(USE_HTTPSRR OFF)
+  message(FATAL_ERROR "HTTPS-RR requires threaded resolver or c-ares")
 endif()
 
 if(NOT CURL_DISABLE_HTTPSIG AND NOT USE_GNUTLS AND NOT USE_OPENSSL AND NOT USE_WOLFSSL)
