@@ -38,8 +38,9 @@ option: attached sub part mime structures must not be explicitly freed as they
 are by the top structure freeing.
 
 The mime structure can be freed before or after the easy handle it is attached
-to. Since 7.56.1, freeing it also detaches it from the easy handle, as setting
-CURLOPT_MIMEPOST(3) to NULL does, but without changing the HTTP request method.
+to. Since 7.56.1, freeing it also detaches it from the easy handle, like
+setting CURLOPT_MIMEPOST(3) to NULL, except that freeing does not change the
+HTTP request method.
 
 **mime** is the handle as returned from a previous call to
 curl_mime_init(3) and may be NULL.
