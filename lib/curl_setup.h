@@ -667,6 +667,11 @@
 #  define CURLRES_SYNCH
 #endif
 
+#if defined(USE_HTTPSRR) && \
+  !defined(USE_RESOLV_THREADED) && !defined(USE_RESOLV_ARES)
+#error "HTTPS-RR requires threaded resolver or c-ares."
+#endif
+
 #if defined(CURLRES_ASYNCH) || !defined(CURL_DISABLE_DOH)
 #define USE_CURL_ASYNC
 #endif
