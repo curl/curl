@@ -3855,8 +3855,12 @@ static CURLcode http_handle_send_error(struct Curl_easy *data)
   struct connectdata *conn = data->conn;
   struct SingleRequest *k = &data->req;
   CURLcode result = CURLE_OK;
+  /* No resend if the application set the Expect header, since the new request
+     would send it again. */
+  bool resend = (k->httpcode == 417) && http_exp100_is_selected(data) &&
+                !Curl_checkheaders(data, STRCONST("Expect"));
 
-  if(!data->req.authneg && !conn->bits.close &&
+  if(!data->req.authneg && (!conn->bits.close || resend) &&
      !Curl_creader_will_rewind(data)) {
     /*
      * General treatment of errors when about to send data.
@@ -3866,7 +3870,8 @@ static CURLcode http_handle_send_error(struct Curl_easy *data)
      * The check for close above is done because if something
      * else has already deemed the connection to get closed then
      * something else should have considered the big picture and
-     * we avoid this check.
+     * we avoid this check. The resend after a 417 uses a new
+     * connection anyway.
      */
 
     switch(data->state.httpreq) {
@@ -3879,7 +3884,7 @@ static CURLcode http_handle_send_error(struct Curl_easy *data)
        * mark the connection for closure after we have read the
        * entire response. */
       if(!Curl_req_done_sending(data)) {
-        if((k->httpcode == 417) && http_exp100_is_selected(data)) {
+        if(resend) {
           /* 417 Expectation Failed - try again without the Expect header. The
              announced request body has not been (completely) sent and the
              server may still expect it on this connection, so it cannot be
