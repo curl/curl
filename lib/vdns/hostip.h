@@ -173,11 +173,9 @@ bool Curl_resolv_knows_https(struct Curl_easy *data, uint32_t resolv_id);
 #define Curl_resolv_get_ai(x, y, z, a)      NULL
 #define Curl_resolv_pollset(x, y)           CURLE_OK
 #define Curl_resolv_destroy(x, y)           Curl_nop_stmt
-#ifdef USE_HTTPSRR
 #define Curl_resolv_https(x, y, z, a, b, c) CURLE_NOT_BUILT_IN
 #define Curl_resolv_get_https(x, y)         ((void)(x), (void)(y), NULL)
 #define Curl_resolv_knows_https(x, y)       ((void)(x), (void)(y), TRUE)
-#endif /* USE_HTTPSRR */
 #endif /* USE_CURL_ASYNC */
 
 #ifdef CURLRES_SYNCH
