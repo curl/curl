@@ -324,7 +324,7 @@ static CURLcode cw_out_flush_chain(struct cw_out_ctx *ctx,
     size_t blen_before;
 
     if(data->req.writer.paused)
-      return CURLE_OK;
+      return CURLE_AGAIN;
 
     blen_before = curlx_dyn_len(&cwbuf->b);
     result = cw_out_buf_flush(ctx, data, cwbuf, flush_all);
@@ -333,7 +333,7 @@ static CURLcode cw_out_flush_chain(struct cw_out_ctx *ctx,
     ctx->buffered_len -= blen_before - curlx_dyn_len(&cwbuf->b);
 
     if(data->req.writer.paused || curlx_dyn_len(&cwbuf->b))
-      return CURLE_OK;
+      return CURLE_AGAIN;
 
     ctx->buf = cwbuf->next;
     if(!ctx->buf)
@@ -341,6 +341,17 @@ static CURLcode cw_out_flush_chain(struct cw_out_ctx *ctx,
     cw_out_buf_free(cwbuf);
   }
   return CURLE_OK;
+}
+
+static bool cw_out_need_new_buf(struct cw_out_ctx *ctx,
+                                cw_out_type otype)
+{
+  /* if we do not have a buffer, or it is of another type, make a new one
+   * and append it at the tail. For CW_OUT_HDS always make a new one, so
+   * we "replay" headers exactly as they came in */
+  if((otype == CW_OUT_BODY_0LEN) || (otype == CW_OUT_HDS))
+    return TRUE; /* cannot concat these */
+  return !ctx->tail || (ctx->tail->type != otype);
 }
 
 static CURLcode cw_out_append(struct cw_out_ctx *ctx,
@@ -357,10 +368,7 @@ static CURLcode cw_out_append(struct cw_out_ctx *ctx,
     return CURLE_TOO_LARGE;
   }
 
-  /* if we do not have a buffer, or it is of another type, make a new one
-   * and append it at the tail. For CW_OUT_HDS always make a new one, so
-   * we "replay" headers exactly as they came in */
-  if(!ctx->tail || (ctx->tail->type != otype) || (otype == CW_OUT_HDS)) {
+  if(cw_out_need_new_buf(ctx, otype)) {
     struct cw_out_buf *cwbuf = cw_out_buf_create(otype);
     if(!cwbuf)
       return CURLE_OUT_OF_MEMORY;
@@ -385,19 +393,27 @@ static CURLcode cw_out_do_write(struct cw_out_ctx *ctx,
 {
   CURLcode result = CURLE_OK;
 
-  /* if we have buffered data and the last chunk buffered is of a
-   * different type than what we are writing now, try to flush all */
-  if(ctx->tail && ctx->tail->type != otype) {
+  if(ctx->buf && cw_out_need_new_buf(ctx, otype)) {
+    /* There is buffered data, but we cannot append in place, try flush */
     result = cw_out_flush_chain(ctx, data, TRUE);
-    if(result && (result != CURLE_AGAIN))
+    if(result == CURLE_AGAIN) {
+      /* Could not flush alll, append and leave */
+      DEBUGASSERT(ctx->buf);
+      DEBUGASSERT(data->req.writer.paused);
+      result = cw_out_append(ctx, data, otype, buf, blen);
       goto out;
+    }
+    else if(result) { /* real failure */
+      goto out;
+    }
+    /* success, there must be no more data */
+    DEBUGASSERT(!ctx->buf);
   }
 
   if(ctx->buf) {
-    /* still have buffered data, append and flush */
     result = cw_out_append(ctx, data, otype, buf, blen);
     if(!result)
-      result = cw_out_flush_chain(ctx, data, flush_all);
+      result = cw_out_flush_chain(ctx, data, TRUE);
   }
   else {
     /* nothing buffered, try direct write */
@@ -405,7 +421,7 @@ static CURLcode cw_out_do_write(struct cw_out_ctx *ctx,
     result = cw_out_ptr_flush(ctx, data, otype, flush_all,
                               buf, blen, &consumed);
     if((result == CURLE_AGAIN) || (!result && (consumed < blen))) {
-      /* did not write all or paused, append the rest */
+      /* did not write all or paused, append and leave */
       result = cw_out_append(ctx, data, otype,
                              buf + consumed, blen - consumed);
     }
