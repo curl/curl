@@ -52,6 +52,15 @@ to the slist after the call no longer have any effect.
 
 NULL
 
+# SECURITY CONCERNS
+
+libcurl does not consider custom proxy headers when looking for an existing
+alive proxy connection for reuse. The application using libcurl needs to be
+aware and if this is an issue, take precautions to not reuse undesired
+connections.
+
+See also the security concerns mentioned for CURLOPT_HTTPHEADER(3).
+
 # %PROTOCOLS%
 
 # EXAMPLE
