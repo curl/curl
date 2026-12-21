@@ -41,28 +41,53 @@
 struct connectdata;
 struct Curl_easy;
 
-/* NOTE: if you add a state here, add the name to the statenames[] array
- * in curl_trc.c as well!
- */
+/* NOTE: if you add a state here, you need to define a multi_xfer_state
+ * in multi.c as well! */
 typedef enum {
-  MSTATE_INIT,         /* 0 - start in this state */
-  MSTATE_PENDING,      /* no connections, waiting for one */
-  MSTATE_SETUP,        /* start a new transfer */
-  MSTATE_CONNECT,      /* resolve/connect has been sent off */
-  MSTATE_CONNECTING,   /* awaiting the TCP connect to finalize */
+  MSTATE_INIT,         /* new transfers start here, but only once. */
+  MSTATE_SETUP,        /* setup a transfer to run, maybe several times */
+  MSTATE_PENDING,      /* could not get a connection, queued */
+  MSTATE_CONNECT,      /* get a connection */
+  MSTATE_CONNECTING,   /* connection needs to connect */
+  /* The states below let a protocol handler tweak the connection more
+   * before the actual transfer starts. */
   MSTATE_PROTOCONNECT, /* initiate protocol connect procedure */
   MSTATE_PROTOCONNECTING, /* completing the protocol-specific connect phase */
+  /* The states below do the actual transfer operations */
   MSTATE_DO,           /* start send off the request (part 1) */
   MSTATE_DOING,        /* sending off the request (part 1) */
   MSTATE_DOING_MORE,   /* send off the request (part 2) */
   MSTATE_DID,          /* done sending off request */
   MSTATE_PERFORMING,   /* transfer data */
   MSTATE_RATELIMITING, /* wait because limit-rate exceeded */
-  MSTATE_DONE,         /* post data transfer operation */
-  MSTATE_COMPLETED,    /* operation complete */
-  MSTATE_MSGSENT,      /* the operation complete message is sent */
+  MSTATE_FINISH,       /* closing down a successful transfer */
+  MSTATE_FOLLOW,       /* transfer may need to do a follow request */
+  MSTATE_RETRY,        /* retry a transfer, possibly */
+  /* The following states are winding down a transfer. */
+  MSTATE_DONE,         /* transfer was successfully done, free resources */
+  MSTATE_FAILED,       /* transfer has failed, error state, free resources */
+  MSTATE_COMPLETED,    /* all done, add to message list */
+  MSTATE_MSGSENT,      /* terminal state, nothing more happens here */
   MSTATE_LAST          /* not a true state, never use this */
 } CURLMstate;
+
+/* Properties of a multi state, unchangeable.
+ * The state of a transfer is kept at the easy handle:
+ * - data->mstate         the current CURLMstate
+ * - data->mstate_prev    the CURLMstate before the current one
+ * - data->mstate_result  the first error encountered */
+struct multi_xfer_state {
+#ifdef CURLVERBOSE
+  const char *name;
+#endif
+  const uint8_t id;            /* enum CURLMstate */
+  const int8_t is_terminal;    /* != 0: state without further progress */
+  const int8_t check_timeout;  /* 0 no, != 0 yes */
+  const int8_t has_conn;       /* -1 maybe, 0 no, 1 yes */
+  const int8_t has_pollset;    /* != 0: has a pollset function */
+  const int8_t leave_loop;     /* != 0: leave processing loop */
+};
+extern const struct multi_xfer_state mxfer_state[MSTATE_LAST];
 
 #define CURLPIPE_ANY (CURLPIPE_MULTIPLEX)
 

@@ -528,14 +528,6 @@ CURLcode Curl_pretransfer(struct Curl_easy *data)
      * different ports! */
     data->state.allow_port = TRUE;
 
-#if defined(HAVE_SIGNAL) && defined(SIGPIPE) && !defined(MSG_NOSIGNAL)
-    /*************************************************************
-     * Tell signal handler to ignore SIGPIPE
-     *************************************************************/
-    if(!data->set.no_signal)
-      data->state.prev_signal = signal(SIGPIPE, SIG_IGN);
-#endif
-
     Curl_initinfo(data); /* reset session-specific information "variables" */
     Curl_pgrsResetTransferSizes(data);
     Curl_pgrsStart(data, NULL);
@@ -587,31 +579,23 @@ CURLcode Curl_pretransfer(struct Curl_easy *data)
   return result;
 }
 
-/* Returns CURLE_OK *and* sets '*url' if a request retry is wanted.
-
-   NOTE: that the *url is curlx_malloc()ed. */
-CURLcode Curl_retry_request(struct Curl_easy *data, char **url)
+bool Curl_should_retry_request(struct Curl_easy *data)
 {
   struct connectdata *conn = data->conn;
-  bool retry = FALSE;
-  *url = NULL;
-
-  /* if we are talking upload, we cannot do the checks below, unless the
-     protocol is HTTP as when uploading over HTTP we will still get a
-     response */
   if(data->state.upload &&
      !(conn->scheme->protocol & (PROTO_FAMILY_HTTP | PROTO_FAMILY_RTSP)))
-    return CURLE_OK;
+    return FALSE;
 
   if(data->set.never_retry)
-    return CURLE_OK;
+    return FALSE;
 
   if(conn->bits.reuse &&
      (data->req.bytecount + data->req.resp_all_hds_len == 0) &&
      ((!data->req.no_body && !data->req.done) ||
       (conn->scheme->protocol & PROTO_FAMILY_HTTP))
 #ifndef CURL_DISABLE_RTSP
-     && (data->set.rtspreq != RTSPREQ_RECEIVE)
+     && (!(conn->scheme->protocol & CURLPROTO_RTSP) ||
+        (data->set.rtspreq != RTSPREQ_RECEIVE))
 #endif
     )
     /* We got no data, we attempted to reuse a connection. For HTTP this
@@ -621,7 +605,7 @@ CURLcode Curl_retry_request(struct Curl_easy *data, char **url)
        This might happen if the connection was left alive when we were
        done using it before, but that was closed when we wanted to read from
        it again. Bad luck. Retry the same request on a fresh connect! */
-    retry = TRUE;
+    return TRUE;
   else if(data->req.refused_stream &&
           (data->req.bytecount + data->req.resp_all_hds_len == 0)) {
     /* This was sent on a refused stream, safe to rerun. A refused stream
@@ -629,10 +613,23 @@ CURLcode Curl_retry_request(struct Curl_easy *data, char **url)
        While this *should* imply that the server never processed any
        of the request data, we only act on this when we have
        not received any response headers or content bytes. */
-    infof(data, "REFUSED_STREAM, retrying a fresh connect");
-    retry = TRUE;
+    return TRUE;
   }
+  return FALSE;
+}
+
+/* Returns CURLE_OK *and* sets '*url' if a request retry is wanted.
+
+   NOTE: that the *url is curlx_malloc()ed. */
+CURLcode Curl_retry_request(struct Curl_easy *data, char **url)
+{
+  struct connectdata *conn = data->conn;
+  bool retry = FALSE;
+  *url = NULL;
+
+  retry = Curl_should_retry_request(data);
   if(retry) {
+
 #define CONN_MAX_RETRIES 5
     if(data->state.retrycount++ >= CONN_MAX_RETRIES) {
       failf(data, "Connection died, tried %d times before giving up",
@@ -640,8 +637,11 @@ CURLcode Curl_retry_request(struct Curl_easy *data, char **url)
       data->state.retrycount = 0;
       return CURLE_SEND_ERROR;
     }
-    infof(data, "Connection died, retrying a fresh connect (retry count: %d)",
-          data->state.retrycount);
+    if(data->req.refused_stream)
+      infof(data, "REFUSED_STREAM, retrying a fresh connect");
+    else
+      infof(data, "Connection died, retrying a fresh connect "
+            "(retry count: %d)", data->state.retrycount);
     *url = Curl_bufref_dup(&data->state.url);
     if(!*url)
       return CURLE_OUT_OF_MEMORY;
