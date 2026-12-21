@@ -121,7 +121,7 @@ winnt.h(144,1): error C1189: #error:  No supported target architecture.
 To avoid this, tell CMake to ignore the MSYS2 prefix:
 
 ```bat
--DCMAKE_IGNORE_PREFIX_PATH=C:/msys64/ucrt64
+-DCMAKE_IGNORE_PREFIX_PATH=C:/msys64/ucrt64 -DCURL_USE_PKGCONFIG=OFF
 ```
 
 This applies to all dependencies found under that prefix, not only zstd.
