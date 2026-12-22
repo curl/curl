@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP GET
+-J
+--show-headers
+--write-out
+</keywords>
+</info>
+
+<reply>
+<data nocheck="yes">
+HTTP/1.1 200 OK
+Content-Length: 6
+Connection: close
+Content-Disposition: attachment; filename="name%TESTNUMBER"
+
+12345
+</data>
+</reply>
+
+<client>
+<server>
+http
+</server>
+<features>
+http
+</features>
+<name>
+%{num_headers} with -J and --show-headers counts the held back headers
+</name>
+<command option="no-output">
+http://%HOSTIP:%HTTPPORT/%TESTNUMBER -O -J -i --output-dir %LOGDIR --write-out "%{num_headers}"
+</command>
+</client>
+
+<verify>
+<protocol crlf="headers">
+GET /%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+User-Agent: curl/%VERSION
+Accept: */*
+
+</protocol>
+<stdout nonewline="yes">
+3
+</stdout>
+<file name="%LOGDIR/name%TESTNUMBER">
+HTTP/1.1 200 OK
+Content-Length: 6
+Connection: close
+Content-Disposition: attachment; filename="name%TESTNUMBER"
+
+12345
+</file>
+</verify>
+</testcase>

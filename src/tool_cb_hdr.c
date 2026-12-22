@@ -445,6 +445,10 @@ size_t tool_header_cb(char *ptr, size_t size, size_t nmemb, void *userdata)
   }
   per->was_last_header_empty = (ptr[0] == '\r' || ptr[0] == '\n');
 
+  /* count it here, -J may hold it back below */
+  if(hdrcbdata->config->writeout && memchr(ptr, ':', cb))
+    per->num_headers++;
+
   /*
    * Write header data when curl option --dump-header (-D) is given.
    */
@@ -490,9 +494,6 @@ size_t tool_header_cb(char *ptr, size_t size, size_t nmemb, void *userdata)
       cd_checked = TRUE;
     }
   }
-
-  if(hdrcbdata->config->writeout && memchr(ptr, ':', cb))
-    per->num_headers++;
 
   if(hdrcbdata->config->show_headers && !outs->out_null &&
      (per->out_scheme == proto_http || per->out_scheme == proto_https ||
