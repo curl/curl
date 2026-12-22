@@ -919,7 +919,7 @@ static CURLcode gtls_client_init(struct Curl_cfilter *cf,
     else if(earlydata_max > 0 && earlydata_max != 0xFFFFFFFFUL)
       /*
        * See https://gitlab.com/gnutls/gnutls/-/issues/1619 We cannot
-       * differentiate between a session announcing no earldata and one
+       * differentiate between a session announcing no early data and one
        * announcing 0xFFFFFFFFUL. On TCP+TLS, this is unlikely, but on QUIC
        * this is common. */
       init_flags |= GNUTLS_ENABLE_EARLY_DATA;
