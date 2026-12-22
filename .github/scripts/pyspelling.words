@@ -727,6 +727,7 @@ repo
 reprioritized
 resending
 resends
+resumable
 RETR
 retransmit
 retrigger
