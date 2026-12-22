@@ -2799,7 +2799,7 @@ static CURLMcode multi_runsingle(struct Curl_multi *multi,
 out:
 #if defined(DEBUGBUILD) && !defined(CURL_DISABLE_VERBOSE_STRINGS)
 
-  if(!run_more && data->mid) {
+  if(!mresult && !run_more && data->mid) {
     /* We should only leave here under certain conditions */
     DEBUGASSERT(mstate_is_consistent(data));
     if(!mxfer_state[data->mstate].is_terminal &&
@@ -3132,7 +3132,7 @@ static CURLMcode multi_run_dirty(struct Curl_multi *multi,
                                  struct Curl_sigpipe_ctx *sigpipe_ctx,
                                  uint32_t *pnum)
 {
-  CURLMcode mresult = CURLM_OK;
+  CURLMcode returncode = CURLM_OK;
   uint32_t mid;
 
   *pnum = 0;
@@ -3140,6 +3140,7 @@ static CURLMcode multi_run_dirty(struct Curl_multi *multi,
     do {
       struct Curl_easy *data = Curl_multi_get_easy(multi, mid);
       if(data) {
+        CURLMcode mresult;
         CURL_TRC_M(data, "multi_run_dirty");
 
         if(!Curl_uint32_bset_contains(&multi->process, mid)) {
@@ -3158,11 +3159,18 @@ static CURLMcode multi_run_dirty(struct Curl_multi *multi,
         /* runsingle() clears the dirty mid */
         mresult = multi_runsingle(multi, data, sigpipe_ctx);
 
-        if(CURLM_OK >= mresult) {
-          /* reassess event handling of data */
+        /* Reassess event handling only after a successful run. */
+        if(CURLM_OK >= mresult)
           mresult = Curl_multi_ev_assess_xfer(multi, data);
-          if(mresult)
-            goto out;
+        if(mresult) {
+          /* keep the first error */
+          if(!returncode)
+            returncode = mresult;
+          if(mresult != CURLM_ABORTED_BY_CALLBACK)
+            break;
+          /* All transfers must fail now. Let the others do so in this call
+             and this one in the next. */
+          Curl_multi_mark_dirty(data);
         }
       }
       else {
@@ -3172,8 +3180,7 @@ static CURLMcode multi_run_dirty(struct Curl_multi *multi,
     } while(Curl_uint32_bset_next(&multi->dirty, mid, &mid));
   }
 
-out:
-  return mresult;
+  return returncode;
 }
 
 static CURLMcode multi_socket(struct Curl_multi *multi,
@@ -3221,9 +3228,11 @@ static CURLMcode multi_socket(struct Curl_multi *multi,
      * first. *Then* kick off processing with a
      * curl_multi_socket_action(TIMEOUT) afterwards. Make sure our
      * admin handle registers its pollset with the callbacks present. */
-    mresult = multi_assess_wakeup(multi);
-    if(mresult)
-      goto out;
+    if(!multi->dead) {
+      mresult = multi_assess_wakeup(multi);
+      if(mresult)
+        goto out;
+    }
   }
 
   curlx_pnow(&now);
