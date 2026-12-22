@@ -1352,13 +1352,23 @@ static CURLcode cookie_load(struct Curl_easy *data, const char *file,
   return result;
 }
 
-static bool cookie_file_loaded(const struct CookieInfo *ci, const char *file)
+static bool cookie_file_in(const struct curl_slist *l, const char *file)
 {
-  const struct curl_slist *l;
-  for(l = ci->loaded; l; l = l->next)
+  for(; l; l = l->next)
     if(!strcmp(l->data, file))
       return TRUE;
   return FALSE;
+}
+
+/* A file read with COOKIE_NOSESSION lacks its session cookies, so it only
+   counts as read for a load that drops them too */
+static bool cookie_file_loaded(const struct CookieInfo *ci, const char *file,
+                               int flags)
+{
+  if(cookie_file_in(ci->loaded, file))
+    return TRUE;
+  return (flags & COOKIE_NOSESSION) &&
+    cookie_file_in(ci->loaded_nosession, file);
 }
 
 /*
@@ -1383,13 +1393,15 @@ CURLcode Curl_cookie_loadfiles(struct Curl_easy *data,
     else {
       data->state.cookie_engine = TRUE;
       while(list) {
-        bool loaded = cookie_file_loaded(data->cookies, list->data);
+        bool loaded = cookie_file_loaded(data->cookies, list->data, flags);
         if(!loaded || reload) {
           bool fileread;
           result = cookie_load(data, list->data, data->cookies, flags,
                                &fileread);
           if(!result && fileread && !loaded)
-            result = Curl_slist_add(&data->cookies->loaded, list->data);
+            result = Curl_slist_add((flags & COOKIE_NOSESSION) ?
+                                    &data->cookies->loaded_nosession :
+                                    &data->cookies->loaded, list->data);
         }
         if(result)
           break;
@@ -1704,6 +1716,9 @@ void Curl_cookie_clearall(struct CookieInfo *ci)
       }
     }
     ci->numcookies = 0;
+    /* the files are read again by the next transfer */
+    Curl_slist_safefree(&ci->loaded);
+    Curl_slist_safefree(&ci->loaded_nosession);
   }
 }
 
@@ -1733,6 +1748,8 @@ void Curl_cookie_clearsess(struct CookieInfo *ci)
       }
     }
   }
+  /* the session cookies from files are read again by the next transfer */
+  Curl_slist_safefree(&ci->loaded);
 }
 
 /*
@@ -1744,7 +1761,6 @@ void Curl_cookie_cleanup(struct CookieInfo *ci)
 {
   if(ci) {
     Curl_cookie_clearall(ci);
-    Curl_slist_safefree(&ci->loaded);
     curlx_free(ci); /* free the base struct as well */
   }
 }

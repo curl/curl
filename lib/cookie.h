@@ -75,6 +75,7 @@ struct CookieInfo {
   /* linked lists of cookies we know of */
   struct Curl_llist cookielist[COOKIE_HASH_SIZE];
   struct curl_slist *loaded;  /* cookie files already read into this jar */
+  struct curl_slist *loaded_nosession; /* same, read without session cookies */
   curl_off_t next_expiration; /* the next time at which expiration happens */
   unsigned int numcookies;    /* number of cookies in the "jar" */
   unsigned int lastct;        /* last creation-time used in the jar */
