@@ -2198,6 +2198,7 @@ static CURLcode h2_submit(struct h2_stream_ctx **pstream,
     if(result)
       goto out;
   }
+  stream->prio.rfc7540 = data->set.priority.rfc7540;
   nghttp2_priority_spec_init(&pri_spec, 0, stream->prio.rfc7540, FALSE);
 
   switch(data->state.httpreq) {

@@ -1063,6 +1063,8 @@ static CURLcode setopt_long_http(struct Curl_easy *data, CURLoption option,
         return CURLE_BAD_FUNCTION_ARGUMENT;
       s->priority.rfc9218 = CURL_HTTP_PRIO_U3;
     }
+    else if(arg & ~(CURL_HTTP_PRIO_U7 | CURL_HTTP_PRIO_I))
+      return CURLE_BAD_FUNCTION_ARGUMENT;
     else
       s->priority.rfc9218 = (uint8_t)arg;
     Curl_conn_ev_prio_changed(data);
