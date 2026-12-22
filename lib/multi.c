@@ -2558,7 +2558,6 @@ static CURLcode mstate_process_failed(struct Curl_easy *data)
   CURLcode result;
   bool dead_connection = FALSE;
 
-  CURL_TRC_M(data, "previous state=%s", mxfer_state[data->mstate_prev].name);
   multi_posttransfer(data); /* restore SIG_PIPE handling */
 
   if((data->mstate_prev >= MSTATE_DO) && (data->mstate_prev < MSTATE_DID)) {
