@@ -66,6 +66,8 @@ static void multi_timeout(struct Curl_multi *multi,
                           timediff_t *pexire_offset_us,
                           int *timeout_ms);
 static void multi_schedule_pending(struct Curl_multi *multi);
+static CURLMcode multi_run_pending(struct Curl_multi *multi,
+                                   struct Curl_sigpipe_ctx *sigpipe_ctx);
 static void multi_xfer_bufs_free(struct Curl_multi *multi);
 #ifdef DEBUGBUILD
 static void multi_xfer_tbl_dump(struct Curl_multi *multi);
@@ -1736,37 +1738,16 @@ void Curl_multi_wakeup_internal(struct Curl_multi *multi)
 #endif
 
 /*
- * multi_ischanged() is called
- *
- * Returns TRUE/FALSE whether the state is changed to trigger a CONNECT_PEND
- * => CONNECT action.
- *
- * Set 'clear' to TRUE to have it also clear the state variable.
- */
-static bool multi_ischanged(struct Curl_multi *multi, bool clear)
-{
-  bool retval = FALSE;
-  DEBUGASSERT(multi);
-  if(multi) {
-    retval = (bool)multi->recheckstate;
-    if(clear)
-      multi->recheckstate = FALSE;
-  }
-  return retval;
-}
-
-/*
  * Curl_multi_connchanged() is called to tell that there is a connection in
  * this multi handle that has changed state (multiplexing become possible, the
- * number of allowed streams changed or similar), and a subsequent use of this
- * multi handle should move CONNECT_PEND handles back to CONNECT to have them
- * retry.
+ * number of allowed streams changed or similar), and a pending transfer
+ * should retry to connect.
  */
 void Curl_multi_connchanged(struct Curl_multi *multi)
 {
   /* May be invoked for a `data->multi` when no multi is present. */
   if(multi)
-    multi->recheckstate = TRUE;
+    multi_schedule_pending(multi);
 }
 
 CURLMcode Curl_multi_add_perform(struct Curl_multi *multi,
@@ -2800,11 +2781,6 @@ static CURLMcode multi_runsingle(struct Curl_multi *multi,
     mresult = CURLM_OK;
     pnow = NULL;
 
-    if(multi_ischanged(multi, TRUE)) {
-      CURL_TRC_M(data, "multi changed, check CONNECT_PEND queue");
-      multi_schedule_pending(multi); /* multiplexed */
-    }
-
     if(data->mstate > MSTATE_CONNECT &&
        data->mstate < MSTATE_COMPLETED) {
       /* Make sure we set the connection's current owner */
@@ -2919,8 +2895,7 @@ static CURLMcode multi_runsingle(struct Curl_multi *multi,
        data->mstate < MSTATE_COMPLETED &&
        (Curl_is_connecting(data) ||
         (data->conn && data->conn->connect_start_ms >= 0)) &&
-       mresult != CURLM_CALL_MULTI_PERFORM &&
-       !multi_ischanged(multi, FALSE)) {
+       mresult != CURLM_CALL_MULTI_PERFORM) {
       /* We now handle stream timeouts if and only if this will be the last
        * loop iteration. We only check this on the last iteration to ensure
        * that if we know we have additional work to do immediately
@@ -2947,8 +2922,7 @@ statemachine_end:
       mresult = CURLM_OK;
       goto out;
     }
-  } while((mresult == CURLM_CALL_MULTI_PERFORM) ||
-          multi_ischanged(multi, FALSE));
+  } while(mresult == CURLM_CALL_MULTI_PERFORM);
 
 out:
   data->done = (uint8_t)result;
@@ -2983,10 +2957,9 @@ static CURLMcode multi_perform(struct Curl_multi *multi,
         returncode = mresult;
     } while(Curl_uint32_bset_next(&multi->process, mid, &mid));
   }
+  if(!returncode)
+    returncode = multi_run_pending(multi, &sigpipe_ctx);
   sigpipe_restore(&sigpipe_ctx);
-
-  if(multi_ischanged(multi, TRUE))
-    multi_schedule_pending(multi);
 
   if(!returncode && CURL_MNTFY_HAS_ENTRIES(multi))
     returncode = Curl_mntfy_dispatch_all(multi);
@@ -3376,12 +3349,11 @@ static CURLMcode multi_socket(struct Curl_multi *multi,
     multi_mark_expired_as_dirty(multi, &now);
     mresult = multi_run_dirty(multi, &pipe_ctx, &run_xfers);
   }
+  if(!mresult)
+    mresult = multi_run_pending(multi, &pipe_ctx);
 
 out:
   sigpipe_restore(&pipe_ctx);
-
-  if(multi_ischanged(multi, TRUE))
-    multi_schedule_pending(multi);
 
   if(!mresult && CURL_MNTFY_HAS_ENTRIES(multi))
     mresult = Curl_mntfy_dispatch_all(multi);
@@ -3600,7 +3572,7 @@ static void multi_timeout(struct Curl_multi *multi,
     return;
   }
 
-  if(multi_has_dirties(multi)) {
+  if(multi->retries || multi_has_dirties(multi)) {
     if(pexire_offset_us) {
       struct curltime now;
       curlx_pnow(&now);
@@ -3947,6 +3919,15 @@ CURLMcode curl_multi_assign(CURLM *m, curl_socket_t sockfd,
   return mresult;
 }
 
+/*
+ * A transfer that gets no connection due to a limit is PENDING. Whenever
+ * something happens that may help such transfers, multi_schedule_pending()
+ * has the next in line of them retry, when the other transfers were run.
+ *
+ * It does not retry them all. There may be many, and it happens every now and
+ * then. Doing too many too often becomes a performance problem.
+ */
+
 static void move_pending_to_connect(struct Curl_multi *multi,
                                     struct Curl_easy *data)
 {
@@ -3960,53 +3941,43 @@ static void move_pending_to_connect(struct Curl_multi *multi,
   Curl_multi_mark_dirty(data); /* make it run */
 }
 
-/* multi_schedule_pending() moves a handle from PENDING back into the process
-   list and change state to CONNECT.
+/* The next in line of all pending transfers after `*pmid`, which is updated.
+ * Starts over at the end. */
+static struct Curl_easy *pending_next(struct Curl_multi *multi,
+                                      uint32_t *pmid)
+{
+  if(!Curl_uint32_bset_next(&multi->pending, *pmid, pmid) &&
+     !Curl_uint32_bset_first(&multi->pending, pmid))
+    return NULL;
+  return Curl_multi_get_easy(multi, *pmid);
+}
 
-   We do not move all transfers because that can be a significant amount.
-   Since this is tried every now and then doing too many too often becomes a
-   performance problem.
-
-   When there is a change for connection limits like max host connections etc,
-   this likely only allows one new transfer. When there is a pipewait change,
-   it can potentially allow hundreds of new transfers.
-
-   We could consider an improvement where we store the queue reason and allow
-   more pipewait rechecks than others. */
+/* Something happened that may let a pending transfer get its connection. */
 static void multi_schedule_pending(struct Curl_multi *multi)
 {
-  uint32_t mid = multi->last_pending_mid;
+  if(multi->retries < Curl_uint32_bset_count(&multi->pending))
+    ++multi->retries;
+}
 
-  if(mid) {
-    while(Curl_uint32_bset_next(&multi->pending, mid, &mid)) {
-      struct Curl_easy *data = Curl_multi_get_easy(multi, mid);
-      if(data) {
-        move_pending_to_connect(multi, data);
-        multi->last_pending_mid = mid;
-        return;
-      }
-      /* transfer no longer known, should not happen */
-      Curl_uint32_bset_remove(&multi->pending, mid);
-      DEBUGASSERT(0);
-    }
-    /* found no pending transfers with `mid` larger than `last_pending_mid`.
-     * Start at the beginning of the pending set again. */
-    multi->last_pending_mid = 0;
-  }
+/* To be called at the end when transfers were run. Runs the pending ones that
+ * are to retry. */
+static CURLMcode multi_run_pending(struct Curl_multi *multi,
+                                   struct Curl_sigpipe_ctx *sigpipe_ctx)
+{
+  CURLMcode mresult = CURLM_OK;
 
-  if(Curl_uint32_bset_first(&multi->pending, &mid)) {
-    do {
-      struct Curl_easy *data = Curl_multi_get_easy(multi, mid);
-      if(data) {
-        move_pending_to_connect(multi, data);
-        multi->last_pending_mid = mid;
-        return;
-      }
-      /* transfer no longer known, should not happen */
-      Curl_uint32_bset_remove(&multi->pending, mid);
-      DEBUGASSERT(0);
-    } while(Curl_uint32_bset_next(&multi->pending, mid, &mid));
+  while(!mresult && multi->retries) {
+    struct Curl_easy *data = pending_next(multi, &multi->last_pending_mid);
+
+    --multi->retries;
+    if(!data)
+      continue; /* nobody waits any more */
+    move_pending_to_connect(multi, data);
+    mresult = multi_runsingle(multi, data, sigpipe_ctx);
+    if(CURLM_OK >= mresult)
+      mresult = Curl_multi_ev_assess_xfer(multi, data);
   }
+  return mresult;
 }
 
 uint32_t Curl_multi_max_concurrent_streams(struct Curl_multi *multi)

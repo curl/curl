@@ -179,10 +179,10 @@ struct Curl_multi {
                                entries we are allowed to grow the connection
                                cache to */
   uint32_t last_pending_mid; /* mid of last pending transfer rescheduled */
+  uint32_t retries; /* how many pending transfers are to retry */
   uint32_t last_resolv_id; /* id of the last DNS resolve operation */
   BIT(ipv6_works);
   BIT(multiplexing);           /* multiplexing wanted */
-  BIT(recheckstate);           /* see Curl_multi_connchanged */
 #ifdef USE_OPENSSL
   BIT(ssl_seeded);
 #endif
