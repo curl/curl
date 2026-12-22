@@ -108,7 +108,7 @@ class Card:
         return f'{val:0.000f} r/s' if val >= 0 else '--'
 
     @classmethod
-    def mk_mbs_cell(cls, samples, profiles, errors):
+    def mk_mbs_cell(cls, samples, xfer_stats, profiles, errors):
         val = mean(samples) if samples else -1
         cell = {
             'val': val,
@@ -116,12 +116,14 @@ class Card:
         }
         if profiles:
             cell['stats'] = RunProfile.AverageStats(profiles)
+        if xfer_stats:
+            cell['xfer_averages'] = Card.xfer_average_stats(xfer_stats)
         if errors:
             cell['errors'] = errors
         return cell
 
     @classmethod
-    def mk_speed_cell(cls, samples, profiles, errors, limit):
+    def mk_speed_cell(cls, samples, xfer_stats, profiles, errors, limit):
         val = mean(samples) if samples else -1
         cell = {
             'val': val,
@@ -129,12 +131,14 @@ class Card:
         }
         if profiles:
             cell['stats'] = RunProfile.AverageStats(profiles)
+        if xfer_stats:
+            cell['xfer_averages'] = Card.xfer_average_stats(xfer_stats)
         if errors:
             cell['errors'] = errors
         return cell
 
     @classmethod
-    def mk_reqs_cell(cls, samples, profiles, errors):
+    def mk_reqs_cell(cls, samples, xfer_stats, profiles, errors):
         val = mean(samples) if samples else -1
         cell = {
             'val': val,
@@ -142,6 +146,8 @@ class Card:
         }
         if profiles:
             cell['stats'] = RunProfile.AverageStats(profiles)
+        if xfer_stats:
+            cell['xfer_averages'] = Card.xfer_average_stats(xfer_stats)
         if errors:
             cell['errors'] = errors
         return cell
@@ -161,6 +167,19 @@ class Card:
         elif m.group(2).lower() == 'gb':
             size *= 1024 * 1024 * 1024
         return size
+
+    @classmethod
+    def xfer_average_stats(cls, stats):
+        avg = {}
+        for key in ['activations']:
+            vals = []
+            for stat in stats:
+                if not len(stat):
+                  continue
+                total = sum(s[key] for s in stat if key in s)
+                vals.append(total / len(stat))
+            avg[key] = mean(vals) if vals else 0.0
+        return avg
 
     @classmethod
     def print_score(cls, score):
@@ -195,7 +214,7 @@ class Card:
         cols = score['cols']
         rows = score['rows']
         colw = []
-        statw = 13
+        statw = 18
         errors = []
         col_has_stats = []
         for idx, col in enumerate(cols):
@@ -210,7 +229,7 @@ class Card:
             print(score['meta']['title'])
         for idx, col in enumerate(cols):
             if col_has_stats[idx]:
-                print(f'  {col:>{colw[idx]}} {"[cpu/rss]":<{statw}}', end='')
+                print(f'  {col:>{colw[idx]}} {"[cpu/rss/act]":<{statw}}', end='')
             else:
                 print(f'  {col:>{colw[idx]}}', end='')
         print()
@@ -220,7 +239,12 @@ class Card:
                 if col_has_stats[idx]:
                     if 'stats' in cell:
                         s = f'[{cell["stats"]["cpu"]:>.1f}%' \
-                            f'/{cls.fmt_size(cell["stats"]["rss-max"])}]'
+                            f'/{cls.fmt_size(cell["stats"]["rss-max"])}'
+                        if 'xfer_averages' in cell:
+                            s += f'/{cell["xfer_averages"]["activations"]:>.0f}'
+                        else:
+                            s += '-'
+                        s += ']'
                     else:
                         s = ''
                     print(f' {s:<{statw}}', end='')
@@ -379,6 +403,7 @@ class ScoreRunner:
         samples = []
         errors = []
         profiles = []
+        xfer_stats = []
         self.info('single...')
         for _ in range(nsamples):
             curl = self.mk_curl_client()
@@ -393,18 +418,21 @@ class ScoreRunner:
                 total_speed = sum(s['speed_download'] for s in r.stats)
                 samples.append(total_speed / len(r.stats))
                 profiles.append(r.profile)
+                xfer_stats.append(r.stats)
             else:
                 total_size = sum(s['size_download'] for s in r.stats)
                 samples.append(total_size / r.duration.total_seconds())
                 profiles.append(r.profile)
+                xfer_stats.append(r.stats)
         if self._limit_rate:
-            return Card.mk_speed_cell(samples, profiles, errors, self._limit_rate_num)
-        return Card.mk_mbs_cell(samples, profiles, errors)
+            return Card.mk_speed_cell(samples, xfer_stats, profiles, errors, self._limit_rate_num)
+        return Card.mk_mbs_cell(samples, xfer_stats, profiles, errors)
 
     def dl_serial(self, url: str, count: int, nsamples: int = 1):
         samples = []
         errors = []
         profiles = []
+        xfer_stats = []
         url = f'{url}?[0-{count - 1}]'
         self.info('serial...')
         for _ in range(nsamples):
@@ -421,18 +449,21 @@ class ScoreRunner:
                 total_speed = sum(s['speed_download'] for s in r.stats)
                 samples.append(total_speed / len(r.stats))
                 profiles.append(r.profile)
+                xfer_stats.append(r.stats)
             else:
                 total_size = sum(s['size_download'] for s in r.stats)
                 samples.append(total_size / r.duration.total_seconds())
                 profiles.append(r.profile)
+                xfer_stats.append(r.stats)
         if self._limit_rate:
-            return Card.mk_speed_cell(samples, profiles, errors, self._limit_rate_num)
-        return Card.mk_mbs_cell(samples, profiles, errors)
+            return Card.mk_speed_cell(samples, xfer_stats, profiles, errors, self._limit_rate_num)
+        return Card.mk_mbs_cell(samples, xfer_stats, profiles, errors)
 
     def dl_parallel(self, url: str, count: int, nsamples: int = 1):
         samples = []
         errors = []
         profiles = []
+        xfer_stats = []
         max_parallel = self._download_parallel if self._download_parallel > 0 else count
         url = f'{url}?[0-{count - 1}]'
         self.info('parallel...')
@@ -454,13 +485,15 @@ class ScoreRunner:
                 total_speed = sum(s['speed_download'] for s in r.stats)
                 samples.append(total_speed / len(r.stats))
                 profiles.append(r.profile)
+                xfer_stats.append(r.stats)
             else:
                 total_size = sum(s['size_download'] for s in r.stats)
                 samples.append(total_size / r.duration.total_seconds())
                 profiles.append(r.profile)
+                xfer_stats.append(r.stats)
         if self._limit_rate:
-            return Card.mk_speed_cell(samples, profiles, errors, self._limit_rate_num)
-        return Card.mk_mbs_cell(samples, profiles, errors)
+            return Card.mk_speed_cell(samples, xfer_stats, profiles, errors, self._limit_rate_num)
+        return Card.mk_mbs_cell(samples, xfer_stats, profiles, errors)
 
     def downloads(self, count: int, fsizes: list[int], meta: dict[str, Any]) -> dict[str, Any]:
         nsamples = meta['samples']
@@ -558,6 +591,7 @@ class ScoreRunner:
         samples = []
         errors = []
         profiles = []
+        xfer_stats = []
         self.info('single...')
         for _ in range(nsamples):
             r = self.ul_run(url, 1, fsize, fpath)
@@ -568,12 +602,14 @@ class ScoreRunner:
                 total_size = sum(s['size_upload'] for s in r.stats)
                 samples.append(total_size / r.duration.total_seconds())
                 profiles.append(r.profile)
-        return Card.mk_mbs_cell(samples, profiles, errors)
+                xfer_stats.append(r.stats)
+        return Card.mk_mbs_cell(samples, xfer_stats, profiles, errors)
 
     def ul_serial(self, url: str, fsize: int, fpath: str, count: int, nsamples: int = 1):
         samples = []
         errors = []
         profiles = []
+        xfer_stats = []
         if self.protocol in ['ftp', 'ftps']:
             url = f'{url}upload-serial-{fsize}-[0-{count - 1}]'
         else:
@@ -588,12 +624,14 @@ class ScoreRunner:
                 total_size = sum(s['size_upload'] for s in r.stats)
                 samples.append(total_size / r.duration.total_seconds())
                 profiles.append(r.profile)
-        return Card.mk_mbs_cell(samples, profiles, errors)
+                xfer_stats.append(r.stats)
+        return Card.mk_mbs_cell(samples, xfer_stats, profiles, errors)
 
     def ul_parallel(self, url: str, fsize: int, fpath: str, count: int, nsamples: int = 1):
         samples = []
         errors = []
         profiles = []
+        xfer_stats = []
         max_parallel = self._upload_parallel if self._upload_parallel > 0 else count
         if self.protocol in ['ftp', 'ftps']:
             url = f'{url}upload-parallel-{fsize}-[0-{count - 1}]'
@@ -611,7 +649,8 @@ class ScoreRunner:
                 total_size = sum(s['size_upload'] for s in r.stats)
                 samples.append(total_size / r.duration.total_seconds())
                 profiles.append(r.profile)
-        return Card.mk_mbs_cell(samples, profiles, errors)
+                xfer_stats.append(r.stats)
+        return Card.mk_mbs_cell(samples, xfer_stats, profiles, errors)
 
     def uploads(self, count: int, fsizes: list[int], meta: dict[str, Any]) -> dict[str, Any]:
         nsamples = meta['samples']
@@ -664,6 +703,7 @@ class ScoreRunner:
         samples = []
         errors = []
         profiles = []
+        xfer_stats = []
         url = f'{url}?[0-{count - 1}]'
         extra_args = [
             '-w', '%{response_code},\\n',
@@ -693,7 +733,8 @@ class ScoreRunner:
                 if failures > 0:
                     errors.append(f'responses != {exp_resp}: {failures}')
             profiles.append(r.profile)
-        return Card.mk_reqs_cell(samples, profiles, errors)
+            xfer_stats.append(r.stats)
+        return Card.mk_reqs_cell(samples, xfer_stats, profiles, errors)
 
     def requests(self, count: int, meta: dict[str, Any]) -> dict[str, Any]:
         url = f'{self._scheme}://{self._domain}:{self.server_port}/reqs10.data'
