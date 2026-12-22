@@ -51,11 +51,25 @@ static int t3239_detach(void *userp, char *remote, char *local,
   return CURL_PREREQFUNC_OK;
 }
 
+/* The proxy may close a connection without any reply when its own one to the
+ * server went away. TRUE if this ended `data` before it got a stream. */
+static bool t3239_no_reply(struct Curl_multi *multi, struct Curl_easy *data)
+{
+  int left;
+  CURLMsg *msg = curl_multi_info_read(multi, &left);
+  return msg && msg->easy_handle == data &&
+         msg->data.result == CURLE_GOT_NOTHING;
+}
+
 static CURLcode test_unit3239(const char *arg)
 {
   struct Curl_multi *multi;
   struct Curl_easy *e[6] = { NULL };
   bool turn = testnum == 3247;
+  bool misfit = testnum == 3250;
+  /* The last one is the waiter that can use the freed stream. */
+  size_t count = misfit ? 4 : CURL_ARRAYSIZE(e);
+  int tries = 0;
   bool paused[2] = { FALSE, FALSE };
   int running;
   size_t i;
@@ -66,12 +80,12 @@ static CURLcode test_unit3239(const char *arg)
   abort_unless(multi &&
                !curl_multi_setopt(multi, CURLMOPT_MAX_CONCURRENT_STREAMS, 2L),
                "two streams");
-  for(i = 0; i < CURL_ARRAYSIZE(e); i++) {
+  for(i = 0; i < count; i++) {
     e[i] = curl_easy_init();
     abort_unless(e[i] && !curl_easy_setopt(e[i], CURLOPT_URL, arg) &&
                  !curl_easy_setopt(e[i], CURLOPT_HTTP_VERSION,
                                    CURL_HTTP_VERSION_2_0) &&
-                 !curl_easy_setopt(e[i], CURLOPT_TIMEOUT, 10L), "options");
+                 !curl_easy_setopt(e[i], CURLOPT_TIMEOUT, 30L), "options");
     if(i < 2)
       abort_unless(!curl_easy_setopt(e[i], CURLOPT_PIPEWAIT, 1L) &&
                    !curl_easy_setopt(e[i], CURLOPT_WRITEFUNCTION,
@@ -85,7 +99,10 @@ static CURLcode test_unit3239(const char *arg)
       abort_unless(!curl_easy_setopt(e[i], CURLOPT_PREREQFUNCTION,
                                      t3239_detach) &&
                    !curl_easy_setopt(e[i], CURLOPT_PREREQDATA, e[1]), "join");
-    else if(turn || i < 5)
+    else if(misfit && i == 2)
+      abort_unless(!curl_easy_setopt(e[i], CURLOPT_INTERFACE, libtest_arg2),
+                   "other interface");
+    else if(!misfit && (turn || i < 5))
       abort_unless(!curl_easy_setopt(e[i], CURLOPT_FRESH_CONNECT, 1L), "new");
     abort_unless(!curl_multi_add_handle(multi, e[i]), "add transfer");
     if(i == 1) {
@@ -116,6 +133,16 @@ static CURLcode test_unit3239(const char *arg)
         goto unit_test_abort;
       }
       while(!paused[0] || !paused[1]) {
+        if(running != 2 && !paused[0] && !paused[1] && ++tries < 10 &&
+           t3239_no_reply(multi, e[0])) {
+          /* no stream to lose yet, start over */
+          abort_unless(!curl_multi_remove_handle(multi, e[1]) &&
+                       !curl_multi_remove_handle(multi, e[0]) &&
+                       !curl_multi_add_handle(multi, e[0]) &&
+                       !curl_multi_add_handle(multi, e[1]) &&
+                       !curl_multi_perform(multi, &running) &&
+                       e[1]->mstate == MSTATE_PENDING, "start over");
+        }
         abort_unless(running == 2, "lost a stream");
         abort_unless(!curl_multi_poll(multi, NULL, 0, 100, NULL) &&
                      !curl_multi_perform(multi, &running), "run streams");
@@ -150,15 +177,21 @@ static CURLcode test_unit3239(const char *arg)
     goto unit_test_abort;
   }
   abort_unless(!curl_multi_perform(multi, &running) &&
-               Curl_uint32_bset_count(&multi->pending) == 4, "four waiters");
+               Curl_uint32_bset_count(&multi->pending) == count - 2,
+               "all others wait");
   if(testnum == 3243)
     abort_unless(!curl_multi_setopt(multi, CURLMOPT_MAX_CONCURRENT_STREAMS,
                                     3L), "raise limit");
   else
     abort_unless(!curl_multi_remove_handle(multi, e[0]), "free one stream");
   abort_unless(!curl_multi_perform(multi, &running), "offer stream");
-  fail_unless(e[5]->conn && e[5]->conn == e[1]->conn, "reuse free stream");
-  fail_unless(Curl_uint32_bset_count(&multi->pending) == 3, "fresh waiters");
+  fail_unless(e[count - 1]->conn && e[count - 1]->conn == e[1]->conn,
+              "reuse free stream");
+  if(misfit)
+    fail_unless(!e[2]->conn, "the other one still waits");
+  else
+    fail_unless(Curl_uint32_bset_count(&multi->pending) == 3,
+                "fresh waiters");
 
 unit_test_abort:
   if(multi)

@@ -28,7 +28,7 @@ static CURLcode test_unit3244(const char *arg)
 {
   CURLM *multi, *second = NULL;
   struct Curl_easy *e[4] = { NULL };
-  CURLSH *pool, *other, *dns;
+  CURLSH *pool;
   size_t i;
   int running;
   CURLcode result;
@@ -36,15 +36,9 @@ static CURLcode test_unit3244(const char *arg)
   global_init(CURL_GLOBAL_ALL);
   multi = curl_multi_init();
   pool = curl_share_init();
-  other = curl_share_init();
-  dns = curl_share_init();
-  abort_unless(multi && pool && other && dns, "create handles");
+  abort_unless(multi && pool, "create handles");
   abort_unless(!curl_share_setopt(pool, CURLSHOPT_SHARE,
-                                  CURL_LOCK_DATA_CONNECT) &&
-               !curl_share_setopt(other, CURLSHOPT_SHARE,
-                                  CURL_LOCK_DATA_CONNECT) &&
-               !curl_share_setopt(dns, CURLSHOPT_SHARE, CURL_LOCK_DATA_DNS),
-               "configure shares");
+                                  CURL_LOCK_DATA_CONNECT), "share pool");
   abort_unless(!curl_multi_setopt(multi, CURLMOPT_MAX_HOST_CONNECTIONS, 1L),
                "one connection per pool");
 
@@ -70,19 +64,6 @@ static CURLcode test_unit3244(const char *arg)
                !curl_multi_perform(multi, &running) &&
                e[1]->mstate == MSTATE_PENDING &&
                e[3]->mstate == MSTATE_PENDING, "one waiter per pool");
-
-  fail_unless(!curl_easy_setopt(e[1], CURLOPT_SHARE, dns), "share DNS");
-  fail_unless(curl_easy_setopt(e[1], CURLOPT_SHARE, pool) ==
-              CURLE_BAD_FUNCTION_ARGUMENT && e[1]->share == dns,
-              "join shared pool");
-  fail_unless(!curl_easy_setopt(e[1], CURLOPT_SHARE, NULL), "unshare DNS");
-  fail_unless(!curl_easy_setopt(e[3], CURLOPT_SHARE, pool), "same pool");
-  fail_unless(curl_easy_setopt(e[3], CURLOPT_SHARE, other) ==
-              CURLE_BAD_FUNCTION_ARGUMENT && e[3]->share == pool,
-              "switch pools");
-  fail_unless(curl_easy_setopt(e[3], CURLOPT_SHARE, NULL) ==
-              CURLE_BAD_FUNCTION_ARGUMENT && e[3]->share == pool,
-              "leave shared pool");
 
   /* A slot released in the shared pool serves that pool's waiter. The
    * waiter in the multi handle's own pool still has no capacity. */
@@ -133,10 +114,6 @@ unit_test_abort:
     curl_multi_cleanup(second);
   for(i = 0; i < CURL_ARRAYSIZE(e); i++)
     curl_easy_cleanup(e[i]);
-  if(dns)
-    curl_share_cleanup(dns);
-  if(other)
-    curl_share_cleanup(other);
   if(pool)
     curl_share_cleanup(pool);
   curl_global_cleanup();

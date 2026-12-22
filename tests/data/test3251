@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+unittest
+multi
+HTTP
+</keywords>
+</info>
+
+<reply>
+<servercmd>
+idle
+</servercmd>
+</reply>
+
+<client>
+<features>
+unittest
+http
+</features>
+<server>
+http
+</server>
+<name>
+Failing timer and socket callbacks with a woken transfer
+</name>
+<command>
+http://%HOSTIP:%HTTPPORT/%TESTNUMBER
+</command>
+</client>
+</testcase>
