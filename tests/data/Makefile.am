@@ -1006,6 +1006,7 @@ TESTCASES = \
   test1005 \
   test1006 \
   test1007 \
+  test1008 \
   test1009 \
   test1010 \
   test1011 \
