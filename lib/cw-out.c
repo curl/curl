@@ -331,14 +331,18 @@ static CURLcode cw_out_flush_chain(struct cw_out_ctx *ctx,
     if(result)
       return result;
     ctx->buffered_len -= blen_before - curlx_dyn_len(&cwbuf->b);
-
-    if(data->req.writer.paused || curlx_dyn_len(&cwbuf->b))
+    /* we flushed, but maybe not all */
+    if(curlx_dyn_len(&cwbuf->b))
       return CURLE_AGAIN;
-
+    /* All was flushed, remove this node */
     ctx->buf = cwbuf->next;
     if(!ctx->buf)
       ctx->tail = NULL;
     cw_out_buf_free(cwbuf);
+    /* Even though the flush was accepted by the client, it might
+     * have called curl_easy_pause() during it. */
+    if(data->req.writer.paused)
+      return CURLE_AGAIN;
   }
   return CURLE_OK;
 }
