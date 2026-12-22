@@ -276,6 +276,7 @@ TESTS_C = \
   lib1924.c \
   lib1925.c \
   lib1926.c \
+  lib1928.c \
   lib1933.c \
   lib1934.c \
   lib1935.c \
