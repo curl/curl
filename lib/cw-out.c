@@ -74,6 +74,7 @@ struct cw_out_buf {
   struct cw_out_buf *next;
   struct dynbuf b;
   cw_out_type type;
+  unsigned int origin; /* CURLH_* flags for header type */
 };
 
 static struct cw_out_buf *cw_out_buf_create(cw_out_type otype)
@@ -175,6 +176,7 @@ static CURLcode cw_out_cb_write(struct Curl_easy *data,
                                 curl_write_callback wcb,
                                 void *wcb_data,
                                 cw_out_type otype,
+                                unsigned int origin,
                                 const char *buf, size_t blen,
                                 size_t *pnwritten)
 {
@@ -188,6 +190,7 @@ static CURLcode cw_out_cb_write(struct Curl_easy *data,
   {
     struct Curl_mapi_guard guard;
     CURL_CBAPI_START(&guard, data, easy_cw_out_cb);
+    data->state.header_origin = (uint8_t)origin;
     nwritten = wcb((char *)CURL_UNCONST(buf), 1, blen, wcb_data);
     CURL_CBAPI_END(&guard);
   }
@@ -222,6 +225,7 @@ static CURLcode cw_out_cb_write(struct Curl_easy *data,
 static CURLcode cw_out_ptr_flush(struct cw_out_ctx *ctx,
                                  struct Curl_easy *data,
                                  cw_out_type otype,
+                                 unsigned int origin,
                                  bool flush_all,
                                  const char *buf, size_t blen,
                                  size_t *pconsumed)
@@ -247,7 +251,7 @@ static CURLcode cw_out_ptr_flush(struct cw_out_ctx *ctx,
   if(otype == CW_OUT_BODY_0LEN) {
     DEBUGASSERT(!blen);
     if(!data->req.writer.paused) {
-      return cw_out_cb_write(data, wcb, wcb_data, otype,
+      return cw_out_cb_write(data, wcb, wcb_data, otype, origin,
                              buf, blen, &nwritten);
     }
   }
@@ -259,7 +263,7 @@ static CURLcode cw_out_ptr_flush(struct cw_out_ctx *ctx,
       if(otype == CW_OUT_BODY)
         result = Curl_pgrs_deliver_check(data, wlen);
       if(!result)
-        result = cw_out_cb_write(data, wcb, wcb_data, otype,
+        result = cw_out_cb_write(data, wcb, wcb_data, otype, origin,
                                  buf, wlen, &nwritten);
       if(result)
         return result;
@@ -289,8 +293,8 @@ static CURLcode cw_out_buf_flush(struct cw_out_ctx *ctx,
   if(curlx_dyn_len(&cwbuf->b) || (cwbuf->type == CW_OUT_BODY_0LEN)) {
     size_t consumed;
 
-    result = cw_out_ptr_flush(ctx, data, cwbuf->type, flush_all,
-                              curlx_dyn_ptr(&cwbuf->b),
+    result = cw_out_ptr_flush(ctx, data, cwbuf->type, cwbuf->origin,
+                              flush_all, curlx_dyn_ptr(&cwbuf->b),
                               curlx_dyn_len(&cwbuf->b),
                               &consumed);
     if(result && (result != CURLE_AGAIN))
@@ -347,6 +351,7 @@ static CURLcode cw_out_flush_chain(struct cw_out_ctx *ctx,
 static CURLcode cw_out_append(struct cw_out_ctx *ctx,
                               struct Curl_easy *data,
                               cw_out_type otype,
+                              unsigned int origin,
                               const char *buf, size_t blen)
 {
   CURLcode result;
@@ -370,6 +375,7 @@ static CURLcode cw_out_append(struct cw_out_ctx *ctx,
     else
       ctx->buf = cwbuf;
     ctx->tail = cwbuf;
+    cwbuf->origin = origin;
   }
   DEBUGASSERT(ctx->tail && (ctx->tail->type == otype));
   result = curlx_dyn_addn(&ctx->tail->b, buf, blen);
@@ -381,6 +387,7 @@ static CURLcode cw_out_append(struct cw_out_ctx *ctx,
 static CURLcode cw_out_do_write(struct cw_out_ctx *ctx,
                                 struct Curl_easy *data,
                                 cw_out_type otype,
+                                unsigned int origin,
                                 bool flush_all,
                                 const char *buf, size_t blen)
 {
@@ -396,7 +403,7 @@ static CURLcode cw_out_do_write(struct cw_out_ctx *ctx,
 
   if(ctx->buf) {
     /* still have buffered data, append and flush */
-    result = cw_out_append(ctx, data, otype, buf, blen);
+    result = cw_out_append(ctx, data, otype, origin, buf, blen);
     if(result)
       goto out;
     result = cw_out_flush_chain(ctx, data, flush_all);
@@ -406,7 +413,7 @@ static CURLcode cw_out_do_write(struct cw_out_ctx *ctx,
   else {
     /* nothing buffered, try direct write */
     size_t consumed;
-    result = cw_out_ptr_flush(ctx, data, otype, flush_all,
+    result = cw_out_ptr_flush(ctx, data, otype, origin, flush_all,
                               buf, blen, &consumed);
     if(result && (result != CURLE_AGAIN))
       return result;
@@ -414,7 +421,7 @@ static CURLcode cw_out_do_write(struct cw_out_ctx *ctx,
     if((consumed < blen) ||
        ((otype == CW_OUT_BODY_0LEN) && data->req.writer.paused)) {
       /* did not write all or paused, append the rest */
-      result = cw_out_append(ctx, data, otype,
+      result = cw_out_append(ctx, data, otype, origin,
                              buf + consumed, blen - consumed);
       if(result)
         goto out;
@@ -443,13 +450,19 @@ static CURLcode cw_out_write(struct Curl_easy *data,
      ((type & CLIENTWRITE_HEADER) && data->set.include_header)) {
     cw_out_type otype = (!blen && (type & CLIENTWRITE_0LEN)) ?
                         CW_OUT_BODY_0LEN : CW_OUT_BODY;
-    result = cw_out_do_write(ctx, data, otype, flush_all, buf, blen);
+    result = cw_out_do_write(ctx, data, otype, 0, flush_all, buf, blen);
     if(result)
       return result;
   }
 
   if(type & (CLIENTWRITE_HEADER | CLIENTWRITE_INFO)) {
-    result = cw_out_do_write(ctx, data, CW_OUT_HDS, flush_all, buf, blen);
+    unsigned char origin = (unsigned char)
+      (type & CLIENTWRITE_CONNECT ? CURLH_CONNECT :
+       (type & CLIENTWRITE_1XX ? CURLH_1XX :
+        (type & CLIENTWRITE_TRAILER ? CURLH_TRAILER :
+         CURLH_HEADER)));
+    result = cw_out_do_write(ctx, data, CW_OUT_HDS, origin, flush_all,
+                             buf, blen);
     if(result)
       return result;
   }
