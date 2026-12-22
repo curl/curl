@@ -2789,7 +2789,8 @@ static CURLMcode multi_runsingle(struct Curl_multi *multi,
   } while(run_more || multi_ischanged(multi, FALSE));
 
 out:
-#if defined(DEBUGBUILD) && defined(CURLVERBOSE)
+#if defined(DEBUGBUILD) && !defined(CURL_DISABLE_VERBOSE_STRINGS)
+
   if(!run_more && data->mid) {
     /* We should only leave here under certain conditions */
     DEBUGASSERT(mstate_is_consistent(data));
