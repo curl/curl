@@ -33,9 +33,11 @@ static bool t1928_replace(const char *src, const char *dst)
   FILE *out = in ? curlx_fopen(dst, "wb") : NULL;
   if(out) {
     ok = TRUE;
-    while((n = fread(buf, 1, sizeof(buf), in)) > 0)
-      if(fwrite(buf, 1, n, out) != n)
+    do {
+      n = fread(buf, 1, sizeof(buf), in);
+      if(ferror(in) || (fwrite(buf, 1, n, out) != n))
         ok = FALSE;
+    } while(ok && !feof(in));
     curlx_fclose(out);
   }
   if(in)
