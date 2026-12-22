@@ -150,6 +150,18 @@ static CURLcode test_unit3300(const char *arg)
   curlx_wait_ms(1000);
 #endif
 
+  /* pool with idle threads that never time out, destroy without join.
+   * Idle threads must end during destroy, or they leak memory. */
+  unit3300_ctx_init(&ctx, 10, 0);
+  result = Curl_thrdpool_create(&tpool, "unit3300f", 2, 2, 0,
+                                unit3300_take, unit3300_process,
+                                unit3300_return, &ctx);
+  fail_unless(!result, "pool-f create");
+  Curl_thrdpool_await_idle(tpool, 0);
+  Curl_thrdpool_destroy(tpool, FALSE);
+  fail_unless(ctx.returned == ctx.total, "pool-f items returned missing");
+  fail_unless(ctx.taken == ctx.total, "pool-f items taken missing");
+
   UNITTEST_END_SIMPLE
 }
 
