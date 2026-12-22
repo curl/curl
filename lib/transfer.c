@@ -582,11 +582,12 @@ CURLcode Curl_pretransfer(struct Curl_easy *data)
 bool Curl_should_retry_request(struct Curl_easy *data)
 {
   struct connectdata *conn = data->conn;
-  if(data->state.upload &&
-     !(conn->scheme->protocol & (PROTO_FAMILY_HTTP | PROTO_FAMILY_RTSP)))
+
+  if(!conn || data->set.never_retry)
     return FALSE;
 
-  if(data->set.never_retry)
+  if(data->state.upload &&
+     !(conn->scheme->protocol & (PROTO_FAMILY_HTTP | PROTO_FAMILY_RTSP)))
     return FALSE;
 
   if(conn->bits.reuse &&
