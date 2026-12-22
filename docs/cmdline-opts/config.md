@@ -53,7 +53,7 @@ It could look similar to this:
     output = "curlhere.html"
     user-agent = "superagent/1.0"
 
-    # and fetch another URL too
+    # fetch another URL with separate options
     url = "example.com/docs/manpage.html"
     -O
     referer = "http://nowhereatall.example.com/"
