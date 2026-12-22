@@ -55,6 +55,10 @@ There are several places where transfers need to be tracked:
 * the multi tracks `process`, `pending` and `msgsent` transfers. A transfer is
   in at most one of these at a time. A `dirty` set, which may overlap with
   `process`, tracks transfers that need to run immediately.
+* the multi tracks in `woken` the transfers that left `pending` because a
+  connection is free for them, until they have tried to get it.
+* the multi tracks for each destination the transfers that wait for a
+  connection to it.
 * connections track the transfers that are *attached* to them.
 * multi event handling tracks transfers interested in a specific socket.
 * DoH handles track the handle they perform lookups for (and vice versa).
@@ -64,9 +68,10 @@ The first is a bitset optimal for storing a large number of unsigned int values.
 The second one is a "sparse" variant good for storing a small set of numbers.
 More details about these in [`UINT_SETS`](UINT_SETS.md).
 
-A multi uses `uint_bset`s for `process`, `dirty`, `pending` and `msgsent`.
-Connections and sockets use the sparse variant as both often track only a
-single transfer and at most 100 on an HTTP/2 or HTTP/3 connection/socket.
+A multi uses `uint_bset`s for `process`, `dirty`, `pending`, `msgsent` and
+`woken`. Connections, sockets and destinations use the sparse variant.
+Connections and sockets often track only a single transfer and at most 100 on
+an HTTP/2 or HTTP/3 connection/socket.
 
 These sets allow safe iteration while being modified. This allows a multi
 to iterate over its "process" set while existing transfers are removed

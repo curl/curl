@@ -169,6 +169,26 @@ completed, as it then has a message saying so. To know how many transfers are
 currently queued, running, pending or done, you can use the
 curl_multi_get_offt(3) function.
 
+# CONNECTION LIMITS
+
+CURLMOPT_MAX_HOST_CONNECTIONS(3) and CURLMOPT_MAX_TOTAL_CONNECTIONS(3) limit
+the number of connections. A transfer that cannot get a connection because of
+such a limit waits until it can.
+
+When a connection is no longer used, or can take one more transfer, libcurl
+starts a transfer that waits for the same host. If the total number of
+connections is limited, the hosts that transfers wait for take turns. Do not
+depend on waiting transfers to start in a specific order.
+
+You can change the limits while transfers wait. When you raise one, the
+waiting transfers try again the next time you call curl_multi_perform(3) or
+curl_multi_socket_action(3).
+
+When multi handles share a connection pool, see CURLSHOPT_SHARE(3), a
+connection that gets free in one of them does not wake up the transfers that
+wait in another. They try again when something happens in their own multi
+handle.
+
 # BLOCKING
 
 A few areas in the code are still using blocking code, even when used from the
