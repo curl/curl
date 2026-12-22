@@ -1338,11 +1338,10 @@ CURLcode Curl_http_follow(struct Curl_easy *data, const char *newurl,
     }
   }
 
-  if((type != FOLLOW_RETRY) &&
-     (data->req.httpcode != 401) && (data->req.httpcode != 407) &&
+  if((type != FOLLOW_RETRY) && (data->req.httpcode / 100 == 3) &&
      Curl_is_absolute_url(newurl, NULL, 0, FALSE)) {
-    /* If this is not redirect due to a 401 or 407 response and an absolute
-       URL: do not allow a custom port number */
+    /* If this is a redirect to an absolute URL: do not allow a custom port
+       number. Other responses only make us request the same URL again. */
     disallowport = TRUE;
   }
 

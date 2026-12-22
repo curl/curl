@@ -78,8 +78,8 @@ jobs:
           # gcc-8-base, but it does not actually seem used in our situation and is not available in
           # the main repo, so force the install.
           curl --disable --fail --silent --show-error --connect-timeout 15 --max-time 60 --retry 3 --retry-connrefused \
-            https://deb.freexian.com/extended-lts/pool/main/g/glibc/libc6_2.28-10+deb10u5_amd64.deb --output pkg-c.deb
-          sha256sum pkg-c.deb | tee /dev/stderr | grep -wF 0eec8ab0c8a4d018548a0ee3b23b6dadafcd9903d62ea50f36c86be24530471a >/dev/null
+            https://deb.freexian.com/extended-lts/pool/main/g/glibc/libc6_2.28-10+deb10u6_amd64.deb --output pkg-c.deb
+          sha256sum pkg-c.deb | tee /dev/stderr | grep -wF c470edc7d15d63571f9c8067f0b8e1f8d56bdfb2f3ef3d52872fff91d24f8132 >/dev/null
           curl --disable --fail --silent --show-error --connect-timeout 15 --max-time 60 --retry 3 --retry-connrefused \
             https://deb.freexian.com/extended-lts/pool/main/g/gcc-8/libstdc++6_8.3.0-6_amd64.deb --output pkg-cpp.deb
           sha256sum pkg-cpp.deb | tee /dev/stderr | grep -wF 5cc70625329655ff9382580971d4616db8aa39af958b7c995ee84598f142a4ee >/dev/null

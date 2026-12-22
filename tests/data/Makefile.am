@@ -780,6 +780,8 @@ TESTCASES = \
   test772 \
   test773 \
   test774 \
+  test775 \
+  test776 \
   test777 \
   test778 \
   test779 \
@@ -1839,6 +1841,7 @@ TESTCASES = \
   test2013 \
   test2014 \
   test2015 \
+  test2016 \
   test2023 \
   test2024 \
   test2026 \
@@ -1994,10 +1997,12 @@ TESTCASES = \
   test2413 \
   test2414 \
   test2415 \
+  test2416 \
   test2418 \
   test2429 \
   test2440 \
   test2441 \
+  test2442 \
   test2453 \
   test2471 \
   test2472 \
@@ -2122,6 +2127,7 @@ TESTCASES = \
   test3112 \
   test3150 \
   test3151 \
+  test3171 \
   test3173 \
   test3200 \
   test3201 \

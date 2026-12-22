@@ -1375,13 +1375,10 @@ static CURLcode cf_socket_bind_local_sa(struct Curl_cfilter *cf,
   }
 
   if(!iface_in || host_in) {
-    /* options may specify a hostname/address. Try to resolve it. */
-    uint8_t dns_queries = (af == AF_INET) ?
-                          CURL_DNSQ_A : (CURL_DNSQ_A | CURL_DNSQ_AAAA);
-#ifdef USE_IPV6
-    if(af == AF_INET6)
-      dns_queries = CURL_DNSQ_AAAA;
-#endif
+    /* options may specify a hostname/address. Try to resolve it.
+     * Ask for all address families the connection may use: the attempts
+     * for the other family share the same DNS filter for this name. */
+    uint8_t dns_queries = Curl_resolv_dns_queries(data, conn->ip_version);
 
     CURL_TRC_CF(data, cf, "bind: resolving '%s' type '%s'",
                 host, Curl_resolv_query_str(dns_queries));

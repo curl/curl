@@ -1874,6 +1874,9 @@ static bool multi_handle_timeout(struct Curl_easy *data,
       /* Force connection closed if the connection has indeed been used */
       if(data->mstate > MSTATE_DO) {
         streamclose(data->conn);
+        /* A multiplexed connection may have stalled. Leave it to the
+           transfers still using it, but do not give it to new ones. */
+        data->conn->bits.no_reuse = TRUE;
         *stream_error = TRUE;
       }
       (void)multi_done(data, *result, TRUE);

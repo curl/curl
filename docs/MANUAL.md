@@ -299,8 +299,8 @@ Post a simple `name` and `phone` guestbook.
 
 Or automatically [URL encode the data](https://everything.curl.dev/http/post/url-encode.html).
 
-    curl --data-urlencode "name=Rafael Sagula&phone=3320780"
-      https://www.example.com/guest.cgi
+    curl --data-urlencode "name=Rafael Sagula" \
+      --data-urlencode "phone=3320780" https://www.example.com/guest.cgi
 
 How to post a form with curl, lesson #1:
 
@@ -828,13 +828,14 @@ set in (only an asterisk, `*` matches all hosts)
 
 If the hostname matches one of these strings, or the host is within the domain
 of one of these strings, transactions with that node is not done over the
-proxy. When a domain is used, it needs to start with a period. A user can
+proxy. A leading period in a domain is optional. A user can
 specify that both www.example.com and foo.example.com should not use a proxy
 by setting `NO_PROXY` to `.example.com`. By including the full name you can
 exclude specific hostnames, so to make `www.example.com` not use a proxy but
 still have `foo.example.com` do it, set `NO_PROXY` to `www.example.com`.
 
-The usage of the `-x`/`--proxy` flag overrides the environment variables.
+The `-x`/`--proxy` flag overrides the proxy address set in the environment,
+but `NO_PROXY` still applies.
 
 ## Netrc
 
@@ -863,19 +864,6 @@ To display the amount of bytes downloaded together with some text and an
 ending newline:
 
     curl -w 'We downloaded %{size_download} bytes\n' www.example.com
-
-## Kerberos FTP Transfer
-
-curl supports kerberos4 and kerberos5/GSSAPI for FTP transfers. You need the
-kerberos package installed and used at curl build time for it to be available.
-
-First, get the krb-ticket the normal way, like with the `kinit`/`kauth` tool.
-Then use curl in way similar to:
-
-    curl --krb private ftp://krb4site.example.com -u username:fakepwd
-
-There is no use for a password on the `-u` switch, but a blank one makes curl
-ask for one and you already entered the real password to `kinit`/`kauth`.
 
 ## TELNET
 
@@ -949,8 +937,8 @@ addresses can also be specified directly in URLs using the syntax:
 
     https://[2001:1890:1112:1::20]/overview.html
 
-When this style is used, the `-g` option must be given to stop curl from
-interpreting the square brackets as special globbing characters. Link local
+When this style is used, curl does not interpret the square brackets as
+special globbing characters, so the `-g` option is not needed. Link local
 and site local addresses including a scope identifier, such as `fe80::1234%1`,
 may also be used, but the scope portion must be numeric or match an existing
 network interface on Linux and the percent character must be URL escaped. The
