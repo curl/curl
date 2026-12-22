@@ -114,13 +114,13 @@ If MSYS2 is installed and one of its directories (for example
 dependencies such as zstd and use them in an MSVC build. This fails with an
 error like:
 
-```bat
+```
 winnt.h(144,1): error C1189: #error:  No supported target architecture.
 ```
 
 To avoid this, tell CMake to ignore the MSYS2 prefix:
 
-```bat
+```
 -DCMAKE_IGNORE_PREFIX_PATH=C:/msys64/ucrt64 -DCURL_USE_PKGCONFIG=OFF
 ```
 
@@ -135,7 +135,7 @@ With the default shared build, `curl.exe` and `libcurl.dll` are placed in
 different directories. When running `build\src\Release\curl.exe`, Windows
 may load another `libcurl.dll` found in `PATH`, and `curl -V` then shows:
 
-```bat
+```
 WARNING: curl and libcurl versions do not match. Functionality may be affected.
 ```
 
