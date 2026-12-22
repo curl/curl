@@ -505,10 +505,10 @@ CURLcode Curl_pretransfer(struct Curl_easy *data)
   else
     data->state.infilesize = 0;
 
-  /* If there is a list of cookie files to read, do it now! */
+  /* Read the cookie files not already loaded into the jar */
   result = Curl_cookie_loadfiles(data,
                                  data->set.cookiesession ?
-                                 COOKIE_NOSESSION : 0);
+                                 COOKIE_NOSESSION : 0, FALSE);
   if(!result)
     Curl_cookie_run(data); /* activate */
 
@@ -600,7 +600,7 @@ CURLcode Curl_retry_request(struct Curl_easy *data, char **url)
      protocol is HTTP as when uploading over HTTP we will still get a
      response */
   if(data->state.upload &&
-     !(conn->scheme->protocol & (PROTO_FAMILY_HTTP | CURLPROTO_RTSP)))
+     !(conn->scheme->protocol & (PROTO_FAMILY_HTTP | PROTO_FAMILY_RTSP)))
     return CURLE_OK;
 
   if(data->set.never_retry)

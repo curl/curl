@@ -203,12 +203,14 @@ static CURLcode uri_encode_path(struct Curl_str *original_path,
 
     if(!double_encode && (c == '%') && (i + 2 < len) &&
        ISXDIGIT(p[i + 1]) && ISXDIGIT(p[i + 2])) {
-      /* Preserve already percent-encoded sequence when double encoding is
-         disabled */
-      result = curlx_dyn_addn(new_path, &p[i], 3);
+      /* Decode an already percent-encoded sequence when double encoding is
+         disabled, so that the byte gets its canonical form below */
+      c = (unsigned char)((curlx_hexval(p[i + 1]) << 4) |
+                          curlx_hexval(p[i + 2]));
       i += 2;
     }
-    else if(is_reserved_char(c) || c == '/')
+
+    if(is_reserved_char(c) || c == '/')
       result = curlx_dyn_addn(new_path, &c, 1);
     else
       result = curlx_dyn_addf(new_path, "%%%02X", c);

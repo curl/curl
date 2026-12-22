@@ -13,7 +13,7 @@ Added-in: 7.16.4
 
 # NAME
 
-CURLOPT_KRBLEVEL - FTP kerberos security level
+CURLOPT_KRBLEVEL - obsolete Kerberos security level
 
 # SYNOPSIS
 
@@ -27,39 +27,11 @@ CURLcode curl_easy_setopt(CURL *handle, CURLOPT_KRBLEVEL, char *level);
 
 Deprecated. It serves no purpose anymore.
 
-Pass a char pointer as parameter. Set the kerberos security level for FTP;
-this also enables kerberos awareness. This is a string that should match one
-of the following: `clear`, `safe`, `confidential` or `private`. If the string
-is set but does not match one of these, `private` is used. Set the string to
-NULL to disable kerberos support for FTP.
-
-The application does not have to keep the string around after setting this
-option.
-
-The application does not have to keep the string around after setting this
-option.
-
 # DEFAULT
 
 NULL
 
 # %PROTOCOLS%
-
-# EXAMPLE
-
-~~~c
-int main(void)
-{
-  CURL *curl = curl_easy_init();
-  if(curl) {
-    CURLcode result;
-    curl_easy_setopt(curl, CURLOPT_URL, "ftp://example.com/foo.bin");
-    curl_easy_setopt(curl, CURLOPT_KRBLEVEL, "private");
-    result = curl_easy_perform(curl);
-    curl_easy_cleanup(curl);
-  }
-}
-~~~
 
 # HISTORY
 

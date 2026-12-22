@@ -175,9 +175,11 @@ TESTCASES = \
   test152 \
   test153 \
   test154 \
+  test155 \
   test156 \
   test157 \
   test158 \
+  test159 \
   test160 \
   test161 \
   test163 \
@@ -555,12 +557,14 @@ TESTCASES = \
   test545 \
   test546 \
   test547 \
+  test548 \
   test549 \
   test550 \
   test551 \
   test552 \
   test553 \
   test554 \
+  test555 \
   test556 \
   test557 \
   test558 \
@@ -780,6 +784,8 @@ TESTCASES = \
   test772 \
   test773 \
   test774 \
+  test775 \
+  test776 \
   test777 \
   test778 \
   test779 \
@@ -1770,6 +1776,9 @@ TESTCASES = \
   test1924 \
   test1925 \
   test1926 \
+  test1927 \
+  test1930 \
+  test1931 \
   \
   test1933 \
   test1934 \
@@ -1840,6 +1849,7 @@ TESTCASES = \
   test2013 \
   test2014 \
   test2015 \
+  test2016 \
   test2023 \
   test2024 \
   test2026 \
@@ -1995,10 +2005,12 @@ TESTCASES = \
   test2413 \
   test2414 \
   test2415 \
+  test2416 \
   test2418 \
   test2429 \
   test2440 \
   test2441 \
+  test2442 \
   test2453 \
   test2471 \
   test2472 \
@@ -2123,6 +2135,7 @@ TESTCASES = \
   test3112 \
   test3150 \
   test3151 \
+  test3171 \
   test3173 \
   test3200 \
   test3201 \

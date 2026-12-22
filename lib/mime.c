@@ -2069,7 +2069,7 @@ static CURLcode cr_mime_read(struct Curl_easy *data,
      * and use that until empty. */
     CURL_TRC_READ(data, "cr_mime_read(len=%zu), small read, using tmp", blen);
     nread = Curl_mime_read(tmp, 1, sizeof(tmp), ctx->part);
-    if(nread <= sizeof(tmp)) {
+    if(nread && nread <= sizeof(tmp)) {
       size_t n;
       result = Curl_bufq_write(&ctx->tmpbuf, (unsigned char *)tmp, nread, &n);
       if(result) {

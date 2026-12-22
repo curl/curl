@@ -15,6 +15,7 @@ TLS-backend:
   - mbedTLS
   - OpenSSL
   - Rustls
+  - wolfSSL
 Added-in: 7.19.0
 ---
 
@@ -44,6 +45,9 @@ X509_V_FLAG_CRL_CHECK_ALL are both set, requiring CRL check against all the
 elements of the certificate chain if a CRL file is passed. Also note that
 CURLOPT_CRLFILE(3) implies **CURLSSLOPT_NO_PARTIALCHAIN** (see
 CURLOPT_SSL_OPTIONS(3)) since curl 7.71.0 due to an OpenSSL bug.
+
+wolfSSL needs CRL support enabled at build time. It verifies each CRL when
+loading the file, so the CA store must already contain its issuer certificate.
 
 This option makes sense only when used in combination with the
 CURLOPT_SSL_VERIFYPEER(3) option.

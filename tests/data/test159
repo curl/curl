@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP PUT
+Expect: 100-continue
+</keywords>
+</info>
+<reply>
+<data crlf="headers">
+HTTP/1.1 417 BAD
+Date: Tue, 09 Nov 2010 14:49:00 GMT
+Server: test-server/fake
+Content-Length: 0
+
+</data>
+<servercmd>
+no-expect
+</servercmd>
+</reply>
+
+<client>
+<server>
+http
+</server>
+<name>
+HTTP PUT with a custom Expect: header and 417 response
+</name>
+<command>
+http://%HOSTIP:%HTTPPORT/we/want/%TESTNUMBER -T %LOGDIR/test%TESTNUMBER.txt -H "Expect: 100-continue" --expect100-timeout 99
+</command>
+<file name="%LOGDIR/test%TESTNUMBER.txt">
+test
+</file>
+</client>
+
+<verify>
+<protocol crlf="headers">
+PUT /we/want/%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+User-Agent: curl/%VERSION
+Accept: */*
+Expect: 100-continue
+Content-Length: 5
+
+</protocol>
+</verify>
+</testcase>

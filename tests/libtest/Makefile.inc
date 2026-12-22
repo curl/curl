@@ -164,6 +164,7 @@ TESTS_C = \
   lib757.c \
   lib758.c \
   lib766.c \
+  lib775.c \
   lib1156.c \
   lib1301.c \
   lib1308.c \
@@ -275,6 +276,8 @@ TESTS_C = \
   lib1924.c \
   lib1925.c \
   lib1926.c \
+  lib1927.c \
+  lib1931.c \
   lib1933.c \
   lib1934.c \
   lib1935.c \
@@ -359,6 +362,7 @@ TESTS_C = \
   lib3104.c \
   lib3105.c \
   lib3107.c \
+  lib3171.c \
   lib3173.c \
   lib3207.c \
   lib3208.c \

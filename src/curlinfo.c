@@ -44,6 +44,9 @@
 #ifdef USE_OPENSSL
 #include <openssl/opensslconf.h> /* for OPENSSL_NO_OCSP */
 #endif
+#ifdef USE_WOLFSSL
+#include <wolfssl/options.h> /* for HAVE_CRL */
+#endif
 
 static const char * const disabled[] = {
   "bindlocal: "
@@ -281,6 +284,14 @@ static const char * const disabled[] = {
   ,
   "cert-status: "
 #if defined(USE_GNUTLS) || (defined(USE_OPENSSL) && !defined(OPENSSL_NO_OCSP))
+  "ON"
+#else
+  "OFF"
+#endif
+  ,
+  "crlfile: "
+#if defined(USE_OPENSSL) || defined(USE_GNUTLS) || defined(USE_MBEDTLS) || \
+  defined(USE_RUSTLS) || (defined(USE_WOLFSSL) && defined(HAVE_CRL))
   "ON"
 #else
   "OFF"
