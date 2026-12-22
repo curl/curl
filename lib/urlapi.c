@@ -615,7 +615,10 @@ UNITTEST CURLUcode ipv6_parse(struct Curl_URL *u, char *hostname,
   return CURLUE_OK;
 }
 
-/* the input is a confirmed hostname, never an IPv6 address */
+/* the input is a confirmed hostname, never an IPv6 address
+ *
+ * @unittest 1675
+ */
 CURLUcode Curl_hostname_check(const char *hostname, size_t hlen)
 {
   const unsigned char *h = (const unsigned char *)hostname;
