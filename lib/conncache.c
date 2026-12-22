@@ -591,11 +591,13 @@ CURLcode Curl_cpool_add(struct Curl_easy *data,
   switch(cpool_check_limits(data, max_total, conn, max_host, bundle, pnow)) {
   case CPOOL_LIMIT_DEST:
     infof(data, "No more connections allowed to host");
+    Curl_multi_waits_for(data, conn->destination, FALSE);
     result = CURLE_NO_CONNECTION_AVAILABLE;
     goto out;
   case CPOOL_LIMIT_TOTAL:
     infof(data, "No connections available, total of %u reached.",
           data->multi->max_total_connections);
+    Curl_multi_waits_for(data, conn->destination, TRUE);
     result = CURLE_NO_CONNECTION_AVAILABLE;
     goto out;
   default:

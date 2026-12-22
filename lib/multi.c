@@ -65,9 +65,13 @@ static CURLMcode add_next_timeout(const struct curltime *pnow,
 static void multi_timeout(struct Curl_multi *multi,
                           timediff_t *pexire_offset_us,
                           int *timeout_ms);
-static void multi_schedule_pending(struct Curl_multi *multi);
+static void multi_schedule_pending(struct Curl_multi *multi,
+                                   const char *dest, bool released);
 static CURLMcode multi_run_pending(struct Curl_multi *multi,
                                    struct Curl_sigpipe_ctx *sigpipe_ctx);
+static void multi_waits_no_more(struct Curl_multi *multi,
+                                struct Curl_easy *data);
+static void pending_dest_free(void *entry);
 static void multi_xfer_bufs_free(struct Curl_multi *multi);
 #ifdef DEBUGBUILD
 static void multi_xfer_tbl_dump(struct Curl_multi *multi);
@@ -123,6 +127,7 @@ static void mstate_enter_completed(struct Curl_easy *data,
   DEBUGASSERT(Curl_uint32_bset_contains(&data->multi->process, data->mid));
   Curl_uint32_bset_remove(&data->multi->process, data->mid);
   Curl_uint32_bset_remove(&data->multi->pending, data->mid); /* to be sure */
+  multi_waits_no_more(data->multi, data);
 
   if(Curl_uint32_bset_empty(&data->multi->process)) {
     /* free the transfer buffer when we have no more active transfers */
@@ -248,6 +253,10 @@ struct Curl_multi *Curl_multi_handle(uint32_t xfer_table_size,
   Curl_uint32_bset_init(&multi->dirty);
   Curl_uint32_bset_init(&multi->pending);
   Curl_uint32_bset_init(&multi->msgsent);
+  Curl_uint32_bset_init(&multi->woken);
+  Curl_hash_init(&multi->pending_dests, chashsize, CURL_HASH_TYPE_BYTES,
+                 pending_dest_free);
+  Curl_llist_init(&multi->pending_turns, NULL);
   Curl_hash_init(&multi->proto_hash, 23, CURL_HASH_TYPE_BYTES, ph_freeentry);
   Curl_cshutdn_init(&multi->cshutdn);
 
@@ -266,6 +275,7 @@ struct Curl_multi *Curl_multi_handle(uint32_t xfer_table_size,
      Curl_uint32_bset_resize(&multi->pending, xfer_table_size) ||
      Curl_uint32_bset_resize(&multi->dirty, xfer_table_size) ||
      Curl_uint32_bset_resize(&multi->msgsent, xfer_table_size) ||
+     Curl_uint32_bset_resize(&multi->woken, xfer_table_size) ||
      Curl_uint32_tbl_resize(&multi->xfers, xfer_table_size))
     goto error;
 
@@ -351,6 +361,7 @@ error:
   Curl_uint32_bset_destroy(&multi->dirty);
   Curl_uint32_bset_destroy(&multi->pending);
   Curl_uint32_bset_destroy(&multi->msgsent);
+  Curl_uint32_bset_destroy(&multi->woken);
   Curl_uint32_tbl_destroy(&multi->xfers);
 #ifdef ENABLE_WAKEUP
   Curl_wakeup_destroy(multi->wakeup_pair);
@@ -442,6 +453,7 @@ static CURLMcode multi_xfers_add(struct Curl_multi *multi,
        Curl_uint32_bset_resize(&multi->dirty, new_size) ||
        Curl_uint32_bset_resize(&multi->pending, new_size) ||
        Curl_uint32_bset_resize(&multi->msgsent, new_size) ||
+       Curl_uint32_bset_resize(&multi->woken, new_size) ||
        Curl_uint32_tbl_resize(&multi->xfers, new_size))
       return CURLM_OUT_OF_MEMORY;
   }
@@ -738,13 +750,14 @@ static CURLcode multi_done(struct Curl_easy *data,
     Curl_conn_ev_data_done(data, premature);
     Curl_detach_connection(data);
     Curl_dnscache_prune(data, pnow);
+    if(data->multi)
+      /* `conn` may not survive its return, a woken transfer runs later */
+      multi_schedule_pending(data->multi, conn->destination,
+                             !CONN_INUSE(conn) && !conn->bits.connect_only);
 
     memset(&mdctx, 0, sizeof(mdctx));
     mdctx.premature = premature;
     Curl_cpool_return(data, conn, multi_done_locked, &mdctx, pnow);
-
-    if(data->multi)
-      multi_schedule_pending(data->multi);
   }
 
   /* flush the netrc cache */
@@ -752,6 +765,7 @@ static CURLcode multi_done(struct Curl_easy *data,
   return result;
 }
 
+/* @unittest 3237 */
 CURLMcode Curl_multi_remove_handle(struct Curl_multi *multi,
                                    struct Curl_easy *data)
 {
@@ -838,8 +852,10 @@ CURLMcode Curl_multi_remove_handle(struct Curl_multi *multi,
          Better close the connection here, at once. */
       struct connectdata *conn;
       (void)Curl_getconnectinfo(data, &conn);
-      if(conn)
+      if(conn) {
+        multi_schedule_pending(multi, conn->destination, TRUE);
         Curl_conn_close(data, conn, TRUE);
+      }
     }
   }
 
@@ -857,12 +873,13 @@ CURLMcode Curl_multi_remove_handle(struct Curl_multi *multi,
   Curl_uint32_bset_remove(&multi->dirty, mid);
   Curl_uint32_bset_remove(&multi->pending, mid);
   Curl_uint32_bset_remove(&multi->msgsent, mid);
+  multi_waits_no_more(multi, data);
   data->multi = NULL;
   data->mid = UINT32_MAX;
   data->master_mid = UINT32_MAX;
 
   /* A pending transfer *might* be able to run now. */
-  multi_schedule_pending(multi);
+  multi_schedule_pending(multi, NULL, FALSE);
   mresult = Curl_update_timer(multi);
   if(mresult)
     return mresult;
@@ -1747,7 +1764,7 @@ void Curl_multi_connchanged(struct Curl_multi *multi)
 {
   /* May be invoked for a `data->multi` when no multi is present. */
   if(multi)
-    multi_schedule_pending(multi);
+    multi_schedule_pending(multi, NULL, FALSE);
 }
 
 CURLMcode Curl_multi_add_perform(struct Curl_multi *multi,
@@ -2365,15 +2382,18 @@ static CURLMcode multistate_connect(struct Curl_multi *multi,
     Curl_uint32_bset_remove(&multi->process, data->mid);
     Curl_uint32_bset_remove(&multi->dirty, data->mid);
     Curl_uint32_bset_add(&multi->pending, data->mid);
+    Curl_uint32_bset_remove(&multi->woken, data->mid);
     *resultp = CURLE_OK;
     return mresult;
   }
 
   if(!result) {
     mresult = CURLM_CALL_MULTI_PERFORM;
+    Curl_uint32_bset_remove(&multi->woken, data->mid);
+    multi_waits_no_more(multi, data);
     multistate(data, connected ? MSTATE_PROTOCONNECT : MSTATE_CONNECTING);
     if(connected && !data->conn->bits.reuse)
-      multi_schedule_pending(data->multi);
+      multi_schedule_pending(multi, NULL, FALSE);
   }
 
   *resultp = result;
@@ -2398,7 +2418,7 @@ static CURLcode is_finished(struct Curl_multi *multi,
          connection detach and termination happens only here */
 
       /* Check if we can move pending requests to send pipe */
-      multi_schedule_pending(multi); /* connection */
+      multi_schedule_pending(multi, NULL, FALSE); /* connection */
 
       if(data->conn) {
         if(stream_error) {
@@ -2547,7 +2567,8 @@ static CURLMcode multistate_connecting(struct Curl_easy *data,
       multistate(data, MSTATE_PROTOCONNECT);
       if(!data->conn->bits.reuse) {
         /* new connection, wake pending handles */
-        multi_schedule_pending(data->multi);
+        multi_schedule_pending(data->multi, data->conn->bits.multiplex ?
+                               data->conn->destination : NULL, FALSE);
       }
       return CURLM_CALL_MULTI_PERFORM;
     }
@@ -2682,7 +2703,7 @@ static CURLMcode multistate_did(struct Curl_multi *multi,
   DEBUGASSERT(data->conn);
   if(data->conn->bits.multiplex)
     /* Check if we can move pending requests to send pipe */
-    multi_schedule_pending(multi); /* multiplexed */
+    multi_schedule_pending(multi, data->conn->destination, FALSE);
 
   /* Only perform the transfer if there is a good socket to work with.
      Having both BAD is a signal to skip immediately to DONE */
@@ -3055,6 +3076,7 @@ CURLMcode curl_multi_cleanup(CURLM *m)
           (void)multi_done(data, CURLE_OK, TRUE);
 
         Curl_expire_clear_all(data);
+        multi_waits_no_more(multi, data);
         data->multi = NULL; /* clear the association */
         Curl_uint32_tbl_remove(&multi->xfers, mid);
         data->mid = UINT32_MAX;
@@ -3112,6 +3134,8 @@ CURLMcode curl_multi_cleanup(CURLM *m)
     Curl_uint32_bset_destroy(&multi->dirty);
     Curl_uint32_bset_destroy(&multi->pending);
     Curl_uint32_bset_destroy(&multi->msgsent);
+    Curl_uint32_bset_destroy(&multi->woken);
+    Curl_hash_destroy(&multi->pending_dests);
     Curl_uint32_tbl_destroy(&multi->xfers);
     curlx_memzero(multi, sizeof(*multi));
     curlx_free(multi);
@@ -3922,11 +3946,87 @@ CURLMcode curl_multi_assign(CURLM *m, curl_socket_t sockfd,
 /*
  * A transfer that gets no connection due to a limit is PENDING. Whenever
  * something happens that may help such transfers, multi_schedule_pending()
- * has the next in line of them retry, when the other transfers were run.
+ *
+ * - wakes one that waits for the destination where a connection, or a stream
+ *   on it, got free. When the total number of connections is limited, the
+ *   destinations that wait for this take turns.
+ *
+ * - has the next in line of all pending transfers retry. There may be reasons
+ *   for it to succeed that are not known here, like a connection pool that is
+ *   shared with another multi handle. This needs to run after the ones that
+ *   were woken, or it could take the connection from them.
  *
  * It does not retry them all. There may be many, and it happens every now and
  * then. Doing too many too often becomes a performance problem.
  */
+
+/* A destination and the transfers that wait for a connection to it. They do
+ * until they get one or come to an end, also while they retry. */
+struct pending_dest {
+  struct Curl_llist_node turn; /* in Curl_multi.pending_turns */
+  struct uint32_spbset mids;   /* the transfers */
+  uint32_t last_mid;           /* the one woken last */
+  BIT(total);   /* the limit of total connections is in the way */
+  char name[1]; /* see connectdata.destination */
+};
+
+static void pending_dest_free(void *entry)
+{
+  struct pending_dest *pd = entry;
+  Curl_node_remove(&pd->turn);
+  Curl_uint32_spbset_destroy(&pd->mids);
+  curlx_free(pd);
+}
+
+void Curl_multi_waits_for(struct Curl_easy *data, const char *destination,
+                          bool total)
+{
+  struct Curl_multi *multi = data->multi;
+  const size_t len = strlen(destination);
+  struct pending_dest *pd =
+    Curl_hash_pick(&multi->pending_dests, destination, len);
+
+  if(!pd) {
+    pd = curlx_calloc(1, sizeof(*pd) + len);
+    if(!pd)
+      return; /* it still retries when it is next in line */
+    memcpy(pd->name, destination, len);
+    Curl_uint32_spbset_init(&pd->mids);
+    Curl_llist_append(&multi->pending_turns, pd, &pd->turn);
+    if(!Curl_hash_add(&multi->pending_dests, destination, len, pd)) {
+      pending_dest_free(pd);
+      return;
+    }
+  }
+  if(data->state.pending_dest != pd) {
+    multi_waits_no_more(multi, data);
+    if(Curl_uint32_spbset_add(&pd->mids, data->mid))
+      data->state.pending_dest = pd;
+  }
+  pd->total = total; /* what stopped this one also stops the others */
+
+  if(!total && Curl_uint32_bset_contains(&multi->woken, data->mid))
+    /* the connection it was woken for may still help another destination */
+    multi_schedule_pending(multi, NULL, TRUE);
+}
+
+static void multi_waits_no_more(struct Curl_multi *multi,
+                                struct Curl_easy *data)
+{
+  struct pending_dest *pd = data->state.pending_dest;
+
+  if(pd) {
+    data->state.pending_dest = NULL;
+    Curl_uint32_spbset_remove(&pd->mids, data->mid);
+    if(Curl_uint32_bset_contains(&multi->woken, data->mid)) {
+      /* the connection it was woken for is still there for another one */
+      Curl_uint32_bset_remove(&multi->woken, data->mid);
+      multi_schedule_pending(multi, pd->name, TRUE);
+    }
+    if(!Curl_uint32_spbset_count(&pd->mids))
+      Curl_hash_delete(&multi->pending_dests, pd->name, strlen(pd->name));
+  }
+}
 
 static void move_pending_to_connect(struct Curl_multi *multi,
                                     struct Curl_easy *data)
@@ -3952,27 +4052,101 @@ static struct Curl_easy *pending_next(struct Curl_multi *multi,
   return Curl_multi_get_easy(multi, *pmid);
 }
 
-/* Something happened that may let a pending transfer get its connection. */
-static void multi_schedule_pending(struct Curl_multi *multi)
+/* The next of those that wait for `pd` and can use a connection to it. Unless
+ * that is `released`, others still do and it has to be able to join them. */
+static struct Curl_easy *pending_dest_next(struct Curl_multi *multi,
+                                           struct pending_dest *pd,
+                                           bool released)
 {
-  if(multi->retries < Curl_uint32_bset_count(&multi->pending))
-    ++multi->retries;
+  uint32_t n;
+
+  for(n = Curl_uint32_spbset_count(&pd->mids); n; --n) {
+    struct Curl_easy *data;
+    if(!Curl_uint32_spbset_next(&pd->mids, pd->last_mid, &pd->last_mid))
+      Curl_uint32_spbset_first(&pd->mids, &pd->last_mid);
+    data = Curl_multi_get_easy(multi, pd->last_mid);
+    if(data && (data->mstate == MSTATE_PENDING) &&
+       (released || data->state.pending_mplex))
+      return data;
+  }
+  return NULL;
 }
 
-/* To be called at the end when transfers were run. Runs the pending ones that
- * are to retry. */
+/* Find who can use a connection to `dest`. When it is `released` and their
+ * total number is limited, a new one to another destination can replace it. */
+static struct Curl_easy *pending_pick(struct Curl_multi *multi,
+                                      const char *dest, bool released)
+{
+  struct pending_dest *own = dest ?
+    Curl_hash_pick(&multi->pending_dests, dest, strlen(dest)) : NULL;
+  struct Curl_llist_node *n;
+
+  if(!released || !multi->max_total_connections)
+    return own ? pending_dest_next(multi, own, released) : NULL;
+
+  for(n = Curl_llist_head(&multi->pending_turns); n; n = Curl_node_next(n)) {
+    struct pending_dest *pd = Curl_node_elem(n);
+    struct Curl_easy *data = (pd->total || (pd == own)) ?
+      pending_dest_next(multi, pd, TRUE) : NULL;
+    if(data) {
+      if(own && (own != pd))
+        own->total = TRUE; /* nothing else stops it from a new one now */
+      Curl_node_remove(n);
+      Curl_llist_append(&multi->pending_turns, pd, n);
+      return data;
+    }
+  }
+  return NULL;
+}
+
+/* Something happened that may let a pending transfer get its connection. If
+ * known, `dest` is where one, or a stream on it, got free. It is `released`
+ * when no transfer uses it any more. */
+static void multi_schedule_pending(struct Curl_multi *multi,
+                                   const char *dest, bool released)
+{
+  struct Curl_easy *data = pending_pick(multi, dest, released);
+  uint32_t mid = multi->last_pending_mid;
+
+  if(data && (pending_next(multi, &mid) == data))
+    multi->last_pending_mid = mid; /* it is the next in line as well */
+  else if(multi->retries < Curl_uint32_bset_count(&multi->pending))
+    ++multi->retries;
+
+  if(data) {
+    move_pending_to_connect(multi, data);
+    if(released)
+      Curl_uint32_bset_add(&multi->woken, data->mid);
+  }
+}
+
+/* To be called at the end when transfers were run. Runs the woken ones that
+ * did not have the chance to connect yet, then those that are to retry. */
 static CURLMcode multi_run_pending(struct Curl_multi *multi,
                                    struct Curl_sigpipe_ctx *sigpipe_ctx)
 {
   CURLMcode mresult = CURLM_OK;
 
-  while(!mresult && multi->retries) {
-    struct Curl_easy *data = pending_next(multi, &multi->last_pending_mid);
+  while(!mresult) {
+    struct Curl_easy *data;
+    uint32_t mid;
 
-    --multi->retries;
-    if(!data)
-      continue; /* nobody waits any more */
-    move_pending_to_connect(multi, data);
+    if(Curl_uint32_bset_first(&multi->woken, &mid))
+      data = Curl_multi_get_easy(multi, mid);
+    else if(multi->retries) {
+      --multi->retries;
+      data = pending_next(multi, &multi->last_pending_mid);
+      if(!data)
+        continue; /* nobody waits any more */
+      move_pending_to_connect(multi, data);
+      if(CURL_SHARE_KEEP_CONNECT(data->share))
+        /* Another multi handle may free what this one waits for only after
+         * this call, it is dirty now and runs in the next one. */
+        continue;
+    }
+    else
+      break;
+
     mresult = multi_runsingle(multi, data, sigpipe_ctx);
     if(CURLM_OK >= mresult)
       mresult = Curl_multi_ev_assess_xfer(multi, data);

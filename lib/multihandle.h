@@ -103,6 +103,7 @@ struct Curl_multi {
   struct uint32_bset dirty; /* transfer to be run NOW, e.g. ASAP. */
   struct uint32_bset pending; /* transfers in waiting (conn limit etc.) */
   struct uint32_bset msgsent; /* transfers with unread application messages */
+  struct uint32_bset woken; /* were pending, a connection is free for them */
 
   struct Curl_mapi_stack callstack; /* multi api calls ongoing */
 
@@ -147,6 +148,9 @@ struct Curl_multi {
    * Elements need to be added with their own destructor to be invoked when
    * the multi handle is cleaned up (see Curl_hash_add2()).*/
   struct Curl_hash proto_hash;
+
+  struct Curl_hash pending_dests; /* what pending transfers wait for */
+  struct Curl_llist pending_turns; /* the same, in the order of their turns */
 
   struct cshutdn cshutdn; /* connection shutdown handling */
   struct cpool cpool;     /* connection pool (bundles) */

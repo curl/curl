@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+unittest
+multi
+HTTP
+</keywords>
+</info>
+
+<reply>
+<data crlf="headers" nocheck="yes">
+HTTP/1.1 200 OK
+Content-Length: 6
+
+-foo-
+</data>
+</reply>
+
+<client>
+<features>
+unittest
+http
+SSL
+</features>
+<server>
+http
+</server>
+<name>
+An interrupted CONNECT_ONLY handshake frees its host slot
+</name>
+<tool>
+unit3237
+</tool>
+# The plain HTTP server does not answer the TLS ClientHello.
+<command>
+http://%HOSTIP:%HTTPPORT/%TESTNUMBER https://localhost:%HTTPPORT/%TESTNUMBER
+</command>
+</client>
+</testcase>

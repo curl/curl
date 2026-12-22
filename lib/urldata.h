@@ -581,6 +581,7 @@ struct UrlState {
 #if defined(USE_HTTP2) || defined(USE_HTTP3)
   int weight; /* shallow copy of data->set */
 #endif
+  struct pending_dest *pending_dest; /* waits for a connection to this */
   uint16_t followlocation; /* redirect counter */
   uint8_t retrycount; /* number of retries on a new connection, up to
                                CONN_MAX_RETRIES */
@@ -590,6 +591,7 @@ struct UrlState {
   uint8_t hsts_flags; /* CURLHSTS_* bits for this handle */
 #endif
   BIT(really_alive); /* transfer is really alive in multi, passed INIT */
+  BIT(pending_mplex); /* while waiting, may share a connection */
   BIT(this_is_a_follow); /* this is a followed Location: request */
   BIT(creds_from_initial_url); /* URL userinfo carried from the initial URL */
   BIT(errorbuf); /* Set to TRUE if the error buffer is already filled in.

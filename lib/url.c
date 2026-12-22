@@ -2361,9 +2361,11 @@ static CURLcode url_find_or_create_conn(struct Curl_easy *data,
    * - reuse_fresh is set and this is not a follow-up request
    *   (like with HTTP followlocation)
    *************************************************************/
+  data->state.pending_mplex = FALSE;
   if((!data->set.reuse_fresh || data->state.followlocation) &&
      !data->set.connect_only) {
     /* Ok, try to find and attach an existing one */
+    data->state.pending_mplex = match.may_multiplex;
     if(url_attach_existing(data, needle, &match, pnow)) {
       /* We attached an existing connection for this transfer. Copy
        * over transfer specific properties over from needle. */
@@ -2404,6 +2406,7 @@ static CURLcode url_find_or_create_conn(struct Curl_easy *data,
       /* There is a connection that *might* become usable for multiplexing
          "soon", and we wait for that */
       infof(data, "Waiting on connection to negotiate possible multiplexing.");
+      Curl_multi_waits_for(data, needle->destination, FALSE);
       result = CURLE_NO_CONNECTION_AVAILABLE;
       goto out;
     }

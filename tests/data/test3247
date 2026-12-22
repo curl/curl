@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+unittest
+multi
+HTTP
+</keywords>
+</info>
+
+<reply>
+<data crlf="headers" nocheck="yes">
+HTTP/1.1 200 OK
+Content-Length: 6
+
+-foo-
+</data>
+</reply>
+
+<client>
+<features>
+unittest
+http
+http/2
+h2c
+nghttpx
+</features>
+<server>
+http
+http/2
+</server>
+<name>
+Sharing an HTTP/2 connection preserves the total-limit turn
+</name>
+<tool>
+unit3239
+</tool>
+<command>
+http://%HOSTIP:%HTTP2PORT/%TESTNUMBER http://%HOSTIP:%HTTPPORT/%TESTNUMBER
+</command>
+</client>
+</testcase>

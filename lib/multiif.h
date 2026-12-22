@@ -47,6 +47,11 @@ bool Curl_is_connecting(struct Curl_easy *data);
 
 void Curl_multi_connchanged(struct Curl_multi *multi);
 
+/* The transfer gets no connection to `destination` and will be PENDING. This
+ * is due to the limit of `total` connections, or to that destination. */
+void Curl_multi_waits_for(struct Curl_easy *data, const char *destination,
+                          bool total);
+
 CURLMcode Curl_multi_add_handle(struct Curl_multi *multi,
                                 struct Curl_easy *data);
 CURLMcode Curl_multi_remove_handle(struct Curl_multi *multi,
