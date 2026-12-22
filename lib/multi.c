@@ -2914,7 +2914,8 @@ static CURLMcode multi_runsingle(struct Curl_multi *multi,
       goto out;
     }
 
-    if(data->mstate >= MSTATE_CONNECT &&
+    if(!result &&
+       data->mstate >= MSTATE_CONNECT &&
        data->mstate < MSTATE_COMPLETED &&
        (Curl_is_connecting(data) ||
         (data->conn && data->conn->connect_start_ms >= 0)) &&
@@ -2928,7 +2929,8 @@ static CURLMcode multi_runsingle(struct Curl_multi *multi,
        * connection. This covers the connect of the transfer's connection,
        * a handshake still connecting in a later state (WebSocket Upgrade)
        * and a connect of a secondary connection (`connect_start_ms` set),
-       * like the FTP data connection. */
+       * like the FTP data connection. A transfer that already failed has
+       * its result and may have lost its connection. */
       pnow = Curl_pgrs_now(data);
       multi_handle_timeout(data, pnow, &stream_error, &result, TRUE);
     }

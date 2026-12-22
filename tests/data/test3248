@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+FTP
+--connect-timeout
+timeout
+DELAY
+killserver
+</keywords>
+</info>
+
+<reply>
+<servercmd>
+DELAY USER 3
+</servercmd>
+</reply>
+
+<client>
+<server>
+ftp
+</server>
+<killserver>
+ftp
+</killserver>
+<name>
+FTP login slower than --connect-timeout
+</name>
+<command>
+--connect-timeout 1 ftp://%HOSTIP:%FTPPORT/%TESTNUMBER
+</command>
+</client>
+
+<verify>
+# 28 is CURLE_OPERATION_TIMEDOUT. The login runs inside the connect phase, so
+# the failure comes from the connection filter after the connect timeout
+# expired, and the transfer has no connection attached any more.
+<errorcode>
+28
+</errorcode>
+</verify>
+</testcase>
