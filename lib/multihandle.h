@@ -77,7 +77,7 @@ typedef enum {
  * - data->mstate_prev    the CURLMstate before the current one
  * - data->mstate_result  the first error encountered */
 struct multi_xfer_state {
-#ifdef CURLVERBOSE
+#ifndef CURL_DISABLE_VERBOSE_STRINGS
   const char *name;
 #endif
   const uint8_t id;            /* enum CURLMstate */

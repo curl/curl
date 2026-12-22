@@ -124,74 +124,6 @@ static void multi_xfer_tbl_dump(struct Curl_multi *multi);
 /* Get the # of transfers current in process/pending. */
 static uint32_t multi_xfers_running(struct Curl_multi *multi);
 
-static void mstate_enter_connect(struct Curl_easy *data,
-                                 CURLMstate from_state)
-{
-  (void)from_state;
-  Curl_init_CONNECT(data);
-}
-
-static void mstate_enter_did(struct Curl_easy *data,
-                             CURLMstate from_state)
-{
-  (void)from_state;
-  data->req.chunk = FALSE;
-  Curl_pgrsTime(data, TIMER_PRETRANSFER);
-  if(!CURL_REQ_WANT_SEND(data))
-    Curl_pgrsTime(data, TIMER_POSTRANSFER);
-}
-
-static void mstate_enter_done(struct Curl_easy *data,
-                              CURLMstate from_state)
-{
-  (void)from_state;
-  CURLM_NTFY(data, CURLMNOTIFY_EASY_DONE);
-}
-
-static void mstate_enter_failed(struct Curl_easy *data,
-                                CURLMstate from_state)
-{
-  /* we sometimes directly jump to FAILED, trigger things
-   * we then missed. Not when coming from before DO: the transfer
-   * failed to resolve/connect and never sent any request. */
-  if((from_state >= MSTATE_DO) && (from_state < MSTATE_DID)) {
-    Curl_pgrsTime(data, TIMER_PRETRANSFER);
-    Curl_pgrsTime(data, TIMER_POSTRANSFER);
-    Curl_pgrsTime(data, TIMER_STARTTRANSFER);
-  }
-}
-
-static void mstate_enter_completed(struct Curl_easy *data,
-                                   CURLMstate from_state)
-{
-  /* we sometimes directly jump to COMPLETED, trigger things
-   * we then missed. Not when coming from before DO: the transfer
-   * failed to resolve/connect and never sent any request. */
-  if((from_state >= MSTATE_DO) && (from_state < MSTATE_DID)) {
-    Curl_pgrsTime(data, TIMER_PRETRANSFER);
-    Curl_pgrsTime(data, TIMER_POSTRANSFER);
-    Curl_pgrsTime(data, TIMER_STARTTRANSFER);
-  }
-  /* multi_done() should have run and detached any connection already */
-  DEBUGASSERT(!data->conn);
-  Curl_pgrsCompleted(data);
-  if(from_state < MSTATE_DONE)
-    CURLM_NTFY(data, CURLMNOTIFY_EASY_DONE);
-  /* changing to COMPLETED means it is in process and needs to go */
-  DEBUGASSERT(Curl_uint32_bset_contains(&data->multi->process, data->mid));
-  Curl_uint32_bset_remove(&data->multi->process, data->mid);
-  Curl_uint32_bset_remove(&data->multi->pending, data->mid); /* to be sure */
-
-  if(Curl_uint32_bset_empty(&data->multi->process)) {
-    /* free the transfer buffer when we have no more active transfers */
-    multi_xfer_bufs_free(data->multi);
-  }
-  /* Important: reset the conn pointer so that we do not point to memory
-     that could be freed anytime */
-  Curl_detach_connection(data);
-  Curl_expire_clear_all(data); /* stop all timers */
-}
-
 /* always use this function to change state, to make debugging easier */
 static void mstate(struct Curl_easy *data, CURLMstate state, CURLcode result
 #ifdef DEBUGBUILD
@@ -218,46 +150,6 @@ static void mstate(struct Curl_easy *data, CURLMstate state, CURLcode result
   data->mstate_prev = (uint8_t)oldstate;
   if(result && !data->mstate_result)
     data->mstate_result = (uint8_t)result;
-
-  switch(state) {
-  case MSTATE_INIT:
-  case MSTATE_SETUP:
-  case MSTATE_PENDING:
-    break;
-  case MSTATE_CONNECT:
-    mstate_enter_connect(data, oldstate);
-    break;
-  case MSTATE_CONNECTING:
-  case MSTATE_PROTOCONNECT:
-  case MSTATE_PROTOCONNECTING:
-  case MSTATE_DO:
-  case MSTATE_DOING:
-  case MSTATE_DOING_MORE:
-    break;
-  case MSTATE_DID:
-    mstate_enter_did(data, oldstate);
-    break;
-  case MSTATE_PERFORMING:
-  case MSTATE_RATELIMITING:
-  case MSTATE_FINISH:
-  case MSTATE_FOLLOW:
-  case MSTATE_RETRY:
-    break;
-  case MSTATE_DONE:
-    mstate_enter_done(data, oldstate);
-    break;
-  case MSTATE_FAILED:
-    mstate_enter_failed(data, oldstate);
-    break;
-  case MSTATE_COMPLETED:
-    mstate_enter_completed(data, oldstate);
-    break;
-  case MSTATE_MSGSENT:
-    break;
-  default:
-    DEBUGASSERT(0);
-    break;
-  }
 }
 
 #ifndef DEBUGBUILD
@@ -302,18 +194,6 @@ static void ph_freeentry(void *p)
    * are not in agreement if they then want a NORETURN attribute or
    * not. *sigh* */
   DEBUGASSERT(!p);
-}
-
-/*
- * multi_addmsg()
- *
- * Called when a transfer is completed. Marks its message as unread.
- */
-static void multi_addmsg(struct Curl_multi *multi, struct Curl_easy *data)
-{
-  if(Curl_uint32_bset_empty(&multi->msgsent))
-    CURLM_NTFY(multi->admin, CURLMNOTIFY_INFO_READ);
-  Curl_uint32_bset_add(&multi->msgsent, data->mid);
 }
 
 static void multi_timeouts_init(struct Curl_easy *data);
@@ -2353,8 +2233,11 @@ static CURLcode mstate_process_connect(struct Curl_easy *data)
 {
   /* Connect. We want to get a connection identifier filled in. This state can
      be entered from SETUP and from PENDING. */
+  CURLcode result;
   bool connected;
-  CURLcode result = Curl_connect(data, &connected);
+
+  Curl_init_CONNECT(data);
+  result = Curl_connect(data, &connected);
   if(result == CURLE_NO_CONNECTION_AVAILABLE) {
     /* There was no connection available. We will go to the pending state and
        wait for an available connection. */
@@ -2377,9 +2260,20 @@ static CURLcode mstate_process_connect(struct Curl_easy *data)
 static CURLcode mstate_process_completed(struct Curl_easy *data)
 {
   struct Curl_multi *multi = data->multi;
-  bool msg_to_app = data->master_mid == UINT32_MAX;
+  bool sub_xfer = data->master_mid != UINT32_MAX;
 
-  if(!msg_to_app) {
+  Curl_pgrsCompleted(data);
+
+  /* Important: reset the conn pointer so that we do not point to memory
+     that could be freed anytime */
+  if(data->conn) {
+    /* multi_done() should already have been called */
+    DEBUGASSERT(0);
+    Curl_detach_connection(data);
+  }
+  Curl_expire_clear_all(data); /* stop all timers */
+
+  if(sub_xfer) {
     /* A sub transfer, not reported to the application. Is anyone still
      * interested in processing its results? */
     if(data->sub_xfer_done) {
@@ -2399,17 +2293,21 @@ static CURLcode mstate_process_completed(struct Curl_easy *data)
     msg->msg = CURLMSG_DONE;
     msg->easy_handle = data;
     msg->data.result = (CURLcode)data->mstate_result;
-
-    DEBUGASSERT(!data->conn);
+    CURLM_NTFY(data, CURLMNOTIFY_EASY_DONE);
   }
-  multistate(data, MSTATE_MSGSENT);
 
+  multistate(data, MSTATE_MSGSENT);
   /* remove from the other sets */
   Curl_uint32_bset_remove(&multi->process, data->mid);
   Curl_uint32_bset_remove(&multi->dirty, data->mid);
   Curl_uint32_bset_remove(&multi->pending, data->mid);
-  if(msg_to_app)
-    multi_addmsg(multi, data);
+
+  if(!sub_xfer) {
+    if(Curl_uint32_bset_empty(&multi->msgsent))
+      CURLM_NTFY(multi->admin, CURLMNOTIFY_INFO_READ);
+    Curl_uint32_bset_add(&multi->msgsent, data->mid);
+  }
+
   if(data->state.really_alive) {
     data->state.really_alive = FALSE;
     --multi->xfers_really_alive;
@@ -2419,6 +2317,10 @@ static CURLcode mstate_process_completed(struct Curl_easy *data)
   --multi->xfers_alive;
   if(!multi->xfers_alive)
     multi_assess_wakeup(multi);
+  if(Curl_uint32_bset_empty(&data->multi->process)) {
+    /* free the transfer buffer when we have no more active transfers */
+    multi_xfer_bufs_free(data->multi);
+  }
   return CURLE_OK;
 }
 
@@ -2433,11 +2335,10 @@ static CURLcode mstate_process_init(struct Curl_easy *data)
       data->state.prev_signal = signal(SIGPIPE, SIG_IGN);
 #endif
 
+  Curl_pgrsTime(data, TIMER_STARTOP);
   result = Curl_pretransfer(data);
-  if(!result) {
+  if(!result)
     multistate(data, MSTATE_SETUP);
-    Curl_pgrsTime(data, TIMER_STARTOP);
-  }
   return result;
 }
 
@@ -2539,6 +2440,11 @@ static CURLcode mstate_process_doing_more(struct Curl_easy *data)
 static CURLcode mstate_process_did(struct Curl_easy *data)
 {
   DEBUGASSERT(data->conn);
+  data->req.chunk = FALSE;
+  Curl_pgrsTime(data, TIMER_PRETRANSFER);
+  if(!CURL_REQ_WANT_SEND(data))
+    Curl_pgrsTime(data, TIMER_POSTRANSFER);
+
   if(data->conn->bits.multiplex)
     /* Check if we can move pending requests to send pipe */
     multi_schedule_pending(data->multi); /* multiplexed */
@@ -2575,14 +2481,11 @@ static CURLcode mstate_process_finish(struct Curl_easy *data)
     return CURLE_OK;
   }
 
-  if(data->req.newurl || data->req.location) {
-    multistate(data, MSTATE_FOLLOW);
-    return CURLE_OK;
-  }
-
   result = Curl_xfer_write_done(data, FALSE);
-  if(!result)
-    multistate(data, MSTATE_DONE);
+  if(!result) {
+    multistate(data, (data->req.newurl || data->req.location) ?
+                     MSTATE_FOLLOW : MSTATE_DONE);
+  }
   return result;
 }
 
@@ -2657,6 +2560,13 @@ static CURLcode mstate_process_failed(struct Curl_easy *data)
 
   CURL_TRC_M(data, "previous state=%s", mxfer_state[data->mstate_prev].name);
   multi_posttransfer(data); /* restore SIG_PIPE handling */
+
+  if((data->mstate_prev >= MSTATE_DO) && (data->mstate_prev < MSTATE_DID)) {
+    Curl_pgrsTime(data, TIMER_PRETRANSFER);
+    Curl_pgrsTime(data, TIMER_POSTRANSFER);
+    Curl_pgrsTime(data, TIMER_STARTTRANSFER);
+  }
+
   if(data->mstate_prev == MSTATE_CONNECT)
     Curl_pgrsUpdate_nometer(data);
 
@@ -2673,7 +2583,7 @@ static CURLcode mstate_process_failed(struct Curl_easy *data)
 
     if(conn->scheme->flags & PROTOPT_DUAL &&
        (data->mstate_prev >= MSTATE_DO)) {
-      /* FTP like protoocl, error happened on DATA connection. Assume
+      /* FTP like protocol, error happened on DATA connection. Assume
        * the CONTROL connection is still fine. */
     }
     else {
@@ -2687,7 +2597,7 @@ static CURLcode mstate_process_failed(struct Curl_easy *data)
         data->conn->bits.no_reuse = TRUE;
         connclose(conn);
       }
-      else if(data->mstate_prev > MSTATE_DO) {
+      else if(data->mstate_prev >= MSTATE_DO) {
         streamclose(conn);
       }
     }
@@ -2894,7 +2804,7 @@ out:
       /* this looks fishy */
       curl_mfprintf(stderr, "[%" FMT_OFF_T "-%" FMT_OFF_T "]: leaves "
                    "runsingle: state %s, not dirty, not blocked, no pollset, "
-                   "witer.paused=%d\n",
+                   "writer.paused=%d\n",
                    data->id, data->conn ? data->conn->connection_id : -1,
                   mxfer_state[data->mstate].name,
                   data->req.writer.paused);
