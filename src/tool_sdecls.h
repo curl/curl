@@ -75,6 +75,7 @@ struct OutStruct {
   BIT(regular_file);
   BIT(fopened);
   BIT(out_null);
+  BIT(tmp_stream); /* stream is a temporary buffer, not the output file */
 };
 
 /*

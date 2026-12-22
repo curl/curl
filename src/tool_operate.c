@@ -675,7 +675,8 @@ static CURLcode post_output_handling(struct per_transfer *per,
 #endif
 
   /* Set file extended attributes */
-  if(!result && config->xattr && outs->fopened && outs->stream) {
+  if(!result && config->xattr && outs->fopened && outs->stream &&
+     !outs->tmp_stream) {
     rc = fwrite_xattr(curl, per->url, fileno(outs->stream), outs->filename);
     if(rc) {
       char errbuf[STRERROR_LEN];
@@ -721,11 +722,88 @@ static CURLcode post_output_handling(struct per_transfer *per,
  * the retry decision, like a creation failure raised by
  * post_output_handling() itself.
  */
+/*
+ * Discard a body buffered in a temporary stream while the -J filename
+ * decision was still open (see tool_write_cb()). Used when a retry
+ * follows, so the next attempt starts with no output file open, and
+ * when the transfer failed, so no existing file is truncated for a
+ * download that did not complete.
+ */
+static void discard_buffered_output(struct per_transfer *per)
+{
+  struct OutStruct *outs = &per->outs;
+
+  if(outs->tmp_stream) {
+    if(outs->stream)
+      curlx_fclose(outs->stream);
+    outs->stream = NULL;
+    outs->fopened = FALSE;
+    outs->tmp_stream = FALSE;
+    outs->bytes = 0;
+  }
+}
+
 static CURLcode create_deferred_output(struct per_transfer *per,
                                        CURLcode result)
 {
   struct OutStruct *outs = &per->outs;
   struct OperationConfig *config = per->config;
+
+  if(!result && outs->tmp_stream &&
+     per->hdrcbdata.honor_cd_filename) {
+    /* The body was buffered in a temporary stream because a retry
+       could still follow. No retry follows and no Content-Disposition
+       filename arrived, so copy the buffered body to the URL-derived
+       output file now that the filename decision is final. */
+    FILE *tmp = outs->stream;
+    curl_off_t bytes = outs->bytes;
+    char buffer[16384];
+    size_t nread;
+
+    if(fflush(tmp) || fseek(tmp, 0, SEEK_SET))
+      return CURLE_WRITE_ERROR;
+    outs->stream = NULL;
+    outs->fopened = FALSE;
+    outs->tmp_stream = FALSE;
+    if(!tool_create_output_file(outs, config)) {
+      /* keep the buffered body so a retry can still discard it */
+      outs->stream = tmp;
+      outs->fopened = TRUE;
+      outs->tmp_stream = TRUE;
+      outs->bytes = bytes;
+      return CURLE_WRITE_ERROR;
+    }
+    /* write headers buffered while waiting for a -J filename */
+    if(per->hdrcbdata.headlist &&
+       tool_write_headers(&per->hdrcbdata, outs->stream)) {
+      curlx_fclose(tmp);
+      return CURLE_WRITE_ERROR;
+    }
+    while((nread = fread(buffer, 1, sizeof(buffer), tmp)) > 0) {
+      if(fwrite(buffer, 1, nread, outs->stream) != nread) {
+        curlx_fclose(tmp);
+        return CURLE_WRITE_ERROR;
+      }
+    }
+    if(ferror(tmp)) {
+      curlx_fclose(tmp);
+      return CURLE_WRITE_ERROR;
+    }
+    curlx_fclose(tmp);
+    outs->bytes = bytes;
+    /* Set file extended attributes */
+    if(config->xattr && outs->fopened && outs->stream) {
+      int rc = fwrite_xattr(per->curl, per->url, fileno(outs->stream),
+                            outs->filename);
+      if(rc) {
+        char errbuf[STRERROR_LEN];
+        warnf("Error setting extended attributes on '%s': %s",
+              outs->filename,
+              curlx_strerror(errno, errbuf, sizeof(errbuf)));
+      }
+    }
+    return result;
+  }
 
   if(!result && !outs->stream && !outs->bytes &&
      per->hdrcbdata.honor_cd_filename) {
@@ -879,6 +957,7 @@ static CURLcode post_per_transfer(struct per_transfer *per,
       result = retrycheck(config, per, result, retryp, delay);
       if(!result && *retryp) {
         curlx_safefree(per->etag);
+        discard_buffered_output(per);
         return CURLE_OK; /* retry! */
       }
     }
@@ -896,10 +975,19 @@ static CURLcode post_per_transfer(struct per_transfer *per,
           (curlx_timediff_ms(curlx_now(), per->retrystart) <
            config->retry_maxtime_ms))) {
         result = retrycheck(config, per, result, retryp, delay);
-        if(!result && *retryp)
+        if(!result && *retryp) {
+          discard_buffered_output(per);
           return CURLE_OK; /* retry! */
+        }
       }
     }
+
+    /* A body buffered while the -J filename decision was open is only
+       copied to the output file on success (create_deferred_output()
+       above). On failure, discard it instead of truncating an
+       existing file for a download that did not complete. */
+    if(result)
+      discard_buffered_output(per);
 
     if((global->progressmode == CURL_PROGRESS_BAR) &&
        per->progressbar.calls)

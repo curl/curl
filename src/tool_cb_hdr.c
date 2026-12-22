@@ -594,7 +594,8 @@ size_t tool_header_cb(char *ptr, size_t size, size_t nmemb, void *userdata)
     /* Informational responses, and ETag headers handled by --etag-save,
        bypass the content-disposition handling above. Do not open the output
        file until the filename decision is complete. Only for HTTP(S). */
-    if(hdrcbdata->honor_cd_filename && !cd_checked &&
+    if(hdrcbdata->honor_cd_filename &&
+       (!cd_checked || (per->retry_remaining > 0)) &&
        (per->out_scheme == proto_http || per->out_scheme == proto_https))
       return buffer_header(hdrcbdata, str, cb);
 

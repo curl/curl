@@ -349,8 +349,25 @@ size_t tool_write_cb(char *buffer, size_t sz, size_t nmemb, void *userdata)
   }
 #endif /* DEBUGBUILD */
 
-  if(!outs->stream && !tool_create_output_file(outs, per->config))
-    return CURL_WRITEFUNC_ERROR;
+  if(!outs->stream) {
+    if(per->hdrcbdata.honor_cd_filename && (per->retry_remaining > 0)) {
+      /* With -O -J and a retry still possible, the filename decision is
+         not final: a later attempt can still return a
+         Content-Disposition filename that must be honored (or refused)
+         before any existing file is truncated. Buffer the body in a
+         temporary stream instead of opening the URL-derived file;
+         post_per_transfer() copies it to the output file once the
+         retry decision is final, or discards it when a retry follows. */
+      outs->stream = tmpfile();
+      if(!outs->stream)
+        return CURL_WRITEFUNC_ERROR;
+      outs->fopened = TRUE;
+      outs->tmp_stream = TRUE;
+      outs->bytes = 0;
+    }
+    else if(!tool_create_output_file(outs, per->config))
+      return CURL_WRITEFUNC_ERROR;
+  }
 
   if(is_tty && (outs->bytes < 2000) && !config->terminal_binary_ok) {
     /* binary output to terminal? */
