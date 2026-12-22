@@ -199,6 +199,65 @@ static void t3230_test_socket_all_timer_failure(void)
   curl_multi_cleanup(handle);
 }
 
+#ifdef ENABLE_INTERNAL_WAKEUP
+static int t3230_failing_socket_cb(CURL *easy, curl_socket_t s, int what,
+                                   void *userp, void *socketp)
+{
+  (void)easy;
+  (void)s;
+  (void)what;
+  (void)userp;
+  (void)socketp;
+  return -1;
+}
+
+/* The second transfer must not hide failure to watch the wakeup socket. */
+static void t3230_test_socket_action_failure(void)
+{
+  CURLM *multi = curl_multi_init();
+  CURL *first = curl_easy_init();
+  CURL *second = curl_easy_init();
+  CURLMcode mresult;
+  CURLMsg *msg;
+  int running;
+  int msgs_left;
+
+  if(!multi || !first || !second) {
+    fail("handle creation failed");
+    goto out;
+  }
+
+  mresult = curl_multi_setopt(multi, CURLMOPT_SOCKETFUNCTION,
+                              t3230_failing_socket_cb);
+  fail_unless(mresult == CURLM_OK, "setting socket callback failed");
+  fail_unless(!curl_multi_add_handle(multi, first), "adding first failed");
+  fail_unless(!curl_multi_add_handle(multi, second), "adding second failed");
+
+  mresult = curl_multi_socket_action(multi, CURL_SOCKET_TIMEOUT, 0, &running);
+  fail_unless(mresult == CURLM_ABORTED_BY_CALLBACK,
+              "socket_action did not report the socket callback failure");
+  fail_unless(running == 1, "only the first transfer should be left");
+  msg = curl_multi_info_read(multi, &msgs_left);
+  fail_unless(msg && (msg->easy_handle == second) &&
+              (msg->data.result == CURLE_ABORTED_BY_CALLBACK),
+              "second transfer was not aborted");
+
+  /* the first transfer fails in the next call */
+  mresult = curl_multi_socket_action(multi, CURL_SOCKET_TIMEOUT, 0, &running);
+  fail_unless(mresult == CURLM_OK, "second socket_action failed");
+  fail_unless(!running, "transfers still running after callback failure");
+  msg = curl_multi_info_read(multi, &msgs_left);
+  fail_unless(msg && (msg->easy_handle == first) &&
+              (msg->data.result == CURLE_ABORTED_BY_CALLBACK),
+              "first transfer was not aborted");
+
+out:
+  curl_multi_cleanup(multi);
+  curl_easy_cleanup(first);
+  curl_easy_cleanup(second);
+}
+#endif
+
 /* curl_multi_cleanup() clears timers on still-attached easy handles */
 static void t3230_test_cleanup_clears_timers(void)
 {
@@ -257,6 +316,9 @@ static CURLcode test_unit3230(const char *arg)
   t3230_test_timer_updates();
   t3230_test_add_handle_timer_failure();
   t3230_test_socket_all_timer_failure();
+#ifdef ENABLE_INTERNAL_WAKEUP
+  t3230_test_socket_action_failure();
+#endif
   t3230_test_cleanup_clears_timers();
 
   UNITTEST_END(curl_global_cleanup())
