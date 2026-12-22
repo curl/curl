@@ -910,8 +910,14 @@ static CURLcode gtls_client_init(struct Curl_cfilter *cf,
 #ifdef CURL_GNUTLS_EARLY_DATA
   if(peer->transport == TRNSPRT_QUIC && earlydata_max > 0)
     init_flags |= GNUTLS_ENABLE_EARLY_DATA | GNUTLS_NO_END_OF_EARLY_DATA;
-  else if(earlydata_max > 0 && earlydata_max != 0xFFFFFFFFUL)
-    /* See https://gitlab.com/gnutls/gnutls/-/issues/1619
+  else if(config->earlydata &&
+          earlydata_max > 0 && earlydata_max != 0xFFFFFFFFUL)
+    /* Only when early data was asked for: with the flag set, GnuTLS
+     * prepares early data for every resumed TLS 1.3 session, also when
+     * it then finds the session ticket expired and leaves it out, and the
+     * handshake fails with GNUTLS_E_INVALID_REQUEST.
+     *
+     * See https://gitlab.com/gnutls/gnutls/-/issues/1619
      * We cannot differentiate between a session announcing no earldata
      * and one announcing 0xFFFFFFFFUL. On TCP+TLS, this is unlikely, but
      * on QUIC this is common. */
