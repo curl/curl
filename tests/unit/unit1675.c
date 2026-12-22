@@ -623,7 +623,7 @@ host_loop_end:
 
     /* Passed in length is greater than the actual length */
     memset(longbuf, 0, sizeof(longbuf));
-    memcpy(longbuf, "abcde", 5);
+    memcpy(longbuf, "abcde", 6); /* 6 adds the NUL at the end */
     uc = Curl_hostname_check(longbuf, 23);
     /* The NUL at index 5 will cause the reject */
     if(uc != CURLUE_BAD_HOSTNAME) {
