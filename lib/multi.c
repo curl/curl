@@ -3392,6 +3392,14 @@ out:
   return mresult;
 }
 
+/* Set a limit, 0 is unlimited. Returns TRUE when it now allows more. */
+static bool multi_set_limit(uint32_t *plimit, size_t value)
+{
+  const uint32_t before = *plimit;
+  *plimit = (value < UINT32_MAX) ? (uint32_t)value : UINT32_MAX;
+  return before && (!*plimit || (*plimit > before));
+}
+
 #undef curl_multi_setopt
 CURLMcode curl_multi_setopt(CURLM *m, CURLMoption option, ...)
 {
@@ -3403,6 +3411,7 @@ CURLMcode curl_multi_setopt(CURLM *m, CURLMoption option, ...)
     va_list param;
     unsigned long uarg;
     size_t szarg;
+    bool retry = FALSE;
 
     va_start(param, option);
 
@@ -3421,6 +3430,7 @@ CURLMcode curl_multi_setopt(CURLM *m, CURLMoption option, ...)
       break;
     case CURLMOPT_PIPELINING:
       multi->multiplexing = va_arg(param, long) & CURLPIPE_MULTIPLEX ? 1 : 0;
+      retry = TRUE;
       break;
     case CURLMOPT_TIMERFUNCTION:
       multi->timer_cb = va_arg(param, curl_multi_timer_callback);
@@ -3436,14 +3446,12 @@ CURLMcode curl_multi_setopt(CURLM *m, CURLMoption option, ...)
     case CURLMOPT_MAX_HOST_CONNECTIONS:
       if(!curlx_sltouz(va_arg(param, long), &szarg))
         mresult = CURLM_BAD_FUNCTION_ARGUMENT;
-      multi->max_host_connections = (szarg < UINT32_MAX) ?
-                                    (uint32_t)szarg : UINT32_MAX;
+      retry = multi_set_limit(&multi->max_host_connections, szarg);
       break;
     case CURLMOPT_MAX_TOTAL_CONNECTIONS:
       if(!curlx_sltouz(va_arg(param, long), &szarg))
         mresult = CURLM_BAD_FUNCTION_ARGUMENT;
-      multi->max_total_connections = (szarg < UINT32_MAX) ?
-                                     (uint32_t)szarg : UINT32_MAX;
+      retry = multi_set_limit(&multi->max_total_connections, szarg);
       break;
       /* options formerly used for pipelining */
     case CURLMOPT_MAX_PIPELINE_LENGTH:
@@ -3456,15 +3464,12 @@ CURLMcode curl_multi_setopt(CURLM *m, CURLMoption option, ...)
       break;
     case CURLMOPT_PIPELINING_SERVER_BL:
       break;
-    case CURLMOPT_MAX_CONCURRENT_STREAMS: {
+    case CURLMOPT_MAX_CONCURRENT_STREAMS:
       if(!curlx_sltouz(va_arg(param, long), &szarg) ||
          !szarg || (szarg > (size_t)INT_MAX)) /* preserve previous cutoff */
-        multi->max_concurrent_streams = 100;
-      else
-        multi->max_concurrent_streams = (szarg < UINT32_MAX) ?
-                                       (uint32_t)szarg : UINT32_MAX;
+        szarg = 100;
+      retry = multi_set_limit(&multi->max_concurrent_streams, szarg);
       break;
-    }
     case CURLMOPT_NETWORK_CHANGED: {
       long val = va_arg(param, long);
       if(val & CURLMNWC_CLEAR_ALL)
@@ -3477,6 +3482,7 @@ CURLMcode curl_multi_setopt(CURLM *m, CURLMoption option, ...)
       }
       if(val & CURLMNWC_CLEAR_CONNS) {
         Curl_cpool_nw_changed(&multi->cpool, multi->admin);
+        retry = TRUE;
       }
       break;
     }
@@ -3519,6 +3525,15 @@ CURLMcode curl_multi_setopt(CURLM *m, CURLMoption option, ...)
       break;
     }
     va_end(param);
+
+    if(retry) {
+      /* any number of pending transfers may get a connection now */
+      CURLMcode mresult2;
+      multi->retries = Curl_uint32_bset_count(&multi->pending);
+      mresult2 = Curl_update_timer(multi);
+      if(!mresult)
+        mresult = mresult2;
+    }
   }
   CURL_MAPI_LEAVE(&guard);
   return mresult;

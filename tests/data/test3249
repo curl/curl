@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+unittest
+multi
+HTTP
+</keywords>
+</info>
+
+<reply>
+<servercmd>
+idle
+</servercmd>
+</reply>
+
+<client>
+<features>
+unittest
+http
+http/2
+h2c
+</features>
+<server>
+http
+</server>
+<name>
+Clearing connections after a network change releases PIPEWAIT
+</name>
+<tool>
+unit3239
+</tool>
+<command>
+http://%HOSTIP:%HTTPPORT/%TESTNUMBER
+</command>
+</client>
+</testcase>
