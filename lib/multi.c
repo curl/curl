@@ -57,7 +57,7 @@
 #define CURL_DNS_HASH_SIZE 71
 #define CURL_TLS_SESSION_SIZE 25
 
-#ifdef CURLVERBOSE
+#ifndef CURL_DISABLE_VERBOSE_STRINGS
 #define MSTDEF(x)  #x, (uint8_t)MSTATE_ ## x
 #else
 #define MSTDEF(x) (uint8_t) MSTATE_ ## x
