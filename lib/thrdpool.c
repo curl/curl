@@ -354,6 +354,17 @@ out:
   return result;
 }
 
+static bool thrdpool_any_idle(struct curl_thrdpool *tpool)
+{
+  struct Curl_llist_node *e;
+  for(e = Curl_llist_head(&tpool->slots); e; e = Curl_node_next(e)) {
+    struct thrdslot *tslot = Curl_node_elem(e);
+    if(tslot->idle)
+      return TRUE;
+  }
+  return FALSE;
+}
+
 /* @unittest 3300 */
 void Curl_thrdpool_destroy(struct curl_thrdpool *tpool, bool join)
 {
@@ -361,7 +372,10 @@ void Curl_thrdpool_destroy(struct curl_thrdpool *tpool, bool join)
 
   tpool->aborted = TRUE;
 
-  while(join && Curl_llist_count(&tpool->slots)) {
+  /* Idle threads exit right away when woken up. Wait for those also when
+   * not joining, only threads busy processing an item may take long. */
+  while(join ? (Curl_llist_count(&tpool->slots) > 0) :
+        thrdpool_any_idle(tpool)) {
     thrdpool_wake_all(tpool);
     Curl_cond_wait(&tpool->await, &tpool->lock);
   }

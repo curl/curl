@@ -131,6 +131,18 @@ static CURLcode test_unit3300(const char *arg)
   fail_unless(ctx.returned == ctx.total, "pool-d items returned missing");
   fail_unless(ctx.taken == ctx.total, "pool-d items taken missing");
 
+  /* pool with minimum, idle threads, destroy without join. The threads
+   * must be gone afterwards or memdebug reports a leak. */
+  unit3300_ctx_init(&ctx, 10, 0);
+  result = Curl_thrdpool_create(&tpool, "unit3300f", 2, 2, 0,
+                                unit3300_take, unit3300_process,
+                                unit3300_return, &ctx);
+  fail_unless(!result, "pool-f create");
+  Curl_thrdpool_await_idle(tpool, 0);
+  Curl_thrdpool_destroy(tpool, FALSE);
+  fail_unless(ctx.returned == ctx.total, "pool-f items returned missing");
+  fail_unless(ctx.taken == ctx.total, "pool-f items taken missing");
+
   /* pool with 1 max, many to take, no await, destroy without join */
   unit3300_ctx_init(&ctx, 10000000, 1);
   result = Curl_thrdpool_create(&tpool, "unit3300e", 0, 1, 0,
