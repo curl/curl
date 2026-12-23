@@ -153,7 +153,7 @@ static int test_easyoptions(int argc, const char **argv)
     items[j] = tmp;
   }
 
-  /* 1. curl_easy_option_by_name() with uppercase names */
+  /* curl_easy_option_by_name() */
   start = curlx_now();
   for(loop = 0, count = 0; loop < loops; loop++) {
     for(i = 0; i < nopts; i++, count++) {
@@ -185,7 +185,7 @@ static int test_easyoptions(int argc, const char **argv)
   end = curlx_now();
   easyopt_report("by_name", count, curlx_timediff_us(end, start));
 
-  /* 4. curl_easy_option_by_id() hits */
+  /* curl_easy_option_by_id() */
   start = curlx_now();
   for(loop = 0, count = 0; loop < loops; loop++) {
     for(i = 0; i < nopts; i++, count++) {
