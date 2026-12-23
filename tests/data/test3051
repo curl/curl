@@ -57,7 +57,7 @@ User-Agent: curl/%VERSION
 Accept: */*
 
 </protocol>
-<stdout>
+<stdout mode="text">
 3
 2
 </stdout>
