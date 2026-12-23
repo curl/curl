@@ -745,9 +745,10 @@ CURLcode Curl_pgrsCheck(struct Curl_easy *data)
 /*
  * Update all progress, do not do progress meter/callbacks.
  */
-void Curl_pgrsUpdate_nometer(struct Curl_easy *data)
+void Curl_pgrsUpdate_nometer(struct Curl_easy *data,
+                             const struct curltime *pnow)
 {
-  (void)progress_calc(data, Curl_pgrs_now(data));
+  (void)progress_calc(data, pnow);
 }
 
 void Curl_pgrsCompleted(struct Curl_easy *data)

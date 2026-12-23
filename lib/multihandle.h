@@ -86,6 +86,7 @@ struct multi_xfer_state {
   const int8_t has_conn;       /* -1 maybe, 0 no, 1 yes */
   const int8_t has_pollset;    /* != 0: has a pollset function */
   const int8_t leave_loop;     /* != 0: leave processing loop */
+  const int8_t update_pgrs;    /* != 0: do progress updates */
 };
 extern const struct multi_xfer_state mxfer_state[MSTATE_LAST];
 
