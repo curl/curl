@@ -650,7 +650,7 @@ static CURLcode getftpresponse(struct Curl_easy *data,
   curl_socket_t sockfd = conn->chain.sock;
   CURLcode result = CURLE_OK;
   struct cf_ftp_ctx *ftpc = ftp_get_cf_ctx(data->conn);
-  struct pingpong *pp = &ftpc->pp;
+  struct pingpong *pp;
   size_t nread;
   int cache_skip = 0;
   DEBUGASSERT(ftpcodep);
@@ -661,6 +661,7 @@ static CURLcode getftpresponse(struct Curl_easy *data,
 
   if(!ftpc)
     return CURLE_FAILED_INIT;
+  pp = &ftpc->pp;
 
   while(!*ftpcodep && !result) {
     /* check and reset timeout value every lap */
