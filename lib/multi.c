@@ -64,47 +64,47 @@
 #endif
 
 const struct multi_xfer_state mxfer_state[MSTATE_LAST] = {
-  /* properties          terminal  conn   leave-loop  */
-  /*                          timeout pollset upd_pgrs */
+  /* properties           conn   timeout leave-loop  */
+  /*                         terminal pollset upd_pgrs */
   { MSTDEF(INIT),            0,  0,  0,  0,  0,  0, },
     /* -> SETUP */
   { MSTDEF(SETUP),           0,  0,  0,  0,  0,  0, },
     /* -> CONNECT */
-  { MSTDEF(PENDING),         0,  1,  0,  0,  1,  0, },
+  { MSTDEF(PENDING),         0,  0,  1,  0,  1,  0, },
     /* -> CONNECT */
-  { MSTDEF(CONNECT),         0,  1,  0,  0,  0,  1, },
+  { MSTDEF(CONNECT),         0,  0,  1,  0,  0,  1, },
     /* -> CONNECTING, PENDING, PROTOCONNECT */
-  { MSTDEF(CONNECTING),      0,  1,  1,  1,  0,  1, },
+  { MSTDEF(CONNECTING),      1,  0,  1,  1,  0,  1, },
     /* -> PROTOCONNECT */
-  { MSTDEF(PROTOCONNECT),    0,  1,  1,  1,  0,  1, },
+  { MSTDEF(PROTOCONNECT),    1,  0,  1,  1,  0,  1, },
     /* -> PROTOCONNECTING, DO */
-  { MSTDEF(PROTOCONNECTING), 0,  1,  1,  1,  0,  1, },
+  { MSTDEF(PROTOCONNECTING), 1,  0,  1,  1,  0,  1, },
     /* -> DO */
-  { MSTDEF(DO),              0,  1,  1,  1,  0,  1, },
+  { MSTDEF(DO),              1,  0,  1,  1,  0,  1, },
     /* -> DID, DOING, RETRY */
-  { MSTDEF(DOING),           0,  1,  1,  1,  0,  1,  },
+  { MSTDEF(DOING),           1,  0,  1,  1,  0,  1,  },
     /* -> DID, DOING_MORE */
-  { MSTDEF(DOING_MORE),      0,  1,  1,  1,  0,  1, },
+  { MSTDEF(DOING_MORE),      1,  0,  1,  1,  0,  1, },
     /* -> DID */
-  { MSTDEF(DID),             0,  1,  1,  1,  0,  1, },
+  { MSTDEF(DID),             1,  0,  1,  1,  0,  1, },
     /* -> PERFORMING */
-  { MSTDEF(PERFORMING),      0,  1,  1,  1,  0,  1, },
+  { MSTDEF(PERFORMING),      1,  0,  1,  1,  0,  1, },
     /* -> FINISH, RATELIMITING, RETRY */
-  { MSTDEF(RATELIMITING),    0,  1,  1,  1,  0,  1, },
+  { MSTDEF(RATELIMITING),    1,  0,  1,  1,  0,  1, },
     /* -> PERFORMING */
-  { MSTDEF(FINISH),          0,  1,  1,  0,  0,  1, },
+  { MSTDEF(FINISH),          1,  0,  1,  0,  0,  1, },
     /* -> DONE, FOLLOW */
-  { MSTDEF(FOLLOW),          0,  0, -1,  0,  0,  1, },
+  { MSTDEF(FOLLOW),         -1,  0,  0,  0,  0,  1, },
     /* -> SETUP, DONE */
-  { MSTDEF(RETRY),           0,  0, -1,  0,  0,  1, },
+  { MSTDEF(RETRY),          -1,  0,  0,  0,  0,  1, },
     /* -> SETUP, DONE */
-  { MSTDEF(DONE),            0,  0,  1,  0,  0,  1, },
+  { MSTDEF(DONE),            1,  0,  0,  0,  0,  1, },
     /* -> COMPLETED */
-  { MSTDEF(FAILED),          0,  0, -1,  0,  0,  0, },
+  { MSTDEF(FAILED),         -1,  0,  0, 0,  0,  0, },
     /* -> COMPLETED */
   { MSTDEF(COMPLETED),       0,  0,  0,  0,  0,  0, },
     /* -> MSGSENT */
-  { MSTDEF(MSGSENT),         1,  0,  0,  0,  1,  0, },
+  { MSTDEF(MSGSENT),         0,  1,  0,  0,  1,  0, },
     /* never leaves */
 };
 
