@@ -37,7 +37,8 @@ static int opt_name_cmp(const void *p1, const void *p2)
 
   while(*n1 && *n2) {
     unsigned char c1 = (unsigned char)Curl_raw_toupper(*n1++);
-    unsigned char c2 = (unsigned char)Curl_raw_toupper(*n2++);
+    /* Curl_easyopts[] names are always uppercase ASCII */
+    unsigned char c2 = (unsigned char)*n2++;
     if(c1 != c2)
       return (int)c1 - (int)c2;
   }
