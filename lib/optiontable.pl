@@ -43,6 +43,7 @@ my $lastnum = 0;
 
 my %opt;
 my %type;
+my %optnum;
 my @names;
 my %alias;
 
@@ -68,9 +69,10 @@ sub add {
 
     $opt{$name} = $optstr;
     $type{$name} = $typestr;
+    $optnum{$name} = $num;
     push @names, $name;
-    if($num < $lastnum) {
-        print STDERR "ERROR: $optstr has bad number: $num < $lastnum\n";
+    if($num <= $lastnum || $num >= 10000) {
+        print STDERR "ERROR: $optstr has bad number: $num (last $lastnum)\n";
         exit 2;
     }
     else {
@@ -125,6 +127,8 @@ while(<CURL_H>) {
 }
 close(CURL_H);
 
+my @by_id = (0) x $lastnum;
+my $idx = 0;
 for my $name (sort @names) {
     my $oname = $name;
     my $a = $alias{$name};
@@ -132,6 +136,13 @@ for my $name (sort @names) {
     if($a) {
         $name = $alias{$name};
         $flag = "CURLOT_FLAG_ALIAS";
+    }
+    else {
+        if($idx > 65535) {
+            print STDERR "ERROR: too many options for uint16_t index: $idx\n";
+            exit 2;
+        }
+        $by_id[$optnum{$name} - 1] = $idx;
     }
     my $o = sprintf("  { \"%s\", %s, %s, %s },\n",
                     $oname, $opt{$name}, $type{$name}, $flag);
@@ -142,13 +153,32 @@ for my $name (sort @names) {
         printf("  { \"%s\", %s,\n    %s, %s },\n",
                $oname, $opt{$name}, $type{$name}, $flag);
     }
+    $idx++;
 }
 
-print <<FOOT
+print <<MID
   { NULL, CURLOPT_LASTENTRY, CURLOT_LONG, 0 } /* end of table */
 };
 
 const size_t Curl_easyopts_count = CURL_ARRAYSIZE(Curl_easyopts) - 1;
+
+/* index into Curl_easyopts[] by (id % 10000) - 1; 0 for obsolete gaps */
+const uint16_t Curl_easyopts_by_id[] = {
+MID
+    ;
+
+for(my $i = 0; $i < @by_id; $i += 12) {
+    my $end = $i + 11;
+    $end = $#by_id if($end > $#by_id);
+    my @chunk = map { sprintf("%3u", $by_id[$_]) } ($i .. $end);
+    my $comma = ($end < $#by_id) ? "," : "";
+    print "  " . join(", ", @chunk) . "$comma\n";
+}
+
+print <<FOOT
+};
+
+const size_t Curl_easyopts_by_id_count = CURL_ARRAYSIZE(Curl_easyopts_by_id);
 
 #ifdef DEBUGBUILD
 /*

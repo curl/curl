@@ -28,6 +28,8 @@
 /* generated table with all easy options */
 extern const struct curl_easyoption Curl_easyopts[];
 extern const size_t Curl_easyopts_count;
+extern const uint16_t Curl_easyopts_by_id[];
+extern const size_t Curl_easyopts_by_id_count;
 
 #ifdef DEBUGBUILD
 int Curl_easyopts_check(void);

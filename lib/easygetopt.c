@@ -55,16 +55,15 @@ const struct curl_easyoption *curl_easy_option_by_name(const char *name)
 
 const struct curl_easyoption *curl_easy_option_by_id(CURLoption id)
 {
-  DEBUGASSERT(id);
   DEBUGASSERT(!Curl_easyopts_check());
-  if(id) {
-    const struct curl_easyoption *o = &Curl_easyopts[0];
-    do {
-      if((o->id == id) && !(o->flags & CURLOT_FLAG_ALIAS))
-        /* do not match alias options */
+  if((int)id > 0) {
+    unsigned int num = (unsigned int)id % 10000;
+    if(num && (num <= Curl_easyopts_by_id_count)) {
+      const struct curl_easyoption *o =
+        &Curl_easyopts[Curl_easyopts_by_id[num - 1]];
+      if(o->id == id)
         return o;
-      o++;
-    } while(o->name);
+    }
   }
   return NULL;
 }

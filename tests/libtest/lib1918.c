@@ -50,7 +50,8 @@ static CURLcode test_lib1918(const char *URL)
     else if(curl_easy_option_by_name(lower) != ename) {
       curl_mprintf("lowercase name lookup %s failed\n", lower);
     }
-    else if(!eid || eid->id != o->id) {
+    else if(!eid || eid->id != o->id || (eid->flags & CURLOT_FLAG_ALIAS) ||
+            (!(o->flags & CURLOT_FLAG_ALIAS) && eid != o)) {
       curl_mprintf("ID lookup %d does not match %d\n",
                    (int)ename->id, (int)o->id);
     }
@@ -62,8 +63,24 @@ static CURLcode test_lib1918(const char *URL)
      curl_easy_option_by_name("UR") ||
      curl_easy_option_by_name("URLX") ||
      curl_easy_option_by_name("ACCEPT_INVALID")) {
-    curl_mprintf("unexpected lookup match\n");
+    curl_mprintf("unexpected name lookup match\n");
   }
+  /* NOLINTBEGIN(clang-analyzer-optin.core.EnumCastOutOfRange) */
+  if(curl_easy_option_by_id((CURLoption)0) ||
+     curl_easy_option_by_id((CURLoption)-1) ||
+     curl_easy_option_by_id((CURLoption)-10002) ||
+     curl_easy_option_by_id((CURLoption)2) ||
+     curl_easy_option_by_id((CURLoption)20002) ||
+     curl_easy_option_by_id((CURLoption)50002) ||
+     curl_easy_option_by_id((CURLoption)8) ||
+     curl_easy_option_by_id((CURLoption)10008) ||
+     curl_easy_option_by_id((CURLoption)10000) ||
+     curl_easy_option_by_id(CURLOPT_LASTENTRY) ||
+     curl_easy_option_by_id((CURLoption)(CURLOPT_LASTENTRY + 10000)) ||
+     curl_easy_option_by_id((CURLoption)999999)) {
+    curl_mprintf("unexpected ID lookup match\n");
+  }
+  /* NOLINTEND(clang-analyzer-optin.core.EnumCastOutOfRange) */
   curl_global_cleanup();
   return CURLE_OK;
 }
