@@ -447,7 +447,8 @@ size_t tool_header_cb(char *ptr, size_t size, size_t nmemb, void *userdata)
   per->was_last_header_empty = (ptr[0] == '\r' || ptr[0] == '\n');
 
   /* the status line is not a header, even with a colon in its text */
-  status_line = checkprefix("HTTP/", str) || checkprefix("RTSP/", str);
+  status_line = (cb >= 5) &&
+                (checkprefix("HTTP/", str) || checkprefix("RTSP/", str));
 
   /* count it here, -J may hold it back below */
   if(hdrcbdata->config->writeout && !status_line && memchr(ptr, ':', cb))
