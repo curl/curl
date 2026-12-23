@@ -183,28 +183,53 @@ CURLcode Curl_auth_decode_spnego_message(struct Curl_easy *data,
 
     /* Get all available mechanisms */
     major_status = Curl_gss_indicate_mechs(&minor_status, &available_mechs);
-    if(!GSS_ERROR(major_status)) {
-      /* Build a set excluding NTLMSSP */
-      major_status = gss_create_empty_oid_set(&minor_status, &filtered_mechs);
-      if(!GSS_ERROR(major_status)) {
-        size_t i;
-        for(i = 0; i < available_mechs->count; i++) {
-          gss_OID oid = &available_mechs->elements[i];
-          if(oid->length != ntlmssp_oid.length ||
-             memcmp(oid->elements, ntlmssp_oid.elements, oid->length)) {
-            gss_add_oid_set_member(&minor_status, oid, &filtered_mechs);
+    if(GSS_ERROR(major_status)) {
+      Curl_gss_log_error(data, "gss_indicate_mechs() failed: ",
+                         major_status, minor_status);
+      curlx_safefree(input_token.value);
+      return CURLE_AUTH_ERROR;
+    }
+
+    /* Build a set excluding NTLMSSP */
+    major_status = gss_create_empty_oid_set(&minor_status, &filtered_mechs);
+    if(GSS_ERROR(major_status)) {
+      Curl_gss_log_error(data, "gss_create_empty_oid_set() failed: ",
+                         major_status, minor_status);
+      gss_release_oid_set(&minor_status, &available_mechs);
+      curlx_safefree(input_token.value);
+      return CURLE_AUTH_ERROR;
+    }
+
+    {
+      size_t i;
+      for(i = 0; i < available_mechs->count; i++) {
+        gss_OID oid = &available_mechs->elements[i];
+        if(oid->length != ntlmssp_oid.length ||
+           memcmp(oid->elements, ntlmssp_oid.elements, oid->length)) {
+          major_status = gss_add_oid_set_member(&minor_status, oid,
+                                                &filtered_mechs);
+          if(GSS_ERROR(major_status)) {
+            Curl_gss_log_error(data, "gss_add_oid_set_member() failed: ",
+                               major_status, minor_status);
+            gss_release_oid_set(&minor_status, &filtered_mechs);
+            gss_release_oid_set(&minor_status, &available_mechs);
+            curlx_safefree(input_token.value);
+            return CURLE_AUTH_ERROR;
           }
         }
-        /* Restrict SPNEGO to only use non-NTLM mechanisms */
-        major_status = Curl_gss_set_neg_mechs(&minor_status, nego->cred,
-                                              filtered_mechs);
-        if(GSS_ERROR(major_status)) {
-          Curl_gss_log_error(data, "gss_set_neg_mechs() failed: ",
-                             major_status, minor_status);
-        }
-        gss_release_oid_set(&minor_status, &filtered_mechs);
       }
-      gss_release_oid_set(&minor_status, &available_mechs);
+    }
+
+    /* Restrict SPNEGO to only use non-NTLM mechanisms */
+    major_status = Curl_gss_set_neg_mechs(&minor_status, nego->cred,
+                                          filtered_mechs);
+    gss_release_oid_set(&minor_status, &filtered_mechs);
+    gss_release_oid_set(&minor_status, &available_mechs);
+    if(GSS_ERROR(major_status)) {
+      Curl_gss_log_error(data, "gss_set_neg_mechs() failed: ",
+                         major_status, minor_status);
+      curlx_safefree(input_token.value);
+      return CURLE_AUTH_ERROR;
     }
   }
 #endif /* HAVE_GSS_SET_NEG_MECHS */
@@ -255,11 +280,11 @@ CURLcode Curl_auth_decode_spnego_message(struct Curl_easy *data,
     inquire_major = Curl_gss_inquire_context(&inquire_minor,
                                              nego->context,
                                              &mech_type);
-    if(!GSS_ERROR(inquire_major) && mech_type &&
-       mech_type->length == ntlmssp_oid.length &&
-       !memcmp(mech_type->elements, ntlmssp_oid.elements,
-               ntlmssp_oid.length)) {
-      infof(data, "SPNEGO chose NTLM, but NTLM is not allowed");
+    if(GSS_ERROR(inquire_major) || !mech_type ||
+       (mech_type->length == ntlmssp_oid.length &&
+        !memcmp(mech_type->elements, ntlmssp_oid.elements,
+                ntlmssp_oid.length))) {
+      infof(data, "SPNEGO chose NTLM or failed mechanism inquiry");
       gss_release_buffer(&unused_status, &output_token);
       Curl_auth_cleanup_spnego(nego);
       return CURLE_AUTH_ERROR;
