@@ -27,6 +27,7 @@
 
 /* generated table with all easy options */
 extern const struct curl_easyoption Curl_easyopts[];
+extern const size_t Curl_easyopts_count;
 
 #ifdef DEBUGBUILD
 int Curl_easyopts_check(void);

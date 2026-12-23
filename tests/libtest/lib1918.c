@@ -35,15 +35,34 @@ static CURLcode test_lib1918(const char *URL)
       curl_easy_option_by_name(o->name);
     const struct curl_easyoption *eid =
       curl_easy_option_by_id(o->id);
+    char lower[128];
+    size_t i;
 
-    if(ename->id != o->id) {
-      curl_mprintf("name lookup id %d does not match %d\n",
-                   (int)ename->id, (int)o->id);
+    for(i = 0; o->name[i] && i < sizeof(lower) - 1; i++) {
+      char c = o->name[i];
+      lower[i] = (c >= 'A' && c <= 'Z') ? (char)(c + ('a' - 'A')) : c;
     }
-    else if(eid->id != o->id) {
+    lower[i] = '\0';
+
+    if(!ename || ename->id != o->id) {
+      curl_mprintf("name lookup %s failed\n", o->name);
+    }
+    else if(curl_easy_option_by_name(lower) != ename) {
+      curl_mprintf("lowercase name lookup %s failed\n", lower);
+    }
+    else if(!eid || eid->id != o->id) {
       curl_mprintf("ID lookup %d does not match %d\n",
                    (int)ename->id, (int)o->id);
     }
+  }
+  if(curl_easy_option_by_name(NULL) ||
+     curl_easy_option_by_name("") ||
+     curl_easy_option_by_name("AAA") ||
+     curl_easy_option_by_name("ZZZ") ||
+     curl_easy_option_by_name("UR") ||
+     curl_easy_option_by_name("URLX") ||
+     curl_easy_option_by_name("ACCEPT_INVALID")) {
+    curl_mprintf("unexpected lookup match\n");
   }
   curl_global_cleanup();
   return CURLE_OK;

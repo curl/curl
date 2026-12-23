@@ -148,6 +148,8 @@ print <<FOOT
   { NULL, CURLOPT_LASTENTRY, CURLOT_LONG, 0 } /* end of table */
 };
 
+const size_t Curl_easyopts_count = CURL_ARRAYSIZE(Curl_easyopts) - 1;
+
 #ifdef DEBUGBUILD
 /*
  * Curl_easyopts_check() is a debug-only function that returns non-zero
