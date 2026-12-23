@@ -162,6 +162,17 @@ static CURLcode test_unit3300(const char *arg)
   fail_unless(ctx.returned == ctx.total, "pool-f items returned missing");
   fail_unless(ctx.taken == ctx.total, "pool-f items taken missing");
 
+  /* pool destroyed without join right after starting its threads. They must
+   * end during destroy as well, even when they did not run yet. Use many
+   * threads, so that some of them have not. */
+  unit3300_ctx_init(&ctx, 0, 0);
+  result = Curl_thrdpool_create(&tpool, "unit3300g", 50, 50, 0,
+                                unit3300_take, unit3300_process,
+                                unit3300_return, &ctx);
+  fail_unless(!result, "pool-g create");
+  Curl_thrdpool_destroy(tpool, FALSE);
+  fail_unless(!ctx.taken, "pool-g unexpected items taken");
+
   UNITTEST_END_SIMPLE
 }
 
