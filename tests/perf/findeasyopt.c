@@ -93,7 +93,7 @@ static char *easyopt_strdup_lower(const char *src)
   return dst;
 }
 
-static int test_easyoptions(int argc, const char **argv)
+static int test_findeasyopt(int argc, const char **argv)
 {
   const struct curl_easyoption *o;
   struct easyopt_item *items = NULL;
