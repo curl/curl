@@ -19,6 +19,13 @@ Content-Disposition: attachment; filename="name%TESTNUMBER"
 
 12345
 </data>
+<data1 nocheck="yes">
+HTTP/1.1 200 OK
+Content-Length: 6
+Connection: close
+
+hello
+</data1>
 </reply>
 
 <client>
@@ -29,10 +36,11 @@ http
 http
 </features>
 <name>
-%{num_headers} with -J and --show-headers counts the held back headers
+-J -i counts headers with and without Content-Disposition
 </name>
 <command option="no-output">
-http://%HOSTIP:%HTTPPORT/%TESTNUMBER -O -J -i --output-dir %LOGDIR --write-out "%{num_headers}"
+http://%HOSTIP:%HTTPPORT/%TESTNUMBER http://%HOSTIP:%HTTPPORT/%TESTNUMBER0001
+-O -O -J -i --output-dir %LOGDIR --write-out "%{num_headers}\n"
 </command>
 </client>
 
@@ -43,9 +51,15 @@ Host: %HOSTIP:%HTTPPORT
 User-Agent: curl/%VERSION
 Accept: */*
 
+GET /%TESTNUMBER0001 HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+User-Agent: curl/%VERSION
+Accept: */*
+
 </protocol>
-<stdout nonewline="yes">
+<stdout>
 3
+2
 </stdout>
 <file name="%LOGDIR/name%TESTNUMBER">
 HTTP/1.1 200 OK
@@ -55,5 +69,12 @@ Content-Disposition: attachment; filename="name%TESTNUMBER"
 
 12345
 </file>
+<file1 name="%LOGDIR/%TESTNUMBER0001">
+HTTP/1.1 200 OK
+Content-Length: 6
+Connection: close
+
+hello
+</file1>
 </verify>
 </testcase>
