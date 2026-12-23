@@ -2299,6 +2299,8 @@ static CURLUcode url_sethost(CURLU *u, struct dynbuf *encp,
   size_t n = curlx_dyn_len(encp);
   bool bad = FALSE;
   char *newp = curlx_dyn_ptr(encp);
+  char *oldzone = u->zoneid;
+  u->zoneid = NULL;
   if(!n)
     /* an empty hostname is okay if told so */
     bad = (flags & CURLU_NO_AUTHORITY) ? FALSE : TRUE;
@@ -2330,8 +2332,11 @@ static CURLUcode url_sethost(CURLU *u, struct dynbuf *encp,
     bad = TRUE;
   if(bad) {
     curlx_dyn_free(encp);
+    curlx_free(u->zoneid);
+    u->zoneid = oldzone;
     return CURLUE_BAD_HOSTNAME;
   }
+  curlx_free(oldzone);
   return CURLUE_OK;
 }
 
@@ -2378,7 +2383,6 @@ CURLUcode curl_url_set(CURLU *u, CURLUPart what,
     break;
   case CURLUPART_HOST:
     storep = &u->host;
-    curlx_safefree(u->zoneid);
     break;
   case CURLUPART_ZONEID:
     storep = &u->zoneid;
