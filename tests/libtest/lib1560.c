@@ -2296,6 +2296,36 @@ static int scopeid(void)
     error++;
   }
   else {
+    if(strcmp(url, "eth0")) {
+      curl_mfprintf(stderr, "%s:%d unexpected zone id %s\n",
+                    __FILE__, __LINE__, url);
+      error++;
+    }
+    curl_free(url);
+  }
+
+  /* a failed host set must leave the existing zone id intact */
+  rc = curl_url_set(u, CURLUPART_HOST, "bad host", 0);
+  if(rc != CURLUE_BAD_HOSTNAME) {
+    curl_mfprintf(stderr,
+                  "%s:%d curl_url_set CURLUPART_HOST returned %d (%s)\n",
+                  __FILE__, __LINE__, (int)rc, curl_url_strerror(rc));
+    error++;
+  }
+
+  rc = curl_url_get(u, CURLUPART_ZONEID, &url, 0);
+  if(rc != CURLUE_OK) {
+    curl_mfprintf(stderr,
+                  "%s:%d curl_url_get CURLUPART_ZONEID returned %d (%s)\n",
+                  __FILE__, __LINE__, (int)rc, curl_url_strerror(rc));
+    error++;
+  }
+  else {
+    if(strcmp(url, "eth0")) {
+      curl_mfprintf(stderr, "%s:%d zone id changed to %s after failed set\n",
+                    __FILE__, __LINE__, url);
+      error++;
+    }
     curl_free(url);
   }
 
