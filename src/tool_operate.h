@@ -74,6 +74,7 @@ struct per_transfer {
   BIT(infdopen); /* TRUE if infd needs closing */
   BIT(readtimedout); /* input wait reached --max-time */
   BIT(noprogress);
+  BIT(terminal_binary_ok);
   BIT(was_last_header_empty);
 
   BIT(added); /* set TRUE when added to the multi handle */

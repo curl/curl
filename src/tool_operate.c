@@ -1148,8 +1148,8 @@ static CURLcode setup_outfile(struct OperationConfig *config,
   /* if --out-null or output to stdout, return */
   if(outs->out_null ||
      (!u->useremote && (!u->outfile || !strcmp("-", u->outfile)))) {
-    per->outfile = u->outfile;
-    u->outfile = NULL;
+    /* Keep an explicit '-' on the URL node for all glob expansions. */
+    per->terminal_binary_ok = (u->outfile && !strcmp("-", u->outfile));
     return CURLE_OK;
   }
 
@@ -1590,9 +1590,6 @@ static CURLcode create_single(struct OperationConfig *config,
          then set stdout to be binary */
       CURL_BINMODE(stdout);
     }
-
-    /* explicitly passed to stdout means okaying binary gunk */
-    config->terminal_binary_ok = (per->outfile && !strcmp(per->outfile, "-"));
 
     setup_header_cb(config, &per->hdrcbdata, u, outs, heads, &etag_first);
 
