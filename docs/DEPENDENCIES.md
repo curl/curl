@@ -73,6 +73,6 @@ that do not find the necessary requirements are automatically skipped.
 - OpenSSH
 - perl           (see above)
 - pytest
-- Python         3.8 (2019-10-14)
+- Python         3.11 (2022-10-24)
 - stunnel
 - valgrind       3.0.0 (2005-08-03)

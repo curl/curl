@@ -352,7 +352,8 @@ size_t tool_write_cb(char *buffer, size_t sz, size_t nmemb, void *userdata)
   if(!outs->stream && !tool_create_output_file(outs, per->config))
     return CURL_WRITEFUNC_ERROR;
 
-  if(is_tty && (outs->bytes < 2000) && !config->terminal_binary_ok) {
+  if(is_tty && !outs->regular_file && (outs->bytes < 2000) &&
+     !per->terminal_binary_ok) {
     /* binary output to terminal? */
     if(memchr(buffer, 0, bytes)) {
       warnf("Binary output can mess up your terminal. "

@@ -83,6 +83,8 @@ bool Curl_auth_gsasl_is_supported(struct Curl_easy *data,
 {
   int res;
 
+  Curl_auth_gsasl_cleanup(gsasl);
+
   res = gsasl_init(&gsasl->ctx);
   if(res != GSASL_OK) {
     failf(data, "gsasl init: %s", gsasl_strerror(res));

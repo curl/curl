@@ -46,6 +46,14 @@ Runs through 180+ date strings and parses them (converts them to epoch time)
 
     ./perf dateparser [loops]
 
+## `findeasyopt`
+
+This test measures `curl_easy_option_by_name()` (uppercase hits, lowercase
+hits and misses) and `curl_easy_option_by_id()` (hits and misses) across all
+known easy options in a deterministic shuffled order, `loops` number of times:
+
+    ./perf findeasyopt [loops]
+
 ## `maprintf`
 
 This test repeatedly formats a request header block with `curl_maprintf()`,

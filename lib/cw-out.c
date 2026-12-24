@@ -287,10 +287,10 @@ static CURLcode cw_out_ptr_flush(struct cw_out_ctx *ctx,
   *pconsumed = 0;
   if(otype == CW_OUT_BODY_0LEN) {
     DEBUGASSERT(!blen);
-    if(!data->req.writer.paused) {
-      return cw_out_cb_write(data, wcb, wcb_data, otype,
-                             buf, blen, &nwritten);
-    }
+    if(data->req.writer.paused)
+      return CURLE_AGAIN;
+    return cw_out_cb_write(data, wcb, wcb_data, otype,
+                            buf, blen, &nwritten);
   }
   else {
     while(blen && !data->req.writer.paused) {
@@ -338,9 +338,8 @@ static CURLcode cw_out_buf_flush(struct cw_out_ctx *ctx,
                               curlx_dyn_ptr(&cwbuf->b),
                               curlx_dyn_len(&cwbuf->b),
                               &consumed);
-    if(result && (result != CURLE_AGAIN))
+    if(result)
       return result;
-    result = CURLE_OK;
 
     if(consumed) {
       if(consumed == curlx_dyn_len(&cwbuf->b)) {
@@ -370,23 +369,43 @@ static CURLcode cw_out_flush_chain(struct cw_out_ctx *ctx,
     size_t blen_before;
 
     if(data->req.writer.paused)
-      return CURLE_OK;
+      return CURLE_AGAIN;
 
     blen_before = curlx_dyn_len(&cwbuf->b);
     result = cw_out_buf_flush(ctx, data, cwbuf, flush_all);
     if(result)
       return result;
     ctx->buffered_len -= blen_before - curlx_dyn_len(&cwbuf->b);
-
-    if(data->req.writer.paused || curlx_dyn_len(&cwbuf->b))
-      return CURLE_OK;
-
+    /* we flushed, but maybe not all */
+    if(curlx_dyn_len(&cwbuf->b))
+      return CURLE_AGAIN;
+    /* All was flushed, remove this node */
     ctx->buf = cwbuf->next;
     if(!ctx->buf)
       ctx->tail = NULL;
     cw_out_buf_free(cwbuf);
+    /* Even though the flush was accepted by the client, it might
+     * have called curl_easy_pause() during it. */
+    if(data->req.writer.paused)
+      return CURLE_AGAIN;
   }
   return CURLE_OK;
+}
+
+static bool cw_out_need_new_buf(struct cw_out_ctx *ctx,
+                                cw_out_type otype)
+{
+  /* if we do not have a buffer, or it is of another type, make a new one
+   * and append it at the tail. For CW_OUT_HDS and CW_OUT_INTERLEAVE always
+   * make a new one, so we "replay" headers and interleaved blocks exactly as
+   * they came in */
+  if((otype == CW_OUT_BODY_0LEN) || (otype == CW_OUT_HDS))
+    return TRUE; /* cannot concat these */
+#ifndef CURL_DISABLE_RTSP
+  if(otype == CW_OUT_INTERLEAVE)
+    return TRUE;
+#endif
+  return !ctx->tail || (ctx->tail->type != otype);
 }
 
 static CURLcode cw_out_append(struct cw_out_ctx *ctx,
@@ -403,10 +422,7 @@ static CURLcode cw_out_append(struct cw_out_ctx *ctx,
     return CURLE_TOO_LARGE;
   }
 
-  /* if we do not have a buffer, or it is of another type, make a new one
-   * and append it at the tail. For non-body writes always make a new one,
-   * so we "replay" headers and interleaved blocks as they came in */
-  if(!ctx->tail || (ctx->tail->type != otype) || (otype != CW_OUT_BODY)) {
+  if(cw_out_need_new_buf(ctx, otype)) {
     struct cw_out_buf *cwbuf = cw_out_buf_create(otype);
     if(!cwbuf)
       return CURLE_OUT_OF_MEMORY;
@@ -431,43 +447,44 @@ static CURLcode cw_out_do_write(struct cw_out_ctx *ctx,
 {
   CURLcode result = CURLE_OK;
 
-  /* if we have buffered data and the last chunk buffered is of a
-   * different type than what we are writing now, try to flush all */
-  if(ctx->tail && ctx->tail->type != otype) {
+  if(ctx->buf && cw_out_need_new_buf(ctx, otype)) {
+    /* There is buffered data, but we cannot append in place, try flush */
     result = cw_out_flush_chain(ctx, data, TRUE);
-    if(result)
+    if(result == CURLE_AGAIN) {
+      /* Could not flush all, append and leave */
+      DEBUGASSERT(ctx->buf);
+      DEBUGASSERT(data->req.writer.paused);
+      result = cw_out_append(ctx, data, otype, buf, blen);
       goto out;
+    }
+    else if(result) { /* real failure */
+      goto out;
+    }
+    /* success, there must be no more data */
+    DEBUGASSERT(!ctx->buf);
   }
 
   if(ctx->buf) {
-    /* still have buffered data, append and flush */
     result = cw_out_append(ctx, data, otype, buf, blen);
-    if(result)
-      goto out;
-    result = cw_out_flush_chain(ctx, data, flush_all);
-    if(result)
-      goto out;
+    if(!result)
+      result = cw_out_flush_chain(ctx, data, TRUE);
   }
   else {
     /* nothing buffered, try direct write */
     size_t consumed;
     result = cw_out_ptr_flush(ctx, data, otype, flush_all,
                               buf, blen, &consumed);
-    if(result && (result != CURLE_AGAIN))
-      return result;
-    result = CURLE_OK;
-    if((consumed < blen) ||
-       ((otype == CW_OUT_BODY_0LEN) && data->req.writer.paused)) {
-      /* did not write all or paused, append the rest */
+    if((result == CURLE_AGAIN) || (!result && (consumed < blen))) {
+      /* did not write all or paused, append and leave */
       result = cw_out_append(ctx, data, otype,
                              buf + consumed, blen - consumed);
-      if(result)
-        goto out;
     }
   }
 
 out:
-  if(result) {
+  if(result == CURLE_AGAIN)
+    result = CURLE_OK;
+  else if(result) {
     /* We do not want to invoke client callbacks a second time after
      * encountering an error. See issue #13337 */
     ctx->errored = TRUE;
@@ -525,7 +542,7 @@ static CURLcode cw_out_do_flush(struct Curl_easy *data,
 
     CURL_TRC_WRITE(data, "[OUT] flush");
     result = cw_out_flush_chain(ctx, data, flush_all);
-    if(result) {
+    if(result && (result != CURLE_AGAIN)) {
       ctx->errored = TRUE;
       cw_out_bufs_free(ctx);
       return result;

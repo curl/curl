@@ -32,7 +32,6 @@ import subprocess
 import tempfile
 from configparser import ConfigParser, ExtendedInterpolation
 from datetime import timedelta
-from typing import Dict, List, Optional
 
 import pytest
 from filelock import FileLock
@@ -112,7 +111,7 @@ class NghttpxUtil:
 class EnvConfig:
     def __init__(
         self,
-        pytestconfig: Optional[pytest.Config] = None,
+        pytestconfig: pytest.Config | None = None,
         testrun_uid=None,
         worker_id=None,
     ):
@@ -440,7 +439,7 @@ class EnvConfig:
             and os.path.isfile(self.apxs)
         )
 
-    def get_incomplete_reason(self) -> Optional[str]:
+    def get_incomplete_reason(self) -> str | None:
         if self.httpd is None or len(self.httpd.strip()) == 0:
             return "httpd not configured, see `--with-test-httpd=<path>`"
         if not os.path.isfile(self.httpd):
@@ -472,7 +471,7 @@ class EnvConfig:
         return self._sshd_version
 
     @property
-    def tcpdump(self) -> Optional[str]:
+    def tcpdump(self) -> str | None:
         return self._tcpdump
 
     def clear_locks(self):
@@ -491,7 +490,7 @@ class Env:
         return not cls.CONFIG.is_complete()
 
     @classmethod
-    def incomplete_reason(cls) -> Optional[str]:
+    def incomplete_reason(cls) -> str | None:
         return cls.CONFIG.get_incomplete_reason()
 
     @classmethod
@@ -543,7 +542,7 @@ class Env:
         return libname.lower() in cls.CONFIG.curl_props["libs"]
 
     @classmethod
-    def curl_uses_any_libs(cls, libs: List[str]) -> bool:
+    def curl_uses_any_libs(cls, libs: list[str]) -> bool:
         return any(libname.lower() in cls.CONFIG.curl_props["libs"] for libname in libs)
 
     @classmethod
@@ -658,7 +657,7 @@ class Env:
         return cls.curl_can_early_data() and cls.curl_uses_lib("ngtcp2")
 
     @classmethod
-    def http_protos(cls) -> List[str]:
+    def http_protos(cls) -> list[str]:
         # http protocols we can test
         protos = ['http/1.1']
         if cls.have_h2_curl():
@@ -668,7 +667,7 @@ class Env:
         return protos
 
     @classmethod
-    def http_h1_h2_protos(cls) -> List[str]:
+    def http_h1_h2_protos(cls) -> list[str]:
         # http 1+2 protocols we can test
         protos = ['http/1.1']
         if cls.have_h2_curl():
@@ -676,7 +675,7 @@ class Env:
         return protos
 
     @classmethod
-    def http_mplx_protos(cls) -> List[str]:
+    def http_mplx_protos(cls) -> list[str]:
         # http multiplexing protocols we can test
         protos = []
         if cls.have_h2_curl():
@@ -742,7 +741,7 @@ class Env:
         return cls.has_sshd() and cls.CONFIG.sftpd is not None
 
     @classmethod
-    def tcpdump(cls) -> Optional[str]:
+    def tcpdump(cls) -> str | None:
         return cls.CONFIG.tcpdump
 
     def __init__(self, pytestconfig=None, env_config=None):
@@ -750,7 +749,7 @@ class Env:
             Env.CONFIG = env_config
         self._verbose = pytestconfig.option.verbose if pytestconfig is not None else 0
         self._ca = None
-        self._test_timeout: Optional[float] = 300.0 if self._verbose > 1 else 60.0  # seconds
+        self._test_timeout: float | None = 300.0 if self._verbose > 1 else 60.0  # seconds
 
     def issue_certs(self):
         if self._ca is None:
@@ -781,19 +780,19 @@ class Env:
         os.makedirs(self.htdocs_dir, exist_ok=True)
         self.issue_certs()
 
-    def get_credentials(self, domain) -> Optional[Credentials]:
+    def get_credentials(self, domain) -> Credentials | None:
         creds = self.ca.get_credentials_for_name(domain)
         if len(creds) > 0:
             return creds[0]
         return None
 
-    def get_echconfig_file(self, domain) -> Optional[str]:
+    def get_echconfig_file(self, domain) -> str | None:
         ech_file = os.path.join(self.gen_dir, f"ca/{domain}.echconfig")
         if os.path.exists(ech_file):
             return ech_file
         return None
 
-    def get_echconfig_arg(self, domain) -> Optional[str]:
+    def get_echconfig_arg(self, domain) -> str | None:
         ech_file = self.get_echconfig_file(domain)
         if ech_file:
             ech_config = ''
@@ -814,11 +813,11 @@ class Env:
         return self._verbose
 
     @property
-    def test_timeout(self) -> Optional[float]:
+    def test_timeout(self) -> float | None:
         return self._test_timeout
 
     @test_timeout.setter
-    def test_timeout(self, val: Optional[float]):
+    def test_timeout(self, val: float | None):
         self._test_timeout = val
 
     @property
@@ -874,10 +873,10 @@ class Env:
         return self.CONFIG.expired_domain
 
     @property
-    def ports(self) -> Dict[str, int]:
+    def ports(self) -> dict[str, int]:
         return self.CONFIG.ports
 
-    def update_ports(self, ports: Dict[str, int]):
+    def update_ports(self, ports: dict[str, int]):
         self.CONFIG.ports.update(ports)
 
     @property
@@ -958,7 +957,7 @@ class Env:
         return self.CONFIG.curl
 
     @property
-    def openssl(self) -> Optional[str]:
+    def openssl(self) -> str | None:
         return self.CONFIG.openssl
 
     @property
@@ -970,7 +969,7 @@ class Env:
         return self.CONFIG.apxs
 
     @property
-    def nghttpx(self) -> Optional[str]:
+    def nghttpx(self) -> str | None:
         return self.CONFIG.nghttpx
 
     @property
@@ -984,7 +983,7 @@ class Env:
     def ci_run(self) -> bool:
         return "CURL_CI" in os.environ
 
-    def port_for(self, alpn_proto: Optional[str] = None):
+    def port_for(self, alpn_proto: str | None = None):
         if alpn_proto is None or alpn_proto in [
             "h2",
             "http/1.1",
@@ -996,7 +995,7 @@ class Env:
             return self.h3_port
         return self.http_port
 
-    def authority_for(self, domain: str, alpn_proto: Optional[str] = None):
+    def authority_for(self, domain: str, alpn_proto: str | None = None):
         return f"{domain}:{self.port_for(alpn_proto=alpn_proto)}"
 
     def make_data_file(

@@ -227,31 +227,7 @@ flexibility.
 
 See [curl issue 5835](https://github.com/curl/curl/issues/5835)
 
-## dynamically decide to use socketpair
-
-For users who do not use `curl_multi_wait()` or do not care for
-`curl_multi_wakeup()`, we could introduce a way to make libcurl NOT create a
-socketpair in the multi handle.
-
-See [curl issue 4829](https://github.com/curl/curl/issues/4829)
-
-# Documentation
-
-## Improve documentation about fork safety
-
-See [curl issue 6968](https://github.com/curl/curl/issues/6968)
-
 # FTP
-
-## A fixed directory listing format
-
-Since listing the contents of a remote directory with FTP is returning the
-list in a format and style the server likes without any established or even
-defacto standard existing, it would be a feature to users if curl could parse
-the directory listing and output a general curl format that is fixed and the
-same, independent of the server's choice. This would allow users to better and
-more reliably extract information about remote content via FTP directory
-listings.
 
 ## GSSAPI via Windows SSPI
 
@@ -308,36 +284,6 @@ which you give headers a value, and then when the HTTP request is built it
 sorts the headers based on that number. We could then have internally created
 headers use a default value so only headers that need to be moved have to be
 specified.
-
-## Allow SAN names in HTTP/2 server push
-
-curl only allows HTTP/2 push promise if the provided :authority header value
-exactly matches the hostname given in the URL. It could be extended to allow
-any name that would match the Subject Alternative Names in the server's TLS
-certificate.
-
-See [curl pull request 3581](https://github.com/curl/curl/pull/3581)
-
-## `auth=` in URLs
-
-Add the ability to specify the preferred authentication mechanism to use by
-using `;auth=<mech>` in the login part of the URL.
-
-For example:
-
-`http://test:pass;auth=NTLM@example.com` would be equivalent to specifying
-`--user test:pass;auth=NTLM` or `--user test:pass --ntlm` from the command
-line.
-
-Additionally this should be implemented for proxy base URLs as well.
-
-## Require HTTP version X or higher
-
-curl and libcurl provide options for trying higher HTTP versions (for example
-HTTP/2) but then still allows the server to pick version 1.1. We could
-consider adding a way to require a minimum version.
-
-See [curl issue 7980](https://github.com/curl/curl/issues/7980)
 
 # TELNET
 
@@ -461,13 +407,6 @@ By changing the order of TLS extensions provided in the TLS handshake, it is
 sometimes possible to circumvent TLS fingerprinting by servers. The TLS
 extension order is of course not the only way to fingerprint a client.
 
-## Less memory massaging with Schannel
-
-The Schannel backend does a lot of custom memory management we would rather
-avoid: the repeated allocation + free in sends and the custom memory + realloc
-system for encrypted and decrypted data. That should be avoided and reduced
-for 1) efficiency and 2) safety.
-
 ## Support DANE
 
 [DNS-Based Authentication of Named Entities
@@ -489,18 +428,6 @@ traffic patterns harder to figure out by network traffic observers.
 
 See [curl issue 5398](https://github.com/curl/curl/issues/5398)
 
-## Support Authority Information Access certificate extension (AIA)
-
-AIA can provide various things like certificate revocation lists but more
-importantly information about intermediate CA certificates that can allow
-validation path to be fulfilled when the HTTPS server does not itself provide
-them.
-
-Since AIA is about downloading certs on demand to complete a TLS handshake, it
-is probably a bit tricky to get done right and a serious privacy leak.
-
-See [curl issue 2793](https://github.com/curl/curl/issues/2793)
-
 ## Some TLS options are not offered for HTTPS proxies
 
 Some TLS related options to the command line tool and libcurl are only
@@ -509,13 +436,6 @@ provided for the server and not for HTTPS proxies. `--proxy-tls-max`,
 this see: https://curl.se/libcurl/c/tls-options.html
 
 [curl issue 12286](https://github.com/curl/curl/issues/12286)
-
-## Make sure we forbid TLS 1.3 post-handshake authentication
-
-RFC 8740 explains how using HTTP/2 must forbid the use of TLS 1.3
-post-handshake authentication. We should make sure to live up to that.
-
-See [curl issue 5396](https://github.com/curl/curl/issues/5396)
 
 ## Support the `clienthello` extension
 
@@ -660,15 +580,6 @@ deems that it might be helpful. Perhaps, if it has more transfers to add and
 the existing transfers make the CPU busy enough and there are more cores
 available.
 
-## sync
-
-`curl --sync http://example.com/feed[1-100].rss` or
-`curl --sync http://example.net/{index,calendar,history}.html`
-
-Downloads a range or set of URLs using the remote name, but only if the remote
-file is newer than the local file. A `Last-Modified` HTTP date header should
-also be used to set the mod date on the downloaded file.
-
 ## glob posts
 
 Globbing support for `-d` and `-F`, as in `curl -d "name=foo[0-9]" URL`. This
@@ -703,24 +614,6 @@ partial lines from several sources.
 
 Allows a user to better specify exactly which error code(s) that are fine and
 which are errors for their specific uses cases
-
-## Choose the name of file in braces for complex URLs
-
-When using braces to download a list of URLs and you use complicated names
-in the list of alternatives, it could be handy to allow curl to use other
-names when saving.
-
-Consider a way to offer that. Possibly like
-`{partURL1:name1,partURL2:name2,partURL3:name3}` where the name following the
-colon is the output name.
-
-See [curl issue 221](https://github.com/curl/curl/issues/221)
-
-## improve how curl works in a Windows console window
-
-If you pull the scroll bar when transferring with curl in a Windows console
-window, the transfer is interrupted and can get disconnected. This can
-probably be improved. See [curl issue 322](https://github.com/curl/curl/issues/322)
 
 ## Windows: set attribute 'archive' for completed downloads
 
@@ -865,6 +758,16 @@ was downloaded in the previous attempt but truncates and restarts at the
 original position where it was at before the previous failed attempt. See
 https://curl.se/mail/lib-2008-01/0080.html
 
+## resumable uploads
+
+There is a [pending
+RFC](https://datatracker.ietf.org/doc/draft-ietf-httpbis-resumable-upload/)
+explaining how to do resumable uploads for HTTP.
+
+It probably requires curl to store some amount of state in a file (similar to
+cookies, alt-svc etc) so that an aborted upload can be continued either
+immediately or at a later point.
+
 # Build
 
 ## Enable `PIE` and `RELRO` by default
@@ -957,17 +860,6 @@ sent, when the data is already perfectly accessible where it is when
 `CURLOPT_POSTFIELDS` is used. This is highly inefficient for larger payloads.
 Additionally, libcurl does not support using the read callback for sending
 MQTT which is yet another way to avoid having to hold large payload in memory.
-
-# TFTP
-
-## TFTP does not convert LF to CRLF for `mode=netascii`
-
-RFC 3617 defines that an TFTP transfer can be done using `netascii` mode. curl
-does not support extracting that mode from the URL nor does it treat such
-transfers specifically. It should probably do LF to CRLF translations for
-them.
-
-See [curl issue 12655](https://github.com/curl/curl/issues/12655)
 
 # Gopher
 

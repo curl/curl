@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+--write-out
+</keywords>
+</info>
+<reply>
+<data nocheck="yes">
+HTTP/1.1 503 Error: try later
+Content-Length: 6
+Connection: close
+
+hello
+</data>
+</reply>
+
+<client>
+<server>
+http
+</server>
+<name>
+%{num_headers} with a colon in the status line
+</name>
+<command>
+http://%HOSTIP:%HTTPPORT/%TESTNUMBER --write-out %{num_headers}
+</command>
+</client>
+
+<verify>
+<stdout nonewline="yes">
+HTTP/1.1 503 Error: try later
+Content-Length: 6
+Connection: close
+
+hello
+2
+</stdout>
+<protocol crlf="headers">
+GET /%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+User-Agent: curl/%VERSION
+Accept: */*
+
+</protocol>
+</verify>
+</testcase>

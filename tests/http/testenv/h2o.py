@@ -28,8 +28,8 @@ import signal
 import socket
 import subprocess
 import time
-from datetime import datetime, timedelta, timezone
-from typing import ClassVar, Dict, Optional
+from datetime import UTC, datetime, timedelta
+from typing import ClassVar
 
 from .curl import CurlClient
 from .env import Env
@@ -64,11 +64,11 @@ class H2o:
         return self._port
 
     @property
-    def h1_port(self) -> Optional[int]:
+    def h1_port(self) -> int | None:
         return getattr(self, "_h1_port", None)
 
     @property
-    def h2_port(self) -> Optional[int]:
+    def h2_port(self) -> int | None:
         return getattr(self, "_h2_port", None)
 
     def close_log(self):
@@ -183,12 +183,12 @@ class H2o:
             running = self._process
             self._process = None
             os.kill(running.pid, signal.SIGQUIT)
-            end_wait = datetime.now(timezone.utc) + timedelta(seconds=5)
+            end_wait = datetime.now(UTC) + timedelta(seconds=5)
             exited = False
             if not self.start(wait_live=False):
                 self._process = running
                 return False
-            while datetime.now(timezone.utc) < end_wait:
+            while datetime.now(UTC) < end_wait:
                 try:
                     self._log("debug", f"waiting for h2o({running.pid}) to exit.")
                     running.wait(1)
@@ -201,7 +201,7 @@ class H2o:
                 except subprocess.TimeoutExpired:
                     self._log("warning", f"h2o({running.pid}), not shut down yet.")
                     os.kill(running.pid, signal.SIGQUIT)
-            if not exited and datetime.now(timezone.utc) >= end_wait:
+            if not exited and datetime.now(UTC) >= end_wait:
                 self._log("error", f"h2o({running.pid}), terminate forcefully.")
                 os.kill(running.pid, signal.SIGKILL)
                 running.terminate()
@@ -213,14 +213,14 @@ class H2o:
         self,
         live: bool,
         timeout: timedelta,
-        url: Optional[str] = None,
+        url: str | None = None,
         log_prefix: str = "h2o",
     ):
         curl = CurlClient(env=self.env, run_dir=self._tmp_dir)
-        try_until = datetime.now(timezone.utc) + timeout
+        try_until = datetime.now(UTC) + timeout
         if url is None:
             url = f"https://{self._domain}:{self._port}/"
-        while datetime.now(timezone.utc) < try_until:
+        while datetime.now(UTC) < try_until:
             if live:
                 r = curl.http_get(url=url, extra_args=[
                     '--trace', 'curl.trace', '--trace-time', '--insecure'
@@ -247,7 +247,7 @@ class H2o:
 class H2oServer(H2o):
     """h2o HTTP/3 server for testing."""
 
-    PORT_SPECS: ClassVar[Dict[str, int]] = {
+    PORT_SPECS: ClassVar[dict[str, int]] = {
         "h2o_https": socket.SOCK_STREAM,
     }
 
@@ -264,7 +264,7 @@ class H2oServer(H2o):
     def initial_start(self):
         super().initial_start()
 
-        def startup(ports: Dict[str, int]) -> bool:
+        def startup(ports: dict[str, int]) -> bool:
             self._port = ports["h2o_https"]
             if self.start():
                 self.env.update_ports(ports)
@@ -330,7 +330,7 @@ class H2oProxy(H2o):
     def initial_start(self):
         super().initial_start()
 
-        def startup(ports: Dict[str, int]) -> bool:
+        def startup(ports: dict[str, int]) -> bool:
             self._port = ports["h2o_h3proxys"]
             self._h2_port = ports["h2o_h2proxys"]
             self._h1_port = ports["h2o_proxys"]
@@ -420,14 +420,14 @@ error-log: {self._error_log}
         self,
         live: bool,
         timeout: timedelta,
-        url: Optional[str] = None,
+        url: str | None = None,
         log_prefix: str = "h2o",
     ):
         curl = CurlClient(env=self.env, run_dir=self._tmp_dir)
-        try_until = datetime.now(timezone.utc) + timeout
+        try_until = datetime.now(UTC) + timeout
         if url is None:
             url = f"https://{self.env.proxy_domain}:{self._port}/"
-        while datetime.now(timezone.utc) < try_until:
+        while datetime.now(UTC) < try_until:
             if live:
                 r = curl.http_get(
                     url=url, extra_args=["--trace", "curl.trace", "--trace-time"]

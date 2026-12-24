@@ -2716,6 +2716,7 @@ typedef enum {
   H1_HD_TE,
   H1_HD_ACCEPT_ENCODING,
   H1_HD_REFERER,
+  H1_HD_PRIORITY,
 #ifndef CURL_DISABLE_PROXY
   H1_HD_PROXY_CONNECTION,
 #endif
@@ -2814,6 +2815,15 @@ static CURLcode http_add_hd(struct Curl_easy *data,
        !Curl_checkheaders(data, STRCONST("Referer")))
       result = curlx_dyn_addf(req, "Referer: %s\r\n",
                               Curl_bufref_ptr(&data->state.referer));
+    break;
+
+  case H1_HD_PRIORITY:
+    if((data->set.priority.rfc9218 != CURL_HTTP_PRIO_U3) &&
+       !Curl_checkheaders(data, STRCONST("Priority"))) {
+      char buf[128];
+      Curl_http_prio_hd_val(&data->set.priority, buf, sizeof(buf));
+      result = curlx_dyn_addf(req, "Priority: %s\r\n", buf);
+    }
     break;
 
 #ifndef CURL_DISABLE_PROXY
@@ -3027,7 +3037,7 @@ static statusline checkprotoprefix(struct Curl_easy *data,
                                    const char *s, size_t len)
 {
 #ifndef CURL_DISABLE_RTSP
-  if(conn->scheme->protocol & CURLPROTO_RTSP)
+  if(conn->scheme->protocol & PROTO_FAMILY_RTSP)
     return checkrtspprefix(data, s, len);
 #else
   (void)conn;
@@ -3566,7 +3576,7 @@ static CURLcode http_header(struct Curl_easy *data,
 
   if(!result) {
     struct connectdata *conn = data->conn;
-    if(conn->scheme->protocol & CURLPROTO_RTSP)
+    if(conn->scheme->protocol & PROTO_FAMILY_RTSP)
       result = Curl_rtsp_parseheader(data, hd);
   }
   return result;
@@ -3855,8 +3865,12 @@ static CURLcode http_handle_send_error(struct Curl_easy *data)
   struct connectdata *conn = data->conn;
   struct SingleRequest *k = &data->req;
   CURLcode result = CURLE_OK;
+  /* No resend if the application set the Expect header, since the new request
+     would send it again. */
+  bool resend = (k->httpcode == 417) && http_exp100_is_selected(data) &&
+                !Curl_checkheaders(data, STRCONST("Expect"));
 
-  if(!data->req.authneg && !conn->bits.close &&
+  if(!data->req.authneg && (!conn->bits.close || resend) &&
      !Curl_creader_will_rewind(data)) {
     /*
      * General treatment of errors when about to send data.
@@ -3866,7 +3880,8 @@ static CURLcode http_handle_send_error(struct Curl_easy *data)
      * The check for close above is done because if something
      * else has already deemed the connection to get closed then
      * something else should have considered the big picture and
-     * we avoid this check.
+     * we avoid this check. The resend after a 417 uses a new
+     * connection anyway.
      */
 
     switch(data->state.httpreq) {
@@ -3879,7 +3894,7 @@ static CURLcode http_handle_send_error(struct Curl_easy *data)
        * mark the connection for closure after we have read the
        * entire response. */
       if(!Curl_req_done_sending(data)) {
-        if((k->httpcode == 417) && http_exp100_is_selected(data)) {
+        if(resend) {
           /* 417 Expectation Failed - try again without the Expect header. The
              announced request body has not been (completely) sent and the
              server may still expect it on this connection, so it cannot be
@@ -3976,7 +3991,7 @@ static CURLcode http_on_response(struct Curl_easy *data,
 
   if((k->size == -1) && !k->chunk && !conn->bits.close &&
      (k->httpversion == 11) &&
-     !(conn->scheme->protocol & CURLPROTO_RTSP) &&
+     !(conn->scheme->protocol & PROTO_FAMILY_RTSP) &&
      data->state.httpreq != HTTPREQ_HEAD) {
     /* On HTTP 1.1, when connection is not to get closed, but no
        Content-Length nor Transfer-Encoding chunked have been received,
@@ -4034,7 +4049,7 @@ static CURLcode http_on_response(struct Curl_easy *data,
      with Content-Length (RFC 2326 section 12.14). Read it instead of
      treating it as excess data, unless the application asked for no body
      with CURLOPT_NOBODY. */
-  if((conn->scheme->protocol & CURLPROTO_RTSP) && data->req.no_body &&
+  if((conn->scheme->protocol & PROTO_FAMILY_RTSP) && data->req.no_body &&
      !data->set.opt_no_body && (k->size > 0))
     data->req.no_body = FALSE;
 #endif
@@ -4181,7 +4196,7 @@ static CURLcode http_rw_hd(struct Curl_easy *data,
         }
       }
     }
-    else if(data->conn->scheme->protocol & CURLPROTO_RTSP) {
+    else if(data->conn->scheme->protocol & PROTO_FAMILY_RTSP) {
       const char *p = hd;
       struct Curl_str ver;
       curl_off_t status;
@@ -4921,6 +4936,24 @@ CURLcode Curl_http_setup_filters(struct Curl_easy *data,
       CURL_TRC_CF(data, cf, "using HTTP/1.x");
   }
   return CURLE_OK;
+}
+
+void Curl_http_prio_init(struct http_priority *prio)
+{
+  memset(prio, 0, sizeof(*prio));
+#ifdef USE_HTTP2
+  prio->rfc7540 = 16; /* NGHTTP2_DEFAULT_WEIGHT */
+#endif
+  prio->rfc9218 = CURL_HTTP_PRIO_U3;
+}
+
+size_t Curl_http_prio_hd_val(struct http_priority *prio,
+                           char *buf, size_t buflen)
+{
+  int i = curl_msnprintf(buf, buflen, "u=%u%s",
+                        (prio->rfc9218 & 0x07U),
+                        (prio->rfc9218 & CURL_HTTP_PRIO_I) ? ", i" : "");
+  return (i < 0) ? 0 : (size_t)i;
 }
 
 /*

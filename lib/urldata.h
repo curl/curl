@@ -439,13 +439,6 @@ struct auth {
                      auth multipass negotiation */
 };
 
-#ifdef USE_NGHTTP2
-struct Curl_data_prio_node {
-  struct Curl_data_prio_node *next;
-  struct Curl_easy *data;
-};
-#endif
-
 /* Timers */
 typedef enum {
   EXPIRE_100_TIMEOUT,
@@ -611,6 +604,7 @@ struct UrlState {
   BIT(cookie_engine);
 #endif
   BIT(prefer_ascii);   /* ASCII rather than binary */
+  BIT(netascii);       /* ASCII uploads use TFTP netascii line ends */
 #ifdef CURL_LIST_ONLY_PROTOCOL
   BIT(list_only);      /* list directory contents */
 #endif
@@ -960,6 +954,9 @@ struct UserDefined {
 #ifndef CURL_DISABLE_TFTP
   uint16_t tftp_blksize;    /* in bytes, 0 means use default */
 #endif
+#ifndef CURL_DISABLE_HTTP
+  struct http_priority priority;
+#endif
 #ifndef CURL_DISABLE_RTSP
   uint8_t rtspreq; /* RTSP request type */
 #endif
@@ -1191,8 +1188,9 @@ struct Curl_easy {
   struct curl_tlssessioninfo tsi; /* Information about the TLS session, only
                                      valid after a client has asked for it */
   uint32_t master_mid; /* if set, this transfer belongs to a master */
-  uint8_t mstate;  /* the handle's state (CURLMstate) */
-  uint8_t done;  /* previous result (CURLcode), passed on to multi_done() */
+  uint8_t mstate;  /* the handle's multi state (CURLMstate) */
+  uint8_t mstate_prev;  /* the handle's previous multi state (CURLMstate) */
+  uint8_t mstate_result;  /* previous result of mstate (CURLcode) */
 };
 
 #define CURL_EASY_STR(d, id) \

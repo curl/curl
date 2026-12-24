@@ -119,6 +119,9 @@ static CURLcode test_lib571(const char *URL)
   easy_setopt(curl, CURLOPT_INTERLEAVEFUNCTION, rtp_write);
   easy_setopt(curl, CURLOPT_TIMEOUT, 30L);
   easy_setopt(curl, CURLOPT_VERBOSE, 1L);
+  /* for rtsps://, like --insecure */
+  easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
+  easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
   easy_setopt(curl, CURLOPT_WRITEDATA, protofile);
 
   easy_setopt(curl, CURLOPT_RTSP_TRANSPORT, "RTP/AVP/TCP;interleaved=0-1");

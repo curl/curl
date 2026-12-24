@@ -250,7 +250,6 @@ struct OperationConfig {
                                for DoH */
   BIT(proxy_insecure_ok);   /* set TRUE to allow insecure SSL connects
                                for proxy */
-  BIT(terminal_binary_ok);
   BIT(verifystatus);
   BIT(doh_verifystatus);
   BIT(create_dirs);

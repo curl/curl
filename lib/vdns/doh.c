@@ -343,10 +343,11 @@ static CURLcode doh_probe_run(struct Curl_easy *data,
   /* Inherit *some* SSL options from the user's transfer. This is a
       best-guess as to which options are needed for compatibility. #3661
 
-      Note DoH does not inherit the user's proxy server so proxy SSL settings
-      have no effect and are not inherited. If that changes then two new
-      options should be added to check doh proxy insecure separately,
-      CURLOPT_DOH_PROXY_SSL_VERIFYHOST and CURLOPT_DOH_PROXY_SSL_VERIFYPEER.
+      Note DoH does not inherit the user's proxy server or proxy SSL settings,
+      but it does use a proxy set in the environment. If the proxy SSL
+      settings get inherited then two new options should be added to check doh
+      proxy insecure separately, CURLOPT_DOH_PROXY_SSL_VERIFYHOST and
+      CURLOPT_DOH_PROXY_SSL_VERIFYPEER.
       */
   doh->set.ssl.custom_cafile = data->set.ssl.custom_cafile;
   doh->set.ssl.custom_capath = data->set.ssl.custom_capath;
