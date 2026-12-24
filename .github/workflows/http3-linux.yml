@@ -772,6 +772,8 @@ jobs:
           echo '-----------'
           find quiche/target/release/build/boring-sys/*/out/boringssl -maxdepth 1 -name include
           echo '-----------'
+          find quiche/target/release/build/boring-sys/7a1e0bcc9da212bf/out/boringssl/include | sort
+          echo '-----------'
           find quiche/target/release/build/boring-sys/*/out/boringssl -maxdepth 1 -name include -exec ln -vsf -- '../../../{}' quiche/boringssl \;
           # Reduce cached blob size
           rm -rf quiche/target/release/build/boring-sys/*/out/build/CMakeFiles
