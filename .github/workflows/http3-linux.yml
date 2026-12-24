@@ -748,15 +748,15 @@ jobs:
       - name: 'cache quiche'
         if: ${{ matrix.build.name == 'quiche' }}
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        id: cache2-quiche
+        id: cache1-quiche
         env:
-          cache-name: cache2-quiche
+          cache-name: cache1-quiche
         with:
           path: ~/quiche
           key: ${{ runner.os }}-http3-build-${{ env.cache-name }}-${{ env.QUICHE_VERSION }}-${{ runner.arch }}
 
       - name: 'build quiche and boringssl'
-        if: ${{ matrix.build.name == 'quiche' && !steps.cache2-quiche.outputs.cache-hit }}
+        if: ${{ matrix.build.name == 'quiche' && !steps.cache1-quiche.outputs.cache-hit }}
         run: |
           cd ~
           git clone --quiet --depth 1 --branch "${QUICHE_VERSION}" --recursive https://github.com/cloudflare/quiche
@@ -769,12 +769,7 @@ jobs:
           cd ..
           mkdir -p quiche/boringssl/lib
           find quiche/target/release \( -name libcrypto.a -o -name libssl.a \) -exec ln -vnf -- '{}' quiche/boringssl/lib \;
-          echo '-----------'
-          find quiche/target/release/build/boring-sys/*/out/boringssl -maxdepth 1 -name include
-          echo '-----------'
-          find quiche/target/release/build/boring-sys/7a1e0bcc9da212bf/out/boringssl/include | sort
-          echo '-----------'
-          find quiche/target/release/build/boring-sys/*/out/boringssl -maxdepth 1 -name include -exec ln -vsf -- '../../../{}' quiche/boringssl \;
+          find quiche/target/release/build/boring-sys/*/out/boringssl -maxdepth 1 -name include -exec ln -vsf -- '../../{}' quiche/boringssl \;
           # Reduce cached blob size
           rm -rf quiche/target/release/build/boring-sys/*/out/build/CMakeFiles
           rm -rf quiche/target/release/deps
