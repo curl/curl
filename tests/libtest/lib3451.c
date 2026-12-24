@@ -77,6 +77,7 @@ static CURLcode test_lib3451(const char *URL)
   easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, t3451_xferinfo);
   easy_setopt(curl, CURLOPT_XFERINFODATA, &st);
   easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
+  easy_setopt(curl, CURLOPT_VERBOSE, 1L);
 
   result = curl_easy_perform(curl);
 

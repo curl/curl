@@ -1267,9 +1267,12 @@ struct CookieInfo *Curl_cookie_init(void)
  *
  * If 'flags' has the COOKIE_NOSESSION bit set, discard all "session cookies"
  * read from file.
+ *
+ * '*readp' is set TRUE if the file could be opened and was read. A missing
+ * file or a directory is not an error, but leaves it FALSE.
  */
 static CURLcode cookie_load(struct Curl_easy *data, const char *file,
-                            struct CookieInfo *ci, int flags)
+                            struct CookieInfo *ci, int flags, bool *readp)
 {
   FILE *handle = NULL;
   CURLcode result = CURLE_OK;
@@ -1279,6 +1282,7 @@ static CURLcode cookie_load(struct Curl_easy *data, const char *file,
   DEBUGASSERT(file);
 
   ci->running = FALSE; /* this is not running, this is init */
+  *readp = FALSE;
 
   if(file && *file) {
     if(!strcmp(file, "-"))
@@ -1340,6 +1344,7 @@ static CURLcode cookie_load(struct Curl_easy *data, const char *file,
 
     if(handle)
       curlx_fclose(handle);
+    *readp = TRUE;
   }
   data->state.cookie_engine = TRUE;
   ci->running = TRUE; /* now, we are running */
@@ -1347,11 +1352,35 @@ static CURLcode cookie_load(struct Curl_easy *data, const char *file,
   return result;
 }
 
+static bool cookie_file_in(const struct curl_slist *l, const char *file)
+{
+  for(; l; l = l->next)
+    if(!strcmp(l->data, file))
+      return TRUE;
+  return FALSE;
+}
+
+/* A file read with COOKIE_NOSESSION lacks its session cookies, so it only
+   counts as read for a load that drops them too */
+static bool cookie_file_loaded(const struct CookieInfo *ci, const char *file,
+                               int flags)
+{
+  if(cookie_file_in(ci->loaded, file))
+    return TRUE;
+  return (flags & COOKIE_NOSESSION) &&
+    cookie_file_in(ci->loaded_nosession, file);
+}
+
 /*
  * Load cookies from all given cookie files (CURLOPT_COOKIEFILE).
+ *
+ * This runs before every transfer. A file already read into the jar is
+ * skipped unless 'reload' is set, as reading it again is costly for a big jar
+ * and only adds back what the jar already holds. A file that could not be
+ * read is tried again next time.
  */
 CURLcode Curl_cookie_loadfiles(struct Curl_easy *data,
-                               int flags)
+                               int flags, bool reload)
 {
   CURLcode result = CURLE_OK;
   struct curl_slist *list = data->state.cookielist;
@@ -1364,7 +1393,16 @@ CURLcode Curl_cookie_loadfiles(struct Curl_easy *data,
     else {
       data->state.cookie_engine = TRUE;
       while(list) {
-        result = cookie_load(data, list->data, data->cookies, flags);
+        bool loaded = cookie_file_loaded(data->cookies, list->data, flags);
+        if(!loaded || reload) {
+          bool fileread;
+          result = cookie_load(data, list->data, data->cookies, flags,
+                               &fileread);
+          if(!result && fileread && !loaded)
+            result = Curl_slist_add((flags & COOKIE_NOSESSION) ?
+                                    &data->cookies->loaded_nosession :
+                                    &data->cookies->loaded, list->data);
+        }
         if(result)
           break;
         list = list->next;
@@ -1678,6 +1716,9 @@ void Curl_cookie_clearall(struct CookieInfo *ci)
       }
     }
     ci->numcookies = 0;
+    /* the files are read again by the next transfer */
+    Curl_slist_safefree(&ci->loaded);
+    Curl_slist_safefree(&ci->loaded_nosession);
   }
 }
 
@@ -1707,6 +1748,8 @@ void Curl_cookie_clearsess(struct CookieInfo *ci)
       }
     }
   }
+  /* the session cookies from files are read again by the next transfer */
+  Curl_slist_safefree(&ci->loaded);
 }
 
 /*

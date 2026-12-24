@@ -780,6 +780,7 @@ struct cf_socket_ctx {
 #ifndef CURL_DISABLE_BINDLOCAL
  struct Curl_sockaddr_storage sa_local; /* for local binds */
   struct Curl_peer *bind_peer;       /* in case we need to resolve */
+  uint16_t port_offset;              /* within the local port range */
 #endif
   struct ip_quadruple ip;            /* The IP quadruple 2x(addr+port) */
   struct curltime started_at;        /* when socket was created */
@@ -1128,6 +1129,16 @@ out:
 }
 
 #ifndef CURL_DISABLE_BINDLOCAL
+static bool cf_socket_next_port(struct cf_socket_ctx *ctx,
+                                struct Curl_easy *data)
+{
+  if((ctx->port_offset + 1 >= data->set.localportrange) ||
+     (data->set.localport + ctx->port_offset >= UINT16_MAX))
+    return FALSE;
+  ctx->port_offset++;
+  return TRUE;
+}
+
 static CURLcode cf_socket_bind_local_port(struct Curl_cfilter *cf,
                                           struct Curl_easy *data)
 {
@@ -1139,7 +1150,6 @@ static CURLcode cf_socket_bind_local_port(struct Curl_cfilter *cf,
   int sockerr;
   unsigned short port = data->set.localport; /* use this port number, 0 for
                                                 "random" */
-  int portnum = data->set.localportrange;
 
   if(!ctx->sa_local_set && !port)  /* nothing to do */
     return CURLE_OK;
@@ -1181,19 +1191,8 @@ static CURLcode cf_socket_bind_local_port(struct Curl_cfilter *cf,
 #endif
 
   for(;;) {
-    if(bind(ctx->sock, psa, sa_size) >= 0) {
-      /* we succeeded to bind */
-      infof(data, "Local port: %hu", port);
-      conn->bits.bound = TRUE;
-      return CURLE_OK;
-    }
-
-    if(--portnum > 0) {
-      port++; /* try next port */
-      if(port == 0)
-        break;
-      infof(data, "Bind to local port %d failed, trying next", port - 1);
-      /* We reuse/clobber the port variable here below */
+    if(ctx->port_offset) {
+      port = curlx_sltous(data->set.localport + ctx->port_offset);
       if(psa->sa_family == AF_INET)
         ((struct sockaddr_in *)&ctx->sa_local)->sin_port = htons(port);
 #ifdef USE_IPV6
@@ -1201,8 +1200,16 @@ static CURLcode cf_socket_bind_local_port(struct Curl_cfilter *cf,
         ((struct sockaddr_in6 *)&ctx->sa_local)->sin6_port = htons(port);
 #endif
     }
-    else
+    if(bind(ctx->sock, psa, sa_size) >= 0) {
+      /* we succeeded to bind */
+      infof(data, "Local port: %hu", port);
+      conn->bits.bound = TRUE;
+      return CURLE_OK;
+    }
+
+    if(!cf_socket_next_port(ctx, data))
       break;
+    infof(data, "Bind to local port %d failed, trying next", port);
   }
   data->state.os_errno = sockerr = SOCKERRNO;
   failf(data, "bind failed with errno %d: %s",
@@ -1375,13 +1382,10 @@ static CURLcode cf_socket_bind_local_sa(struct Curl_cfilter *cf,
   }
 
   if(!iface_in || host_in) {
-    /* options may specify a hostname/address. Try to resolve it. */
-    uint8_t dns_queries = (af == AF_INET) ?
-                          CURL_DNSQ_A : (CURL_DNSQ_A | CURL_DNSQ_AAAA);
-#ifdef USE_IPV6
-    if(af == AF_INET6)
-      dns_queries = CURL_DNSQ_AAAA;
-#endif
+    /* options may specify a hostname/address. Try to resolve it.
+     * Ask for all address families the connection may use: the attempts
+     * for the other family share the same DNS filter for this name. */
+    uint8_t dns_queries = Curl_resolv_dns_queries(data, conn->ip_version);
 
     CURL_TRC_CF(data, cf, "bind: resolving '%s' type '%s'",
                 host, Curl_resolv_query_str(dns_queries));
@@ -1755,6 +1759,18 @@ out:
           curlx_strerror(ctx->sockerr, buffer, sizeof(buffer)) :
           curl_easy_strerror(result)
           );
+#ifndef CURL_DISABLE_BINDLOCAL
+    /* Windows may report a port in TIME_WAIT as busy only on connect. */
+    if((ctx->sockerr == SOCKEADDRINUSE) && data->set.localport &&
+       ctx->sa_local_set && cf_socket_next_port(ctx, data)) {
+      cf->chain->sock = CURL_SOCKET_BAD;
+      ctx->sockerr = 0;
+      data->state.os_errno = 0;
+      ctx->state = CF_CTX_ST_INIT;
+      Curl_multi_mark_dirty(data);
+      return CURLE_OK;
+    }
+#endif
     ctx->state = CF_CTX_ST_SOCK_ERR;
     *done = FALSE;
   }

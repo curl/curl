@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+FILE
+binary-stdout
+globbing
+</keywords>
+</info>
+
+<client>
+<features>
+file
+Debug
+</features>
+<server>
+file
+</server>
+<setenv>
+CURL_ISATTY=yes
+</setenv>
+<name>
+Explicit stdout for binary URL globs
+</name>
+<command option="no-include">
+--output - file://%FILE_PWD/%LOGDIR/data%TESTNUMBER[1-2]
+</command>
+<file name="%LOGDIR/data%TESTNUMBER1" nonewline="yes">
+A%hex[%00]hex%
+</file>
+<file1 name="%LOGDIR/data%TESTNUMBER2" nonewline="yes">
+A%hex[%00]hex%
+</file1>
+</client>
+
+<verify>
+<stdout nonewline="yes">
+A%hex[%00]hex%A%hex[%00]hex%
+</stdout>
+<errorcode>
+0
+</errorcode>
+</verify>
+</testcase>

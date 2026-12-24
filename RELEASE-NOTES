@@ -1,17 +1,48 @@
-curl and libcurl 8.24.1
+curl and libcurl 8.25.0
 
  Public curl releases:         279
  Command line options:         278
  curl_easy_setopt() options:   312
  Public functions in libcurl:  100
- Authors:                      1635
- Contributors:                 3983
+ Authors:                      1641
+ Contributors:                 3990
 
 This release includes the following changes:
 
+ o curl: support glob ranges going downwards [155]
 
 This release includes the following bugfixes:
 
+ o ftp: finish sending postquote commands before reading replies [85]
+ o wolfssl: support CRL files for servers and HTTPS proxies [106]
+ o cf-socket: resolve the bind name for all address families [123]
+ o docs: clarify how mime structures and easy handles interact [124]
+ o docs: document building on Windows with MSVC and vcpkg [125]
+ o docs: correct NO_PROXY domain matching description [126]
+ o docs: IPv6 address literals are recognized [127]
+ o docs: encode each form field separately for --data-urlencode [128]
+ o docs: use lowercase flag names and the documented minus prefix for [129]
+ o configure: make HTTPS-RR require threaded resolver or c-ares [130]
+ o docs: remove obsolete Kerberos FTP instructions [131]
+ o CURLOPT_PROXYHEADER: mention custom headers and connection reuse [132]
+ o docs: clean up deprecated TLS-SRP options [133]
+ o http_aws_sigv4: decode path escapes before signing for S3 [134]
+ o ngtcp2: tell nghttp3 when a stream is cancelled [135]
+ o cmake: make HTTPS-RR require threaded resolver or c-ares [136]
+ o http: keep CURLOPT_PORT when the same URL is requested again [138]
+ o tool_operate: honor --silent for output glob errors [139]
+ o multi: do not reuse a connection after a transfer timeout [141]
+ o schannel: avoid moving encrypted data after each TLS record [142]
+ o mime: fix a busy loop when the data ends on a small read [143]
+ o ftp: reject upload resume beyond the source size [144]
+ o rustls: pass the provider to random and test APIs [146]
+ o rustls: select the default crypto provider in one place [147]
+ o rustls: load client keys with the selected provider [148]
+ o rustls: use the selected provider for certificate verification [149]
+ o rustls: separate provider setup from client configuration [150]
+ o rustls: centralize client config builder cleanup [151]
+ o rustls: initialize rustls_result with RUSTLS_RESULT_OK [152]
+ o tool_progress: fix an unlikely division by zero [153]
  o BINDINGS: add Gabriel for Swift [27]
  o build: drop LDAPS toggle, always enable with LDAP [86]
  o cf-h2-proxy: silence gcc-17 `-Wnull-dereference` warning [112]
@@ -151,15 +182,18 @@ advice from friends like these:
 
   0x5t4l1n, adeadman on github, Ali Mustafa, Andrew Hutson, Andrew Kirillov,
   Arsenio Zolotarini, AYMENJD, Bob Swanson, Christian Sagstetter,
-  ᴄʜʀɪsᴛᴏᴘʜᴇʀ ᴍᴇɴɢ, dajiaohuang, Daniel Stenberg, Enfilade,
+  ᴄʜʀɪsᴛᴏᴘʜᴇʀ ᴍᴇɴɢ, dajiaohuang, Daniel McCarney, Daniel Stenberg, Enfilade,
   EntropyRoot on github, etipton-splunk on github, freedom-winds,
-  Graham Campbell, Guido Iaquinti, Hammadh7, Hugo Almeida, Ion Bazan,
-  Jelly-RayTian on github, Kirill Petunin, lingyicute, Martin Mirchev,
-  Mehmet Rıfat Özkal, michael5757 on github, Michael Sadkov, Mike Kruskal,
-  Nikhil, Nikhil Bharti, Nora Qiu, pere-at-pere on github, PohpeDJH,
-  Rahil Sahu, Rainer Jung, renovate[bot], Richard Simmons, Scorpion,
-  Stam Kapetanakis, Stefan Eissing, Vamsi Krishna, Viktor Szakats,
-  whatchamacallem, Wu Mochen, Yibo Liu, Zheng Yu
+  Graham Campbell, Guido Iaquinti, Hammadh7, hongheng, Hugo Almeida, Ion Bazan,
+  Jay Guerette, Jelly-RayTian on github, Jorge Rocamora, Kirill Petunin,
+  lingyicute, lpknv, Martin Mirchev, Mehmet Rıfat Özkal, michael5757 on github,
+  Michael Sadkov, Mike Kruskal, Nava, Nikhil, Nikhil Bharti, Nora Qiu,
+  Ossama Moustafa, pere-at-pere on github, PohpeDJH, Rahil Sahu, Rainer Jung,
+  renovate[bot], Richard Simmons, Scorpion, Stam Kapetanakis, Stefan Eissing,
+  ThiruselvamD on github, Treston Cuzzort, Vamsi Krishna, Victor Hugo,
+  Viktor Szakats, whatchamacallem, Wu Mochen, xmsnmo444, Yibo Liu,
+  Zafer Balkan, Zheng Yu
+  (59 contributors)
 
 References to bug reports and discussions on issues:
 
@@ -247,12 +281,14 @@ References to bug reports and discussions on issues:
  [82] = https://curl.se/bug/?i=24483
  [83] = https://curl.se/bug/?i=24515
  [84] = https://curl.se/bug/?i=23783
+ [85] = https://curl.se/bug/?i=24460
  [86] = https://curl.se/bug/?i=24494
  [87] = https://curl.se/bug/?i=24524
  [88] = https://curl.se/bug/?i=24503
  [89] = https://curl.se/bug/?i=24513
  [90] = https://curl.se/bug/?i=24517
  [91] = https://curl.se/bug/?i=24381
+ [92] = https://curl.se/bug/?i=24486
  [93] = https://curl.se/bug/?i=24364
  [94] = https://curl.se/bug/?i=24550
  [95] = https://curl.se/bug/?i=24519
@@ -266,6 +302,7 @@ References to bug reports and discussions on issues:
  [103] = https://curl.se/bug/?i=24498
  [104] = https://curl.se/bug/?i=24502
  [105] = https://curl.se/bug/?i=24512
+ [106] = https://curl.se/bug/?i=24545
  [107] = https://curl.se/bug/?i=24557
  [108] = https://curl.se/bug/?i=24443
  [109] = https://curl.se/bug/?i=24443
@@ -282,3 +319,36 @@ References to bug reports and discussions on issues:
  [120] = https://curl.se/bug/?i=24542
  [121] = https://curl.se/bug/?i=24219
  [122] = https://curl.se/bug/?i=24238
+ [123] = https://curl.se/bug/?i=24576
+ [124] = https://curl.se/bug/?i=24581
+ [125] = https://curl.se/bug/?i=24571
+ [126] = https://curl.se/bug/?i=24605
+ [127] = https://curl.se/bug/?i=24604
+ [128] = https://curl.se/bug/?i=24602
+ [129] = https://curl.se/bug/?i=24601
+ [130] = https://curl.se/bug/?i=24595
+ [131] = https://curl.se/bug/?i=24582
+ [132] = https://curl.se/bug/?i=24598
+ [133] = https://curl.se/bug/?i=24583
+ [134] = https://curl.se/bug/?i=24592
+ [135] = https://curl.se/bug/?i=24599
+ [136] = https://curl.se/bug/?i=24580
+ [137] = https://curl.se/bug/?i=24591
+ [138] = https://curl.se/bug/?i=24587
+ [139] = https://curl.se/bug/?i=24589
+ [140] = https://curl.se/bug/?i=24588
+ [141] = https://curl.se/bug/?i=24518
+ [142] = https://curl.se/bug/?i=24568
+ [143] = https://curl.se/bug/?i=24578
+ [144] = https://curl.se/bug/?i=24570
+ [145] = https://curl.se/bug/?i=24575
+ [146] = https://curl.se/bug/?i=24575
+ [147] = https://curl.se/bug/?i=24575
+ [148] = https://curl.se/bug/?i=24575
+ [149] = https://curl.se/bug/?i=24575
+ [150] = https://curl.se/bug/?i=24575
+ [151] = https://curl.se/bug/?i=24575
+ [152] = https://curl.se/bug/?i=24575
+ [153] = https://curl.se/bug/?i=24569
+ [154] = https://curl.se/bug/?i=24572
+ [155] = https://curl.se/bug/?i=24119

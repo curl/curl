@@ -106,6 +106,8 @@ Bailiff and Bálint Szilakszi,
 
 [Python](https://pypi.org/project/pymcurl/) mcurl by Ganesh Viswanathan
 
+Python: [RedC](https://github.com/AYMENJD/redc) is a high-performance asynchronous HTTP client built on libcurl.
+
 [Q](https://q-lang.sourceforge.net/) The libcurl module is part of the default install
 
 [R](https://cran.r-project.org/package=curl)

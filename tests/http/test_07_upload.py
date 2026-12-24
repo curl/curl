@@ -29,7 +29,6 @@ import os
 import re
 import string
 import sys
-from typing import List, Union
 
 import pytest
 from testenv import CurlClient, Env, ExecResult, LocalClient
@@ -484,7 +483,7 @@ class TestUpload:
             respdata = fr.readlines()
         assert respdata == indata
 
-    def check_download(self, r: ExecResult, count: int, srcfile: Union[str, os.PathLike], curl: CurlClient):
+    def check_download(self, r: ExecResult, count: int, srcfile: str | os.PathLike, curl: CurlClient):
         for i in range(count):
             dfile = curl.download_file(i)
             assert os.path.exists(dfile), f'download {dfile} missing\n{r.dump_logs()}'
@@ -757,7 +756,7 @@ class TestUpload:
         # we might send less before the server handshakes.
         assert 0 < earlydata[1] <= (upload_size + 1024), f'{earlydata}\n{r.dump_logs()}'
 
-    def check_downloads(self, client, r, source: List[str], count: int,
+    def check_downloads(self, client, r, source: list[str], count: int,
                         complete: bool = True):
         for i in range(count):
             dfile = client.download_file(i)

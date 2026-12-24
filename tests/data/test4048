@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+unittest
+SASL
+</keywords>
+</info>
+
+<client>
+<features>
+unittest
+!torture
+</features>
+<name>
+SASL mechanism token length
+</name>
+</client>
+</testcase>

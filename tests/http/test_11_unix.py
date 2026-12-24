@@ -25,8 +25,8 @@
 import logging
 import os
 import socket
+from collections.abc import Generator
 from threading import Thread
-from typing import Generator
 
 import pytest
 from testenv import CurlClient, Env

@@ -18,7 +18,7 @@ tests.
 
 ```sh
 curl> pytest tests/http
-platform darwin -- Python 3.9.15, pytest-6.2.0, py-1.10.0, pluggy-0.13.1
+platform darwin -- Python 3.xx.yy, pytest-x.y.z, pluggy-x.y.z
 rootdir: /Users/sei/projects/curl
 collected 5 items
 

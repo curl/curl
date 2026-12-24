@@ -3192,45 +3192,56 @@ while(1) {
         print STDERR "OUT: $welcome";
     }
 
-    my $full = "";
+    my $pending = "";
 
     while(1) {
-        my $i;
+        # A single sockfilt DATA block can contain more than one FTP
+        # command. Process complete lines before reading more data.
+        my $len = 0;
+        if($proto eq 'ftp') {
+            my $end = index($pending, "\r\n");
+            $len = $end + 2 if($end >= 0);
+        }
+        elsif($pending =~ /\r\n$/) {
+            $len = length($pending);
+        }
 
-        # Now we expect to read DATA\n[hex size]\n[prot], where the [prot]
-        # part only is FTP lingo.
+        if(!$len) {
+            my $i;
 
-        # COMMAND
-        sysread_or_die(\*SFREAD, \$i, 5);
+            # Now we expect to read DATA\n[hex size]\n[prot], where the [prot]
+            # part only is FTP lingo.
 
-        if($i !~ /^DATA/) {
-            logmsg "MAIN sockfilt said $i";
-            if($i =~ /^DISC/) {
-                # disconnect
-                printf SFWRITE "ACKD\n";
-                last;
+            # COMMAND
+            sysread_or_die(\*SFREAD, \$i, 5);
+
+            if($i !~ /^DATA/) {
+                logmsg "MAIN sockfilt said $i";
+                if($i =~ /^DISC/) {
+                    # disconnect
+                    printf SFWRITE "ACKD\n";
+                    last;
+                }
+                next;
             }
+
+            # SIZE of data
+            sysread_or_die(\*SFREAD, \$i, 5);
+
+            my $size = 0;
+            if($i =~ /^([0-9a-fA-F]{4})\n/) {
+                $size = hex($1);
+            }
+
+            # data
+            read_mainsockf(\$input, $size);
+
+            ftpmsg $input;
+            $pending .= $input;
             next;
         }
 
-        # SIZE of data
-        sysread_or_die(\*SFREAD, \$i, 5);
-
-        my $size = 0;
-        if($i =~ /^([0-9a-fA-F]{4})\n/) {
-            $size = hex($1);
-        }
-
-        # data
-        read_mainsockf(\$input, $size);
-
-        ftpmsg $input;
-
-        $full .= $input;
-
-        # Loop until command completion
-        next unless($full =~ /\r\n$/);
-
+        my $full = substr($pending, 0, $len, "");
         # Remove trailing CRLF.
         $full =~ s/[\n\r]+$//;
 
@@ -3299,7 +3310,7 @@ while(1) {
         }
         else {
             sendcontrol "500 Unrecognized command\r\n";
-            last;
+            next; # stay connected to acknowledge DISC
         }
 
         logmsg "< \"$full\"\n";
@@ -3307,8 +3318,6 @@ while(1) {
         if($verbose) {
             print STDERR "IN: $full\n";
         }
-
-        $full = "";
 
         my $delay = $delayreply{$FTPCMD};
         if($delay) {

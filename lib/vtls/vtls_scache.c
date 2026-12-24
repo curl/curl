@@ -1231,6 +1231,7 @@ CURLcode Curl_ssl_session_import(struct Curl_easy *data,
   struct Curl_ssl_scache_peer *peer = NULL;
   struct Curl_ssl_session *s = NULL;
   bool have_lock = FALSE;
+  curl_off_t now;
   CURLcode result;
 
   if(!scache || !sdata || !sdata_len) {
@@ -1245,6 +1246,12 @@ CURLcode Curl_ssl_session_import(struct Curl_easy *data,
   result = Curl_ssl_session_unpack(data, sdata, sdata_len, &s);
   if(result)
     goto out;
+
+  now = time(NULL);
+  if(cf_scache_session_expired(s, now)) {
+    CURL_TRC_SSLS(data, "import, session already expired");
+    goto out;
+  }
 
   Curl_ssl_scache_lock(data);
   have_lock = TRUE;
@@ -1279,7 +1286,7 @@ CURLcode Curl_ssl_session_import(struct Curl_easy *data,
   }
 
   if(peer) {
-    cf_scache_peer_add_session(peer, s, time(NULL));
+    cf_scache_peer_add_session(peer, s, now);
     s = NULL; /* peer is now owner */
     CURL_TRC_SSLS(data, "successfully imported ticket for peer %s, now "
                   "with %zu tickets",

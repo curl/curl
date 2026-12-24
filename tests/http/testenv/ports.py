@@ -25,14 +25,14 @@
 import logging
 import os
 import socket
-from typing import Callable, Dict
+from collections.abc import Callable
 
 from filelock import FileLock
 
 log = logging.getLogger(__name__)
 
 
-def alloc_port_set(port_specs: Dict[str, int]) -> Dict[str, int]:
+def alloc_port_set(port_specs: dict[str, int]) -> dict[str, int]:
     socks = []
     ports = {}
     for name, ptype in port_specs.items():
@@ -45,8 +45,8 @@ def alloc_port_set(port_specs: Dict[str, int]) -> Dict[str, int]:
     return ports
 
 
-def alloc_ports_and_do(port_spec: Dict[str, int],
-                       do_func: Callable[[Dict[str, int]], bool],
+def alloc_ports_and_do(port_spec: dict[str, int],
+                       do_func: Callable[[dict[str, int]], bool],
                        gen_dir, max_tries=1) -> bool:
     lock_file = os.path.join(gen_dir, 'ports.lock')
     with FileLock(lock_file):

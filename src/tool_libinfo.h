@@ -41,6 +41,7 @@ extern const char *proto_ftps;
 extern const char *proto_http;
 extern const char *proto_https;
 extern const char *proto_rtsp;
+extern const char *proto_rtsps;
 extern const char *proto_scp;
 extern const char *proto_sftp;
 extern const char *proto_tftp;

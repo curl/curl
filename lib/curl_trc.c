@@ -357,29 +357,10 @@ void Curl_trc_easy_timers(struct Curl_easy *data)
   }
 }
 
-static const char * const Curl_trc_mstate_names[] = {
-  "INIT",
-  "PENDING",
-  "SETUP",
-  "CONNECT",
-  "CONNECTING",
-  "PROTOCONNECT",
-  "PROTOCONNECTING",
-  "DO",
-  "DOING",
-  "DOING_MORE",
-  "DID",
-  "PERFORMING",
-  "RATELIMITING",
-  "DONE",
-  "COMPLETED",
-  "MSGSENT",
-};
-
 const char *Curl_trc_mstate_name(int state)
 {
-  if((state >= 0) && ((size_t)state < CURL_ARRAYSIZE(Curl_trc_mstate_names)))
-    return Curl_trc_mstate_names[(size_t)state];
+  if((state >= 0) && ((size_t)state < CURL_ARRAYSIZE(mxfer_state)))
+    return mxfer_state[(size_t)state].name;
   return "?";
 }
 

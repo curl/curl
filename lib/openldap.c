@@ -511,7 +511,7 @@ static ber_slen_t ldapsb_cfio_read(Sockbuf_IO_Desc *sbiod, void *buf,
       }
       result = Curl_cf_recv(data, buf, len, &nread);
       CURL_TRC_LDAP(data, "cfio, recv(len=%zu) -> %d, %zu",
-                    len, (int)result, nread);
+                    (size_t)len, (int)result, nread);
       if(result == CURLE_AGAIN) {
         SET_SOCKERRNO(SOCKEWOULDBLOCK);
       }
@@ -539,7 +539,7 @@ static ber_slen_t ldapsb_cfio_write(Sockbuf_IO_Desc *sbiod, void *buf,
       }
       result = Curl_cf_send(data, buf, len, FALSE, &nwritten);
       CURL_TRC_LDAP(data, "cfio, send(len=%zu) -> %d, %zu",
-                    len, (int)result, nwritten);
+                    (size_t)len, (int)result, nwritten);
       li->send_blocked = (result == CURLE_AGAIN);
       if(result == CURLE_AGAIN) {
         SET_SOCKERRNO(SOCKEWOULDBLOCK);

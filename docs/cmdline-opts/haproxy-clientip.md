@@ -11,7 +11,7 @@ Multi: single
 See-also:
   - proxy
 Example:
-  - --haproxy-clientip $IP
+  - --haproxy-clientip 192.0.2.1 $URL
 ---
 
 # `--haproxy-clientip`

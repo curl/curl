@@ -828,13 +828,14 @@ set in (only an asterisk, `*` matches all hosts)
 
 If the hostname matches one of these strings, or the host is within the domain
 of one of these strings, transactions with that node is not done over the
-proxy. When a domain is used, it needs to start with a period. A user can
+proxy. A leading period in a domain is optional. A user can
 specify that both www.example.com and foo.example.com should not use a proxy
 by setting `NO_PROXY` to `.example.com`. By including the full name you can
 exclude specific hostnames, so to make `www.example.com` not use a proxy but
 still have `foo.example.com` do it, set `NO_PROXY` to `www.example.com`.
 
-The usage of the `-x`/`--proxy` flag overrides the environment variables.
+The `-x`/`--proxy` flag overrides the proxy address set in the environment,
+but `NO_PROXY` still applies.
 
 ## Netrc
 

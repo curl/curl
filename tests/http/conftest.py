@@ -26,7 +26,7 @@ import logging
 import os
 import platform
 import sys
-from typing import Generator, Union
+from collections.abc import Generator
 
 import pytest
 from testenv.env import EnvConfig
@@ -105,7 +105,7 @@ def env(pytestconfig, env_config) -> Env:
 
 
 @pytest.fixture(scope='session')
-def danted(env, httpd) -> Generator[Union[Dante, bool], None, None]:
+def danted(env, httpd) -> Generator[Dante | bool, None, None]:
     if Env.has_danted():
         danted = Dante(env=env)
         assert danted.initial_start()
@@ -135,7 +135,7 @@ def httpd(env) -> Generator[Httpd, None, None]:
 
 
 @pytest.fixture(scope="session")
-def nghttpx(env, httpd) -> Generator[Union[Nghttpx, bool], None, None]:
+def nghttpx(env, httpd) -> Generator[Nghttpx | bool, None, None]:
     nghttpx = NghttpxQuic(env=env)
     if nghttpx.exists() and nghttpx.supports_h3():
         nghttpx.clear_logs()
@@ -147,7 +147,7 @@ def nghttpx(env, httpd) -> Generator[Union[Nghttpx, bool], None, None]:
 
 
 @pytest.fixture(scope="session")
-def nghttpx_tcp(env, httpd) -> Generator[Union[Nghttpx, bool], None, None]:
+def nghttpx_tcp(env, httpd) -> Generator[Nghttpx | bool, None, None]:
     nghttpx = NghttpxTcp(env=env)
     if nghttpx.exists():
         nghttpx.clear_logs()
@@ -159,7 +159,7 @@ def nghttpx_tcp(env, httpd) -> Generator[Union[Nghttpx, bool], None, None]:
 
 
 @pytest.fixture(scope="session")
-def nghttpx_fwd(env, httpd) -> Generator[Union[Nghttpx, bool], None, None]:
+def nghttpx_fwd(env, httpd) -> Generator[Nghttpx | bool, None, None]:
     nghttpx = NghttpxFwd(env=env)
     if nghttpx.exists():
         nghttpx.clear_logs()
@@ -171,7 +171,7 @@ def nghttpx_fwd(env, httpd) -> Generator[Union[Nghttpx, bool], None, None]:
 
 
 @pytest.fixture(scope="session")
-def sshd(env: Env) -> Generator[Union[Sshd, bool], None, None]:
+def sshd(env: Env) -> Generator[Sshd | bool, None, None]:
     if env.has_sshd():
         sshd = Sshd(env=env)
         assert sshd.initial_start(), f"{sshd.dump_log()}"
@@ -209,7 +209,7 @@ def server_reset(request, env, httpd, nghttpx):
 
 
 @pytest.fixture(scope="session")
-def h2o_server(env) -> Generator[Union[H2oServer, bool], None, None]:
+def h2o_server(env) -> Generator[H2oServer | bool, None, None]:
     h2o = H2oServer(env=env)
     if env.have_h2o():
         h2o.clear_logs()
@@ -223,7 +223,7 @@ def h2o_server(env) -> Generator[Union[H2oServer, bool], None, None]:
 
 
 @pytest.fixture(scope="session")
-def h2o_proxy(env) -> Generator[Union[H2oProxy, bool], None, None]:
+def h2o_proxy(env) -> Generator[H2oProxy | bool, None, None]:
     h2o = H2oProxy(env=env)
     if env.have_h2o():
         h2o.clear_logs()

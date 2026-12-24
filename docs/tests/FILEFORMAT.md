@@ -217,6 +217,7 @@ Available substitute variables include:
 - `%RESOLVE` - server/resolve command
 - `%RTSP6PORT` - IPv6 port number of the RTSP server
 - `%RTSPPORT` - Port number of the RTSP server
+- `%RTSPSPORT` - Port number of the RTSPS server
 - `%SMTP6PORT` - IPv6 port number of the SMTP server
 - `%SMTPPORT` - Port number of the SMTP server
 - `%SOCKSPORT` - Port number of the SOCKS4/5 server
@@ -516,6 +517,7 @@ Features testable here are:
 - `CharConv`
 - `codeset-utf8` - if the running codeset is UTF-8 capable.
 - `cookies`
+- `crlfile` - the TLS backend supports certificate revocation list files
 - `crypto`
 - `cygwin`
 - `Debug`
