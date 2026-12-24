@@ -195,6 +195,32 @@ my %file_slash = (
     'perm'      => "rw-rw-rw-"
 );
 
+my %file_dos_backslash = (
+    'name'      => "dos\\path.txt",
+    'content'   => "backslash in the name\n",
+    'time'      => "Jan 17 11:01",
+    'dostime'   => "01-17-10  11:01AM",
+    'perm'      => "rw-rw-rw-"
+);
+
+my %file_dos_colon = (
+    'name'      => "C:drive.txt",
+    'content'   => "colon in the name\n",
+    'time'      => "Jan 17 11:01",
+    'dostime'   => "01-17-10  11:01AM",
+    'perm'      => "rw-rw-rw-"
+);
+
+my @dos_files = (
+    \%dir_dot, \%dir_ddot,
+    \%file_chmod1, \%file_chmod2, \%file_chmod3, \%file_chmod4, \%file_chmod5,
+    \%file_empty_file_dat, \%file_file_txt,
+    \%dir_dot_NeXT, \%file_someothertext_txt, \%dir_weirddir_txt
+);
+
+push @dos_files, \%file_dos_backslash, \%file_dos_colon
+    if($^O eq 'MSWin32' || $^O eq 'dos' || $^O eq 'os2');
+
 my %lists = (
     '/fully_simulated/percent/' => {
         'files'   => [ \%file_someothertext_txt, \%file_percent_txt,
@@ -217,10 +243,7 @@ my %lists = (
         'type'    => 'unix'
     },
     '/fully_simulated/DOS/' => {
-        'files'   => [ \%dir_dot, \%dir_ddot,
-                       \%file_chmod1, \%file_chmod2, \%file_chmod3, \%file_chmod4, \%file_chmod5,
-                       \%file_empty_file_dat, \%file_file_txt,
-                       \%dir_dot_NeXT, \%file_someothertext_txt, \%dir_weirddir_txt ],
+        'files'   => \@dos_files,
         'eol'     => "\r\n",
         'type'    => 'dos'
     }
