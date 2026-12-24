@@ -774,6 +774,7 @@ jobs:
           rm -rf quiche/target/release/build/boring-sys/*/out/build/CMakeFiles
           rm -rf quiche/target/release/deps
           du -t 4MB quiche
+          find quiche/boringssl | sort
 
           # include dir: /home/runner/quiche/boringssl/include
           # lib dir:     /home/runner/quiche/boringssl/lib
