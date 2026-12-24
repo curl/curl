@@ -200,7 +200,7 @@ static CURLcode cw_download_limit_hds(struct Curl_easy *data,
   }
   if((data->req.connect_hds_len + data->req.resp_all_hds_len) > max) {
     failf(data, "Too large response headers: %u > %u",
-          data->req.connect_hds_len, max);
+          data->req.connect_hds_len + data->req.resp_all_hds_len, max);
     return CURLE_RECV_ERROR;
   }
   else if(data->info.header_size > (max * 20)) {
