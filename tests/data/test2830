@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP GET
+HTTP CONNECT
+HTTP proxy
+</keywords>
+</info>
+
+<reply>
+<data nocheck="yes">
+HTTP/1.1 200 OK
+Content-Length: 0
+
+</data>
+<connect crlf="yes" nocheck="yes">
+HTTP/1.1 200 OK
+Header-Without-Colon
+
+</connect>
+</reply>
+
+<client>
+<server>
+http
+http-proxy
+</server>
+<features>
+proxy
+</features>
+<name>
+HTTP CONNECT response header without colon
+</name>
+<command>
+http://%HOSTIP:%HTTPPORT/%TESTNUMBER --proxytunnel --proxy http://%HOSTIP:%PROXYPORT -sS
+</command>
+</client>
+
+<verify>
+<errorcode>
+8
+</errorcode>
+<stderr mode="text">
+curl: (8) Header without colon
+</stderr>
+</verify>
+</testcase>

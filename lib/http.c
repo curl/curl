@@ -3699,13 +3699,14 @@ static CURLcode http_size(struct Curl_easy *data)
 }
 
 CURLcode Curl_verify_header(struct Curl_easy *data,
-                            const char *hd, size_t hdlen)
+                            const char *hd, size_t hdlen,
+                            size_t headerline)
 {
-  struct SingleRequest *k = &data->req;
   const char *nul = memchr(hd, '\0', hdlen);
   const char *cr = memchr(hd, '\r', nul ? (size_t)(nul - hd) : hdlen);
   /* CR may only precede the LF, nothing else */
-  if(cr && ((size_t)(cr - hd) < hdlen - 2)) {
+  if(cr && ((hdlen < 2) || ((size_t)(cr - hd) != hdlen - 2) ||
+            (hd[hdlen - 1] != '\n'))) {
     failf(data, "Carriage return found in header");
     return CURLE_WEIRD_SERVER_REPLY;
   }
@@ -3714,10 +3715,10 @@ CURLcode Curl_verify_header(struct Curl_easy *data,
     failf(data, "NUL byte in header");
     return CURLE_WEIRD_SERVER_REPLY;
   }
-  if(k->headerline < 2)
+  if(headerline < 2)
     /* the first "header" is the status-line and it has no colon */
     return CURLE_OK;
-  if(((hd[0] == ' ') || (hd[0] == '\t')) && k->headerline > 2)
+  if(hdlen && ((hd[0] == ' ') || (hd[0] == '\t')) && headerline > 2)
     /* line folding, cannot happen on line 2 */
     ;
   else if(!memchr(hd, ':', hdlen)) {
@@ -4228,7 +4229,7 @@ static CURLcode http_rw_hd(struct Curl_easy *data,
     }
   }
 
-  result = Curl_verify_header(data, hd, hdlen);
+  result = Curl_verify_header(data, hd, hdlen, (size_t)k->headerline);
   if(result)
     return result;
 
