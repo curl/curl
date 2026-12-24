@@ -566,7 +566,7 @@ jobs:
 
           - name: 'wolfssl'
             install_packages: libssh2-1-dev
-            install_steps: skipall
+            tflags: '--min=1880'
             LDFLAGS: -Wl,-rpath,/home/runner/pkg/wolfssl/lib
             PKG_CONFIG_PATH: /home/runner/pkg/wolfssl/lib/pkgconfig:/home/runner/pkg/nghttp3/lib/pkgconfig:/home/runner/pkg/nghttp2/lib/pkgconfig
             configure: >-
