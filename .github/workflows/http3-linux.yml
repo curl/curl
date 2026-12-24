@@ -769,7 +769,7 @@ jobs:
           cd ..
           mkdir -p quiche/boringssl/lib
           find quiche/target/release \( -name libcrypto.a -o -name libssl.a \) -exec ln -vnf -- '{}' quiche/boringssl/lib \;
-          find quiche/target/release/build/boring-sys/*/out/boringssl -maxdepth 1 \( -name include \) -exec ln -vsf -- '../../{}' quiche/boringssl \;
+          find quiche/target/release/build/boring-sys/*/out/boringssl -maxdepth 1 \( -name include \) -exec ln -vsf -- '../../../{}' quiche/boringssl \;
           # Reduce cached blob size
           rm -rf quiche/target/release/build/boring-sys/*/out/build/CMakeFiles
           rm -rf quiche/target/release/deps
