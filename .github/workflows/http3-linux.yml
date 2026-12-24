@@ -748,15 +748,15 @@ jobs:
       - name: 'cache quiche'
         if: ${{ matrix.build.name == 'quiche' }}
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        id: cache1-quiche
+        id: cache2-quiche
         env:
-          cache-name: cache1-quiche
+          cache-name: cache2-quiche
         with:
           path: ~/quiche
           key: ${{ runner.os }}-http3-build-${{ env.cache-name }}-${{ env.QUICHE_VERSION }}-${{ runner.arch }}
 
       - name: 'build quiche and boringssl'
-        if: ${{ matrix.build.name == 'quiche' && !steps.cache1-quiche.outputs.cache-hit }}
+        if: ${{ matrix.build.name == 'quiche' && !steps.cache2-quiche.outputs.cache-hit }}
         run: |
           cd ~
           git clone --quiet --depth 1 --branch "${QUICHE_VERSION}" --recursive https://github.com/cloudflare/quiche
