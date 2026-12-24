@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP GET
+HTTP CONNECT
+HTTP proxy
+chunked Transfer-Encoding
+--next
+</keywords>
+</info>
+
+<reply>
+
+# 1: conflicting duplicate Content-Length
+<connect crlf="yes">
+HTTP/1.1 407 Authorization Required swsbounce
+Proxy-Authenticate: Basic
+Content-Length: 39
+Content-Length: 0
+
+HTTP/1.1 200 Connection established
+
+</connect>
+
+# 2: conflicting comma Content-Length
+<connect1 crlf="yes">
+HTTP/1.1 407 Authorization Required swsbounce
+Proxy-Authenticate: Basic
+Content-Length: 0, 39
+
+HTTP/1.1 200 Connection established
+
+</connect1>
+
+# 3: folded line immediately after status line
+<connect2 crlf="yes">
+HTTP/1.1 200 OK swsbounce
+%SPfolded-after-status-line
+
+</connect2>
+
+# 4: response header without colon
+<connect3 crlf="yes">
+HTTP/1.1 200 OK swsbounce
+Header-Without-Colon
+
+</connect3>
+
+# 5: chunked trailer without colon on 407 CONNECT
+<connect4 crlf="yes">
+HTTP/1.1 407 Authorization Required swsbounce
+Proxy-Authenticate: Basic
+Transfer-Encoding: chunked
+
+0
+Trailer-Without-Colon
+
+</connect4>
+
+# 6: non-space character after status code
+<connect5 crlf="yes">
+HTTP/1.1 200X
+
+</connect5>
+
+</reply>
+
+<client>
+<server>
+http
+</server>
+<features>
+proxy
+</features>
+<name>
+HTTP CONNECT malformed framing and headers
+</name>
+<command>
+http://test.remote.example.com.%TESTNUMBER:1024/path/%TESTNUMBER --proxy http://%HOSTIP:%HTTPPORT --proxy-user testuser:testpass --proxy-anyauth --proxytunnel -sS --next
+http://test.remote.example.com.%TESTNUMBER:1024/path/%TESTNUMBER --proxy http://%HOSTIP:%HTTPPORT --proxy-user testuser:testpass --proxy-anyauth --proxytunnel -sS --next
+http://test.remote.example.com.%TESTNUMBER:1024/path/%TESTNUMBER --proxy http://%HOSTIP:%HTTPPORT --proxytunnel -sS --next
+http://test.remote.example.com.%TESTNUMBER:1024/path/%TESTNUMBER --proxy http://%HOSTIP:%HTTPPORT --proxytunnel -sS --next
+http://test.remote.example.com.%TESTNUMBER:1024/path/%TESTNUMBER --proxy http://%HOSTIP:%HTTPPORT --proxy-user testuser:testpass --proxy-anyauth --proxytunnel --raw -sS --next
+http://test.remote.example.com.%TESTNUMBER:1024/path/%TESTNUMBER --proxy http://%HOSTIP:%HTTPPORT --proxytunnel -sS
+</command>
+</client>
+
+<verify>
+<protocol crlf="headers">
+CONNECT test.remote.example.com.%TESTNUMBER:1024 HTTP/1.1
+Host: test.remote.example.com.%TESTNUMBER:1024
+User-Agent: curl/%VERSION
+Proxy-Connection: Keep-Alive
+
+CONNECT test.remote.example.com.%TESTNUMBER:1024 HTTP/1.1
+Host: test.remote.example.com.%TESTNUMBER:1024
+User-Agent: curl/%VERSION
+Proxy-Connection: Keep-Alive
+
+CONNECT test.remote.example.com.%TESTNUMBER:1024 HTTP/1.1
+Host: test.remote.example.com.%TESTNUMBER:1024
+User-Agent: curl/%VERSION
+Proxy-Connection: Keep-Alive
+
+CONNECT test.remote.example.com.%TESTNUMBER:1024 HTTP/1.1
+Host: test.remote.example.com.%TESTNUMBER:1024
+User-Agent: curl/%VERSION
+Proxy-Connection: Keep-Alive
+
+CONNECT test.remote.example.com.%TESTNUMBER:1024 HTTP/1.1
+Host: test.remote.example.com.%TESTNUMBER:1024
+User-Agent: curl/%VERSION
+Proxy-Connection: Keep-Alive
+
+CONNECT test.remote.example.com.%TESTNUMBER:1024 HTTP/1.1
+Host: test.remote.example.com.%TESTNUMBER:1024
+User-Agent: curl/%VERSION
+Proxy-Connection: Keep-Alive
+
+</protocol>
+<errorcode>
+8
+</errorcode>
+<stderr mode="text">
+curl: (8) Unsupported Content-Length value
+curl: (8) Unsupported Content-Length value
+curl: (8) Header without colon
+curl: (8) Header without colon
+curl: (8) Header without colon
+curl: (8) Invalid response header
+</stderr>
+</verify>
+</testcase>
