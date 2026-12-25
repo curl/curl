@@ -17,14 +17,17 @@ Example:
 
 # `--delegation`
 
-Set LEVEL what curl is allowed to delegate when it comes to user credentials.
+Set LEVEL to control GSS-API credential delegation. Delegation also applies
+to HTTP proxies using Negotiate and, in GSS-API builds, to SOCKS5 proxies
+using GSS-API. A proxy can use delegated credentials to authenticate to
+other services on your behalf.
 
 ## none
-Do not allow any delegation.
+Do not allow any delegation. This is the default.
 
 ## policy
 Delegates if and only if the OK-AS-DELEGATE flag is set in the Kerberos
 service ticket, which is a matter of realm policy.
 
 ## always
-Unconditionally allow the server to delegate.
+Allow unconditional credential delegation to the authenticated peer.
