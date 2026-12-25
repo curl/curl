@@ -4,9 +4,8 @@ SPDX-License-Identifier: curl
 Long: dump-args
 Help: Dump command line arguments and exit
 Added: 8.25.0
-Category: global
+Category: curl
 Multi: single
-Scope: global
 See-also:
   - help
 Example:
