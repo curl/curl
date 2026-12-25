@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+httpsig
+RFC9421
+</keywords>
+</info>
+
+<reply>
+<data crlf="headers">
+HTTP/1.1 200 OK
+Date: Tue, 09 Nov 2010 14:49:00 GMT
+Server: test-server/fake
+Content-Length: 6
+Connection: close
+Content-Type: text/html
+
+-foo-
+</data>
+</reply>
+
+<client>
+<server>
+http
+</server>
+<features>
+Debug
+httpsig
+sha256
+</features>
+<setenv>
+CURL_ENTROPY=12345678
+CURL_HTTPSIG_CREATED=1700000000
+</setenv>
+<name>
+httpsig: expires, nonce and tag together with a covered header
+</name>
+<command>
+"http://example.com:6000/%TESTNUMBER/resource" --httpsig-algo "ed25519" --httpsig-key @%SRCDIR/data/data-httpsig-ed25519.key --httpsig-keyid "poqkLGiymh_W0uP6PZFw-dvez3QJT5SolqXBCW38r0U" --httpsig-expires 3600 --httpsig-nonce --httpsig-tag "web-bot-auth" -H "Signature-Agent: \"https://signer.example.com\"" --httpsig-headers "authority signature-agent:" --connect-to example.com:6000:%HOSTIP:%HTTPPORT
+</command>
+</client>
+
+<verify>
+<protocol crlf="headers">
+GET /%TESTNUMBER/resource HTTP/1.1
+Host: example.com:6000
+Signature-Input: sig1=("@authority" "signature-agent");created=1700000000;expires=1700003600;keyid="poqkLGiymh_W0uP6PZFw-dvez3QJT5SolqXBCW38r0U";alg="ed25519";nonce="qrstuvwxyz0123456789ABCDEFGHIJKL";tag="web-bot-auth"
+Signature: sig1=:ftSaIh1qBgPnBc5MAcnTKCdOX7WEHxq2b/mHWffVluO9ubIVNEj0a4o3Fjl0nKbRLqF2ReP9q1UdliB8zwUEAQ==:
+User-Agent: curl/%VERSION
+Accept: */*
+Signature-Agent: "https://signer.example.com"
+
+</protocol>
+</verify>
+</testcase>

@@ -475,6 +475,10 @@ Tunnel through the HTTP proxy. CURLOPT_HTTPPROXYTUNNEL(3)
 
 RFC 9421 HTTP Message Signatures algorithm. See CURLOPT_HTTPSIG_ALGORITHM(3)
 
+## CURLOPT_HTTPSIG_EXPIRES
+
+Lifetime of HTTP Message Signatures. See CURLOPT_HTTPSIG_EXPIRES(3)
+
 ## CURLOPT_HTTPSIG_HEADERS
 
 Components to sign for HTTP Message Signatures. See CURLOPT_HTTPSIG_HEADERS(3)
@@ -486,6 +490,14 @@ Hex-encoded key for HTTP Message Signatures. See CURLOPT_HTTPSIG_KEY(3)
 ## CURLOPT_HTTPSIG_KEYID
 
 Key identifier for HTTP Message Signatures. See CURLOPT_HTTPSIG_KEYID(3)
+
+## CURLOPT_HTTPSIG_NONCE
+
+Add a nonce to HTTP Message Signatures. See CURLOPT_HTTPSIG_NONCE(3)
+
+## CURLOPT_HTTPSIG_TAG
+
+Tag for HTTP Message Signatures. See CURLOPT_HTTPSIG_TAG(3)
 
 ## CURLOPT_HTTP_CONTENT_DECODING
 

@@ -33,6 +33,7 @@
 #include "http.h"
 #include "transfer.h"
 #include "curl_trc.h"
+#include "rand.h"
 #include "slist.h"
 #include "curlx/dynbuf.h"
 #include "curlx/base64.h"
@@ -46,6 +47,7 @@
 #define HTTPSIG_MAX_COMPONENTS 16
 #define HTTPSIG_MAX_RAW_SIG    CURL_ED25519_SIGLEN
 #define HTTPSIG_DEFAULT_LABEL  "sig1"
+#define HTTPSIG_NONCE_LEN      32
 
 enum httpsig_alg {
   HTTPSIG_ALG_ED25519,
@@ -206,11 +208,33 @@ static CURLcode sf_encode_byte_seq(const unsigned char *raw, size_t rawlen,
   return result;
 }
 
+/* signature parameters other than the covered components */
+struct httpsig_params {
+  time_t created;
+  uint32_t expires_in; /* seconds after created, 0 for none */
+  const char *keyid;
+  const char *nonce;  /* NULL for none */
+  const char *tag;    /* NULL for none */
+  enum httpsig_alg alg;
+};
+
+/* append ";name=" and 'value' as an RFC 8941 String */
+static CURLcode add_string_param(struct Curl_easy *data, struct dynbuf *params,
+                                 const char *name, const char *value)
+{
+  CURLcode result = curlx_dyn_addf(params, ";%s=", name);
+  if(!result) {
+    result = sf_append_quoted(params, value);
+    if(result == CURLE_BAD_FUNCTION_ARGUMENT)
+      failf(data, "httpsig: %s must be printable ASCII", name);
+  }
+  return result;
+}
+
 static CURLcode build_sig_params(struct Curl_easy *data,
                                  struct dynbuf *params,
                                  const char **components, size_t count,
-                                 time_t created, const char *keyid,
-                                 enum httpsig_alg alg)
+                                 const struct httpsig_params *sp)
 {
   CURLcode result;
   size_t i;
@@ -237,23 +261,18 @@ static CURLcode build_sig_params(struct Curl_easy *data,
   if(result)
     return result;
 
-  result = curlx_dyn_addf(params, ";created=%lld", (long long)created);
-  if(result)
-    return result;
-
-  if(keyid && *keyid) {
-    result = curlx_dyn_add(params, ";keyid=");
-    if(result)
-      return result;
-    result = sf_append_quoted(params, keyid);
-    if(result) {
-      if(result == CURLE_BAD_FUNCTION_ARGUMENT)
-        failf(data, "httpsig: keyid must be printable ASCII");
-      return result;
-    }
-  }
-
-  result = curlx_dyn_addf(params, ";alg=\"%s\"", alg_to_str(alg));
+  result = curlx_dyn_addf(params, ";created=%lld", (long long)sp->created);
+  if(!result && sp->expires_in)
+    result = curlx_dyn_addf(params, ";expires=%lld",
+                            (long long)sp->created + sp->expires_in);
+  if(!result && sp->keyid && *sp->keyid)
+    result = add_string_param(data, params, "keyid", sp->keyid);
+  if(!result)
+    result = curlx_dyn_addf(params, ";alg=\"%s\"", alg_to_str(sp->alg));
+  if(!result && sp->nonce)
+    result = add_string_param(data, params, "nonce", sp->nonce);
+  if(!result && sp->tag)
+    result = add_string_param(data, params, "tag", sp->tag);
   return result;
 }
 
@@ -542,8 +561,10 @@ CURLcode Curl_output_httpsig(struct Curl_easy *data)
   const char *method = NULL;
   const char *hexkey = CURL_EASY_STR(data, STRING_HTTPSIG_KEY);
   const char *keyid = CURL_EASY_STR(data, STRING_HTTPSIG_KEYID);
+  const char *tag = CURL_EASY_STR(data, STRING_HTTPSIG_TAG);
   enum httpsig_alg alg;
-  time_t created;
+  struct httpsig_params sp;
+  char nonce[HTTPSIG_NONCE_LEN + 1];
   struct dynbuf sig_params;
   struct dynbuf sig_base;
   struct dynbuf sig_hdr;
@@ -624,10 +645,22 @@ CURLcode Curl_output_httpsig(struct Curl_easy *data)
   if(result)
     goto fail;
 
-  created = httpsig_get_created();
+  memset(&sp, 0, sizeof(sp));
+  sp.created = httpsig_get_created();
+  sp.expires_in = data->set.httpsig_expires;
+  sp.keyid = keyid;
+  sp.alg = alg;
+  if(data->set.httpsig_nonce) {
+    /* RFC 9421 Section 2.3: a random unique value for this signature */
+    result = Curl_rand_alnum(data, (unsigned char *)nonce, sizeof(nonce));
+    if(result)
+      goto fail;
+    sp.nonce = nonce;
+  }
+  if(tag && *tag)
+    sp.tag = tag;
 
-  result = build_sig_params(data, &sig_params, components, ncomp,
-                            created, keyid, alg);
+  result = build_sig_params(data, &sig_params, components, ncomp, &sp);
   if(result)
     goto fail;
 

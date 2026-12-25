@@ -469,6 +469,11 @@ static CURLcode setopt_long_bool(struct Curl_easy *data, CURLoption option,
      */
     s->http_ce_skip = !enabled; /* reversed */
     break;
+#ifndef CURL_DISABLE_HTTPSIG
+  case CURLOPT_HTTPSIG_NONCE:
+    s->httpsig_nonce = enabled;
+    break;
+#endif
   case CURLOPT_HTTPGET:
     /*
      * Set to force us do HTTP GET
@@ -1080,6 +1085,12 @@ static CURLcode setopt_long_http(struct Curl_easy *data, CURLoption option,
       s->httpauth = (uint32_t)CURLAUTH_HTTPSIG;
     else
       s->httpauth &= ~(uint32_t)CURLAUTH_HTTPSIG;
+    break;
+  case CURLOPT_HTTPSIG_EXPIRES:
+    /* at most one day */
+    result = value_range(&arg, 0, 0, 86400);
+    if(!result)
+      s->httpsig_expires = (uint32_t)arg;
     break;
 #endif
   default:
@@ -2137,6 +2148,9 @@ static CURLcode setopt_cptr_http_mqtt(struct Curl_easy *data,
     break;
   case CURLOPT_HTTPSIG_HEADERS:
     result = Curl_setstropt(data, STRING_HTTPSIG_HEADERS, ptr);
+    break;
+  case CURLOPT_HTTPSIG_TAG:
+    result = Curl_setstropt(data, STRING_HTTPSIG_TAG, ptr);
     break;
 #endif
   case CURLOPT_REFERER: {
