@@ -3159,7 +3159,7 @@ static CURLcode http_header_c(struct Curl_easy *data,
      */
     return Curl_build_unencoding_stack(data, v, FALSE);
   }
-  if((k->httpversion < 20) &&
+  if((k->httpcode/100 >= 2) && (k->httpversion < 20) &&
      HD_IS_AND_SAYS(hd, hdlen, "Connection:", "close")) {
     /*
      * [RFC 2616, section 8.1.2.1]
@@ -3170,7 +3170,7 @@ static CURLcode http_header_c(struct Curl_easy *data,
     connclose(conn);
     return CURLE_OK;
   }
-  if((k->httpversion == 10) &&
+  if((k->httpcode/100 >= 2) && (k->httpversion == 10) &&
      HD_IS_AND_SAYS(hd, hdlen, "Connection:", "keep-alive")) {
     /*
      * An HTTP/1.0 reply with the 'Connection: keep-alive' line
