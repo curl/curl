@@ -42,12 +42,6 @@
 #include <inet.h>
 #endif
 
-#ifdef HAVE_GETADDRINFO
-#define RESOLVER_ENOMEM  EAI_MEMORY  /* = WSA_NOT_ENOUGH_MEMORY on Windows */
-#else
-#define RESOLVER_ENOMEM  SOCKENOMEM
-#endif
-
 #include "urldata.h"
 #include "cfilters.h"
 #include "curl_addrinfo.h"
@@ -61,6 +55,7 @@
 #include "thrdqueue.h"
 #include "vdns/hostip.h"
 #include "vdns/httpsrr.h"
+#include "vdns/resolv-base.h"
 #include "curlx/strparse.h"
 #include "curlx/wait.h"
 
@@ -107,17 +102,15 @@ void Curl_async_global_cleanup(void)
 #endif
 
 struct async_thrdd_item {
-  struct Curl_addrinfo *res;
+  struct resolv_base_result r;
 #ifdef CURLVERBOSE
   char description[CURL_ASYN_ITEM_DESC_LEN];
 #endif
-  int sockerr;
   uint32_t mid;
   uint32_t resolv_id;
   uint16_t port;
   uint8_t transport;
   uint8_t dns_queries;
-  BIT(negative); /* resolver answered that the name does not exist */
 #ifdef DEBUGBUILD
   uint32_t delay_ms;
   uint32_t delay_fail_ms;
@@ -130,8 +123,8 @@ struct async_thrdd_item {
 static void async_thrdd_item_destroy(struct async_thrdd_item *item)
 {
   if(item) {
-    if(item->res)
-      Curl_freeaddrinfo(item->res);
+    if(item->r.res)
+      Curl_freeaddrinfo(item->r.res);
     curlx_free(item);
   }
 }
@@ -350,83 +343,6 @@ CURLcode Curl_async_await(struct Curl_easy *data, uint32_t resolv_id,
   return result;
 }
 
-#ifdef HAVE_GETADDRINFO
-
-/* Was the getaddrinfo() failure an authoritative negative answer,
-   i.e. the resolver responded that the name (or its data) does not
-   exist? Transient failures like EAI_AGAIN and local troubles must
-   not count as negative answers. */
-static bool gai_negative(int rc)
-{
-  switch(rc) {
-#ifdef EAI_NONAME
-  case EAI_NONAME:
-#endif
-#if defined(EAI_NODATA) && \
-  (!defined(EAI_NONAME) || (EAI_NODATA != EAI_NONAME))
-  case EAI_NODATA:
-#endif
-    return TRUE;
-  default:
-    return FALSE;
-  }
-}
-
-/* Process the item, using Curl_getaddrinfo_ex() */
-static void async_thrdd_item_process(void *arg)
-{
-  struct async_thrdd_item *item = arg;
-  struct addrinfo hints;
-  char service[12];
-  int pf = PF_INET;
-  int rc;
-
-#ifdef DEBUGBUILD
-  if(item->delay_ms) {
-    curlx_wait_ms(item->delay_ms);
-  }
-  if(item->delay_fail_ms) {
-    curlx_wait_ms(item->delay_fail_ms);
-    item->negative = item->dbg_negative;
-    return;
-  }
-#endif
-
-  memset(&hints, 0, sizeof(hints));
-#ifdef CURLRES_IPV6
-  if(item->dns_queries & CURL_DNSQ_AAAA) {
-    pf = (item->dns_queries & CURL_DNSQ_A) ? PF_UNSPEC : PF_INET6;
-  }
-#endif
-  hints.ai_family = pf;
-  hints.ai_socktype = Curl_socktype_for_transport(item->transport);
-  hints.ai_protocol = Curl_protocol_for_transport(item->transport);
-#ifdef __APPLE__
-  /* If we leave `ai_flags == 0` then macOS is looking for IPV4MAPPED
-   * when doing AAAA queries. We do not want this "help". */
-  hints.ai_flags = AI_ADDRCONFIG;
-#endif
-
-  curl_msnprintf(service, sizeof(service), "%u", item->port);
-#ifdef AI_NUMERICSERV
-  hints.ai_flags |= AI_NUMERICSERV;
-#endif
-
-  rc = Curl_getaddrinfo_ex(item->hostname, service, &hints, &item->res);
-  if(rc) {
-    item->sockerr = SOCKERRNO ? SOCKERRNO : rc;
-    if(item->sockerr == 0)
-      item->sockerr = RESOLVER_ENOMEM;
-    item->negative = gai_negative(rc);
-  }
-  else {
-    Curl_addrinfo_set_port(item->res, item->port);
-  }
-}
-
-#else /* HAVE_GETADDRINFO */
-
-/* Process the item, using Curl_ipv4_resolve_r() */
 static void async_thrdd_item_process(void *arg)
 {
   struct async_thrdd_item *item = arg;
@@ -437,22 +353,13 @@ static void async_thrdd_item_process(void *arg)
   }
   if(item->delay_fail_ms) {
     curlx_wait_ms(item->delay_fail_ms);
-    item->negative = item->dbg_negative;
+    item->r.negative = item->dbg_negative;
     return;
   }
 #endif
-  item->res = Curl_ipv4_resolve_r(item->hostname, item->port);
-  if(!item->res) {
-    item->sockerr = SOCKERRNO;
-    if(item->sockerr == 0)
-      item->sockerr = RESOLVER_ENOMEM;
-    /* this resolver cannot tell a transient failure from an
-       authoritative negative answer, treat it as before */
-    item->negative = TRUE;
-  }
+  Curl_resolv_base_do(&item->r, item->hostname, item->port,
+                      item->dns_queries, item->transport);
 }
-
-#endif /* HAVE_GETADDRINFO */
 
 #ifdef ENABLE_INTERNAL_WAKEUP
 static void async_thrdd_event(const struct curl_thrdq *tqueue,
@@ -527,7 +434,7 @@ static void async_thrdd_report_item(struct Curl_easy *data,
   char buf[MAX_IPADR_LEN];
   struct dynbuf tmp;
   const char *sep = "";
-  const struct Curl_addrinfo *ai = item->res;
+  const struct Curl_addrinfo *ai = item->r.res;
   CURLcode result;
   int ai_family;
 #ifdef USE_IPV6
@@ -752,7 +659,7 @@ static bool async_thrdd_item_missing_scope(struct Curl_easy *data,
   if(data->conn && data->conn->scope_id)
     return FALSE;
 
-  for(ai = item->res; ai; ai = ai->ai_next) {
+  for(ai = item->r.res; ai; ai = ai->ai_next) {
     if(ai->ai_family == AF_INET6) {
       struct sockaddr_in6 *sa6 = (void *)ai->ai_addr;
       if(IN6_IS_ADDR_LINKLOCAL(&sa6->sin6_addr) && !sa6->sin6_scope_id)
@@ -765,7 +672,7 @@ static bool async_thrdd_item_missing_scope(struct Curl_easy *data,
 static void async_thrdd_item_strip_results(struct async_thrdd_item *item,
                                            int ai_family)
 {
-  struct Curl_addrinfo *ai = item->res, **panchor = &item->res;
+  struct Curl_addrinfo *ai = item->r.res, **panchor = &item->r.res;
   while(ai) {
     if(ai->ai_family == ai_family) {
       *panchor = ai->ai_next;
@@ -792,8 +699,8 @@ static CURLcode async_thrdd_check_done(struct Curl_easy *data,
     VERBOSE(async_thrdd_report_item(data, thrdd->res_A));
     /* move addrinfos to the async result member */
     async->dns_responses |= thrdd->res_A->dns_queries;
-    async->ai_A = thrdd->res_A->res;
-    thrdd->res_A->res = NULL;
+    async->ai_A = thrdd->res_A->r.res;
+    thrdd->res_A->r.res = NULL;
     thrdd->processed_A = TRUE;
   }
 
@@ -814,9 +721,9 @@ static CURLcode async_thrdd_check_done(struct Curl_easy *data,
        * CURL_DNSQ_A which resolves using AF_UNSPEC. */
       thrdd->res_AAAA = NULL;
       item->dns_queries |= CURL_DNSQ_A;
-      if(item->res) {
-        Curl_freeaddrinfo(item->res);
-        item->res = NULL;
+      if(item->r.res) {
+        Curl_freeaddrinfo(item->r.res);
+        item->r.res = NULL;
       }
 
       CURL_TRC_DNS(data, "re-queueing query %s for AF_UNSPEC resolve",
@@ -838,8 +745,8 @@ static CURLcode async_thrdd_check_done(struct Curl_easy *data,
     VERBOSE(async_thrdd_report_item(data, thrdd->res_AAAA));
     /* move addrinfos to the async result member */
     async->dns_responses |= thrdd->res_AAAA->dns_queries;
-    async->ai_AAAA = thrdd->res_AAAA->res;
-    thrdd->res_AAAA->res = NULL;
+    async->ai_AAAA = thrdd->res_AAAA->r.res;
+    thrdd->res_AAAA->r.res = NULL;
     thrdd->processed_AAAA = TRUE;
   }
 
@@ -888,9 +795,9 @@ CURLcode Curl_async_take_result(struct Curl_easy *data,
     const uint8_t ip_queries =
       async->dns_queries & (CURL_DNSQ_A | CURL_DNSQ_AAAA);
     bool negative = (async->dns_responses & ip_queries) == ip_queries;
-    if(thrdd->res_A && (async->ai_A || !thrdd->res_A->negative))
+    if(thrdd->res_A && (async->ai_A || !thrdd->res_A->r.negative))
       negative = FALSE;
-    if(thrdd->res_AAAA && (async->ai_AAAA || !thrdd->res_AAAA->negative))
+    if(thrdd->res_AAAA && (async->ai_AAAA || !thrdd->res_AAAA->r.negative))
       negative = FALSE;
     if(!thrdd->res_A && !thrdd->res_AAAA)
       negative = FALSE;
