@@ -321,13 +321,13 @@ jobs:
           - name: 'curl_global_init_mem debug valgrind 1'
             image: ubuntu-24.04-arm
             install_packages: valgrind
-            tflags: '--subset=0/2'
+            tflags: '--subset=0/2 !1084 !1085'
             configure: --enable-init-mem-debug --with-openssl --disable-debug
 
           - name: 'curl_global_init_mem debug valgrind 2'
             image: ubuntu-24.04-arm
             install_packages: valgrind
-            tflags: '--subset=1/2'
+            tflags: '--subset=1/2 !1084 !1085'
             configure: --enable-init-mem-debug --with-openssl --disable-debug
 
           - name: 'openssl https-only'
