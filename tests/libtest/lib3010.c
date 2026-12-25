@@ -59,6 +59,18 @@ static CURLcode test_lib3010(const char *URL)
     curl_easy_reset(curl);
     curl_easy_getinfo(curl, CURLINFO_RETRY_AFTER, &retry_after);
     curl_mprintf("Retry-After %" CURL_FORMAT_CURL_OFF_T "\n", retry_after);
+
+    /* Follow the same redirect within a single transfer. */
+    easy_setopt(curl, CURLOPT_URL, URL);
+    easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
+    result = curl_easy_perform(curl);
+    if(result)
+      goto test_cleanup;
+    result = curl_easy_getinfo(curl, CURLINFO_RETRY_AFTER, &retry_after);
+    if(result)
+      goto test_cleanup;
+    curl_mprintf("Followed: Retry-After %" CURL_FORMAT_CURL_OFF_T "\n",
+                 retry_after);
   }
 
 test_cleanup:
