@@ -13,7 +13,6 @@ See-also:
   - proxy
 Example:
   - --proxy-pinnedpubkey keyfile $URL
-  - --proxy-pinnedpubkey 'sha256//YhKJKSzoTt2b5FP18fvpHo7fJYqQCjAa3HWY3tvRMwE=' $URL
 ---
 
 # `--proxy-pinnedpubkey`
@@ -22,6 +21,11 @@ Use the specified public key file (or hashes) to verify the proxy. This can be
 a path to a file which contains a single public key in PEM or DER format, or
 any number of base64 encoded sha256 hashes preceded by 'sha256//' and
 separated by ';'.
+
+To pin using a SHA-256 hash:
+
+    curl --proxy https://proxy.example \
+      --proxy-pinnedpubkey sha256//YhKJKSzoTt2b5FP18fvpHo7fJYqQCjAa3HWY3tvRMwE=
 
 When negotiating a TLS or SSL connection, the server sends a certificate
 indicating its identity. A public key is extracted from this certificate and

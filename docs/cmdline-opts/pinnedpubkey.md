@@ -12,7 +12,6 @@ See-also:
   - hostpubsha256
 Example:
   - --pinnedpubkey keyfile $URL
-  - --pinnedpubkey 'sha256//YhKJKSzoTt2b5FP18fvpHo7fJYqQCjAa3HWY3tvRMwE=' $URL
 ---
 
 # `--pinnedpubkey`
@@ -21,6 +20,11 @@ Use the specified public key file (or hashes) to verify the peer. This can be
 a path to a file which contains a single public key in PEM or DER format, or
 any number of base64 encoded sha256 hashes preceded by 'sha256//' and
 separated by ';'.
+
+To pin using a SHA-256 hash:
+
+    curl https://example.com \
+      --pinnedpubkey sha256//YhKJKSzoTt2b5FP18fvpHo7fJYqQCjAa3HWY3tvRMwE=
 
 When negotiating a TLS or SSL connection, the server sends a certificate
 indicating its identity. A public key is extracted from this certificate and
