@@ -3269,7 +3269,7 @@ while(1) {
             }
             else {
                 sendcontrol "$full BAD Command\r\n";
-                last;
+                next;
             }
         }
         elsif($full =~ /^([A-Z]{3,4})(\s(.*))?$/i) {
@@ -3289,7 +3289,7 @@ while(1) {
             }
             else {
                 sendcontrol "-ERR Unrecognized command\r\n";
-                last;
+                next;
             }
         }
         elsif($proto eq "smtp") {
@@ -3305,7 +3305,7 @@ while(1) {
             }
             else {
                 sendcontrol "500 Unrecognized command\r\n";
-                last;
+                next;
             }
         }
         else {
