@@ -1374,6 +1374,7 @@ CURLcode Curl_http_follow(struct Curl_easy *data, const char *newurl,
   if(rewind_result && !switch_to_get)
     return rewind_result;
 
+  data->info.filetime = -1; /* the next resource has its own timestamp */
   Curl_pgrsTime(data, TIMER_REDIRECT);
   Curl_pgrsResetTransferSizes(data);
 
