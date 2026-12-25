@@ -277,6 +277,7 @@ CURLcode Curl_pp_readresp(struct Curl_easy *data,
   CURLcode result = CURLE_OK;
   size_t gotbytes;
   char buffer[900];
+  size_t toread = sizeof(buffer);
   int maxloops = 10;
 
   *code = 0; /* 0 for errors or not done */
@@ -298,7 +299,13 @@ CURLcode Curl_pp_readresp(struct Curl_easy *data,
       if(!maxloops--) /* do not get stuck */
         return CURLE_OK;
 
-      result = pp_recv(pp, data, buffer, sizeof(buffer), &gotbytes);
+      /* do not read more than what still fits in recvbuf (dynbuf keeps one
+         byte for the null terminator) */
+      toread = DYN_PINGPPONG_CMD - 1 - curlx_dyn_len(&pp->recvbuf);
+      if(!toread || (toread > sizeof(buffer)))
+        toread = sizeof(buffer);
+
+      result = pp_recv(pp, data, buffer, toread, &gotbytes);
       if(result == CURLE_AGAIN)
         return CURLE_OK;
 
@@ -374,13 +381,15 @@ CURLcode Curl_pp_readresp(struct Curl_easy *data,
         pp->streaming = TRUE;
         pp->overflow = 0;
         if(!pp->stream_dropped &&
-           (buflen + sizeof(buffer) >= DYN_PINGPPONG_CMD)) {
-          /* the next read would not fit the buffer: the line is too long to
-             be passed on to the header callback, keep streaming it to the
-             body only */
+           (buflen >= DYN_PINGPPONG_CMD - 1)) {
+          /* the buffer is full: the line is too long to be passed on to the
+             header callback, keep streaming it to the body only */
           infof(data, "Response line too long for the header callback, "
                 "delivered to the body only");
           pp->stream_dropped = TRUE;
+        }
+        if(pp->stream_dropped) {
+          /* all buffered data is already in the body, drop it */
           pp->streamed = 0;
           curlx_dyn_reset(&pp->recvbuf);
         }
@@ -439,7 +448,7 @@ CURLcode Curl_pp_readresp(struct Curl_easy *data,
 
     } while(1); /* while there is buffer left to scan */
 
-  } while(gotbytes == sizeof(buffer));
+  } while(gotbytes == toread);
 
   pp->pending_resp = FALSE;
 
