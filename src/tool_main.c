@@ -190,11 +190,14 @@ static bool dump_args(int argc, char *argv[])
     curl_mprintf("\n");
     unicodefree(CURL_UNCONST(darg[i]));
   }
-#if defined(_WIN32) && defined(_UNICODE)
-  curl_mprintf("\nWindows Unicode build. The hex is encoded in UTF-8.\n");
+#ifdef _WIN32
+#ifdef _UNICODE
+  curl_mprintf("\nWindows Unicode build. "
+               "The hex is encoded in UTF-8.\n");
 #else
   curl_mprintf("\nWindows non-Unicode build. "
                "The hex is encoded in the current ANSI codepage.\n");
+#endif
 #endif
   curl_mprintf("\n");
   curlx_free(CURL_UNCONST(darg));
