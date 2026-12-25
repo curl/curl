@@ -27,9 +27,15 @@ runs:
         sudo rm -f /etc/apt/apt.conf.d/20apt-esm-hook.conf || true
         ls -l /etc/apt/sources.list.d
         sudo find /etc/apt/sources.list.d -type f -not -name 'ubuntu.sources' -delete -print
-        if [ "${CURL_GHA_UBUNTU_MIRROR}" = 'ubuntu' ]; then
-          # disable Azure mirrors
-          sudo sed -i 's/priority:1/priority:9/' /etc/apt/apt-mirrors.txt
+        if [ "${CURL_GHA_UBUNTU_MIRROR}" = 'ubuntu' ] && grep -q 'priority:1$' /etc/apt/apt-mirrors.txt; then
+          # Only deprioritize Azure if the preferred Ubuntu archive responds.
+          . /etc/os-release
+          url="https://archive.ubuntu.com/ubuntu/dists/${VERSION_CODENAME}/InRelease"
+          if curl --disable --fail --silent --show-error --max-time 5 --output /dev/null "${url}"; then
+            sudo sed -i 's/priority:1$/priority:9/' /etc/apt/apt-mirrors.txt
+          else
+            echo 'Ubuntu archive probe failed, keeping the default mirror order'
+          fi
         elif [ "${CURL_GHA_UBUNTU_MIRROR}" = 'azure' ]; then
           # disable Ubuntu mirrors
           sudo sed -i '/\/archive\.ubuntu\.com/d' /etc/apt/apt-mirrors.txt
