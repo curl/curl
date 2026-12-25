@@ -1096,9 +1096,10 @@ static bool url_attach_existing(struct Curl_easy *data,
                                 const struct curltime *pnow)
 {
   /* Find a connection in the pool that matches what "data + needle"
-   * requires. If a suitable candidate is found, it is attached to "data". */
-  return Curl_cpool_find(data, needle->destination, TRUE, pnow,
-                         url_match_conn, url_match_result, m);
+   * requires. If a suitable candidate is found, it is attached to "data".
+   * A transfer that cannot multiplex needs an idle one, check those first. */
+  return Curl_cpool_find(data, needle->destination, TRUE, !m->may_multiplex,
+                         pnow, url_match_conn, url_match_result, m);
 }
 
 /*
