@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+# --anyauth may authenticate without --user (Negotiate can use a Kerberos
+# ticket), and libcurl would not do that with the second host, so an added
+# transfer to that host must not either: curl does not split.
+<info>
+<keywords>
+HTTP
+HTTP GET
+--split
+followlocation
+</keywords>
+</info>
+
+<reply>
+<data crlf="headers" nocheck="yes">
+HTTP/1.1 302 Found
+Date: Tue, 09 Nov 2010 14:49:00 GMT
+Location: http://second.example/%TESTNUMBER0002
+Content-Length: 0
+
+</data>
+<data2 crlf="headers" nocheck="yes">
+HTTP/1.1 200 OK
+Date: Tue, 09 Nov 2010 14:49:00 GMT
+Last-Modified: Tue, 13 Jun 2000 12:10:00 GMT
+ETag: "21025-dc7-39462498"
+Accept-Ranges: bytes
+Content-Length: 40
+Content-Type: text/plain
+
+AAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBB
+</data2>
+</reply>
+
+<client>
+<server>
+http
+</server>
+<features>
+Debug
+proxy
+</features>
+<setenv>
+CURL_DBG_SPLIT=20
+</setenv>
+<name>
+HTTP GET with --split, --anyauth, redirect to another host: no split
+</name>
+<command option="no-output,no-include">
+http://first.example/%TESTNUMBER -x %HOSTIP:%HTTPPORT --anyauth -L --split -o %LOGDIR/out%TESTNUMBER
+</command>
+</client>
+
+<verify>
+<protocol crlf="headers">
+GET http://first.example/%TESTNUMBER HTTP/1.1
+Host: first.example
+User-Agent: curl/%VERSION
+Accept: */*
+Proxy-Connection: Keep-Alive
+
+GET http://second.example/%TESTNUMBER0002 HTTP/1.1
+Host: second.example
+User-Agent: curl/%VERSION
+Accept: */*
+Proxy-Connection: Keep-Alive
+
+</protocol>
+<file name="%LOGDIR/out%TESTNUMBER">
+AAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBB
+</file>
+</verify>
+</testcase>

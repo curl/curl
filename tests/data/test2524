@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP GET
+--split
+</keywords>
+</info>
+
+<reply>
+<data crlf="headers" nocheck="yes">
+HTTP/1.1 200 OK swsbounce
+Date: Tue, 09 Nov 2010 14:49:00 GMT
+Last-Modified: Tue, 13 Jun 2000 12:10:00 GMT
+ETag: "21025-dc7-39462498"
+Accept-Ranges: bytes
+Content-Length: 40
+Content-Type: text/plain
+
+AAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBB
+</data>
+</reply>
+
+<client>
+<server>
+http
+</server>
+<features>
+Debug
+</features>
+<setenv>
+CURL_DBG_SPLIT=20
+</setenv>
+<name>
+HTTP GET with --split to stdout: no split
+</name>
+<command option="no-output,no-include">
+http://%HOSTIP:%HTTPPORT/%TESTNUMBER --split
+</command>
+</client>
+
+<verify>
+<protocol crlf="headers">
+GET /%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+User-Agent: curl/%VERSION
+Accept: */*
+
+</protocol>
+<stdout>
+AAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBB
+</stdout>
+</verify>
+</testcase>
