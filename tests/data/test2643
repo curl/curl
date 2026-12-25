@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+unittest
+OpenSSL
+TLS
+</keywords>
+</info>
+
+<client>
+<features>
+unittest
+OpenSSL
+</features>
+<name>
+OpenSSL shutdown retries sending a blocked close_notify
+</name>
+<command>
+%CERTDIR/certs/test-localhost.pem
+</command>
+</client>
+</testcase>
