@@ -303,7 +303,6 @@ jobs:
         if: ${{ matrix.sys != 'msys' }}
         shell: pwsh
         run: |
-          Get-Volume | ? DriveLetter -in C,D | % { "$($_.DriveLetter): $($_.FileSystem)" }
           "Real-time protection enabled: $((Get-MpComputerStatus).RealTimeProtectionEnabled)"
 
       - name: 'preinstalled tools'
