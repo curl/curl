@@ -25,6 +25,8 @@
  ***************************************************************************/
 #include "curl_setup.h"
 
+struct uint32_bset;
+
 /* A "sparse" bitset for uint32_t values.
  * It can hold any uint32_t value.
  *
@@ -87,5 +89,20 @@ bool Curl_uint32_spbset_first(struct uint32_spbset *bset, uint32_t *pfirst);
  * - removed numbers higher than 'last' will not be visited. */
 bool Curl_uint32_spbset_next(struct uint32_spbset *bset, uint32_t last,
                              uint32_t *pnext);
+
+/* Get the first number that is present in both bitsets.
+ * Returns FALSE when they have no number in common. */
+bool Curl_uint32_spbset_first_common(struct uint32_spbset *bset,
+                                     struct uint32_bset *other,
+                                     uint32_t *pfirst);
+
+/* Get the next number, following `last`, that is present in both bitsets.
+ * Returns FALSE when there is no such number.
+ *
+ * Both sets may be modified while iterating, with the same effects as
+ * for Curl_uint32_spbset_next(). */
+bool Curl_uint32_spbset_next_common(struct uint32_spbset *bset,
+                                    struct uint32_bset *other,
+                                    uint32_t last, uint32_t *pnext);
 
 #endif /* HEADER_CURL_UINT_SPBSET_H */
