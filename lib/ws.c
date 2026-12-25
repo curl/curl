@@ -1613,8 +1613,8 @@ CURLcode Curl_ws_accept(struct Curl_easy *data,
     }
 #endif
     CURL_TRC_WS(data, "WS, using chunk size %zu", chunk_size);
-    Curl_bufq_init2(&ws->recvbuf, chunk_size, WS_CHUNK_COUNT,
-                    BUFQ_OPT_SOFT_LIMIT);
+    /* a hard limit, so that a fast server cannot make it grow unbounded */
+    Curl_bufq_init2(&ws->recvbuf, chunk_size, WS_CHUNK_COUNT, BUFQ_OPT_NONE);
     Curl_bufq_init2(&ws->sendbuf, chunk_size, WS_CHUNK_COUNT,
                     BUFQ_OPT_SOFT_LIMIT);
     ws_dec_init(&ws->dec);
