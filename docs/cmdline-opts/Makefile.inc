@@ -118,6 +118,7 @@ DPAGES = \
   ftp-ssl-control.md \
   get.md \
   globoff.md \
+  happy-eyeballs-res-delay-ms.md \
   happy-eyeballs-timeout-ms.md \
   haproxy-protocol.md \
   haproxy-clientip.md \

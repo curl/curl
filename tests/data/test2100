@@ -53,14 +53,11 @@ IPv6
 <name>
 HTTP GET using DoH (with HTTPS RR)
 </name>
-# Make Happy Eyeballing wait longer on AAAA results to arrive
+# Make Happy Eyeballing wait longer for preferred addresses and HTTPS RR
 # On slow runs (valgrind) the connect otherwise might succeed before
 # all DoH requests are sent off.
-<setenv>
-CURL_DBG_HE_AAAA_AWAIT_MS=60000
-</setenv>
 <command>
-https://foo.example.com:%HTTPSPORT/%TESTNUMBER --insecure --doh-insecure --doh-url https://%HOSTIP:%HTTPSPORT/%TESTNUMBER0001
+https://foo.example.com:%HTTPSPORT/%TESTNUMBER --insecure --doh-insecure --doh-url https://%HOSTIP:%HTTPSPORT/%TESTNUMBER0001 --happy-eyeballs-res-delay-ms 60000
 </command>
 </client>
 

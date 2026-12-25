@@ -271,6 +271,9 @@ sub nameref {
     elsif($n =~ /^CURL_FNMATCHFUNC_/) {
         return "CURLOPT_FNMATCH_FUNCTION(3)";
     }
+    elsif($n =~ /^CURL_HET_RES_/) {
+        return "CURLOPT_HAPPY_EYEBALLS_RES_DELAY_MS(3)";
+    }
     elsif($n =~ /^CURL_HET_/) {
         return "CURLOPT_HAPPY_EYEBALLS_TIMEOUT_MS(3)";
     }

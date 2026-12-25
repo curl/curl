@@ -8,6 +8,7 @@ Added: 7.59.0
 Category: connection timeout
 Multi: single
 See-also:
+  - happy-eyeballs-res-delay-ms
   - max-time
   - connect-timeout
 Example:

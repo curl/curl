@@ -31,6 +31,53 @@
 #include "vdns/dnscache.h"
 #include "vdns/httpsrr.h"
 
+static void t2608_options(struct Curl_easy *easy)
+{
+  struct Curl_easy *dup = NULL;
+  CURLcode result;
+
+  fail_unless(easy->set.happy_eyeballs_res_delay == 25,
+              "default resolution delay must be 25ms");
+  result = curl_easy_setopt(easy, CURLOPT_HAPPY_EYEBALLS_RES_DELAY_MS, 100L);
+  abort_unless(!result, "could not set resolution delay");
+  fail_unless(easy->set.happy_eyeballs_res_delay == 100,
+              "custom resolution delay was not stored");
+  fail_unless(easy->set.happy_eyeballs_timeout == CURL_HET_DEFAULT,
+              "resolution delay changed connection attempt spacing");
+  result = curl_easy_setopt(easy, CURLOPT_HAPPY_EYEBALLS_TIMEOUT_MS, 7L);
+  abort_unless(!result, "could not set connection attempt spacing");
+  fail_unless(easy->set.happy_eyeballs_res_delay == 100,
+              "connection attempt spacing changed resolution delay");
+
+  result = curl_easy_setopt(easy, CURLOPT_HAPPY_EYEBALLS_RES_DELAY_MS, -1L);
+  fail_unless(result == CURLE_BAD_FUNCTION_ARGUMENT,
+              "negative resolution delay must be rejected");
+  fail_unless(easy->set.happy_eyeballs_res_delay == 100,
+              "invalid resolution delay changed the previous value");
+
+  dup = curl_easy_duphandle(easy);
+  abort_unless(dup, "could not duplicate handle");
+  fail_unless(dup->set.happy_eyeballs_res_delay == 100,
+              "duplicated handle lost its resolution delay");
+  curl_easy_reset(easy);
+  fail_unless(easy->set.happy_eyeballs_res_delay == 25,
+              "reset did not restore the default resolution delay");
+  fail_unless(dup->set.happy_eyeballs_res_delay == 100,
+              "reset changed the duplicated handle");
+
+  result = curl_easy_setopt(easy, CURLOPT_HAPPY_EYEBALLS_RES_DELAY_MS, 0L);
+  fail_unless(!result && !easy->set.happy_eyeballs_res_delay,
+              "zero must disable the resolution wait");
+  result = curl_easy_setopt(easy, CURLOPT_HAPPY_EYEBALLS_RES_DELAY_MS,
+                            LONG_MAX);
+  fail_unless(!result && easy->set.happy_eyeballs_res_delay > 0,
+              "large resolution delays must remain positive");
+
+unit_test_abort:
+  curl_easy_cleanup(dup);
+  curl_easy_reset(easy);
+}
+
 #if defined(USE_CURL_ASYNC) && defined(USE_IPV6) && \
   !defined(CURL_DISABLE_HTTP)
 
@@ -50,6 +97,7 @@ struct t2608_step {
 
 struct t2608_case {
   const char *name;
+  long delay_ms;
   uint8_t queries;
   size_t nsteps;
   struct t2608_step steps[6];
@@ -59,6 +107,7 @@ struct t2608_case {
 static const struct t2608_case t2608_cases[] = {
   {
     "slow A, then positive AAAA within the delay",
+    25L,
     CURL_DNSQ_ADDR, 4,
     {
       {   0, 0, 0, FALSE, -1 },
@@ -69,6 +118,7 @@ static const struct t2608_case t2608_cases[] = {
   },
   {
     "delay expires without AAAA; polling must not restart it",
+    25L,
     CURL_DNSQ_ADDR, 6,
     {
       {   0, 0, 0, FALSE, -1 },
@@ -81,6 +131,7 @@ static const struct t2608_case t2608_cases[] = {
   },
   {
     "negative AAAA ends the delay immediately",
+    25L,
     CURL_DNSQ_ADDR, 3,
     {
       {   0, 0, 0, FALSE, -1 },
@@ -90,6 +141,7 @@ static const struct t2608_case t2608_cases[] = {
   },
   {
     "positive AAAA arrives first",
+    25L,
     CURL_DNSQ_ADDR, 2,
     {
       {   0, 0, 0, FALSE, -1 },
@@ -98,6 +150,7 @@ static const struct t2608_case t2608_cases[] = {
   },
   {
     "neither query has answered",
+    25L,
     CURL_DNSQ_ADDR, 4,
     {
       {    0, 0, 0, FALSE, -1 },
@@ -108,6 +161,7 @@ static const struct t2608_case t2608_cases[] = {
   },
   {
     "negative A must not start the delay",
+    25L,
     CURL_DNSQ_ADDR, 4,
     {
       {    0, 0, 0, FALSE, -1 },
@@ -118,6 +172,7 @@ static const struct t2608_case t2608_cases[] = {
   },
   {
     "IPv4 only needs an address but no delay",
+    25L,
     CURL_DNSQ_A, 2,
     {
       {   0, 0, 0, FALSE, -1 },
@@ -126,6 +181,7 @@ static const struct t2608_case t2608_cases[] = {
   },
   {
     "IPv6 only waits for AAAA without a resolution delay",
+    25L,
     CURL_DNSQ_AAAA, 3,
     {
       {   0, 0, 0, FALSE, -1 },
@@ -135,17 +191,64 @@ static const struct t2608_case t2608_cases[] = {
   },
   {
     "negative AAAA arrives before A",
+    25L,
     CURL_DNSQ_ADDR, 3,
     {
       {   0, 0, 0, FALSE, -1 },
       { 100, CURL_DNSQ_AAAA, 0, FALSE, -1 },
       { 110, CURL_DNSQ_ADDR, CURL_DNSQ_A, TRUE, -1 }
     }
+  },
+  {
+    "100ms delay is measured from the first address",
+    100L,
+    CURL_DNSQ_ADDR, 6,
+    {
+      {   0, 0, 0, FALSE, -1 },
+      { 100, CURL_DNSQ_A, CURL_DNSQ_A, FALSE, 100 },
+      { 125, CURL_DNSQ_A, CURL_DNSQ_A, FALSE, 75 },
+      { 199, CURL_DNSQ_A, CURL_DNSQ_A, FALSE, 1 },
+      { 200, CURL_DNSQ_A, CURL_DNSQ_A, TRUE, -1 },
+      { 225, CURL_DNSQ_A, CURL_DNSQ_A, TRUE, -1 }
+    }
+  },
+  {
+    "preferred addresses end a custom delay early",
+    100L,
+    CURL_DNSQ_ADDR, 3,
+    {
+      {   0, 0, 0, FALSE, -1 },
+      { 100, CURL_DNSQ_A, CURL_DNSQ_A, FALSE, 100 },
+      { 150, CURL_DNSQ_ADDR, CURL_DNSQ_ADDR, TRUE, -1 }
+    }
+  },
+  {
+    "5ms resolution delay",
+    5L,
+    CURL_DNSQ_ADDR, 4,
+    {
+      {   0, 0, 0, FALSE, -1 },
+      { 100, CURL_DNSQ_A, CURL_DNSQ_A, FALSE, 5 },
+      { 104, CURL_DNSQ_A, CURL_DNSQ_A, FALSE, 1 },
+      { 105, CURL_DNSQ_A, CURL_DNSQ_A, TRUE, -1 }
+    }
+  },
+  {
+    "zero delay still requires a usable address",
+    0L,
+    CURL_DNSQ_ADDR, 4,
+    {
+      {   0, 0, 0, FALSE, -1 },
+      { 100, 0, 0, FALSE, -1 },
+      { 150, CURL_DNSQ_A, CURL_DNSQ_A, TRUE, -1 },
+      { 160, CURL_DNSQ_ADDR, CURL_DNSQ_ADDR, TRUE, -1 }
+    }
   }
 #ifdef USE_HTTPSRR
   ,
   {
     "A then AAAA then HTTPS within one delay",
+    25L,
     CURL_DNSQ_ADDR | CURL_DNSQ_HTTPS, 4,
     {
       {   0, 0, 0, FALSE, -1 },
@@ -157,6 +260,7 @@ static const struct t2608_case t2608_cases[] = {
   },
   {
     "AAAA then HTTPS, without waiting for A",
+    25L,
     CURL_DNSQ_ADDR | CURL_DNSQ_HTTPS, 3,
     {
       {   0, 0, 0, FALSE, -1 },
@@ -167,6 +271,7 @@ static const struct t2608_case t2608_cases[] = {
   },
   {
     "AAAA then missing HTTPS expires at first address plus 25ms",
+    25L,
     CURL_DNSQ_ADDR | CURL_DNSQ_HTTPS, 4,
     {
       {   0, 0, 0, FALSE, -1 },
@@ -177,6 +282,7 @@ static const struct t2608_case t2608_cases[] = {
   },
   {
     "HTTPS without addresses does not start the delay",
+    25L,
     CURL_DNSQ_ADDR | CURL_DNSQ_HTTPS, 4,
     {
       {   0, 0, 0, FALSE, -1 },
@@ -189,6 +295,7 @@ static const struct t2608_case t2608_cases[] = {
   },
   {
     "HTTPS arrival must not restart the wait for AAAA",
+    25L,
     CURL_DNSQ_ADDR | CURL_DNSQ_HTTPS, 4,
     {
       { 100, CURL_DNSQ_A, CURL_DNSQ_A, FALSE, 25 },
@@ -202,6 +309,7 @@ static const struct t2608_case t2608_cases[] = {
   },
   {
     "AAAA arrival must not restart the wait for HTTPS",
+    25L,
     CURL_DNSQ_ADDR | CURL_DNSQ_HTTPS, 5,
     {
       { 100, CURL_DNSQ_A, CURL_DNSQ_A, FALSE, 25 },
@@ -214,6 +322,7 @@ static const struct t2608_case t2608_cases[] = {
   },
   {
     "IPv4 only still waits briefly for HTTPS",
+    25L,
     CURL_DNSQ_A | CURL_DNSQ_HTTPS, 3,
     {
       {   0, 0, 0, FALSE, -1 },
@@ -224,6 +333,7 @@ static const struct t2608_case t2608_cases[] = {
   },
   {
     "negative HTTPS ends the delay",
+    25L,
     CURL_DNSQ_ADDR | CURL_DNSQ_HTTPS, 2,
     {
       { 100, CURL_DNSQ_AAAA, CURL_DNSQ_AAAA, FALSE, 25 },
@@ -232,6 +342,7 @@ static const struct t2608_case t2608_cases[] = {
   },
   {
     "AliasMode alone must not end the delay",
+    25L,
     CURL_DNSQ_ADDR | CURL_DNSQ_HTTPS, 3,
     {
       { 100, CURL_DNSQ_AAAA, CURL_DNSQ_AAAA, FALSE, 25 },
@@ -243,6 +354,7 @@ static const struct t2608_case t2608_cases[] = {
   },
   {
     "AliasMode still waits after all addresses answered",
+    25L,
     CURL_DNSQ_ADDR | CURL_DNSQ_HTTPS, 4,
     {
       { 100, CURL_DNSQ_A, CURL_DNSQ_A, FALSE, 25 },
@@ -256,11 +368,35 @@ static const struct t2608_case t2608_cases[] = {
   },
   {
     "cached addresses still wait for HTTPS",
+    25L,
     CURL_DNSQ_A | CURL_DNSQ_HTTPS | T2608_CACHED_ADDR, 2,
     {
       {   0, CURL_DNSQ_A, CURL_DNSQ_A, FALSE, 25 },
       {  10, CURL_DNSQ_A | CURL_DNSQ_HTTPS,
              CURL_DNSQ_A | CURL_DNSQ_HTTPS, TRUE, -1 }
+    }
+  },
+  {
+    "custom delay shares one deadline for AAAA and HTTPS",
+    100L,
+    CURL_DNSQ_ADDR | CURL_DNSQ_HTTPS, 5,
+    {
+      {   0, 0, 0, FALSE, -1 },
+      { 100, CURL_DNSQ_A, CURL_DNSQ_A, FALSE, 100 },
+      { 150, CURL_DNSQ_ADDR, CURL_DNSQ_ADDR, FALSE, 50 },
+      { 199, CURL_DNSQ_ADDR, CURL_DNSQ_ADDR, FALSE, 1 },
+      { 200, CURL_DNSQ_ADDR, CURL_DNSQ_ADDR, TRUE, -1 }
+    }
+  },
+  {
+    "zero delay proceeds with HTTPS still pending",
+    0L,
+    CURL_DNSQ_ADDR | CURL_DNSQ_HTTPS, 3,
+    {
+      {   0, 0, 0, FALSE, -1 },
+      { 100, CURL_DNSQ_AAAA, CURL_DNSQ_AAAA, TRUE, -1 },
+      { 110, CURL_DNSQ_ADDR | CURL_DNSQ_HTTPS,
+             CURL_DNSQ_ADDR | CURL_DNSQ_HTTPS, TRUE, -1 }
     }
   }
 #endif
@@ -341,6 +477,9 @@ static void t2608_run(struct Curl_easy *data, struct Curl_peer *peer,
   /* The unstarted filter and the synthetic resolve both use id 0. */
   data->state.async = &async;
 
+  result = curl_easy_setopt(data, CURLOPT_HAPPY_EYEBALLS_RES_DELAY_MS,
+                            tc->delay_ms);
+  abort_unless(!result, "could not set resolution delay");
   result = cf_dns_create(&cf, data, peer, async.dns_queries,
                          TRNSPRT_TCP, FALSE);
   abort_unless(!result, "could not create DNS filter");
@@ -450,6 +589,7 @@ static CURLcode test_unit2608(const char *arg)
   global_init(CURL_GLOBAL_ALL);
   easy = curl_easy_init();
   abort_unless(easy, "curl_easy_init");
+  t2608_options(easy);
 
 #if defined(USE_CURL_ASYNC) && defined(USE_IPV6) && \
   !defined(CURL_DISABLE_HTTP)
