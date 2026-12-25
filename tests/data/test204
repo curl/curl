@@ -13,11 +13,16 @@ FILE
 file
 </server>
 <name>
-"upload" with file://
+file:// upload and resume beyond the end of stdin
 </name>
 <command option="no-include">
 file://localhost%FILE_PWD/%LOGDIR/result%TESTNUMBER.txt -T %LOGDIR/upload%TESTNUMBER.txt
+--next file://localhost%FILE_PWD/%LOGDIR/result%TESTNUMBER.txt -T %LOGDIR/upload%TESTNUMBER.txt -C -
+--next file://localhost%FILE_PWD/%LOGDIR/result%TESTNUMBER.txt -T - -C -
 </command>
+<stdin>
+short
+</stdin>
 <file name="%LOGDIR/upload%TESTNUMBER.txt">
 data
 in
@@ -28,6 +33,9 @@ write
 </client>
 
 <verify>
+<errorcode>
+36
+</errorcode>
 <file name="%LOGDIR/result%TESTNUMBER.txt">
 data
 in
