@@ -54,7 +54,7 @@ env:
   # renovate: datasource=github-tags depName=cloudflare/quiche
   QUICHE_VERSION: 0.30.2
   # renovate: datasource=github-tags depName=wolfSSL/wolfssl extractVersion=^v?(?<version>.+)-stable$
-  WOLFSSL_VERSION: 5.9.4
+  WOLFSSL_VERSION: 5.9.6
   # renovate: datasource=github-tags depName=ngtcp2/nghttp3
   NGHTTP3_VERSION: 1.20.0
   # renovate: datasource=github-tags depName=ngtcp2/ngtcp2
