@@ -13,7 +13,7 @@ Connection
 <data nocheck="yes" crlf="headers">
 HTTP/1.1 103 Early Hints
 Connection: close
-Link: </style.css>; rel=preload
+Link: %LT/style.css%GT; rel=preload
 
 HTTP/1.1 200 OK
 Date: Tue, 09 Nov 2010 14:49:00 GMT
