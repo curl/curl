@@ -25,6 +25,15 @@
 #include "urlapi-int.h"
 #include "curlx/dynbuf.h"
 
+/* A hostname can contain letters, digits, '-', '.', '_', '~'
+   and anything above 0x7f */
+static bool t1675_host_byte_ok(unsigned int c)
+{
+  return ((c >= '0') && (c <= '9')) || ((c >= 'a') && (c <= 'z')) ||
+         ((c >= 'A') && (c <= 'Z')) || (c == '-') || (c == '.') ||
+         (c == '_') || (c == '~') || (c > 0x7f);
+}
+
 static CURLcode test_unit1675(const char *arg)
 {
   UNITTEST_BEGIN_SIMPLE
@@ -515,6 +524,115 @@ host_loop_end:
       curl_url_cleanup(viahost);
     }
     abort_if(fails, "CURLUPART_HOST ipv4 normalization parity tests failed");
+  }
+
+  /* Test Curl_hostname_check */
+  {
+    struct host_test {
+      const char *in;
+      CURLUcode result;
+    };
+
+    static const struct host_test tests[] = {
+      /*                             */
+      /* Basic code coverage testing */
+      /*                             */
+      { "..", CURLUE_BAD_HOSTNAME }, /* reject more than one trailing dot */
+      { "...", CURLUE_BAD_HOSTNAME }, /* reject more than one trailing dot */
+      { ".", CURLUE_BAD_HOSTNAME }, /* reject one dot */
+      { "[aaaaaaa", CURLUE_BAD_HOSTNAME }, /* byte 0 of 8 byte check */
+      { "a[aaaaaa", CURLUE_BAD_HOSTNAME }, /* byte 1 of 8 byte check */
+      { "aa[aaaaa", CURLUE_BAD_HOSTNAME }, /* byte 2 of 8 byte check */
+      { "aaa[aaaa", CURLUE_BAD_HOSTNAME }, /* byte 3 of 8 byte check */
+      { "aaaa[aaa", CURLUE_BAD_HOSTNAME }, /* byte 4 of 8 byte check */
+      { "aaaaa[aa", CURLUE_BAD_HOSTNAME }, /* byte 5 of 8 byte check */
+      { "aaaaaa[a", CURLUE_BAD_HOSTNAME }, /* byte 6 of 8 byte check */
+      { "aaaaaaa[", CURLUE_BAD_HOSTNAME }, /* byte 7 of 8 byte check */
+      { "]bbb", CURLUE_BAD_HOSTNAME }, /* byte 0 of 4 byte check */
+      { "b]bb", CURLUE_BAD_HOSTNAME }, /* byte 1 of 4 byte check */
+      { "bb]b", CURLUE_BAD_HOSTNAME }, /* byte 2 of 4 byte check */
+      { "bbb]", CURLUE_BAD_HOSTNAME }, /* byte 3 of 4 byte check */
+      /* 8 then 4 bytes with bad byte */
+      { "aaaaaaaabbb]", CURLUE_BAD_HOSTNAME },
+      { "cccccccc!", CURLUE_BAD_HOSTNAME }, /* longer than 8 bytes */
+      { "bbbb!", CURLUE_BAD_HOSTNAME }, /* 4 byte check, then 1 byte */
+      { "aaaaaaaabbbb!", CURLUE_BAD_HOSTNAME }, /* 8, 4 and 1 byte checks */
+      { "z", CURLUE_OK }, /* valid string, single char */
+      { "a.", CURLUE_OK }, /* valid string, char dot */
+      { "", CURLUE_OK }, /* valid string, length of zero */
+      { "abcdefghijklm", CURLUE_OK }, /* valid through all three loops */
+    };
+
+    size_t i;
+    unsigned int c;
+    CURLUcode uc;
+    CURLUcode expect;
+    int fails = 0;
+    char buf[2];
+    char longbuf[24];
+
+    /*                             */
+    /* Run the code coverage tests */
+    /*                             */
+    for(i = 0; i < CURL_ARRAYSIZE(tests); i++) {
+      uc = Curl_hostname_check(tests[i].in, strlen(tests[i].in));
+      if(uc != tests[i].result) {
+        curl_mfprintf(stderr, "hostname_check('%s') returned %d, "
+                      "expected %d\n",
+                      tests[i].in, (int)uc, (int)tests[i].result);
+        fails++;
+      }
+    }
+
+    /*                                                 */
+    /* Check each entry of the invalid_host_char array */
+    /*                                                 */
+    buf[1] = '\0';
+    for(c = 0; c <= 255; c++) {
+      /* a lone dot will be rejected, even though dots are valid
+       * in names */
+      if(c == '.')
+        expect = CURLUE_BAD_HOSTNAME;
+      else {
+        /* Use the helper function to get the expected return code */
+        expect = t1675_host_byte_ok(c) ? CURLUE_OK : CURLUE_BAD_HOSTNAME;
+      }
+      /* Feed the latest char into the hostname check */
+      buf[0] = (char)c;
+      uc = Curl_hostname_check(buf, 1);
+      if(uc != expect) {
+        curl_mfprintf(stderr, "hostname_check byte 0x%02x "
+                      "returned %d, expected %d\n",
+                      c, (int)uc, (int)expect);
+        fails++;
+      }
+    }
+
+    /*                                        */
+    /* Let's tinker with the passed in length */
+    /*                                        */
+
+    /* Passed in length is less than the actual length, the invalid
+     * byte after the length cutoff must not be looked at */
+    uc = Curl_hostname_check("ab[de", 2);
+    if(uc != CURLUE_OK) {
+      curl_mfprintf(stderr, "hostname_check short failed: %d\n",
+                    (int)uc);
+      fails++;
+    }
+
+    /* Passed in length is greater than the actual length */
+    memset(longbuf, 0, sizeof(longbuf));
+    memcpy(longbuf, "abcde", 6); /* 6 adds the NUL at the end */
+    uc = Curl_hostname_check(longbuf, 23);
+    /* The NUL at index 5 will cause the reject */
+    if(uc != CURLUE_BAD_HOSTNAME) {
+      curl_mfprintf(stderr, "hostname_check long failed: %d\n",
+                    (int)uc);
+      fails++;
+    }
+
+    abort_if(fails, "Curl_hostname_check tests failed");
   }
 
   UNITTEST_END_SIMPLE

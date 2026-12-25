@@ -350,14 +350,6 @@ See [curl issue 15472](https://github.com/curl/curl/issues/15472)
 It probably does not happen too easily because of how slow and infrequent
 sends are normally performed.
 
-## Trying local ports fails on Windows
-
-This makes `--local-port [range]` to not work since curl cannot properly
-detect if a port is already in use, so it tries the first port, uses that and
-then subsequently fails anyway if that was actually in use.
-
-[curl issue 8112](https://github.com/curl/curl/issues/8112)
-
 # HTTP/2
 
 ## HTTP/2 prior knowledge over proxy

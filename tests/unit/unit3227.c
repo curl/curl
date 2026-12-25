@@ -55,7 +55,7 @@ static void t3227_stop(CURL *easy, curl_mime *mime)
 
 static CURLcode test_unit3227(const char *arg)
 {
-  CURL *easy = NULL;
+  struct Curl_easy *easy = NULL;
   curl_mime *mime = NULL;
   curl_mimepart *part;
   char buffer;
@@ -166,6 +166,15 @@ static CURLcode test_unit3227(const char *arg)
   fail_unless(Curl_mime_read(contents, 1, sizeof(contents), part) ==
                (size_t)-1,
                "premature file EOF must not return success");
+
+#ifndef CURL_DISABLE_HTTP
+  /* Model the MIME root borrowed by the HTTP POST reader. */
+  abort_unless(curl_easy_setopt(easy, CURLOPT_MIMEPOST, mime) == CURLE_OK,
+               "CURLOPT_MIMEPOST");
+  easy->state.mimepost = easy->set.a.mimepostp;
+  curl_easy_reset(easy);
+  fail_unless(!easy->state.mimepost, "reset retained the HTTP MIME root");
+#endif
 
   UNITTEST_END(t3227_stop(easy, mime))
 }

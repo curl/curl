@@ -145,6 +145,10 @@ static CURLcode test_lib1678(const char *URL)
     0x01, 0x04, 0x00, 0x01, 'A',
     0x03, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
   };
+  static const uint8_t expired[] = {
+    0x01, 0x04, 0x00, 0x01, 'E', 0x02, 0x03, 0x03,
+    0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01
+  };
   static const uint8_t shmac[64] = { 0 };
   uint8_t *packet;
   size_t packet_len;
@@ -225,6 +229,11 @@ static CURLcode test_lib1678(const char *URL)
 
   result = curl_easy_ssls_import(easy, NULL, shmac, sizeof(shmac),
                                  t1678_session, sizeof(t1678_session));
+  if(result)
+    goto test_cleanup;
+  /* an expired session is ignored and must not replace the first one */
+  result = curl_easy_ssls_import(easy, NULL, shmac, sizeof(shmac),
+                                 expired, sizeof(expired));
   if(result)
     goto test_cleanup;
   result = curl_easy_ssls_export(easy, t1678_export_cb, &exported);

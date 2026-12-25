@@ -322,13 +322,13 @@ TESTS_C = \
   lib2120.c \
   lib2267.c \
   lib2270.c \
+  lib2287.c \
   lib2301.c \
   lib2302.c \
   lib2304.c \
   lib2306.c \
   lib2308.c \
   lib2309.c \
-  lib2313.c \
   lib2343.c \
   lib2380.c \
   lib2397.c \
@@ -372,6 +372,8 @@ TESTS_C = \
   lib3235.c \
   lib3236.c \
   lib3451.c \
+  lib3452.c \
+  lib3453.c \
   lib3595.c \
   lib3596.c \
   lib3598.c \

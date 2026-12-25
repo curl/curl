@@ -418,6 +418,7 @@ size_t tool_header_cb(char *ptr, size_t size, size_t nmemb, void *userdata)
   const size_t cb = size * nmemb;
   const char *end = ptr + cb;
   bool cd_checked = FALSE;
+  bool status_line;
 
   if(!per->config)
     return CURL_WRITEFUNC_ERROR;
@@ -444,6 +445,14 @@ size_t tool_header_cb(char *ptr, size_t size, size_t nmemb, void *userdata)
     per->num_headers = 0;
   }
   per->was_last_header_empty = (ptr[0] == '\r' || ptr[0] == '\n');
+
+  /* the status line is not a header, even with a colon in its text */
+  status_line = (cb >= 5) &&
+                (checkprefix("HTTP/", str) || checkprefix("RTSP/", str));
+
+  /* count it here, -J may hold it back below */
+  if(hdrcbdata->config->writeout && !status_line && memchr(ptr, ':', cb))
+    per->num_headers++;
 
   /*
    * Write header data when curl option --dump-header (-D) is given.
@@ -491,9 +500,6 @@ size_t tool_header_cb(char *ptr, size_t size, size_t nmemb, void *userdata)
     }
   }
 
-  if(hdrcbdata->config->writeout && memchr(ptr, ':', cb))
-    per->num_headers++;
-
   if(hdrcbdata->config->show_headers && !outs->out_null &&
      (per->out_scheme == proto_http || per->out_scheme == proto_https ||
       per->out_scheme == proto_rtsp || per->out_scheme == proto_rtsps ||
@@ -511,7 +517,7 @@ size_t tool_header_cb(char *ptr, size_t size, size_t nmemb, void *userdata)
     if(!outs->stream && !tool_create_output_file(outs, per->config))
       return CURL_WRITEFUNC_ERROR;
 
-    if(global->isatty &&
+    if(!status_line && global->isatty &&
 #ifdef _WIN32
        tool_term_has_bold &&
 #endif

@@ -75,6 +75,7 @@ struct per_transfer {
   BIT(readfailed); /* upload input could not be read */
   BIT(readtimedout); /* input wait reached --max-time */
   BIT(noprogress);
+  BIT(terminal_binary_ok);
   BIT(was_last_header_empty);
 
   BIT(added); /* set TRUE when added to the multi handle */

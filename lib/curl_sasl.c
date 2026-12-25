@@ -73,21 +73,22 @@ static const struct {
  *
  * ptr    [in]     - The mechanism string.
  * maxlen [in]     - Maximum mechanism string length.
- * len    [out]    - If not NULL, effective name length.
+ * len    [out]    - Effective name length, or 0 on mismatch.
  *
  * Returns the SASL mechanism token or 0 if no match.
  */
+/* @unittest 4048 */
 unsigned short Curl_sasl_decode_mech(const char *ptr, size_t maxlen,
                                      size_t *len)
 {
   unsigned int i;
   char c;
 
+  DEBUGASSERT(len);
   for(i = 0; mechtable[i].name; i++) {
     if(maxlen >= mechtable[i].len &&
        curl_strnequal(ptr, mechtable[i].name, mechtable[i].len)) {
-      if(len)
-        *len = mechtable[i].len;
+      *len = mechtable[i].len;
 
       if(maxlen == mechtable[i].len)
         return mechtable[i].bit;
@@ -98,6 +99,7 @@ unsigned short Curl_sasl_decode_mech(const char *ptr, size_t maxlen,
     }
   }
 
+  *len = 0;
   return 0;
 }
 

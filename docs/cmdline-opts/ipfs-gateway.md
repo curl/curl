@@ -12,7 +12,7 @@ See-also:
   - help
   - manual
 Example:
-  - --ipfs-gateway $URL ipfs://
+  - ipfs://QmbGtJg23skhvFmu9mJiePVByhfzu5rwo74MEkVDYAmF5T --ipfs-gateway $URL
 ---
 
 # `--ipfs-gateway`
@@ -25,7 +25,7 @@ If you run a local IPFS node, this gateway is by default available under
 `http://localhost:8080`. A full example URL would look like:
 
     curl --ipfs-gateway http://localhost:8080 \
-       ipfs://bafybeigagd5nmnn2iys2f3
+       ipfs://QmbGtJg23skhvFmu9mJiePVByhfzu5rwo74MEkVDYAmF5T
 
 There are many public IPFS gateways. See for example:
 https://ipfs.github.io/public-gateway-checker/

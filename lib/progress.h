@@ -59,7 +59,8 @@ void Curl_pgrsSetUploadCounter(struct Curl_easy *data, curl_off_t size);
 CURLcode Curl_pgrsUpdate(struct Curl_easy *data);
 CURLcode Curl_pgrsUpdateX(struct Curl_easy *data, const struct curltime *pnow);
 /* perform progress update, no callbacks invoked */
-void Curl_pgrsUpdate_nometer(struct Curl_easy *data);
+void Curl_pgrsUpdate_nometer(struct Curl_easy *data,
+                             const struct curltime *pnow);
 /* perform progress update with callbacks and speed checks */
 CURLcode Curl_pgrsCheck(struct Curl_easy *data);
 CURLcode Curl_pgrsCheckX(struct Curl_easy *data, const struct curltime *pnow);
