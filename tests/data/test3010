@@ -48,6 +48,7 @@ HTTP retry-after reset
 <stdout>
 Retry-After 2
 Retry-After 0
+Followed: Retry-After 0
 </stdout>
 </verify>
 </testcase>
