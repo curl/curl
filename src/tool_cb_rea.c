@@ -34,6 +34,7 @@
 
 #include "tool_cfgable.h"
 #include "tool_cb_rea.h"
+#include "tool_doswin.h"
 #include "tool_operate.h"
 #include "tool_msgs.h"
 
@@ -122,15 +123,16 @@ size_t tool_read_cb(char *buffer, size_t sz, size_t nmemb, void *userdata)
   if(per->uploadfile && !strcmp(per->uploadfile, ".") && per->infd > 0) {
 #ifndef CURL_WINDOWS_UWP
     rc = sread(per->infd, buffer, curlx_uztosi(sz * nmemb));
-    if(rc < 0) {
-      if(SOCK_EAGAIN(SOCKERRNO)) {
-        errno = 0;
-        config->readbusy = TRUE;
-        return CURL_READFUNC_PAUSE;
-      }
-
-      rc = 0;
+    if((rc < 0) && SOCK_EAGAIN(SOCKERRNO)) {
+      errno = 0;
+      config->readbusy = TRUE;
+      return CURL_READFUNC_PAUSE;
     }
+#ifdef USE_WINSOCK
+    /* Drain any data sent before the reader thread reported an error. */
+    if(!rc && win32_stdin_read_failed())
+      rc = -1;
+#endif
 #else
     warnf("per->infd != 0: FD == %d. "
           "This behavior is only supported on desktop Windows", per->infd);
@@ -139,16 +141,30 @@ size_t tool_read_cb(char *buffer, size_t sz, size_t nmemb, void *userdata)
   else
 #endif /* _WIN32 */
   {
-    rc = read(per->infd, buffer, sz * nmemb);
+    do {
+      rc = read(per->infd, buffer, sz * nmemb);
+      /* !checksrc! disable ERRNOVAR 1 */
+    } while((rc < 0) && (errno == EINTR));
+
     if(rc < 0) {
-      if(errno == EAGAIN) {
+#ifdef USE_WINSOCK
+      /* read() uses CRT errno, while SOCK_EAGAIN expects a Winsock error. */
+      bool would_block = (errno == EAGAIN);
+#else
+      bool would_block = SOCK_EAGAIN(errno);
+#endif
+      if(would_block) {
         errno = 0;
         config->readbusy = TRUE;
         return CURL_READFUNC_PAUSE;
       }
-      /* since size_t is unsigned we cannot return negative values fine */
-      rc = 0;
     }
+  }
+
+  config->readbusy = FALSE;
+  if(rc < 0) {
+    per->readfailed = TRUE;
+    return CURL_READFUNC_ABORT;
   }
 
   if((per->uploadfilesize != -1) &&
@@ -160,9 +176,6 @@ size_t tool_read_cb(char *buffer, size_t sz, size_t nmemb, void *userdata)
           delta);
     rc = (ssize_t)(per->uploadfilesize - per->uploadedsofar);
   }
-  config->readbusy = FALSE;
-
-  /* when select() returned zero here, it timed out */
   return (size_t)rc;
 }
 

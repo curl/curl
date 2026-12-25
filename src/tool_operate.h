@@ -72,6 +72,7 @@ struct per_transfer {
   uint32_t retry_sleep_default;
   uint32_t retry_sleep;
   BIT(infdopen); /* TRUE if infd needs closing */
+  BIT(readfailed); /* upload input could not be read */
   BIT(readtimedout); /* input wait reached --max-time */
   BIT(noprogress);
   BIT(terminal_binary_ok);
