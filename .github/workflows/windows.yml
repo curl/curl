@@ -213,6 +213,7 @@ jobs:
           PATH=/usr/bin:/cygdrive/c/my-stunnel/bin
           TFLAGS="-j8 ${TFLAGS}"
           if [ -x "$(cygpath "${SYSTEMROOT}/System32/curl.exe")" ]; then
+            "$(cygpath "${SYSTEMROOT}/System32/curl.exe")" --disable --version
             TFLAGS+=" -vc $(cygpath "${SYSTEMROOT}/System32/curl.exe")"
           fi
           if [ "${MATRIX_BUILD}" = 'cmake' ]; then
@@ -299,6 +300,10 @@ jobs:
               config: '-DENABLE_DEBUG=ON  -DBUILD_SHARED_LIBS=ON  -DCURL_USE_SCHANNEL=ON -DCURL_USE_WOLFSSL=ON -DENABLE_UNICODE=ON -DCURL_DISABLE_HTTPSIG=OFF' }
       fail-fast: false
     steps:
+      - name: 'system info'
+        shell: pwsh
+        run: & "$env:SYSTEMROOT\System32\curl.exe" --disable --version
+
       - name: 'preinstalled tools'
         shell: bash
         run: echo '::group::MSYS2 packages'; /c/msys64/usr/bin/pacman.exe -Q || true; echo '::endgroup::'
@@ -527,6 +532,7 @@ jobs:
             fi
           fi
           if [ -x "$(cygpath "${SYSTEMROOT}/System32/curl.exe")" ]; then
+            "$(cygpath "${SYSTEMROOT}/System32/curl.exe")" --disable --version
             TFLAGS+=" -vc $(cygpath "${SYSTEMROOT}/System32/curl.exe")"
           fi
           PATH="$PATH:/c/my-stunnel/bin"
@@ -745,8 +751,9 @@ jobs:
           TFLAGS="-j8 ${TFLAGS}"
           TFLAGS+=' !498'  # 'Reject too large HTTP response headers on endless redirects' HTTP, HTTP GET (runtests detecting result code 2009 instead of 56 returned by curl)
           TFLAGS+=' ~3000 ~3001 ~3023 ~3024'  # 'HTTPS localhost, last subject alt name matches, CN does not match' HTTPS, HTTP GET, PEM certificate (returning 56)
-          if [ -x "$(cygpath "${SYSTEMROOT}/System32/curl.exe")" ]; then
-            TFLAGS+=" -vc $(cygpath "${SYSTEMROOT}/System32/curl.exe")"
+          if [ -x /c/msys64/usr/bin/curl.exe ]; then
+            /c/msys64/usr/bin/curl.exe --disable --version
+            TFLAGS+=' -vc /c/msys64/usr/bin/curl.exe'
           fi
           PATH="$PWD/bld/lib:$PATH:/c/my-stunnel/bin"
           cmake --build bld --target test-ci
@@ -1194,8 +1201,9 @@ jobs:
               PATH="/c/OpenSSH-Win64:$PATH"
             fi
           fi
-          if [ -x "$(cygpath "${SYSTEMROOT}/System32/curl.exe")" ]; then
-            TFLAGS+=" -vc $(cygpath "${SYSTEMROOT}/System32/curl.exe")"
+          if [ -x /c/msys64/usr/bin/curl.exe ]; then
+            /c/msys64/usr/bin/curl.exe --disable --version
+            TFLAGS+=' -vc /c/msys64/usr/bin/curl.exe'
           fi
           PATH="$PWD/bld/lib/${MATRIX_TYPE}:$(cygpath --unix "${VCPKG_INSTALLATION_ROOT}")/installed/${MATRIX_ARCH}-${MATRIX_PLAT}/${MATRIX_TYPE}/bin:$PATH:/c/my-stunnel/bin"
           cmake --build bld --config "${MATRIX_TYPE}" --target test-ci
