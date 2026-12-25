@@ -13,7 +13,7 @@ huge response
 # a single ~70000 bytes response line, larger than the 64 KB pingpong
 # receive buffer limit, so it only works when streamed to the body
 <data crlf="yes" nocheck="yes">
-* SEARCH 1%repeat[7000 x %20123456789]%
+* SEARCH 1%repeat[14000 x %20123456789]%
 </data>
 </reply>
 
@@ -38,7 +38,7 @@ A004 SEARCH ALL
 A005 LOGOUT
 </protocol>
 <stdout crlf="yes">
-* SEARCH 1%repeat[7000 x %20123456789]%
+* SEARCH 1%repeat[14000 x %20123456789]%
 </stdout>
 </verify>
 </testcase>
