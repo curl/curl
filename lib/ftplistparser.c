@@ -326,7 +326,11 @@ static CURLcode ftp_pl_insert_finfo(struct Curl_easy *data,
     compare = Curl_fnmatch;
 
   /* filter pattern-corresponding filenames */
-  if(strchr(finfo->filename, '/'))
+  if(strchr(finfo->filename, '/')
+#if defined(_WIN32) || defined(MSDOS)
+     || strchr(finfo->filename, '\\') || strchr(finfo->filename, ':')
+#endif
+    )
     add = FALSE;
   else {
     /* a real file name cannot contain a slash */
