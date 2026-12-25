@@ -302,7 +302,8 @@ jobs:
     steps:
       - name: 'system info'
         shell: pwsh
-        run: & "$env:SYSTEMROOT\System32\curl.exe" --disable --version
+        run: |
+          & "$env:SYSTEMROOT\System32\curl.exe" --disable --version
 
       - name: 'preinstalled tools'
         shell: bash
