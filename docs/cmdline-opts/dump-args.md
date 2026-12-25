@@ -7,6 +7,8 @@ Added: 8.25.0
 Category: global
 Multi: single
 Scope: global
+Example:
+  - --dump-args
 ---
 
 # `--dump-args`
