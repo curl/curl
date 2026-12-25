@@ -7,6 +7,7 @@ Source: libcurl
 See-also:
   - CURLOPT_HEADEROPT (3)
   - CURLOPT_HTTPHEADER (3)
+  - CURLOPT_PROXYUSERPWD (3)
 Protocol:
   - All
 Added-in: 7.37.0
@@ -47,6 +48,13 @@ until after the transfer has completed. From libcurl 8.24.0 on, the passed
 list *is* copied and the application can discard it immediately.
 As a consequence the call fails when running out of memory and modifications
 to the slist after the call no longer have any effect.
+
+These headers are not part of the proxy tunnel reuse matching. A transfer can
+reuse a proxy tunnel that an earlier transfer set up with a different
+`Proxy-Authorization:` header, and the header set here is then not sent to the
+proxy. Credentials set with CURLOPT_PROXYUSERPWD(3), CURLOPT_PROXYUSERNAME(3)
+or CURLOPT_PROXYPASSWORD(3), or given in the proxy URL, are compared before a
+tunnel is reused.
 
 # DEFAULT
 
