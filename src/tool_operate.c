@@ -2540,14 +2540,11 @@ static CURLcode create_transfer(CURLSH *share,
   *added = FALSE;
   while(global->current) {
     result = transfer_per_config(global->current, share, added, skipped);
-    if(!result && !*added) {
-      /* when one set is drained, continue to next */
-      global->current = global->current->next;
-      continue;
-    }
-    if(result) {
-      /* this config failed and was cleaned up; reset state and advance past
-         it so it is not retried if other parallel transfers continue */
+    if(result || !*added) {
+      /* this config is drained, skipped or failed, and was cleaned up; reset
+         the state so that the next config starts with its own URLs, and
+         advance past this one so it is not retried if other parallel
+         transfers continue */
       struct State *state = &global->state;
       state->urlnode = NULL;
       state->upnum = 0;
@@ -2555,6 +2552,8 @@ static CURLcode create_transfer(CURLSH *share,
       state->urlnum = 0;
       state->urlidx = 0;
       global->current = global->current->next;
+      if(!result)
+        continue;
     }
     break;
   }
