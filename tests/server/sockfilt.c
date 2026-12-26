@@ -237,7 +237,7 @@ static ssize_t fullwrite(int filedes, const void *buffer, size_t nbytes)
   int error;
   ssize_t nwrite = 0;
 
-  do {
+  while((size_t)nwrite < nbytes) {
     ssize_t wc = SOCKFILT_write(filedes,
                                 (const unsigned char *)buffer + nwrite,
                                 nbytes - nwrite);
@@ -265,8 +265,7 @@ static ssize_t fullwrite(int filedes, const void *buffer, size_t nbytes)
     }
 
     nwrite += wc;
-
-  } while((size_t)nwrite < nbytes);
+  }
 
   if(verbose)
     logmsg("wrote %ld bytes", (long)nwrite);
