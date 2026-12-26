@@ -49,7 +49,8 @@ int main(void)
       /* Run commands before the FTP transfer starts */
       curl_easy_setopt(curl, CURLOPT_QUOTE, quote);
 
-      /* Run commands after transfer type is set, just before data transfer */
+      /* Run commands after transfer type is set, immediately before the data
+         transfer */
       curl_easy_setopt(curl, CURLOPT_PREQUOTE, prequote);
 
       result = curl_easy_perform(curl);
