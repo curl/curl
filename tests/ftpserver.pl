@@ -2288,7 +2288,7 @@ sub RETR_ftp {
         }
         else {
             my $size = length $content[1];
-            sendcontrol "150 Binary data connection for $testno ($size bytes).\r\n",
+            sendcontrol "150 Binary data connection for $testno ($size bytes).\r\n";
             senddata $content[1];
             close_dataconn(0);
             sendcontrol "226 File transfer complete\r\n";
