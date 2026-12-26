@@ -40,13 +40,15 @@ int main(void)
   if(curl) {
     curl_easy_setopt(curl, CURLOPT_URL,
                      "sftp://user@sftp.example.com/file.txt");
-
+#if 1
     /* Pin the server host key using base64 SHA-256 (preferred) and/or MD5 */
     curl_easy_setopt(curl, CURLOPT_SSH_HOST_PUBLIC_KEY_SHA256,
                      "NDVkMTQxMGQ1ODdmMjQ3MjczYjAyOTY5MmRkMjVmNDQ=");
+#else
+    /* only use this old and inferior option if there is a particular need */
     curl_easy_setopt(curl, CURLOPT_SSH_HOST_PUBLIC_KEY_MD5,
                      "0123456789abcdef0123456789abcdef");
-
+#endif
     result = curl_easy_perform(curl);
     if(result != CURLE_OK)
       fprintf(stderr, "curl_easy_perform() failed: %s\n",
