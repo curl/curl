@@ -51,6 +51,10 @@ int main(void)
 }
 ~~~
 
+# DEPRECATED
+
+This option was deprecated in 8.25.0.
+
 # %AVAILABILITY%
 
 # RETURN VALUE

@@ -980,7 +980,8 @@ RTSP request. See CURLOPT_RTSP_REQUEST(3)
 
 ## CURLOPT_RTSP_SERVER_CSEQ
 
-CSEQ number for RTSP Server-\>Client request. See CURLOPT_RTSP_SERVER_CSEQ(3)
+**Deprecated option** CSEQ number for RTSP Server-\>Client request. See
+CURLOPT_RTSP_SERVER_CSEQ(3)
 
 ## CURLOPT_RTSP_SESSION_ID
 
