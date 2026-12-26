@@ -64,7 +64,7 @@ void curlx_dyn_free(struct dynbuf *s)
 }
 
 /*
- * Store/append an chunk of memory to the dynbuf.
+ * Store/append a chunk of memory to the dynbuf.
  */
 static CURLcode dyn_nappend(struct dynbuf *s,
                             const unsigned char *mem, size_t len)
@@ -122,7 +122,7 @@ static CURLcode dyn_nappend(struct dynbuf *s,
 
 /*
  * Clears the string, keeps the allocation. This can also be called on a
- * buffer that already was freed.
+ * buffer that was already freed.
  * @unittest 1656
  */
 void curlx_dyn_reset(struct dynbuf *s)
