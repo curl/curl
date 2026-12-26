@@ -262,7 +262,7 @@ static CURLcode httpchunk_readwrite(struct Curl_easy *data,
 
           /* a trailer is delivered to the client as a header, so it must pass
              the same checks as a regular response header */
-          result = Curl_verify_header(data, tr, trlen);
+          result = Curl_verify_header(data, tr, trlen, 2);
           if(result) {
             ch->state = CHUNK_FAILED;
             ch->last_code = CHUNKE_BAD_CHUNK;

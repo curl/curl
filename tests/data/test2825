@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP GET
+HTTP CONNECT
+HTTP proxy
+HTTP proxy Digest auth
+</keywords>
+</info>
+
+<reply>
+<servercmd>
+connection-monitor
+</servercmd>
+
+# First 407 has explicit Content-Length: 0 (identical comma list), so the
+# connection can be reused for the Digest retry.
+<connect crlf="yes">
+HTTP/1.1 407 Authorization Required to proxy me my dear swsbounce
+Proxy-Authenticate: Digest realm="weirdorealm", nonce="12345"
+Proxy-Connection: Keep-Alive
+Content-Length: 0, 0
+
+</connect>
+
+# Second 407 has neither Content-Length nor Transfer-Encoding: its body is
+# close-delimited and curl must close and reconnect instead of parsing the
+# unread body as the next CONNECT response.
+<connect1 crlf="yes">
+HTTP/1.1 407 Authorization Required to proxy me my dear swsbounce
+Proxy-Authenticate: Basic
+Proxy-Connection: Keep-Alive
+
+HTTP/1.1 200 Connection established
+
+</connect1>
+
+<connect2 crlf="yes">
+HTTP/1.1 403 Denied
+Content-Length: 0
+
+</connect2>
+
+</reply>
+
+<client>
+<server>
+http
+</server>
+<features>
+!SSPI
+SSL
+proxy
+digest
+md5
+</features>
+<name>
+HTTP CONNECT 407 without CL or TE reconnects
+</name>
+<command>
+http://test.remote.example.com.%TESTNUMBER:1024/path/%TESTNUMBER0003 --proxy http://%HOSTIP:%HTTPPORT --proxy-user testuser:testpass --proxy-anyauth --proxytunnel --connect-timeout 10
+</command>
+</client>
+
+<verify>
+<protocol crlf="headers">
+CONNECT test.remote.example.com.%TESTNUMBER:1024 HTTP/1.1
+Host: test.remote.example.com.%TESTNUMBER:1024
+User-Agent: curl/%VERSION
+Proxy-Connection: Keep-Alive
+
+CONNECT test.remote.example.com.%TESTNUMBER:1024 HTTP/1.1
+Host: test.remote.example.com.%TESTNUMBER:1024
+Proxy-Authorization: Digest username="testuser", realm="weirdorealm", nonce="12345", uri="test.remote.example.com.%TESTNUMBER:1024", response="d17ef0096c91a39acd2be192c493c5b8"
+User-Agent: curl/%VERSION
+Proxy-Connection: Keep-Alive
+
+[DISCONNECT]
+CONNECT test.remote.example.com.%TESTNUMBER:1024 HTTP/1.1
+Host: test.remote.example.com.%TESTNUMBER:1024
+Proxy-Authorization: Basic dGVzdHVzZXI6dGVzdHBhc3M=
+User-Agent: curl/%VERSION
+Proxy-Connection: Keep-Alive
+
+[DISCONNECT]
+</protocol>
+<errorcode>
+7
+</errorcode>
+</verify>
+</testcase>
