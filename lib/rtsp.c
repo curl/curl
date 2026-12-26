@@ -158,8 +158,6 @@ static CURLcode rtsp_connect(struct Curl_easy *data, bool *done)
   /* Initialize the CSeq if not already done */
   if(data->state.rtsp_next_client_CSeq == 0)
     data->state.rtsp_next_client_CSeq = 1;
-  if(data->state.rtsp_next_server_CSeq == 0)
-    data->state.rtsp_next_server_CSeq = 1;
 
   rtspc->rtp_channel = -1;
   *done = TRUE;
