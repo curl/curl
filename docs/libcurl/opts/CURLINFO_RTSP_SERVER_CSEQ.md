@@ -28,6 +28,8 @@ CURLcode curl_easy_getinfo(CURL *handle, CURLINFO_RTSP_SERVER_CSEQ,
 
 # DESCRIPTION
 
+This option is deprecated. It always returns a zero.
+
 Pass a pointer to a long to receive the next CSeq that is expected to be used
 by the application.
 
@@ -56,6 +58,10 @@ int main(void)
   }
 }
 ~~~
+
+# DEPRECATED
+
+This option was deprecated in 8.25.0.
 
 # %AVAILABILITY%
 
