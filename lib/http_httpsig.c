@@ -123,43 +123,26 @@ static CURLcode decode_hex_key(struct Curl_easy *data,
   return CURLE_OK;
 }
 
-/* @authority matches the Host header field-value when available (RFC 9421).
-   data->state.http_host is produced by http_set_aptr_host() before auth. */
+/* @authority is the host and port from the URL, normalized as RFC 9421
+   section 2.2.3 says: lowercase, without the default port. A custom Host
+   header is not used. */
 static CURLcode httpsig_authority(struct Curl_easy *data,
-                                  struct connectdata *conn,
                                   struct dynbuf *authority_buf)
 {
-  const char *h = data->state.http_host;
+  const struct Curl_peer *origin = data->state.origin;
+  CURLcode result;
 
-  if(h && curl_strnequal(h, "host:", 5)) {
-    const char *value = h + 5;
-    const char *end;
-
-    while(ISBLANK(*value))
-      value++;
-    if(*value) {
-      CURLcode result;
-
-      end = value;
-      while(*end && !ISNEWLINE(*end))
-        end++;
-      while(end > value && ISBLANK(end[-1]))
-        end--;
-      result = curlx_dyn_addn(authority_buf, value, (size_t)(end - value));
-      if(result)
-        return result;
-      return CURLE_OK;
-    }
+  if(origin->ipv6)
+    result = curlx_dyn_addf(authority_buf, "[%s]", origin->hostname);
+  else
+    result = curlx_dyn_add(authority_buf, origin->hostname);
+  if(!result && (origin->port != origin->scheme->defport))
+    result = curlx_dyn_addf(authority_buf, ":%u", origin->port);
+  if(!result) {
+    char *p = curlx_dyn_ptr(authority_buf);
+    Curl_strntolower(p, p, curlx_dyn_len(authority_buf));
   }
-
-  {
-    const char *hostname = conn->origin->hostname;
-    uint16_t port = conn->origin->port;
-
-    if((conn->origin->scheme->defport != port) && port)
-      return curlx_dyn_addf(authority_buf, "%s:%u", hostname, port);
-    return curlx_dyn_add(authority_buf, hostname);
-  }
+  return result;
 }
 
 static CURLcode sf_append_quoted(struct dynbuf *buf, const char *str)
@@ -535,7 +518,6 @@ static CURLcode httpsig_sign_base(struct Curl_easy *data,
 CURLcode Curl_output_httpsig(struct Curl_easy *data)
 {
   CURLcode result = CURLE_OUT_OF_MEMORY;
-  struct connectdata *conn = data->conn;
   const char *path;
   const char *query;
   Curl_HttpReq httpreq;
@@ -607,7 +589,7 @@ CURLcode Curl_output_httpsig(struct Curl_easy *data)
 
   query = data->state.up.query;
 
-  result = httpsig_authority(data, conn, &authority_buf);
+  result = httpsig_authority(data, &authority_buf);
   if(result)
     goto fail;
   authority = curlx_dyn_ptr(&authority_buf);
