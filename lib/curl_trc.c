@@ -320,6 +320,7 @@ static const char * const Curl_trc_timer_names[] = {
   "ALPN_EYEBALLS",
   "SHUTDOWN",
   "SERVER_RESPONSE",
+  "MQTT_PING",
 };
 
 static const char *trc_timer_name(int tid)
