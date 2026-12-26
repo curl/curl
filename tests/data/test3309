@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+unittest
+curl_easy_pause
+</keywords>
+</info>
+
+<client>
+<features>
+unittest
+</features>
+<name>
+write callback pausing again while paused data is delivered
+</name>
+</client>
+
+<verify>
+<limits>
+Maximum allocated: 9000000
+</limits>
+</verify>
+</testcase>
