@@ -76,6 +76,7 @@ typedef enum {
   C_DOH_CERT_STATUS,
   C_DOH_INSECURE,
   C_DOH_URL,
+  C_DUMP_ARGS,
   C_DUMP_CA_EMBED,
   C_DUMP_HEADER,
   C_ECH,
