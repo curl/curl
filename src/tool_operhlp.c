@@ -243,3 +243,18 @@ CURLcode get_url_file_name(char **filename, const char *url, SANITIZEcode *sc)
   curl_url_cleanup(uh);
   return urlerr_cvt(uerr);
 }
+
+const char *tool_get_validator(CURL *curl)
+{
+  struct curl_header *header = NULL;
+  if(curl_easy_header(curl, "ETag", 0, CURLH_HEADER, -1, &header) &&
+     curl_easy_header(curl, "Last-Modified", 0, CURLH_HEADER, -1, &header))
+    return NULL;
+  return header->value;
+}
+
+bool tool_has_validator(CURL *curl, const char *validator)
+{
+  const char *current = tool_get_validator(curl);
+  return current && !strcmp(current, validator);
+}

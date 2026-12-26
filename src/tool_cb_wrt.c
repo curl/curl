@@ -27,6 +27,7 @@
 #include "tool_msgs.h"
 #include "tool_cb_wrt.h"
 #include "tool_operate.h"
+#include "tool_operhlp.h"
 
 #ifdef _WIN32
 #define OPENMODE (_S_IREAD | _S_IWRITE)
@@ -348,6 +349,11 @@ size_t tool_write_cb(char *buffer, size_t sz, size_t nmemb, void *userdata)
     }
   }
 #endif /* DEBUGBUILD */
+
+  /* the failed attempts got a part of another version, do not add to it */
+  if(per->validator && !outs->bytes &&
+     !tool_has_validator(per->curl, per->validator))
+    return CURL_WRITEFUNC_ERROR;
 
   if(!outs->stream && !tool_create_output_file(outs, per->config))
     return CURL_WRITEFUNC_ERROR;

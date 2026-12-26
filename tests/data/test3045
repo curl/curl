@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP GET
+Content-Range
+Resume
+retry
+</keywords>
+</info>
+
+<reply>
+
+# the first chunk
+<data crlf="headers" nocheck="yes" nonewline="yes">
+HTTP/1.1 200 OK swsbounce swsclose
+Accept-Ranges: bytes
+ETag: "one"
+Content-Length: 26
+
+abcdefghijklmno
+</data>
+
+# there is nothing at that offset
+<data1 crlf="headers" nocheck="yes" nonewline="yes">
+HTTP/1.1 416 Requested Range Not Satisfiable swsbounce swsclose
+Content-Length: 4
+
+nope
+</data1>
+
+# the first chunk of the shorter version
+<data2 crlf="headers" nocheck="yes" nonewline="yes">
+HTTP/1.1 200 OK swsbounce swsclose
+Accept-Ranges: bytes
+ETag: "two"
+Content-Length: 10
+
+12345
+</data2>
+
+# it got even shorter, and this time the server tells the size
+<data3 crlf="headers" nocheck="yes" nonewline="yes">
+HTTP/1.1 416 Requested Range Not Satisfiable swsbounce swsclose
+Content-Range: bytes */3
+Content-Length: 4
+
+nope
+</data3>
+
+# the first chunk of that version
+<data4 crlf="headers" nocheck="yes" nonewline="yes">
+HTTP/1.1 200 OK swsbounce swsclose
+Accept-Ranges: bytes
+ETag: "three"
+Content-Length: 3
+
+AB
+</data4>
+
+# the next version ends at that offset, where there was more to get before
+<data5 crlf="headers" nocheck="yes" nonewline="yes">
+HTTP/1.1 416 Requested Range Not Satisfiable swsbounce swsclose
+Content-Range: bytes */2
+Content-Length: 4
+
+nope
+</data5>
+
+# all of that version
+<data6 crlf="headers" nocheck="yes" nonewline="yes">
+HTTP/1.1 200 OK swsclose
+Accept-Ranges: bytes
+ETag: "four"
+Content-Length: 2
+
+yz
+</data6>
+</reply>
+
+<client>
+<server>
+http
+</server>
+<name>
+HTTP retry with auto-resume when the remote file gets shorter
+</name>
+<command option="no-output,no-include">
+--continue-at - --retry 6 --retry-delay 0.1 --retry-all-errors -o %LOGDIR/outfile%TESTNUMBER http://%HOSTIP:%HTTPPORT/%TESTNUMBER
+</command>
+</client>
+
+<verify>
+<protocol crlf="headers">
+GET /%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+User-Agent: curl/%VERSION
+Accept: */*
+
+GET /%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+Range: bytes=15-
+User-Agent: curl/%VERSION
+Accept: */*
+
+GET /%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+User-Agent: curl/%VERSION
+Accept: */*
+
+GET /%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+Range: bytes=5-
+User-Agent: curl/%VERSION
+Accept: */*
+
+GET /%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+User-Agent: curl/%VERSION
+Accept: */*
+
+GET /%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+Range: bytes=2-
+User-Agent: curl/%VERSION
+Accept: */*
+
+GET /%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+User-Agent: curl/%VERSION
+Accept: */*
+
+</protocol>
+<file name="%LOGDIR/outfile%TESTNUMBER" nonewline="yes">
+yz
+</file>
+</verify>
+</testcase>

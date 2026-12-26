@@ -34,4 +34,10 @@ CURLcode add_file_name_to_url(CURL *curl, char **inurlp, const char *filename);
 CURLcode get_url_file_name(char **filename, const char *url, SANITIZEcode *sc);
 CURLcode urlerr_cvt(CURLUcode ucode);
 
+/* what identifies the version of the file in the last response, or NULL */
+const char *tool_get_validator(CURL *curl);
+
+/* TRUE if the last response is about that version of the file */
+bool tool_has_validator(CURL *curl, const char *validator);
+
 #endif /* HEADER_CURL_TOOL_OPERHLP_H */

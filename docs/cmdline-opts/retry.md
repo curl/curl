@@ -41,3 +41,8 @@ stdout, a pipe or a shell redirect, so a retry after a partially received
 transfer, such as a timeout in the middle of the body, may produce duplicate
 data there. Write to an output file instead, or avoid --retry when the output
 is redirected.
+
+With "--continue-at -", a retry of a failed HTTP download keeps that data and
+gets the rest of the file (added in 8.17.0). If the `ETag:` or `Last-Modified:`
+header shows that the remote file has changed in the meantime, the next retry
+starts over (added in 8.25.0).

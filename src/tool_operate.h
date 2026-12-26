@@ -46,6 +46,8 @@ struct per_transfer {
   char *url;
   curl_off_t urlnum; /* the index of the given URL */
   curl_off_t resume_from; /* resume offset for this transfer */
+  char *validator; /* ETag or date of the remote file, set when a retry
+                      continues to download it */
   char *outfile;
   const char *out_scheme; /* scheme of current header output */
   int infd;
@@ -82,6 +84,8 @@ struct per_transfer {
                  error (eg --fail-early) has occurred in another transfer and
                  this transfer gets aborted in the progress callback */
   BIT(skip);  /* considered already done */
+  BIT(more); /* the failed attempt did not get all that the server announced */
+  BIT(changed); /* the remote file does not have that validator anymore */
 };
 
 CURLcode operate(int argc, argv_item_t argv[]);
