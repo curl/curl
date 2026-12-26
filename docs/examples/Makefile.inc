@@ -203,7 +203,7 @@ check_PROGRAMS = \
   tftp \
   tls-ciphers \
   tls-issuercert-blob \
-  tls-options \
+  tls-opts \
   tls-verify \
   trailer \
   unixsocket \
