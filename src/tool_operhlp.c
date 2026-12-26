@@ -81,7 +81,8 @@ CURLcode urlerr_cvt(CURLUcode ucode)
  * Adds the filename to the URL if it does not already have one.
  * URL is freed before return if the returned pointer is different
  */
-CURLcode add_file_name_to_url(CURL *curl, char **inurlp, const char *filename)
+CURLcode add_file_name_to_url(CURL *curl, char **inurlp, const char *filename,
+                              bool path_as_is)
 {
   CURLcode result = CURLE_OUT_OF_MEMORY;
   CURLUcode uerr;
@@ -91,7 +92,8 @@ CURLcode add_file_name_to_url(CURL *curl, char **inurlp, const char *filename)
   if(uh) {
     const char *ptr;
     uerr = curl_url_set(uh, CURLUPART_URL, *inurlp,
-                        CURLU_GUESS_SCHEME | CURLU_NON_SUPPORT_SCHEME);
+                        CURLU_GUESS_SCHEME | CURLU_NON_SUPPORT_SCHEME |
+                        (path_as_is ? CURLU_PATH_AS_IS : 0));
     if(uerr) {
       result = urlerr_cvt(uerr);
       goto out;

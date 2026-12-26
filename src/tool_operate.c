@@ -964,7 +964,9 @@ static CURLcode append2query(struct OperationConfig *config,
     CURLU *uh = curl_url();
     if(uh) {
       CURLUcode uerr;
-      uerr = curl_url_set(uh, CURLUPART_URL, per->url, CURLU_GUESS_SCHEME);
+      uerr = curl_url_set(uh, CURLUPART_URL, per->url,
+                          CURLU_GUESS_SCHEME |
+                          (config->path_as_is ? CURLU_PATH_AS_IS : 0));
       if(uerr) {
         result = urlerr_cvt(uerr);
         errorf("(%d) Could not parse the URL, "
@@ -1442,7 +1444,8 @@ static CURLcode setup_transfer_upload(struct OperationConfig *config,
       check_stdin_upload(config, per);
     else {
       /* We have specified a file to upload and it is not "-" */
-      result = add_file_name_to_url(per->curl, &per->url, per->uploadfile);
+      result = add_file_name_to_url(per->curl, &per->url, per->uploadfile,
+                                    (bool)config->path_as_is);
       if(result)
         return result;
     }
