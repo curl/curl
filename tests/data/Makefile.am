@@ -2191,6 +2191,8 @@ TESTCASES = \
   test3306 \
   test3307 \
   test3308 \
+  test3310 \
+  test3311 \
   \
   test3400 \
   test3401 \
