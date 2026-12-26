@@ -26,6 +26,7 @@
  * </DESC>
  */
 #include <stdio.h>
+#include <string.h>
 
 #include <curl/curl.h>
 
@@ -48,7 +49,7 @@ static int hostkey_cb(void *clientp,
 
   if(keytype == ctx->required_keytype &&
      (keylen == strlen(VALID_KEY) &&
-      !strcmp(VALID_KEY, key, keylen)))
+      !memcmp(VALID_KEY, key, keylen)))
     return CURLKHMATCH_OK;
 
   return CURLKHMATCH_MISMATCH;
