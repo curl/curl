@@ -294,7 +294,7 @@ RTSP CSeq last received. See CURLINFO_RTSP_CSEQ_RECV(3)
 
 ## CURLINFO_RTSP_SERVER_CSEQ
 
-(**Deprecated**) The RTSP server CSeq that is expected next. See
+(**Deprecated**) Always returns zero. See
 CURLINFO_RTSP_SERVER_CSEQ(3)
 
 ## CURLINFO_RTSP_SESSION_ID
