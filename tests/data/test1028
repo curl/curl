@@ -5,6 +5,8 @@
 HTTP
 HTTP GET
 followlocation
+--remote-time
+-z
 FTP
 PASV
 FILE
@@ -12,9 +14,13 @@ FILE
 </info>
 
 <reply>
+<servercmd>
+REPLY MDTM 550 Permission denied
+</servercmd>
 <data1 crlf="headers">
 HTTP/1.1 302 OK
 Date: Tue, 09 Nov 2010 14:49:00 GMT
+Last-Modified: Tue, 13 Jun 2000 12:10:00 GMT
 Server: test-server/fake swsclose
 Content-Type: text/html
 Funny-head: yesyes
@@ -38,11 +44,14 @@ works
 http
 ftp
 </server>
+<features>
+parsedate
+</features>
 <name>
-HTTP Location: redirect to FTP URL
+HTTP redirect to FTP with no file time from MDTM
 </name>
 <command>
-http://%HOSTIP:%HTTPPORT/%TESTNUMBER0001 -L
+http://%HOSTIP:%HTTPPORT/%TESTNUMBER0001 -LR -z "12 Dec 2010 12:00:00 GMT"
 </command>
 </client>
 
@@ -52,10 +61,12 @@ GET /%TESTNUMBER0001 HTTP/1.1
 Host: %HOSTIP:%HTTPPORT
 User-Agent: curl/%VERSION
 Accept: */*
+If-Modified-Since: Sun, 12 Dec 2010 12:00:00 GMT
 
 USER anonymous
 PASS ftp@example.com
 PWD
+MDTM %TESTNUMBER0002
 EPSV
 TYPE I
 SIZE %TESTNUMBER0002
@@ -64,6 +75,7 @@ RETR %TESTNUMBER0002
 <stdout crlf="headers">
 HTTP/1.1 302 OK
 Date: Tue, 09 Nov 2010 14:49:00 GMT
+Last-Modified: Tue, 13 Jun 2000 12:10:00 GMT
 Server: test-server/fake swsclose
 Content-Type: text/html
 Funny-head: yesyes

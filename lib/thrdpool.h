@@ -74,8 +74,9 @@ CURLcode Curl_thrdpool_create(struct curl_thrdpool **ptpool,
 
 /* Destroy the thread pool, release its resources.
  * With `join` being TRUE, the call will wait for all threads to finish
- * processing before returning. On FALSE, it will detach all threads
- * running. Ongoing item processing will continue to run and
+ * processing before returning. On FALSE, it will only wait for threads
+ * that are not processing an item, since these end without delay, and
+ * detach the others. Ongoing item processing will continue to run and
  * `fn_return` will be invoked with NULL user_data before the thread exits.
  */
 void Curl_thrdpool_destroy(struct curl_thrdpool *tpool, bool join);

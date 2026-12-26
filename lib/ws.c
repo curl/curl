@@ -816,7 +816,13 @@ static CURLcode ws_cw_write(struct Curl_easy *data,
   }
 
 out:
-  if(!result && !ws->using_reader) {
+  /* While the request holds parts of a frame, leave it to the client reader
+   * to add a control frame. Otherwise send it now, since the reader does not
+   * run when the upload is paused or done. An aborted upload might have
+   * dropped parts of a frame, send nothing after that. */
+  if(!result && (!ws->using_reader ||
+                 (Curl_req_sendbuf_empty(data) &&
+                  !data->req.upload_aborted))) {
     result = ws_flush(data, ws, Curl_api_is_in_callback(data));
     if(result == CURLE_AGAIN)
       result = CURLE_OK;
@@ -827,8 +833,9 @@ out:
     failf(data, "[WS] decode ended with incomplete frame");
     result = CURLE_RECV_ERROR;
   }
+  /* While uploading, receive on to notice when the server disconnects */
   if(!result && ws->dec.seen_close && !ws->pending.type &&
-     Curl_bufq_is_empty(&ctx->buf) &&
+     !CURL_REQ_WANT_SEND(data) && Curl_bufq_is_empty(&ctx->buf) &&
      Curl_bufq_is_empty(&ws->sendbuf)) {
     CURL_TRC_WS(data, "seen CLOSE from server, stop receiving");
     CURL_REQ_CLEAR_RECV(data);
@@ -1391,6 +1398,13 @@ static CURLcode cr_ws_read(struct Curl_easy *data,
   }
 
   if(Curl_bufq_is_empty(&ws->sendbuf)) {
+    /* add a pending control frame first, there might be no data to send */
+    result = ws_enc_add_pending(data, ws);
+    if(result && (result != CURLE_AGAIN))
+      return result;
+  }
+
+  if(Curl_bufq_is_empty(&ws->sendbuf)) {
     if(ctx->read_eos) {
       ctx->eos = TRUE;
       *peos = TRUE;
@@ -1463,6 +1477,24 @@ static curl_off_t cr_ws_total_length(struct Curl_easy *data,
   return -1;
 }
 
+/* The upload is done and the reader does not run again. Send a control frame
+ * that had to wait, and stop receiving if the server sent CLOSE. */
+static void cr_ws_done(struct Curl_easy *data,
+                       struct Curl_creader *reader, int premature)
+{
+  struct websocket *ws;
+  (void)reader;
+  if(premature || !data->conn)
+    return;
+  ws = Curl_conn_meta_get(data->conn, CURL_META_PROTO_WS_CONN);
+  if(!ws)
+    return;
+  (void)ws_flush(data, ws, FALSE);
+  if(ws->dec.seen_close && !ws->pending.type &&
+     Curl_bufq_is_empty(&ws->sendbuf))
+    CURL_REQ_CLEAR_RECV(data);
+}
+
 static const struct Curl_crtype ws_cr_encode = {
   "ws-encode",
   cr_ws_init,
@@ -1473,7 +1505,7 @@ static const struct Curl_crtype ws_cr_encode = {
   Curl_creader_def_resume_from,
   Curl_creader_def_cntrl,
   Curl_creader_def_is_paused,
-  Curl_creader_def_done,
+  cr_ws_done,
   sizeof(struct cr_ws_ctx)
 };
 
@@ -1581,8 +1613,8 @@ CURLcode Curl_ws_accept(struct Curl_easy *data,
     }
 #endif
     CURL_TRC_WS(data, "WS, using chunk size %zu", chunk_size);
-    Curl_bufq_init2(&ws->recvbuf, chunk_size, WS_CHUNK_COUNT,
-                    BUFQ_OPT_SOFT_LIMIT);
+    /* a hard limit, so that a fast server cannot make it grow unbounded */
+    Curl_bufq_init2(&ws->recvbuf, chunk_size, WS_CHUNK_COUNT, BUFQ_OPT_NONE);
     Curl_bufq_init2(&ws->sendbuf, chunk_size, WS_CHUNK_COUNT,
                     BUFQ_OPT_SOFT_LIMIT);
     ws_dec_init(&ws->dec);

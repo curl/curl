@@ -15,6 +15,7 @@ managen makes man page
 </name>
 
 <file name="%LOGDIR/mainpage.idx">
+# index comment line
 _header.md
 %options
 _footer.md
@@ -40,13 +41,13 @@ _footer.md
 
 <verify>
 <stderr>
-option1.md:19:1:WARN: see-also a non-existing option: include
-option1.md:19:1:WARN: see-also a non-existing option: silent
-option1.md:19:1:WARN: see-also a non-existing option: trace
-option1.md:19:1:WARN: see-also a non-existing option: trace-ascii
+option1.md:21:1:WARN: see-also a non-existing option: include
+option1.md:21:1:WARN: see-also a non-existing option: silent
+option1.md:21:1:WARN: see-also a non-existing option: trace
+option1.md:21:1:WARN: see-also a non-existing option: trace-ascii
 WARN: option1.md mutexes a non-existing option: trace
 WARN: option1.md mutexes a non-existing option: trace-ascii
-option2.md:15:1:WARN: see-also a non-existing option: proto-default
+option2.md:20:1:WARN: see-also a non-existing option: proto-default
 </stderr>
 <stdout>
 %includetext %SRCDIR/data/data%TESTNUMBER-stdout.1%

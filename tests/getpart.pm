@@ -34,6 +34,7 @@ BEGIN {
         compareparts
         fulltest
         checktest
+        checkxml
         getpart
         getpartattr
         loadarray
@@ -268,6 +269,160 @@ sub eol_detect {
     return "";
 }
 
+# Validate XML well-formedness with respect to '<' and '>' (tags, attributes,
+# comments, CDATA, processing instructions, and ']]>' in character data).
+# Returns an error message string if invalid, or "" if valid.
+sub checkxml {
+    my ($file, $content) = @_;
+
+    if(!defined $content) {
+        $content = join("", @xml);
+    }
+
+    my @stack;
+    my $line = 1;
+    my $root_seen = 0;
+    my $pos = 0;
+    my $len = length($content);
+
+    while($pos < $len) {
+        my $lt = index($content, '<', $pos);
+        my $text;
+        if($lt < 0) {
+            $text = substr($content, $pos);
+            $pos = $len;
+        }
+        else {
+            $text = substr($content, $pos, $lt - $pos);
+            $pos = $lt;
+        }
+
+        if(length($text)) {
+            if(!@stack) {
+                if($text =~ /[^\s]/) {
+                    my $pre = substr($text, 0, $-[0]);
+                    my $errline = $line + ($pre =~ tr/\n//);
+                    return "$file:$errline: invalid XML: unexpected content outside root element";
+                }
+            }
+            elsif($text =~ /\]\]>/) {
+                my $pre = substr($text, 0, $-[0]);
+                my $errline = $line + ($pre =~ tr/\n//);
+                return "$file:$errline: invalid XML: ']]>' is not allowed in character data (use %GT instead of '>')";
+            }
+            $line += ($text =~ tr/\n//);
+        }
+
+        last if($lt < 0);
+
+        pos($content) = $pos;
+
+        # Processing instruction / XML declaration: <?target ... ?>
+        if($content =~ /\G<\?([A-Za-z_:][A-Za-z0-9_.:-]*)(?=\s|\?>)/gc) {
+            my $target = $1;
+            if($pos > 0 && lc($target) eq 'xml') {
+                return "$file:$line: invalid XML: XML declaration '<?$target' is only allowed at the start of the file (use %LT and %GT for literal '<' and '>')";
+            }
+            my $end = index($content, '?>', pos($content));
+            if($end < 0) {
+                return "$file:$line: invalid XML: unclosed processing instruction '<?$target' (use %LT instead of '<')";
+            }
+            my $body = substr($content, pos($content), $end - pos($content));
+            $line += ($body =~ tr/\n//);
+            $pos = $end + 2;
+            next;
+        }
+        if($content =~ /\G<\?/gc) {
+            return "$file:$line: invalid XML: malformed processing instruction starting with '<?' (use %LT instead of '<')";
+        }
+
+        # XML comment: <!-- ... -->
+        if($content =~ /\G<!--/gc) {
+            my $end = index($content, '-->', pos($content));
+            if($end < 0) {
+                return "$file:$line: invalid XML: unclosed XML comment '<!--' (use %LT instead of '<')";
+            }
+            my $body = substr($content, pos($content), $end - pos($content));
+            if($body =~ /--/ || $body =~ /-$/) {
+                return "$file:$line: invalid XML: '--' is not allowed inside XML comment";
+            }
+            $line += ($body =~ tr/\n//);
+            $pos = $end + 3;
+            next;
+        }
+
+        # CDATA section: <![CDATA[ ... ]]>
+        if($content =~ /\G<!\[CDATA\[/gc) {
+            if(!@stack) {
+                return "$file:$line: invalid XML: CDATA section outside root element";
+            }
+            my $end = index($content, ']]>', pos($content));
+            if($end < 0) {
+                return "$file:$line: invalid XML: unclosed CDATA section '<![CDATA[' (use %LT instead of '<')";
+            }
+            my $body = substr($content, pos($content), $end - pos($content));
+            $line += ($body =~ tr/\n//);
+            $pos = $end + 3;
+            next;
+        }
+
+        # Closing tag: </name>
+        if($content =~ /\G<\/([A-Za-z_:][A-Za-z0-9_.:-]*)\s*>/sgc) {
+            my $tag = $1;
+            my $match = substr($content, $pos, pos($content) - $pos);
+            if(!@stack) {
+                return "$file:$line: invalid XML: unexpected closing tag '</$tag>' (use %LT and %GT for literal '<' and '>')";
+            }
+            my $top = pop @stack;
+            if($top->[0] ne $tag) {
+                return "$file:$line: invalid XML: unexpected closing tag '</$tag>' inside '<$top->[0]>' (opened on line $top->[1]); use %LT and %GT for literal '<' and '>'";
+            }
+            $line += ($match =~ tr/\n//);
+            $pos = pos($content);
+            next;
+        }
+        if($content =~ /\G<\//gc) {
+            my $snippet = substr($content, $pos, 40);
+            $snippet =~ s/[\r\n].*//s;
+            return "$file:$line: invalid XML: malformed closing tag near '$snippet' (use %LT and %GT for literal '<' and '>')";
+        }
+
+        # Opening or empty-element tag: <name attr="val" ... /?>
+        if($content =~ /\G<([A-Za-z_:][A-Za-z0-9_.:-]*)(?:\s+[A-Za-z_:][A-Za-z0-9_.:-]*\s*=\s*(?:"[^<"]*"|'[^<']*'))*\s*(\/?)>/sgc) {
+            my ($tag, $empty) = ($1, $2);
+            my $match = substr($content, $pos, pos($content) - $pos);
+            if(!@stack) {
+                if($root_seen) {
+                    return "$file:$line: invalid XML: unexpected tag '<$tag>' after root element";
+                }
+                $root_seen = 1;
+            }
+            if(!$empty) {
+                push @stack, [$tag, $line];
+            }
+            $line += ($match =~ tr/\n//);
+            $pos = pos($content);
+            next;
+        }
+
+        # Any other '<' is invalid XML
+        my $snippet = substr($content, $pos, 40);
+        $snippet =~ s/[\r\n].*//s;
+        return "$file:$line: invalid XML: invalid '<' or tag syntax near '$snippet' (use %LT and %GT for literal '<' and '>')";
+    }
+
+    if(@stack) {
+        my $top = $stack[-1];
+        return "$file:$top->[1]: invalid XML: unclosed tag '<$top->[0]>' (use %LT and %GT for literal '<' and '>')";
+    }
+
+    if(!$root_seen) {
+        return "$file:1: invalid XML: missing root element";
+    }
+
+    return "";
+}
+
 sub checktest {
     my ($file) = @_;
 
@@ -277,13 +432,19 @@ sub checktest {
         close($xmlh);
 
         if(index($content, '<?xml version="1.0" encoding="US-ASCII"?>') != 0) {
-            print STDERR "*** getpart.pm: $xmlfile is missing the XML prolog.\n";
+            print STDERR "*** getpart.pm: $file is missing the XML prolog.\n";
             return 1;
         }
 
         my $eol = eol_detect($content);
         if($eol eq '') {
-            print STDERR "*** getpart.pm: $xmlfile has mixed newlines. Replace significant carriage return with %CR macro, or convert to consistent newlines.\n";
+            print STDERR "*** getpart.pm: $file has mixed newlines. Replace significant carriage return with %CR macro, or convert to consistent newlines.\n";
+            return 1;
+        }
+
+        my $xmlerr = checkxml($file, $content);
+        if($xmlerr) {
+            print STDERR "*** getpart.pm: $xmlerr\n";
             return 1;
         }
     }
