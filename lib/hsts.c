@@ -133,6 +133,7 @@ static CURLcode hsts_create(struct hsts *h,
       return CURLE_OUT_OF_MEMORY;
     /* the null-terminator is already there */
     memcpy(sts->host, hostname, hlen);
+    sts->hostlen = hlen;
     sts->expires = expires;
     sts->includeSubDomains = subdomains;
     hsts_append(h, sts);
@@ -212,7 +213,7 @@ UNITTEST struct stsentry *hsts_check(struct hsts *h, const char *hostname,
         hsts_free(sts);
         continue;
       }
-      ntail = strlen(sts->host);
+      ntail = sts->hostlen;
       if((subdomain && sts->includeSubDomains) && (ntail < hlen)) {
         size_t offs = hlen - ntail;
         if((hostname[offs - 1] == '.') &&
