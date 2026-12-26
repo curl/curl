@@ -33,6 +33,8 @@ struct hostkey_ctx {
   int required_keytype;
 };
 
+#define VALID_KEY "0123456789ABCDEF"
+
 static int hostkey_cb(void *clientp,
                       int keytype,
                       const char *key,
@@ -44,7 +46,9 @@ static int hostkey_cb(void *clientp,
   printf("Received SSH host key: type=%d, len=%lu\n",
          keytype, (unsigned long)keylen);
 
-  if(keytype == ctx->required_keytype && keylen > 0)
+  if(keytype == ctx->required_keytype &&
+     (keylen == strlen(VALID_KEY) &&
+      !strcmp(VALID_KEY, key, keylen)))
     return CURLKHMATCH_OK;
 
   return CURLKHMATCH_MISMATCH;
