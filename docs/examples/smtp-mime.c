@@ -118,14 +118,14 @@ int main(void)
        versions of the email. */
     alt = curl_mime_init(curl);
 
+    /* Text message. */
+    part = curl_mime_addpart(alt);
+    curl_mime_data(part, inline_text, CURL_ZERO_TERMINATED);
+
     /* HTML message. */
     part = curl_mime_addpart(alt);
     curl_mime_data(part, inline_html, CURL_ZERO_TERMINATED);
     curl_mime_type(part, "text/html");
-
-    /* Text message. */
-    part = curl_mime_addpart(alt);
-    curl_mime_data(part, inline_text, CURL_ZERO_TERMINATED);
 
     /* Create the inline part. */
     part = curl_mime_addpart(mime);
