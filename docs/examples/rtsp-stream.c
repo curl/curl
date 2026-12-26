@@ -47,7 +47,7 @@ int main(void)
     curl_easy_setopt(curl, CURLOPT_RTSP_TRANSPORT,
                      "RTP/AVP;unicast;client_port=4588-4589");
     curl_easy_setopt(curl, CURLOPT_RTSP_CLIENT_CSEQ, 1L);
-    curl_easy_setopt(curl, CURLOPT_RTSP_SERVER_CSEQ, 1L);
+
     curl_easy_setopt(curl, CURLOPT_RTSP_REQUEST, CURL_RTSPREQ_SETUP);
 
     result = curl_easy_perform(curl);
