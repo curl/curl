@@ -2532,6 +2532,9 @@ static CURLcode http_range(struct Curl_easy *data,
      * or uploading and we always let customized headers override our internal
      * ones if any such are specified.
      */
+    /* drop any range line left over from an earlier request on this handle,
+       such as when curl_easy_reset() was called since then */
+    curlx_safefree(data->state.rangeline);
     if(((httpreq == HTTPREQ_GET) || (httpreq == HTTPREQ_HEAD)) &&
        !Curl_checkheaders(data, STRCONST("Range"))) {
       /* if a line like this was already allocated, free the previous one */

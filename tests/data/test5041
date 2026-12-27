@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP GET
+CURLOPT_RANGE
+curl_easy_reset
+libtest
+</keywords>
+</info>
+
+<reply>
+<data nocheck="yes">
+HTTP/1.1 200 OK
+Content-Length: 6
+
+hello
+</data>
+<data1 nocheck="yes">
+HTTP/1.1 200 OK
+Content-Length: 6
+
+hello
+</data1>
+<data2 nocheck="yes">
+HTTP/1.1 200 OK
+Content-Length: 6
+
+hello
+</data2>
+</reply>
+
+<client>
+<server>
+http
+</server>
+<name>
+Reused handle after curl_easy_reset does not send a stale Range header
+</name>
+<command>
+http://%HOSTIP:%HTTPPORT/%TESTNUMBER
+</command>
+</client>
+
+<verify>
+<errorcode>
+0
+</errorcode>
+</verify>
+</testcase>
