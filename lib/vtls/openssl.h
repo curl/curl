@@ -107,6 +107,7 @@ struct ossl_ctx {
   BIT(x509_store_setup);            /* x509 store has been set up */
   BIT(store_is_empty);              /* no certs/paths/blobs in x509 store */
   BIT(reused_session);              /* session-ID was reused for this */
+  BIT(shutdown_pending);            /* close notify blocked, needs a retry */
 #ifdef USE_APPLE_SECTRUST
   BIT(sectrust_verified);           /* peer was verified by sectrust */
   BIT(sectrust_session);            /* session from sectrust verified peer */

@@ -1909,12 +1909,16 @@ static CURLcode ossl_shutdown(struct Curl_cfilter *cf,
     }
   }
 
-  /* SSL should now have started the shutdown from our side. Since it
-   * was not complete, we are lacking the close notify from the server. */
-  if(send_shutdown && !(SSL_get_shutdown(octx->ssl) & SSL_SENT_SHUTDOWN)) {
+  /* SSL_SENT_SHUTDOWN is set even when our close notify was blocked and is
+   * still unsent. Try again then, once per call. The caller's shutdown
+   * timeout limits for how long. */
+  if(send_shutdown &&
+     (octx->shutdown_pending ||
+      !(SSL_get_shutdown(octx->ssl) & SSL_SENT_SHUTDOWN))) {
     int rc;
     ERR_clear_error();
     CURL_TRC_CF(data, cf, "send SSL close notify");
+    octx->shutdown_pending = FALSE;
     rc = SSL_shutdown(octx->ssl);
     if(rc == 1) {
       CURL_TRC_CF(data, cf, "SSL shutdown finished");
@@ -1925,6 +1929,7 @@ static CURLcode ossl_shutdown(struct Curl_cfilter *cf,
       err = SSL_get_error(octx->ssl, rc);
       if(err == SSL_ERROR_WANT_WRITE) {
         CURL_TRC_CF(data, cf, "SSL shutdown still wants to send");
+        octx->shutdown_pending = TRUE;
         connssl->io_need = CURL_SSL_IO_NEED_SEND;
         goto out;
       }
@@ -2001,6 +2006,7 @@ void Curl_osslctx_cleanup(struct ossl_ctx *octx)
   if(octx->ssl) {
     SSL_free(octx->ssl);
     octx->ssl = NULL;
+    octx->shutdown_pending = FALSE;
   }
   if(octx->ssl_ctx) {
     SSL_CTX_free(octx->ssl_ctx);
