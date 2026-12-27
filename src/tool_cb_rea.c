@@ -161,6 +161,8 @@ size_t tool_read_cb(char *buffer, size_t sz, size_t nmemb, void *userdata)
     rc = (ssize_t)(per->uploadfilesize - per->uploadedsofar);
   }
   config->readbusy = FALSE;
+  if(rc > 0)
+    per->stdin_read = TRUE;
 
   /* when select() returned zero here, it timed out */
   return (size_t)rc;

@@ -285,6 +285,17 @@ static struct per_transfer *discard_per_transfer(struct per_transfer *per)
   return del_per_transfer(per);
 }
 
+/* Returns the current position of stdin if it is a regular file, which means
+   that an upload from it can be read again. Returns -1 otherwise. */
+static curl_off_t stdin_position(int fd)
+{
+  curlx_struct_stat fileinfo;
+  if((fd == STDIN_FILENO) && !curlx_fstat(fd, &fileinfo) &&
+     S_ISREG(fileinfo.st_mode))
+    return (curl_off_t)curl_lseek(fd, 0, SEEK_CUR);
+  return -1;
+}
+
 static CURLcode pre_transfer(struct per_transfer *per)
 {
   curl_off_t uploadfilesize = -1;
@@ -356,6 +367,11 @@ static CURLcode pre_transfer(struct per_transfer *per)
     if(uploadfilesize != -1)
       my_setopt_offt(per->curl, CURLOPT_INFILESIZE_LARGE, uploadfilesize);
   }
+  else if(per->uploadfile) {
+    /* uploading from stdin, remember where to rewind to for a retry */
+    per->stdin_start = stdin_position(per->infd);
+    per->stdin_read = FALSE;
+  }
   per->uploadfilesize = uploadfilesize;
   per->start = curlx_now();
   if(!per->num_retries)
@@ -416,6 +432,12 @@ static bool retry_expired(struct per_transfer *per, uint32_t delay)
   return limit &&
     (curlx_timediff_ms(curlx_now(), per->retrystart) >=
      (timediff_t)limit - delay);
+}
+
+/* stdin data that has been read must be read again by the next attempt */
+static bool must_rewind_stdin(struct per_transfer *per)
+{
+  return per->uploadfile && stdin_upload(per->uploadfile) && per->stdin_read;
 }
 
 /* figure out how long to wait until retry */
@@ -549,6 +571,11 @@ static uint32_t retrycheck(struct OperationConfig *config,
   if(result && !reason && config->retry_all_errors)
     reason = RETRY_ALL_ERRORS;
 
+  if(reason && must_rewind_stdin(per) && (per->stdin_start < 0)) {
+    warnf("Cannot retry, the data read from stdin cannot be read again");
+    return 0;
+  }
+
   return reason ? retry_sleep(config, per, reason) : 0;
 }
 
@@ -565,6 +592,14 @@ static CURLcode prepare_retry(struct per_transfer *per, bool *retryp)
   if(*retryp) {
     bool truncate = TRUE;
     per->retry_remaining--;
+
+    if(must_rewind_stdin(per) &&
+       ((curl_off_t)curl_lseek(per->infd, per->stdin_start, SEEK_SET) !=
+        per->stdin_start)) {
+      errorf("Failed to rewind stdin");
+      *retryp = FALSE;
+      return CURLE_READ_ERROR;
+    }
 
     /* Skip truncation of outfile if auto-resume is enabled for download and
        the partially received data is good. Only for HTTP GET requests in

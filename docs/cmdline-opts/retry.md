@@ -41,3 +41,7 @@ stdout, a pipe or a shell redirect, so a retry after a partially received
 transfer, such as a timeout in the middle of the body, may produce duplicate
 data there. Write to an output file instead, or avoid --retry when the output
 is redirected.
+
+When uploading from stdin, curl rewinds it before retrying, which only works if
+stdin is a regular file. If data has been read from a pipe or another stream
+that cannot be rewound, curl does not retry.
