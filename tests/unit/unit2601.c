@@ -204,6 +204,16 @@ static void check_bufq(size_t pool_spares,
     Curl_bufcp_free(&pool);
 }
 
+static CURLcode test_oom_reader(void *ctx, uint8_t *buf, size_t len,
+                               size_t *pnread)
+{
+  (void)ctx;
+  (void)buf;
+  (void)len;
+  *pnread = 0;
+  return CURLE_OK;
+}
+
 static CURLcode test_unit2601(const char *arg)
 {
   UNITTEST_BEGIN_SIMPLE
@@ -234,6 +244,23 @@ static CURLcode test_unit2601(const char *arg)
   check_bufq(8, 1024, 4, 128, 128, BUFQ_OPT_NONE);
   check_bufq(8, 8000, 10, 1234, 1234, BUFQ_OPT_NONE);
   check_bufq(8, 1024, 4, 129, 127, BUFQ_OPT_NO_SPARES);
+
+  /* A SOFT_LIMIT queue that cannot allocate a chunk must report
+   * CURLE_OUT_OF_MEMORY from Curl_bufq_sipn(), not CURLE_AGAIN. */
+  {
+    struct bufq q2;
+    size_t nread;
+
+    Curl_bufq_init2(&q2, 1024, 1, BUFQ_OPT_SOFT_LIMIT);
+    result = Curl_bufq_write(&q2, buf, 1024, &n);
+    fail_unless(!result && n == 1024, "write should fill the one chunk");
+    q2.chunk_size = SIZE_MAX; /* the next allocation fails the overflow check */
+    nread = 0;
+    result = Curl_bufq_sipn(&q2, 1024, test_oom_reader, NULL, &nread);
+    fail_unless(result == CURLE_OUT_OF_MEMORY,
+                "sipn should report OOM when no chunk can be allocated");
+    Curl_bufq_free(&q2);
+  }
 
   UNITTEST_END_SIMPLE
 }

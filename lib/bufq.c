@@ -571,7 +571,7 @@ CURLcode Curl_bufq_sipn(struct bufq *q, size_t max_len,
   *pnread = 0;
   tail = get_non_full_tail(q);
   if(!tail) {
-    if(q->chunk_count < q->max_chunks)
+    if((q->chunk_count < q->max_chunks) || (q->opts & BUFQ_OPT_SOFT_LIMIT))
       return CURLE_OUT_OF_MEMORY;
     /* full, blocked */
     return CURLE_AGAIN;
