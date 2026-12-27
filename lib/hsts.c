@@ -656,7 +656,7 @@ CURLcode Curl_hsts_loadfiles(struct Curl_easy *data,
 {
   CURLcode result = CURLE_OK;
   size_t i;
-  if(Curl_frzn_strs_count(files)) {
+  if(data->hsts && Curl_frzn_strs_count(files)) {
     Curl_share_lock(data, CURL_LOCK_DATA_HSTS, CURL_LOCK_ACCESS_SINGLE);
     for(i = 0; i < Curl_frzn_strs_count(files); ++i) {
       const char *filepath = Curl_frzn_strs_get_str(files, i);
