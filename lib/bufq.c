@@ -562,6 +562,7 @@ CURLcode Curl_bufq_write_pass(struct bufq *q,
   return (!*pwritten && len) ? CURLE_AGAIN : CURLE_OK;
 }
 
+/* @unittest 2601 */
 CURLcode Curl_bufq_sipn(struct bufq *q, size_t max_len,
                         Curl_bufq_reader *reader, void *reader_ctx,
                         size_t *pnread)
@@ -571,7 +572,7 @@ CURLcode Curl_bufq_sipn(struct bufq *q, size_t max_len,
   *pnread = 0;
   tail = get_non_full_tail(q);
   if(!tail) {
-    if(q->chunk_count < q->max_chunks)
+    if((q->chunk_count < q->max_chunks) || (q->opts & BUFQ_OPT_SOFT_LIMIT))
       return CURLE_OUT_OF_MEMORY;
     /* full, blocked */
     return CURLE_AGAIN;
@@ -624,6 +625,7 @@ static CURLcode bufq_slurpn(struct bufq *q, size_t max_len,
   return result;
 }
 
+/* @unittest 2601 */
 CURLcode Curl_bufq_slurp(struct bufq *q, Curl_bufq_reader *reader,
                          void *reader_ctx, size_t *pnread)
 {
