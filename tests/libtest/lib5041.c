@@ -95,8 +95,9 @@ static CURLcode test_lib5041(const char *URL)
   result = curl_easy_perform(curl);
   if(result)
     goto test_cleanup;
-  if(strstr(outhdr, "Range: bytes=5-")) {
-    curl_mprintf("stale Range header in third request:\n%s\n", outhdr);
+  if(strstr(outhdr, "Range: bytes=5-") ||
+     !strstr(outhdr, "Range: bytes=2-3")) {
+    curl_mprintf("unexpected Range headers in third request:\n%s\n", outhdr);
     result = TEST_ERR_FAILURE;
     goto test_cleanup;
   }
