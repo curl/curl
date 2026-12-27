@@ -293,7 +293,9 @@ static CURLcode cw_out_buf_flush(struct cw_out_ctx *ctx,
                               curlx_dyn_ptr(&cwbuf->b),
                               curlx_dyn_len(&cwbuf->b),
                               &consumed);
-    if(result)
+    /* On CURLE_AGAIN, the client may have taken a part before it paused.
+     * Remove that part or it gets delivered again. */
+    if(result && (result != CURLE_AGAIN))
       return result;
 
     if(consumed) {
