@@ -1706,6 +1706,7 @@ static ParameterError parse_upload_flags(struct OperationConfig *config,
     }
 
     if(!map->name) {
+      errorf("unknown upload flag '%.*s'", (int)len, flag);
       err = PARAM_OPTION_UNKNOWN;
       break;
     }
