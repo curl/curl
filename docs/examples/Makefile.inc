@@ -50,6 +50,10 @@ check_PROGRAMS = \
   dns-servers \
   doh \
   doh-ssl \
+  easy-duphandle \
+  easy-escape \
+  easy-options \
+  easy-pause \
   ech \
   externalsocket \
   fileupload \
@@ -69,10 +73,12 @@ check_PROGRAMS = \
   ftpupload \
   ftpuploadfrommem \
   ftpuploadresume \
+  getdate \
   getinfo \
   getinmemory \
   getredirect \
   getreferrer \
+  global-init-mem \
   gssapi-delegation \
   happy-eyeballs \
   haproxy \
@@ -124,14 +130,18 @@ check_PROGRAMS = \
   log_failed_transfers \
   maxconnects \
   maxfilesize \
+  mime-cb \
   mime-options \
   multi-app \
   multi-debugcallback \
   multi-double \
   multi-formadd \
+  multi-handles \
   multi-legacy \
+  multi-notify \
   multi-post \
   multi-single \
+  multi-waitfds \
   nagle \
   netrc \
   parseurl \
@@ -197,6 +207,7 @@ check_PROGRAMS = \
   sockopt \
   ssl-ctx-data \
   sslbackend \
+  ssls-export \
   stderr-file \
   synctime \
   telnet \
@@ -207,6 +218,7 @@ check_PROGRAMS = \
   tls-verify \
   trailer \
   unixsocket \
+  url-dup \
   url2file \
   urlapi \
   websocket \
