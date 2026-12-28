@@ -492,51 +492,56 @@ static size_t encoder_qp_read(char *buffer, size_t size, bool ateof,
     size_t len = 1;
     size_t consumed = 1;
     int i;
-    unsigned char cls = qp_class[st->buf[st->bufbeg] & 0xFF];
+    unsigned char cls;
 
-    if(cls == QP_OK || cls == QP_SP) {
-      /* Bulk-copy a run of characters that need no escaping. Keep
-         one column spare on the line so that the exact end-of-line
-         rules stay with the per-character path below. */
-      size_t room = (st->pos < MAX_ENCODED_LINE_LENGTH - 1) ?
-        (MAX_ENCODED_LINE_LENGTH - 1 - st->pos) : 0;
-      size_t run = 0;
-      size_t maxrun = room;
+    /* Fast path: while the output stays short of the last column, encode
+       every byte that needs no look past its direct successor. */
+    if(st->pos < MAX_ENCODED_LINE_LENGTH - 1) {
+      const unsigned char *in = (const unsigned char *)st->buf;
+      size_t beg = st->bufbeg;
+      size_t end = st->bufend;
+      size_t pos = st->pos;
+      char *out = ptr;
+      char *limit = ptr + size;
 
-      if(maxrun > st->bufend - st->bufbeg)
-        maxrun = st->bufend - st->bufbeg;
-      if(maxrun > size)
-        maxrun = size;
-      while(run < maxrun) {
-        unsigned char c = qp_class[st->buf[st->bufbeg + run] & 0xFF];
-        if(c != QP_OK && c != QP_SP)
-          break;
-        run++;
-      }
-      /* A trailing space or tab must not be bulk-copied when it
-         would be escaped before a CRLF or at end of data, or when
-         that is not known yet at a chunk boundary. */
-      while(run > 0) {
-        char last = st->buf[st->bufbeg + run - 1];
-        if(last != ' ' && last != '\t')
-          break;
-        if(qp_lookahead_eol(st, ateof, run) != 0) {
-          run--;
-          continue;
+      while(beg < end && pos < MAX_ENCODED_LINE_LENGTH - 1) {
+        unsigned char c = in[beg];
+        unsigned char k = qp_class[c];
+
+        /* a space or tab is literal when a plain byte or blank follows */
+        if(k == QP_OK ||
+           (k == QP_SP && beg + 1 < end &&
+            (qp_class[in[beg + 1]] == QP_OK ||
+             qp_class[in[beg + 1]] == QP_SP))) {
+          if(out == limit)
+            break;
+          *out++ = (char)c;
+          pos++;
         }
+        else if(k != QP_SP && k != QP_CR &&
+                pos + 3 < MAX_ENCODED_LINE_LENGTH && limit - out >= 3) {
+          out[0] = '\x3D'; /* '=' */
+          out[1] = aschex[c >> 4];
+          out[2] = aschex[c & 0xF];
+          out += 3;
+          pos += 3;
+        }
+        else
+          break;
+        beg++;
+      }
+
+      cursize += (size_t)(out - ptr);
+      size -= (size_t)(out - ptr);
+      ptr = out;
+      st->pos = pos;
+      st->bufbeg = beg;
+      if(beg == end)
         break;
-      }
-      if(run >= 2) {
-        memcpy(ptr, st->buf + st->bufbeg, run);
-        cursize += run;
-        ptr += run;
-        size -= run;
-        st->pos += run;
-        st->bufbeg += run;
-        continue;
-      }
     }
 
+    /* Slow path: one character with all the end-of-line rules. */
+    cls = qp_class[st->buf[st->bufbeg] & 0xFF];
     i = (unsigned char)st->buf[st->bufbeg];
     buf[0] = (char)i;
     buf[1] = aschex[(i >> 4) & 0xF];
