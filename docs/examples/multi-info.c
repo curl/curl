@@ -57,6 +57,7 @@ int main(void)
   CURLM *multi;
   CURL *curl1;
   CURL *curl2;
+  int alreadyshown = 0;
   CURLcode result = curl_global_init(CURL_GLOBAL_ALL);
   if(result != CURLE_OK)
     return (int)result;
@@ -85,6 +86,8 @@ int main(void)
         break;
       }
 
+      if(!alreadyshown++)
+        show_multi_info(multi, "During perform");
       if(still_running) {
         mresult = curl_multi_poll(multi, NULL, 0, 1000, NULL);
         if(mresult != CURLM_OK) {
