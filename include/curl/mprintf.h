@@ -75,7 +75,7 @@ CURL_EXTERN int CURL_DEPRECATED(8.25.0, "Use your system vfprintf()")
 CURL_EXTERN int CURL_DEPRECATED(8.25.0, "Use your system vsprintf()")
   curl_mvsprintf(char *buffer, const char *format, va_list args)
   CURL_TEMP_PRINTF(2, 0);
-CURL_EXTERN int CURL_DEPRECATED(8.25.0, "Use your system snprintf()")
+CURL_EXTERN int CURL_DEPRECATED(8.25.0, "Use your system vsnprintf()")
   curl_mvsnprintf(char *buffer, size_t maxlength,
                   const char *format, va_list args)
   CURL_TEMP_PRINTF(3, 0);
