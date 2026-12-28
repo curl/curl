@@ -149,7 +149,9 @@ check_PROGRAMS = \
   multi-handles \
   multi-info \
   multi-legacy \
+  multi-network-changed \
   multi-notify \
+  multi-options \
   multi-post \
   multi-single \
   multi-waitfds \
