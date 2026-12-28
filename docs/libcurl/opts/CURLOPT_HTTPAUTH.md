@@ -11,6 +11,12 @@ See-also:
   - CURLOPT_PROXYAUTH (3)
   - CURLOPT_USERNAME (3)
 Added-in: 7.10.6
+Example:
+  - anyauthput.c
+  - crawler.c
+  - getinfo-auth.c
+  - gssapi-delegation.c
+  - xoauth2-bearer.c
 ---
 
 # NAME

@@ -11,6 +11,12 @@ See-also:
 Protocol:
   - All
 Added-in: 7.11.0
+Example:
+  - anyauthput.c
+  - fileupload.c
+  - ftpupload.c
+  - http2-upload.c
+  - httpput.c
 ---
 
 # NAME

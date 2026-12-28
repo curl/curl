@@ -12,6 +12,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.49.0
+Example:
+  - connect-to.c
 ---
 
 # NAME

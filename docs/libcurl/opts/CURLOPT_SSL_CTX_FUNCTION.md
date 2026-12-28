@@ -18,6 +18,10 @@ TLS-backend:
   - wolfSSL
   - mbedTLS
 Added-in: 7.10.6
+Example:
+  - cacertinmem.c
+  - ssl-ctx-data.c
+  - usercertinmem.c
 ---
 
 # NAME

@@ -11,6 +11,12 @@ See-also:
 Protocol:
   - HTTP
 Added-in: 7.4
+Example:
+  - crawler.c
+  - ephiperfifo.c
+  - evhiperfifo.c
+  - multi-event.c
+  - multi-uv.c
 ---
 
 # NAME

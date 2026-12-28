@@ -14,6 +14,8 @@ Protocol:
 TLS-backend:
   - OpenSSL
 Added-in: 7.71.0
+Example:
+  - tls-issuercert-blob.c
 ---
 
 # NAME

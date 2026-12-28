@@ -11,6 +11,11 @@ See-also:
 Protocol:
   - All
 Added-in: 7.10
+Example:
+  - ftpgetresp.c
+  - ftpuploadresume.c
+  - sepheaders.c
+  - simplessl.c
 ---
 
 # NAME

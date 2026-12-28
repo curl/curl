@@ -11,6 +11,9 @@ See-also:
 Protocol:
   - HTTP
 Added-in: 7.1
+Example:
+  - multi-formadd.c
+  - postit2-formadd.c
 ---
 
 # NAME

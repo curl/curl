@@ -12,6 +12,12 @@ See-also:
 Protocol:
   - All
 Added-in: 7.1
+Example:
+  - debug.c
+  - ftpget.c
+  - httpcustomheader.c
+  - persistent.c
+  - smtp-tls.c
 ---
 
 # NAME

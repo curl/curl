@@ -11,6 +11,8 @@ See-also:
   - CURLOPT_POSTFIELDS (3)
   - CURLOPT_UPLOAD (3)
 Added-in: 7.1
+Example:
+  - post-callback.c
 ---
 
 # NAME

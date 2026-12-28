@@ -12,6 +12,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.9
+Example:
+  - easy-duphandle.c
 ---
 
 # NAME

@@ -12,6 +12,8 @@ Protocol:
   - SFTP
   - POP3
 Added-in: 7.17.0
+Example:
+  - ftp-listonly.c
 ---
 
 # NAME

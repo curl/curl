@@ -16,6 +16,12 @@ Protocol:
   - POP3
   - SMTP
 Added-in: 7.1
+Example:
+  - http-options.c
+  - httpput-postfields.c
+  - imap-delete.c
+  - pop3-dele.c
+  - smtp-expn.c
 ---
 
 # NAME

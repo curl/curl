@@ -28,6 +28,10 @@
 #define CURL_NO_OLDIES
 #endif
 
+/* prevent warnings for using curl_mprintf() and family, which is marked as
+   deprecated */
+#define CURL_DISABLE_DEPRECATION
+
 /*
  * curl_setup.h may define preprocessor macros such as _FILE_OFFSET_BITS and
  * _LARGE_FILES in order to support files larger than 2 GB. On platforms

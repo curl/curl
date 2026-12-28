@@ -10,6 +10,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.60.0
+Example:
+  - dns-servers.c
 ---
 
 # NAME

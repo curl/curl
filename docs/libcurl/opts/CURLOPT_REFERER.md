@@ -12,6 +12,8 @@ See-also:
 Protocol:
   - HTTP
 Added-in: 7.1
+Example:
+  - getreferrer.c
 ---
 
 # NAME

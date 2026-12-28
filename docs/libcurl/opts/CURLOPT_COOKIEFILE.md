@@ -11,6 +11,11 @@ See-also:
 Protocol:
   - HTTP
 Added-in: 7.1
+Example:
+  - cookie_interface.c
+  - cookiejar.c
+  - cookiesession.c
+  - crawler.c
 ---
 
 # NAME

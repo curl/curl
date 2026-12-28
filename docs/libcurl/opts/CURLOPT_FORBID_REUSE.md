@@ -12,6 +12,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.7
+Example:
+  - forbid-reuse.c
 ---
 
 # NAME

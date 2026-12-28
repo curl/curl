@@ -13,6 +13,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.52.0
+Example:
+  - getinfo-http.c
 ---
 
 # NAME

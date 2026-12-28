@@ -13,6 +13,8 @@ Protocol:
   - SFTP
   - SCP
 Added-in: 7.17.1
+Example:
+  - sftp-hostkey-hash.c
 ---
 
 # NAME

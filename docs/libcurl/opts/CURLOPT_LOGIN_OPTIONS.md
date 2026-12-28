@@ -13,6 +13,10 @@ Protocol:
   - POP3
   - SMTP
 Added-in: 7.34.0
+Example:
+  - imap-authzid.c
+  - pop3-authzid.c
+  - smtp-authzid.c
 ---
 
 # NAME

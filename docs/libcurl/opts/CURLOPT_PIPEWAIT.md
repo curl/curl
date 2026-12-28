@@ -12,6 +12,11 @@ See-also:
 Protocol:
   - HTTP
 Added-in: 7.43.0
+Example:
+  - http2-download.c
+  - http2-pushinmemory.c
+  - http2-serverpush.c
+  - http2-upload.c
 ---
 
 # NAME

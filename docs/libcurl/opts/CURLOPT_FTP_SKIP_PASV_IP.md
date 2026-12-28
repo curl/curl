@@ -10,6 +10,8 @@ See-also:
   - CURLOPT_FTPPORT (3)
   - CURLOPT_FTP_USE_EPRT (3)
 Added-in: 7.15.0
+Example:
+  - ftp-mode.c
 ---
 
 # NAME

@@ -11,6 +11,9 @@ See-also:
 Protocol:
   - All
 Added-in: 7.16.0
+Example:
+  - externalsocket.c
+  - sockopt.c
 ---
 
 # NAME

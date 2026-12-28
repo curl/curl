@@ -16,6 +16,8 @@ TLS-backend:
   - wolfSSL
   - mbedTLS
 Added-in: 8.12.0
+Example:
+  - ssls-export.c
 ---
 
 # NAME

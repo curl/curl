@@ -13,6 +13,11 @@ Protocol:
   - SFTP
   - FILE
 Added-in: 7.5
+Example:
+  - crawler.c
+  - ftpgetinfo.c
+  - getinfo-http.c
+  - sftpuploadresume.c
 ---
 
 # NAME

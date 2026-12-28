@@ -13,6 +13,8 @@ Protocol:
   - TCP
   - QUIC
 Added-in: 7.21.0
+Example:
+  - getinfo-conn.c
 ---
 
 # NAME

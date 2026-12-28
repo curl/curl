@@ -18,6 +18,8 @@ TLS-backend:
   - mbedTLS
   - Schannel
 Added-in: 7.39.0
+Example:
+  - pinnedpublickey.c
 ---
 
 # NAME

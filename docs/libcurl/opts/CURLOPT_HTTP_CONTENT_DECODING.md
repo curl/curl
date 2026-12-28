@@ -11,6 +11,8 @@ See-also:
   - CURLOPT_DEBUGFUNCTION (3)
   - CURLOPT_STDERR (3)
 Added-in: 7.16.2
+Example:
+  - http-decoding.c
 ---
 
 # NAME

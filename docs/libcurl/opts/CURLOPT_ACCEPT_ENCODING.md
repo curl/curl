@@ -11,6 +11,9 @@ See-also:
 Protocol:
   - HTTP
 Added-in: 7.21.6
+Example:
+  - crawler.c
+  - getinfo-sizes.c
 ---
 
 # NAME

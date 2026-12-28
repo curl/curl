@@ -10,6 +10,9 @@ See-also:
 Protocol:
   - All
 Added-in: 7.10
+Example:
+  - shared-connection-cache.c
+  - ssls-export.c
 ---
 
 # NAME

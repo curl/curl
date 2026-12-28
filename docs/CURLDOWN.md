@@ -50,11 +50,6 @@ again.
 Convert, check or clean up an existing curldown to nicer, better, cleaner
 curldown with **cd2cd**.
 
-Mass-convert all curldown files to nroff in specified directories with
-`cdall`:
-
-    cdall [dir1] [dir2] [dir3] ..
-
 ## Known issues
 
 The `cd2nroff` tool does not yet handle *italics* or **bold** where the start

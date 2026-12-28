@@ -15,6 +15,8 @@ Protocol:
 TLS-backend:
   - All
 Added-in: 7.76.0
+Example:
+  - doh-ssl.c
 ---
 
 # NAME

@@ -14,6 +14,11 @@ See-also:
 Protocol:
   - All
 Added-in: 7.1
+Example:
+  - anyauthput.c
+  - ftpupload.c
+  - post-callback.c
+  - websocket-updown.c
 ---
 
 # NAME

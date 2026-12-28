@@ -12,6 +12,7 @@ See-also:
 Protocol:
   - HTTP
 Added-in: 7.19.4
+Deprecated-in: 8.16.0
 ---
 
 # NAME

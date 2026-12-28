@@ -12,6 +12,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.55.0
+Example:
+  - getinfo-sizes.c
 ---
 
 # NAME

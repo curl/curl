@@ -15,6 +15,8 @@ Protocol:
 TLS-backend:
   - OpenSSL
 Added-in: 7.71.0
+Example:
+  - proxy-tls-blob.c
 ---
 
 # NAME

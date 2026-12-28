@@ -10,6 +10,8 @@ See-also:
   - CURLOPT_HTTP09_ALLOWED (3)
   - CURLOPT_HTTP_VERSION (3)
 Added-in: 7.10.3
+Example:
+  - http-200aliases.c
 ---
 
 # NAME

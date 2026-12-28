@@ -14,6 +14,8 @@ Protocol:
   - POP3
   - SMTP
 Added-in: 7.33.0
+Example:
+  - xoauth2-bearer.c
 ---
 
 # NAME

@@ -13,6 +13,8 @@ See-also:
 Protocol:
   - HTTP
 Added-in: 7.1
+Example:
+  - cookie.c
 ---
 
 # NAME

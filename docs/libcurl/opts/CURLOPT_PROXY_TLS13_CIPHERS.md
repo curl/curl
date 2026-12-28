@@ -18,6 +18,8 @@ TLS-backend:
   - mbedTLS
   - Rustls
 Added-in: 7.61.0
+Example:
+  - proxy-tls-ciphers.c
 ---
 
 # NAME
