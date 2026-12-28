@@ -64,7 +64,7 @@ Output the certificate chain with details. Supported only by the OpenSSL,
 GnuTLS, Schannel and Rustls backends. (Added in 7.88.0)
 
 ## `conn_id`
-The connection identifier last used by the transfer. The connection id is
+The connection identifier last used by the transfer. The connection id is a
 unique number among all connections using the same connection cache.
 (Added in 8.2.0)
 
@@ -105,9 +105,9 @@ A JSON object with all HTTP response headers from the recent transfer. Values
 are provided as arrays, since in the case of multiple headers there can be
 multiple values. (Added in 7.83.0)
 
-The header names provided in lowercase, listed in order of appearance over the
-wire. Except for duplicated headers. They are grouped on the first occurrence
-of that header, each value is presented in the JSON array.
+The header names are provided in lowercase, listed in order of appearance over
+the wire. Except for duplicated headers. They are grouped on the first
+occurrence of that header, each value is presented in the JSON array.
 
 ## `http_code`
 The numerical response code that was found in the last retrieved HTTP(S) or
@@ -376,7 +376,7 @@ specifications. Each conversion specification starts with `%` and is followed
 by a character that instructs curl to output a particular time detail. All
 other characters used are displayed as-is.
 
-The following conversion specification are available:
+The following conversion specifications are available:
 
 ## `%a`
 
@@ -410,7 +410,7 @@ The day of the month as a decimal number (range 01 to 31).
 ## `%D`
 
 Equivalent to `%m/%d/%y`. In international contexts, this format is ambiguous
-and should be avoided.)
+and should be avoided.
 
 ## `%e`
 
@@ -419,8 +419,8 @@ replaced by a space.
 
 ## `%f`
 
-The number of microseconds elapsed of the current second. (This a curl special
-code and not a standard one.)
+The number of microseconds elapsed of the current second. (This is a curl
+special code and not a standard one.)
 
 ## `%F`
 
@@ -515,7 +515,7 @@ starting with the first Sunday as the first day of week 01. See also `%V` and
 
 ## `%V`
 
-The ISO 8601 week number (see NOTES) of the current year as a decimal number,
+The ISO 8601 week number of the current year as a decimal number,
 range 01 to 53, where week 1 is the first week that has at least 4 days in the
 new year. See also `%U` and `%W`.
 
@@ -551,7 +551,7 @@ from UTC). As time is always UTC, this outputs `+0000`.
 
 ## `%Z`
 
-The timezone name. For some reason `GMT`.
+The timezone name. This outputs `UTC`.
 
 ## `%%`
 
