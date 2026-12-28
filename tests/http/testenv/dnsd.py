@@ -103,9 +103,10 @@ class Dnsd:
         if not self.start(wait_live=False):
           return False
         try_until = datetime.now(UTC) + timedelta(seconds=Env.SERVER_TIMEOUT)
-        while not os.path.exists(self._port_file):
+        while not (os.path.exists(self._port_file) and
+                   os.path.getsize(self._port_file)):
             if datetime.now(UTC) >= try_until:
-                break
+                return False
             time.sleep(.1)
         with open(self._port_file) as pf:
             self._port = int(pf.read())
