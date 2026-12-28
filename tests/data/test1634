@@ -25,10 +25,6 @@ hey
 </data1>
 
 <datacheck>
-HTTP/1.1 429 too many requests swsbounce
-Retry-After: 1
-Content-Length: 4
-
 HTTP/1.1 200 OK
 Content-Length: 4
 Connection: close
