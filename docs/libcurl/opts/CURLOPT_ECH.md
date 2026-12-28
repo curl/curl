@@ -93,6 +93,7 @@ int main(void)
     "CAAEAAEAAQANY292ZXIuZGVmby5pZQAA";
   if(curl) {
     CURLcode result;
+    curl_easy_setopt(curl, CURLOPT_URL, "https://example.com");
     curl_easy_setopt(curl, CURLOPT_ECH, config);
     result = curl_easy_perform(curl);
     curl_easy_cleanup(curl);

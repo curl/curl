@@ -67,6 +67,7 @@ int main(void)
       curl_mime_filedata(part, "curl.png");
 
       /* Set the form info */
+      curl_easy_setopt(curl, CURLOPT_URL, "https://example.com");
       curl_easy_setopt(curl, CURLOPT_MIMEPOST, multipart);
 
       result = curl_easy_perform(curl); /* post away */

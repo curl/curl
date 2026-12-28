@@ -56,6 +56,8 @@ int main(void)
 
   easy = curl_easy_init();
 
+  curl_easy_setopt(easy, CURLOPT_URL, "https://example.com");
+
   /* add the individual easy handle */
   curl_multi_add_handle(multi, easy);
 
