@@ -55,8 +55,9 @@
 // libxml callback context structure
 //
 struct Context {
-  Context() : addTitle(false) {}
+  Context() : inHead(false), addTitle(false) {}
 
+  bool inHead;
   bool addTitle;
   std::string title;
 };
@@ -137,7 +138,10 @@ static void StartElement(void *voidContext,
 {
   Context *context = static_cast<Context *>(voidContext);
 
-  if(COMPARE(reinterpret_cast<const char *>(name), "TITLE")) {
+  const char *tag = reinterpret_cast<const char *>(name);
+  if(COMPARE(tag, "HEAD"))
+    context->inHead = true;
+  else if(context->inHead && COMPARE(tag, "TITLE")) {
     context->title = "";
     context->addTitle = true;
   }
@@ -152,7 +156,10 @@ static void EndElement(void *voidContext,
 {
   Context *context = static_cast<Context *>(voidContext);
 
-  if(COMPARE(reinterpret_cast<const char *>(name), "TITLE"))
+  const char *tag = reinterpret_cast<const char *>(name);
+  if(COMPARE(tag, "HEAD"))
+    context->inHead = false;
+  else if(COMPARE(tag, "TITLE"))
     context->addTitle = false;
 }
 
