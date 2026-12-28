@@ -44,6 +44,31 @@ static CURL_INLINE char Curl_raw_tolower(char in)
   return (char)Curl_tolowermap[(unsigned char)in];
 }
 
+/* Internal version of curl_strnequal() for callers that know both
+   pointers are non-NULL. Inlined so that comparisons against a string
+   literal, where the length is a compile-time constant, unroll at the
+   call site instead of paying a call into the public API function for
+   every candidate header name. The exact-match test first avoids the
+   mapping table lookups for the common case of a peer using the same
+   casing as the literal. Semantics match ncasecompare() in strequal.c,
+   including the asymmetric handling of a shorter first string. */
+static CURL_INLINE bool Curl_strnequal(const char *first,
+                                       const char *second, size_t max)
+{
+  while(max && *first) {
+    if((*first != *second) &&
+       (Curl_raw_toupper(*first) != Curl_raw_toupper(*second)))
+      return FALSE;
+    max--;
+    first++;
+    second++;
+  }
+  if(max == 0)
+    return TRUE; /* they are equal this far */
+
+  return Curl_raw_toupper(*first) == Curl_raw_toupper(*second);
+}
+
 /* checkprefix() is a shorter version of the above, used when the first
    argument is the string literal */
 #define checkprefix(a, b) curl_strnequal(b, STRCONST(a))
