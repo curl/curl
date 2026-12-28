@@ -1215,14 +1215,15 @@ static bool is_custom_fetch_listing(struct IMAP *imap)
 /*
  * imap_stream_resp()
  *
- * Tells the pingpong layer whether the incomplete response line buffered so
- * far should be streamed to the download body as it arrives rather than
- * buffered whole. This is done for the untagged SEARCH response, which lists
- * every matching message number on a single line and can be arbitrarily long
- * on a large mailbox. It applies to the SEARCH state and to custom "SEARCH"
- * and "UID SEARCH" requests, which run in the LIST state and have their
- * untagged response written to the body the same way. Any other line, such as
- * the tagged completion response, is left to be buffered and parsed as usual.
+ * Tells the pingpong layer whether a response line that outgrew the receive
+ * buffer should be streamed to the download body as it arrives instead of
+ * failing the transfer. This is done for the untagged SEARCH response, which
+ * lists every matching message number on a single line and can be arbitrarily
+ * long on a large mailbox. It applies to the SEARCH state and to custom
+ * "SEARCH" and "UID SEARCH" requests, which run in the LIST state and have
+ * their untagged response written to the body the same way. Any other line,
+ * such as the tagged completion response, is left to be buffered and parsed
+ * as usual.
  */
 static bool imap_stream_resp(struct Curl_easy *data, struct connectdata *conn,
                              const char *line, size_t len)

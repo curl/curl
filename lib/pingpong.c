@@ -331,68 +331,55 @@ CURLcode Curl_pp_readresp(struct Curl_easy *data,
       size_t buflen = curlx_dyn_len(&pp->recvbuf);
       const char *nl = memchr(line, '\n', buflen);
 
-      /* When an incomplete response line is buffered and the protocol opts
-         in for it (an IMAP SEARCH reply, which lists every matching message
-         on one line and can be arbitrarily long), stream its content to the
-         download body as it arrives instead of waiting for the whole line.
-         The line is still kept in the receive buffer for the header callback
-         for as long as it fits there, so a line that fits is passed on whole
-         once complete, exactly as any other line, while a longer one, which
-         used to fail the transfer with CURLE_TOO_LARGE, is delivered to the
-         body only. Once started (pp->streaming) the line is streamed until
-         its terminating newline arrives. */
-      if(pp->streaming ||
-         (!nl && pp->stream_resp &&
-          pp->stream_resp(data, conn, line, buflen))) {
+      if(pp->streaming) {
+        /* Continuation of a response line too long for recvbuf. Stream it to
+           the body until the terminating newline arrives. */
         size_t end = nl ? (size_t)(nl - line + 1) : buflen;
-        if(end > pp->streamed) {
-          /* the part of the line not yet written to the body */
-          const char *chunk = line + pp->streamed;
-          size_t chunklen = end - pp->streamed;
-          if(memchr(chunk, 0, chunklen)) {
-            failf(data, "NUL byte in server response line");
-            return CURLE_WEIRD_SERVER_REPLY;
-          }
-          result = Curl_client_write(data, CLIENTWRITE_BODY, chunk, chunklen);
+        if(memchr(line, 0, end)) {
+          failf(data, "NUL byte in server response line");
+          return CURLE_WEIRD_SERVER_REPLY;
+        }
+        if(end) {
+          result = Curl_client_write(data, CLIENTWRITE_BODY, line, end);
           if(result)
             return result;
-          pp->streamed = end;
         }
         if(nl) {
-          /* the streamed line is complete */
-          if(!pp->stream_dropped) {
-            /* it fitted the buffer: pass it on whole, like any other line */
-            Curl_debug(data, CURLINFO_HEADER_IN, line, end);
-            result = Curl_client_write(data, CLIENTWRITE_INFO, line, end);
-            if(result)
-              return result;
-          }
+          /* the streamed line is complete: drop it and scan any remainder */
           pp->streaming = FALSE;
-          pp->stream_dropped = FALSE;
-          pp->streamed = 0;
           if(buflen > end)
             /* keep whatever follows (e.g. the tagged response line) */
             curlx_dyn_tail(&pp->recvbuf, buflen - end);
           else
             curlx_dyn_reset(&pp->recvbuf);
-          continue; /* re-scan any remaining buffered data */
+          continue;
         }
-        /* still no newline: wait for more */
+        /* no newline yet: all buffered data has been delivered, drop it */
+        pp->overflow = 0;
+        curlx_dyn_reset(&pp->recvbuf);
+        break;
+      }
+
+      if(!nl && pp->stream_resp && (buflen >= DYN_PINGPPONG_CMD - 1) &&
+         pp->stream_resp(data, conn, line, buflen)) {
+        /* The response line fills recvbuf without a newline, so it cannot be
+           buffered whole. The protocol wants it streamed to the body (an IMAP
+           SEARCH reply can be arbitrarily long). From now on deliver it as it
+           arrives and leave the header callback out; lines that fit recvbuf
+           are still processed by the normal path below, keeping the header
+           callback before the body for them. */
+        if(memchr(line, 0, buflen)) {
+          failf(data, "NUL byte in server response line");
+          return CURLE_WEIRD_SERVER_REPLY;
+        }
+        result = Curl_client_write(data, CLIENTWRITE_BODY, line, buflen);
+        if(result)
+          return result;
+        infof(data, "Response line too long for the header callback, "
+              "delivered to the body only");
         pp->streaming = TRUE;
         pp->overflow = 0;
-        if(!pp->stream_dropped &&
-           (buflen >= DYN_PINGPPONG_CMD - 1)) {
-          /* the buffer is full: the line is too long to be passed on to the
-             header callback, keep streaming it to the body only */
-          infof(data, "Response line too long for the header callback, "
-                "delivered to the body only");
-          pp->stream_dropped = TRUE;
-        }
-        if(pp->stream_dropped) {
-          /* all buffered data is already in the body, drop it */
-          pp->streamed = 0;
-          curlx_dyn_reset(&pp->recvbuf);
-        }
+        curlx_dyn_reset(&pp->recvbuf);
         break;
       }
 

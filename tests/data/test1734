@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+IMAP
+Clear Text
+SEARCH
+libtest
+</keywords>
+</info>
+
+<reply>
+# a SEARCH response that fits in the pingpong receive buffer but is larger
+# than one read, so it arrives in several pieces: the complete line must be
+# passed to the header callback before the body is written
+<data crlf="yes" nocheck="yes">
+* SEARCH 1%repeat[200 x %20123456789]%
+</data>
+</reply>
+
+<client>
+<server>
+imap
+</server>
+<name>
+IMAP fragmented SEARCH response callback order
+</name>
+<command>
+imap://user:secret@%HOSTIP:%IMAPPORT/%TESTNUMBER?ALL
+</command>
+</client>
+
+<verify>
+<protocol crlf="yes">
+A001 CAPABILITY
+A002 LOGIN user secret
+A003 SELECT %TESTNUMBER
+A004 SEARCH ALL
+A005 LOGOUT
+</protocol>
+</verify>
+</testcase>
