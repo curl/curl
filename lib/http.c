@@ -3050,12 +3050,18 @@ static statusline checkprotoprefix(struct Curl_easy *data,
   return checkhttpprefix(data, s, len);
 }
 
-/* HTTP header has field name `n` (a string constant) */
+/* HTTP header has field name `n` (a string constant, including the
+   trailing colon). The colon position test rejects most non-matching
+   candidates, which often share a long prefix with the name checked
+   for, like the Content-* family, without scanning that prefix. It is
+   a necessary condition only: a colon in the value at that position
+   still falls through to the full comparison. */
 #define HD_IS(hd, hdlen, n) \
-  (((hdlen) >= (sizeof(n) - 1)) && curl_strnequal(n, hd, sizeof(n) - 1))
+  (((hdlen) >= (sizeof(n) - 1)) && ((hd)[sizeof(n) - 2] == ':') && \
+   curl_strnequal(n, hd, sizeof(n) - 1))
 
 #define HD_VAL(hd, hdlen, n) \
-  ((((hdlen) >= (sizeof(n) - 1)) && (hd) && \
+  ((((hdlen) >= (sizeof(n) - 1)) && (hd) && ((hd)[sizeof(n) - 2] == ':') && \
     curl_strnequal(n, hd, sizeof(n) - 1)) ? ((hd) + (sizeof(n) - 1)) : NULL)
 
 /* HTTP header has field name `n` (a string constant) and contains `v`
