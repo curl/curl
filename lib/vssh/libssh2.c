@@ -3303,6 +3303,13 @@ static CURLcode ssh_block_statemach(struct Curl_easy *data,
     }
   }
 
+  /* If graceful disconnect stopped early, end socket I/O before freeing
+     the session. Otherwise the nonblocking cleanup can still need a peer
+     reply and return EAGAIN with the session allocated. */
+  if(disconnect && sshc->ssh_session &&
+     data->conn->chain.sock != CURL_SOCKET_BAD)
+    (void)shutdown(data->conn->chain.sock, SHUT_RDWR);
+
   return result;
 }
 
