@@ -376,7 +376,8 @@ typedef enum {
 
   /* a connection with a chunk length longer than this
      is not considered for pipelining */
-  CURLOPT(CURLMOPT_CHUNK_LENGTH_PENALTY_SIZE, CURLOPTTYPE_OFF_T, 10),
+  CURLOPTDEPRECATED(CURLMOPT_CHUNK_LENGTH_PENALTY_SIZE, CURLOPTTYPE_OFF_T, 10,
+                    7.62.0, "Pipelining is gone"),
 
   /* a list of site names(+port) that are blocked from pipelining */
   CURLOPTDEPRECATED(CURLMOPT_PIPELINING_SITE_BL, CURLOPTTYPE_OBJECTPOINT, 11,
