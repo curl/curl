@@ -147,6 +147,7 @@ check_PROGRAMS = \
   multi-double \
   multi-formadd \
   multi-handles \
+  multi-info \
   multi-legacy \
   multi-notify \
   multi-post \
