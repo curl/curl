@@ -1692,10 +1692,13 @@ static CURLcode create_next_parallel(CURLSH *share, CURLcode *first_errp)
  * add_parallel_transfers() sets 'morep' to TRUE if there are more transfers
  * to add even after this call returns. sets 'addedp' to TRUE if one or more
  * transfers were added. It sets 'retry_wait_ms' to the time left until the
- * next delayed retry is due, or zero if it did not find one.
+ * next delayed retry is due, or zero if it did not find one. It returns the
+ * first error, and sets 'wrapitup' to TRUE if any error means all transfers
+ * should end.
  */
 static CURLcode add_parallel_transfers(CURLM *multi, CURLSH *share,
-                                       bool *morep, bool *addedp)
+                                       bool *morep, bool *addedp,
+                                       bool *wrapitup)
 {
   struct per_transfer *per;
   CURLcode result = CURLE_OK;
@@ -1710,6 +1713,7 @@ static CURLcode add_parallel_transfers(CURLM *multi, CURLSH *share,
   mcode = curl_multi_get_offt(multi, CURLMINFO_XFERS_CURRENT, &nxfers);
   if(mcode) {
     DEBUGASSERT(0);
+    *wrapitup = TRUE;
     return CURLE_UNKNOWN_OPTION;
   }
 
@@ -1721,8 +1725,10 @@ static CURLcode add_parallel_transfers(CURLM *multi, CURLSH *share,
   /* if the list is empty, create one to kickstart the loop */
   if(!transfers) {
     result = create_next_parallel(share, &first_err);
-    if(result)
+    if(result) {
+      *wrapitup = TRUE;
       return first_err;
+    }
   }
   /* add transfers until max parallelism is achieved again */
   for(per = transfers; per && (all_added < global->parallel_max);) {
@@ -1757,6 +1763,7 @@ static CURLcode add_parallel_transfers(CURLM *multi, CURLSH *share,
         first_err = result;
       if(is_fatal_error(result) || global->fail_early) {
         *morep = (per || sleeping || global->current);
+        *wrapitup = TRUE;
         return first_err;
       }
       if(!per && global->current) {
@@ -1764,6 +1771,7 @@ static CURLcode add_parallel_transfers(CURLM *multi, CURLSH *share,
         result = create_next_parallel(share, &first_err);
         if(result) {
           *morep = (sleeping || global->current);
+          *wrapitup = TRUE;
           return first_err;
         }
         per = prev_last ? prev_last->next : transfers;
@@ -1791,6 +1799,7 @@ static CURLcode add_parallel_transfers(CURLM *multi, CURLSH *share,
     mcode = curl_multi_add_handle(multi, per->curl);
     if(mcode) {
       DEBUGASSERT(mcode == CURLM_OUT_OF_MEMORY);
+      *wrapitup = TRUE;
       return CURLE_OUT_OF_MEMORY;
     }
 
@@ -1802,6 +1811,7 @@ static CURLcode add_parallel_transfers(CURLM *multi, CURLSH *share,
       result = create_next_parallel(share, &first_err);
       if(result) {
         *morep = (per->next || sleeping || global->current);
+        *wrapitup = TRUE;
         return first_err;
       }
     }
@@ -2004,13 +2014,10 @@ static CURLcode parallel_event(struct parastate *s)
       /* Add more when possible, including delayed retries that are due. */
       result_transfer = add_parallel_transfers(s->multi, s->share,
                                                &s->more_transfers,
-                                               &s->added_transfers);
-      if(result_transfer) {
-        if(!s->result)
-          s->result = result_transfer;
-        if(is_fatal_error(result_transfer) || global->fail_early)
-          s->wrapitup = TRUE;
-      }
+                                               &s->added_transfers,
+                                               &s->wrapitup);
+      if(result_transfer && !s->result)
+        s->result = result_transfer;
       if(s->added_transfers)
         /* we added new ones, make sure the loop does not exit yet */
         s->still_running = 1;
@@ -2132,13 +2139,10 @@ static CURLcode check_finished(struct parastate *s)
       /* one or more transfers completed, add more! */
       CURLcode tres = add_parallel_transfers(s->multi, s->share,
                                              &s->more_transfers,
-                                             &s->added_transfers);
-      if(tres) {
-        if(!result)
-          result = tres;
-        if(is_fatal_error(tres) || global->fail_early)
-          s->wrapitup = TRUE;
-      }
+                                             &s->added_transfers,
+                                             &s->wrapitup);
+      if(tres && !result)
+        result = tres;
       if(s->added_transfers)
         /* we added new ones, make sure the loop does not exit yet */
         s->still_running = 1;
@@ -2201,10 +2205,11 @@ static CURLcode parallel_transfers(CURLSH *share)
   (void)curl_multi_notify_enable(s->multi, CURLMNOTIFY_INFO_READ);
 
   result = add_parallel_transfers(s->multi, s->share,
-                                  &s->more_transfers, &s->added_transfers);
+                                  &s->more_transfers, &s->added_transfers,
+                                  &s->wrapitup);
   if(result) {
     s->result = result;
-    if(is_fatal_error(result) || global->fail_early) {
+    if(s->wrapitup) {
       struct per_transfer *per;
       for(per = transfers; per;) {
         if(per->added)
@@ -2249,13 +2254,10 @@ static CURLcode parallel_transfers(CURLSH *share)
           CURLcode result_transfer;
           result_transfer = add_parallel_transfers(s->multi, s->share,
                                                    &s->more_transfers,
-                                                   &s->added_transfers);
-          if(result_transfer) {
-            if(!s->result)
-              s->result = result_transfer;
-            if(is_fatal_error(result_transfer) || global->fail_early)
-              s->wrapitup = TRUE;
-          }
+                                                   &s->added_transfers,
+                                                   &s->wrapitup);
+          if(result_transfer && !s->result)
+            s->result = result_transfer;
           if(s->added_transfers)
             s->still_running = 1;
         }

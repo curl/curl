@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+curl tool
+--parallel
+--next
+</keywords>
+</info>
+
+<client>
+<name>
+--parallel stops on a critical error that follows another error
+</name>
+# A missing upload file is not critical, the missing URL after it is. The
+# first transfer must then not start.
+<command option="no-output,no-include">
+--parallel -w '%{exitcode}\n' h1234://%HOSTIP/ --next -w '%{exitcode}\n' -T %LOGDIR/missing h1234://%HOSTIP/ --next -s
+</command>
+</client>
+
+<verify>
+<stdout mode="text">
+26
+</stdout>
+<errorcode>
+26
+</errorcode>
+</verify>
+</testcase>
