@@ -204,6 +204,7 @@ check_PROGRAMS = \
   sftp-knownhosts \
   sftpget \
   sftpuploadresume \
+  share \
   shared-connection-cache \
   simple \
   simplepost \
