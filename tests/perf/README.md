@@ -63,6 +63,15 @@ test does not:
 
     ./perf maprintf [loops]
 
+## `mimeenc`
+
+This test runs HTTP/1.1 MIME POST transfers over a local socket pair, with no
+server involved, exercising `curl_mime_encoder()` with `"base64"` (64 KiB
+binary payload) and `"quoted-printable"` (64 KiB text and 64 KiB binary
+payloads):
+
+    ./perf mimeenc [loops]
+
 ## `numparser`
 
 This test repeatedly converts over a hundred different numbers from a string
