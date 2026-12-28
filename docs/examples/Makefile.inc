@@ -75,6 +75,16 @@ check_PROGRAMS = \
   ftpuploadresume \
   getdate \
   getinfo \
+  getinfo-auth \
+  getinfo-conn \
+  getinfo-ftp \
+  getinfo-http \
+  getinfo-proxy \
+  getinfo-rtsp \
+  getinfo-sizes \
+  getinfo-timings \
+  getinfo-timings-us \
+  getinfo-tls \
   getinmemory \
   getredirect \
   getreferrer \
