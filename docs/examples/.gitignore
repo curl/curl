@@ -134,7 +134,9 @@ multi-formadd
 multi-handles
 multi-info
 multi-legacy
+multi-network-changed
 multi-notify
+multi-options
 multi-post
 multi-single
 multi-uv
