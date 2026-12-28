@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+curl tool
+--parallel
+--write-out
+</keywords>
+</info>
+
+<client>
+<name>
+--parallel keeps the first error when two transfers fail together
+</name>
+# An unsupported protocol and a bad port both fail in the first perform call.
+<command option="no-output,no-include">
+--parallel -w '%{exitcode}\n' h1234://%HOSTIP/ http://%HOSTIP:bad/
+</command>
+</client>
+
+<verify>
+<stdout mode="text">
+1
+3
+</stdout>
+<errorcode>
+1
+</errorcode>
+</verify>
+</testcase>
