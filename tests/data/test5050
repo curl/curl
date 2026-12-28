@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+SOCKS5
+GSS-API
+</keywords>
+</info>
+
+<reply>
+<servercmd>
+method 1
+</servercmd>
+</reply>
+
+<client>
+<server>
+socks5
+</server>
+<features>
+http
+proxy
+GSS-API
+Kerberos
+!SSPI
+</features>
+<name>
+SOCKS5 GSS-API failure with an oversized status message
+</name>
+<precheck>
+%PERL -e "print 'Test requires MIT Kerberos' if(qx{%CURL -V} !~ /mit-krb5/);"
+</precheck>
+# MIT Kerberos includes the missing credential cache path in the message.
+<setenv>
+KRB5CCNAME=FILE:%LOGDIR/%repeat[40 x missing-credential-cache-dir/]%cc
+</setenv>
+<command>
+--socks5-gssapi --socks5-hostname %HOSTIP:%SOCKSPORT http://example.com/
+</command>
+</client>
+
+<verify>
+<errorcode>
+97
+</errorcode>
+</verify>
+</testcase>

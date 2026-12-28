@@ -65,9 +65,11 @@ static int check_gss_err(struct Curl_easy *data,
                                     GSS_C_NULL_OID,
                                     &msg_ctx, &status_string);
       if(maj_stat == GSS_S_COMPLETE) {
-        if(curlx_dyn_addn(&dbuf, status_string.value, status_string.length))
-          return 1; /* error */
+        CURLcode result = curlx_dyn_addn(&dbuf, status_string.value,
+                                         status_string.length);
         gss_release_buffer(&min_stat, &status_string);
+        if(result)
+          return 1; /* error */
         break;
       }
       gss_release_buffer(&min_stat, &status_string);
@@ -82,9 +84,11 @@ static int check_gss_err(struct Curl_easy *data,
                                     GSS_C_NULL_OID,
                                     &msg_ctx, &status_string);
       if(maj_stat == GSS_S_COMPLETE) {
-        if(curlx_dyn_addn(&dbuf, status_string.value, status_string.length))
-          return 1; /* error */
+        CURLcode result = curlx_dyn_addn(&dbuf, status_string.value,
+                                         status_string.length);
         gss_release_buffer(&min_stat, &status_string);
+        if(result)
+          return 1; /* error */
         break;
       }
       gss_release_buffer(&min_stat, &status_string);
