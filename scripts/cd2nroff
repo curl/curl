@@ -384,10 +384,12 @@ sub single {
                         }
                     }
                 }
+                my $basename = $f;
+                $basename =~ s/^(.*[\\\/])//;
                 if(!$examples[0]) {
                     # The example requirement is not applied to deprecated
                     # features and man pages in the libcurl*.md family.
-                    if(!$deprecated && ($f !~ /^libcurl/)) {
+                    if(!$deprecated && ($basename !~ /^libcurl/)) {
                         printf STDERR "$f:$line:1:ERROR: missing example\n";
                         exit 2;
                     }
@@ -401,7 +403,7 @@ sub single {
                         exit 2;
                     }
 
-                    my $symbol = $f;
+                    my $symbol = $basename;
                     $symbol =~ s/\.md\z//;
                     for my $e (@examples) {
                         my $ok = 0;
