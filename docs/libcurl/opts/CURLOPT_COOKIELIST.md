@@ -105,6 +105,8 @@ int main(void)
   CURL *curl = curl_easy_init();
   if(curl) {
     CURLcode result;
+    curl_easy_setopt(curl, CURLOPT_URL, "https://example.com");
+
     /* my_cookie is imported immediately via CURLOPT_COOKIELIST. */
     curl_easy_setopt(curl, CURLOPT_COOKIELIST, my_cookie);
 

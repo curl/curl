@@ -108,6 +108,8 @@ int main(int argc, char *argv[])
 
   CURL *curl = curl_easy_init();
   if(curl) {
+    curl_easy_setopt(curl, CURLOPT_URL, "https://example.com");
+
     /* set callback to use */
     curl_easy_setopt(curl, CURLOPT_READFUNCTION, read_callback);
 
