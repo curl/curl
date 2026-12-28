@@ -20,6 +20,7 @@ codespell \
   --skip 'tests/unit/unit1627.c' \
   --skip 'tests/perf/urlparser.c' \
   --skip 'tests/data/data*' \
+  --skip 'tests/data/test4981' \
   --ignore-regex '.*spellchecker:disable-line' \
   --ignore-words '.github/scripts/codespell-ignore.words' \
   --
