@@ -3045,6 +3045,11 @@ static CURLcode sftp_done(struct Curl_easy *data, CURLcode status,
 
   if(!sshc)
     return CURLE_FAILED_INIT;
+  if(sshc->sftp_dir) {
+    /* a directory listing that stopped before SSH_SFTP_READDIR_DONE */
+    sftp_closedir(sshc->sftp_dir);
+    sshc->sftp_dir = NULL;
+  }
   if(!status) {
     /* Post quote commands are executed after the SFTP_CLOSE state to avoid
        errors that could happen due to open file handles during POSTQUOTE
