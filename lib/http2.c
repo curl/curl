@@ -2005,7 +2005,7 @@ out:
     /* pending data to send, need to be called again. Ideally, we
      * monitor the socket for POLLOUT, but when not SENDING
      * any more, we force processing of the transfer. */
-    if(!CURL_REQ_WANT_SEND(data))
+    if(!Curl_req_want_send(data))
       Curl_multi_mark_dirty(data);
   }
   else if(r2 && (result == CURLE_AGAIN)) {
