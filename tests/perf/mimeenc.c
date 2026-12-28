@@ -68,25 +68,32 @@ static int mimeenc_one_xfer(CURLM *multi, CURL *curl, struct respctx *ctx,
       total += (size_t)n;
 
     if(still_running && !resp_sent) {
-      struct curl_waitfd ufd;
+      struct curl_waitfd ufds[8];
       unsigned int nfds = 0;
+      unsigned int i;
 
-      mres = curl_multi_waitfds(multi, &ufd, 1, &nfds);
+      mres = curl_multi_waitfds(multi, ufds,
+                                (unsigned int)CURL_ARRAYSIZE(ufds), &nfds);
       if(mres) {
         curl_mfprintf(stderr, "curl_multi_waitfds() failed: %s\n",
                       curl_multi_strerror(mres));
         curl_multi_remove_handle(multi, curl);
         return 1;
       }
-      if(nfds == 1 && (ufd.events & CURL_WAIT_POLLIN) &&
-         !(ufd.events & CURL_WAIT_POLLOUT)) {
-        if(swrite(ctx->sock[1], mimeenc_ok, sizeof(mimeenc_ok) - 1) !=
-           (ssize_t)(sizeof(mimeenc_ok) - 1)) {
-          curl_mfprintf(stderr, "swrite() failed\n");
-          curl_multi_remove_handle(multi, curl);
-          return 1;
+      for(i = 0; i < nfds; i++) {
+        if(ufds[i].fd == ctx->sock[0]) {
+          if((ufds[i].events & CURL_WAIT_POLLIN) &&
+             !(ufds[i].events & CURL_WAIT_POLLOUT)) {
+            if(swrite(ctx->sock[1], mimeenc_ok, sizeof(mimeenc_ok) - 1) !=
+               (ssize_t)(sizeof(mimeenc_ok) - 1)) {
+              curl_mfprintf(stderr, "swrite() failed\n");
+              curl_multi_remove_handle(multi, curl);
+              return 1;
+            }
+            resp_sent = TRUE;
+          }
+          break;
         }
-        resp_sent = TRUE;
       }
     }
   }
