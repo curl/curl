@@ -2109,12 +2109,13 @@ static CURLcode check_finished(struct parastate *s)
       }
       else {
         progress_finalize(ended); /* before it goes away */
-        /* result receives this transfer's error unless the transfer was
-           marked for abort due to a critical error in another transfer */
-        if(tres && (!ended->abort || !result))
-          result = tres;
-        if(is_fatal_error(result) || (result && global->fail_early))
-          s->wrapitup = TRUE;
+        if(tres) {
+          /* Keep the first failure even if several transfers finish here. */
+          if(!result)
+            result = tres;
+          if(is_fatal_error(tres) || global->fail_early)
+            s->wrapitup = TRUE;
+        }
         (void)del_per_transfer(ended);
       }
     }
@@ -2132,14 +2133,16 @@ static CURLcode check_finished(struct parastate *s)
       CURLcode tres = add_parallel_transfers(s->multi, s->share,
                                              &s->more_transfers,
                                              &s->added_transfers);
-      if(tres && !result)
-        result = tres;
+      if(tres) {
+        if(!result)
+          result = tres;
+        if(is_fatal_error(tres) || global->fail_early)
+          s->wrapitup = TRUE;
+      }
       if(s->added_transfers)
         /* we added new ones, make sure the loop does not exit yet */
         s->still_running = 1;
     }
-    if(is_fatal_error(result) || (result && global->fail_early))
-      s->wrapitup = TRUE;
   }
   return result;
 }
