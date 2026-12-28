@@ -352,6 +352,9 @@ static size_t encoder_base64_read(char *buffer, size_t size, bool ateof,
   char *ptr = buffer;
 
   while(st->bufbeg < st->bufend) {
+    size_t groups, g;
+    const unsigned char *in;
+
     /* Line full ? */
     if(st->pos > MAX_ENCODED_LINE_LENGTH - 4) {
       /* Yes, we need 2 characters for CRLF. */
@@ -365,28 +368,36 @@ static size_t encoder_base64_read(char *buffer, size_t size, bool ateof,
       st->pos = 0;
       cursize += 2;
       size -= 2;
+      continue;
     }
 
-    /* Be sure there is enough space and input data for a base64 group. */
-    if(size < 4) {
-      if(!cursize)
+    /* Encode as many groups as fit on this line, in the buffered
+       input and in the output buffer, without per-group checks. */
+    groups = (MAX_ENCODED_LINE_LENGTH - st->pos) / 4;
+    if(groups > (st->bufend - st->bufbeg) / 3)
+      groups = (st->bufend - st->bufbeg) / 3;
+    if(groups > size / 4)
+      groups = size / 4;
+    if(!groups) {
+      if(size < 4 && !cursize)
         return STOP_FILLING;
       break;
     }
-    if(st->bufend - st->bufbeg < 3)
-      break;
 
-    /* Encode three bytes as four characters. */
-    i = st->buf[st->bufbeg++] & 0xFF;
-    i = (i << 8) | (st->buf[st->bufbeg++] & 0xFF);
-    i = (i << 8) | (st->buf[st->bufbeg++] & 0xFF);
-    *ptr++ = curlx_base64encdec[(i >> 18) & 0x3F];
-    *ptr++ = curlx_base64encdec[(i >> 12) & 0x3F];
-    *ptr++ = curlx_base64encdec[(i >> 6) & 0x3F];
-    *ptr++ = curlx_base64encdec[i & 0x3F];
-    cursize += 4;
-    st->pos += 4;
-    size -= 4;
+    in = (const unsigned char *)st->buf + st->bufbeg;
+    for(g = 0; g < groups; g++) {
+      i = ((int)in[0] << 16) | ((int)in[1] << 8) | in[2];
+      in += 3;
+      ptr[0] = curlx_base64encdec[(i >> 18) & 0x3F];
+      ptr[1] = curlx_base64encdec[(i >> 12) & 0x3F];
+      ptr[2] = curlx_base64encdec[(i >> 6) & 0x3F];
+      ptr[3] = curlx_base64encdec[i & 0x3F];
+      ptr += 4;
+    }
+    st->bufbeg += groups * 3;
+    st->pos += groups * 4;
+    cursize += groups * 4;
+    size -= groups * 4;
   }
 
   /* If at eof, we have to flush the buffered data. */
@@ -480,12 +491,58 @@ static size_t encoder_qp_read(char *buffer, size_t size, bool ateof,
   while(st->bufbeg < st->bufend) {
     size_t len = 1;
     size_t consumed = 1;
-    int i = (unsigned char)st->buf[st->bufbeg];
+    int i;
+    unsigned char cls = qp_class[st->buf[st->bufbeg] & 0xFF];
+
+    if(cls == QP_OK || cls == QP_SP) {
+      /* Bulk-copy a run of characters that need no escaping. Keep
+         one column spare on the line so that the exact end-of-line
+         rules stay with the per-character path below. */
+      size_t room = (st->pos < MAX_ENCODED_LINE_LENGTH - 1) ?
+        (MAX_ENCODED_LINE_LENGTH - 1 - st->pos) : 0;
+      size_t run = 0;
+      size_t maxrun = room;
+
+      if(maxrun > st->bufend - st->bufbeg)
+        maxrun = st->bufend - st->bufbeg;
+      if(maxrun > size)
+        maxrun = size;
+      while(run < maxrun) {
+        unsigned char c = qp_class[st->buf[st->bufbeg + run] & 0xFF];
+        if(c != QP_OK && c != QP_SP)
+          break;
+        run++;
+      }
+      /* A trailing space or tab must not be bulk-copied when it
+         would be escaped before a CRLF or at end of data, or when
+         that is not known yet at a chunk boundary. */
+      while(run > 0) {
+        char last = st->buf[st->bufbeg + run - 1];
+        if(last != ' ' && last != '\t')
+          break;
+        if(qp_lookahead_eol(st, ateof, run) != 0) {
+          run--;
+          continue;
+        }
+        break;
+      }
+      if(run >= 2) {
+        memcpy(ptr, st->buf + st->bufbeg, run);
+        cursize += run;
+        ptr += run;
+        size -= run;
+        st->pos += run;
+        st->bufbeg += run;
+        continue;
+      }
+    }
+
+    i = (unsigned char)st->buf[st->bufbeg];
     buf[0] = (char)i;
     buf[1] = aschex[(i >> 4) & 0xF];
     buf[2] = aschex[i & 0xF];
 
-    switch(qp_class[st->buf[st->bufbeg] & 0xFF]) {
+    switch(cls) {
     case QP_OK:          /* Not a special character. */
       break;
     case QP_SP:          /* Space or tab. */
