@@ -352,7 +352,7 @@ static size_t encoder_base64_read(char *buffer, size_t size, bool ateof,
   char *ptr = buffer;
 
   while(st->bufbeg < st->bufend) {
-    size_t groups, g;
+    size_t groups;
     const unsigned char *in;
 
     /* Line full ? */
@@ -368,7 +368,6 @@ static size_t encoder_base64_read(char *buffer, size_t size, bool ateof,
       st->pos = 0;
       cursize += 2;
       size -= 2;
-      continue;
     }
 
     /* Encode as many groups as fit on this line, in the buffered
@@ -385,19 +384,17 @@ static size_t encoder_base64_read(char *buffer, size_t size, bool ateof,
     }
 
     in = (const unsigned char *)st->buf + st->bufbeg;
-    for(g = 0; g < groups; g++) {
-      i = ((int)in[0] << 16) | ((int)in[1] << 8) | in[2];
-      in += 3;
-      ptr[0] = curlx_base64encdec[(i >> 18) & 0x3F];
-      ptr[1] = curlx_base64encdec[(i >> 12) & 0x3F];
-      ptr[2] = curlx_base64encdec[(i >> 6) & 0x3F];
-      ptr[3] = curlx_base64encdec[i & 0x3F];
-      ptr += 4;
-    }
     st->bufbeg += groups * 3;
     st->pos += groups * 4;
     cursize += groups * 4;
     size -= groups * 4;
+    for(; groups; groups--, in += 3) {
+      i = (in[0] << 16) | (in[1] << 8) | in[2];
+      *ptr++ = curlx_base64encdec[(i >> 18) & 0x3F];
+      *ptr++ = curlx_base64encdec[(i >> 12) & 0x3F];
+      *ptr++ = curlx_base64encdec[(i >> 6) & 0x3F];
+      *ptr++ = curlx_base64encdec[i & 0x3F];
+    }
   }
 
   /* If at eof, we have to flush the buffered data. */
@@ -492,7 +489,6 @@ static size_t encoder_qp_read(char *buffer, size_t size, bool ateof,
     size_t len = 1;
     size_t consumed = 1;
     int i;
-    unsigned char cls;
 
     /* Fast path: while the output stays short of the last column, encode
        every byte that needs no look past its direct successor. */
@@ -508,11 +504,9 @@ static size_t encoder_qp_read(char *buffer, size_t size, bool ateof,
         unsigned char c = in[beg];
         unsigned char k = qp_class[c];
 
-        /* a space or tab is literal when a plain byte or blank follows */
+        /* a space or tab is literal unless a CR follows */
         if(k == QP_OK ||
-           (k == QP_SP && beg + 1 < end &&
-            (qp_class[in[beg + 1]] == QP_OK ||
-             qp_class[in[beg + 1]] == QP_SP))) {
+           (k == QP_SP && beg + 1 < end && qp_class[in[beg + 1]] != QP_CR)) {
           if(out == limit)
             break;
           *out++ = (char)c;
@@ -541,13 +535,12 @@ static size_t encoder_qp_read(char *buffer, size_t size, bool ateof,
     }
 
     /* Slow path: one character with all the end-of-line rules. */
-    cls = qp_class[st->buf[st->bufbeg] & 0xFF];
     i = (unsigned char)st->buf[st->bufbeg];
     buf[0] = (char)i;
     buf[1] = aschex[(i >> 4) & 0xF];
     buf[2] = aschex[i & 0xF];
 
-    switch(cls) {
+    switch(qp_class[st->buf[st->bufbeg] & 0xFF]) {
     case QP_OK:          /* Not a special character. */
       break;
     case QP_SP:          /* Space or tab. */
