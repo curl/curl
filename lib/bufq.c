@@ -246,6 +246,27 @@ void Curl_bufq_free(struct bufq *q)
   q->chunk_count = 0;
 }
 
+/* Give back a chunk that is no longer in the `head` list. */
+static void release_chunk(struct bufq *q, struct buf_chunk *chunk)
+{
+  if(q->pool) {
+    bufcp_put(q->pool, chunk);
+    --q->chunk_count;
+  }
+  else if((q->chunk_count > q->max_chunks) ||
+          (q->opts & BUFQ_OPT_NO_SPARES)) {
+    /* SOFT_LIMIT allowed us more than max. free spares until
+     * we are at max again. Or free them if we are configured
+     * to not use spares. */
+    curlx_free(chunk);
+    --q->chunk_count;
+  }
+  else {
+    chunk->next = q->spare;
+    q->spare = chunk;
+  }
+}
+
 /* @unittest 2601 */
 void Curl_bufq_reset(struct bufq *q)
 {
@@ -253,8 +274,7 @@ void Curl_bufq_reset(struct bufq *q)
   while(q->head) {
     chunk = q->head;
     q->head = chunk->next;
-    chunk->next = q->spare;
-    q->spare = chunk;
+    release_chunk(q, chunk);
   }
   q->tail = NULL;
 }
@@ -334,22 +354,7 @@ static void prune_head(struct bufq *q)
     q->head = chunk->next;
     if(q->tail == chunk)
       q->tail = q->head;
-    if(q->pool) {
-      bufcp_put(q->pool, chunk);
-      --q->chunk_count;
-    }
-    else if((q->chunk_count > q->max_chunks) ||
-            (q->opts & BUFQ_OPT_NO_SPARES)) {
-      /* SOFT_LIMIT allowed us more than max. free spares until
-       * we are at max again. Or free them if we are configured
-       * to not use spares. */
-      curlx_free(chunk);
-      --q->chunk_count;
-    }
-    else {
-      chunk->next = q->spare;
-      q->spare = chunk;
-    }
+    release_chunk(q, chunk);
   }
 }
 

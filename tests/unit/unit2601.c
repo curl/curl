@@ -253,6 +253,55 @@ static void check_bufq(size_t pool_spares,
     Curl_bufcp_free(&pool);
 }
 
+/* fill a bufq beyond its limit, reset it and check where the chunks went */
+static void check_bufq_reset(size_t pool_spares, int opts, size_t spares)
+{
+  static const unsigned char test_data[64] = { 0 };
+  const size_t chunk_size = 16;
+  const size_t max_chunks = 2;
+
+  struct bufq q;
+  struct bufc_pool pool;
+  const struct buf_chunk *chunk;
+  CURLcode result;
+  size_t n, count;
+
+  opts |= BUFQ_OPT_SOFT_LIMIT;
+  if(pool_spares > 0) {
+    Curl_bufcp_init(&pool, chunk_size, pool_spares);
+    Curl_bufq_initp(&q, &pool, max_chunks, opts);
+  }
+  else {
+    Curl_bufq_init2(&q, chunk_size, max_chunks, opts);
+  }
+
+  result = Curl_bufq_write(&q, test_data, 4 * chunk_size, &n);
+  fail_unless(!result && n == 4 * chunk_size, "write should be complete");
+  fail_unless(q.chunk_count == 4, "wrong chunk count after write");
+
+  Curl_bufq_reset(&q);
+  fail_unless(Curl_bufq_is_empty(&q), "reset: bufq not empty");
+  fail_unless(!q.tail, "reset: tail not NULL");
+  count = 0;
+  for(chunk = q.spare; chunk; chunk = chunk->next)
+    ++count;
+  fail_unless(count == spares, "reset: wrong number of spares");
+  fail_unless(q.chunk_count == spares, "reset: wrong chunk count");
+  if(q.pool)
+    fail_unless(q.pool->spare_count == pool_spares,
+                "reset: pool not refilled");
+
+  /* it is full again after writing max_chunks */
+  result = Curl_bufq_write(&q, test_data, max_chunks * chunk_size, &n);
+  fail_unless(!result && n == max_chunks * chunk_size,
+              "write should be complete");
+  fail_unless(Curl_bufq_is_full(&q), "bufq should be full");
+
+  Curl_bufq_free(&q);
+  if(pool_spares > 0)
+    Curl_bufcp_free(&pool);
+}
+
 static CURLcode test_unit2601(const char *arg)
 {
   UNITTEST_BEGIN_SIMPLE
@@ -285,6 +334,10 @@ static CURLcode test_unit2601(const char *arg)
   check_bufq(8, 1024, 4, 129, 127, BUFQ_OPT_NO_SPARES);
 
   check_sipn_soft_limit_oom();
+
+  check_bufq_reset(0, BUFQ_OPT_NONE, 2);
+  check_bufq_reset(0, BUFQ_OPT_NO_SPARES, 0);
+  check_bufq_reset(3, BUFQ_OPT_NONE, 0);
 
   UNITTEST_END_SIMPLE
 }
