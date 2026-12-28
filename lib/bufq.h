@@ -132,8 +132,8 @@ void Curl_bufq_initp(struct bufq *q, struct bufc_pool *pool,
                      size_t max_chunks, int opts);
 
 /**
- * Reset the buffer queue to be empty. Keep any allocated buffer chunks
- * around.
+ * Reset the buffer queue to be empty. Its chunks are kept as spares,
+ * returned to the pool or freed, the same as when they are read empty.
  */
 void Curl_bufq_reset(struct bufq *q);
 
