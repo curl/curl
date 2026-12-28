@@ -14,6 +14,12 @@ Protocol:
   - POP3
   - IMAP
 Added-in: 7.17.0
+Example:
+  - ftp-ssl-auth.c
+  - ftpsget.c
+  - imap-tls.c
+  - pop3-tls.c
+  - smtp-tls.c
 ---
 
 # NAME

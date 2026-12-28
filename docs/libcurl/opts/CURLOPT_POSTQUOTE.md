@@ -11,6 +11,9 @@ Protocol:
   - FTP
   - SFTP
 Added-in: 7.1
+Example:
+  - ftp-delete.c
+  - ftpupload.c
 ---
 
 # NAME

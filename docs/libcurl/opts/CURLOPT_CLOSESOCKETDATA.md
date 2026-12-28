@@ -10,6 +10,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.21.7
+Example:
+  - externalsocket.c
 ---
 
 # NAME

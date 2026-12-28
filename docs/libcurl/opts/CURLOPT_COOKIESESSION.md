@@ -11,6 +11,8 @@ See-also:
 Protocol:
   - HTTP
 Added-in: 7.9.7
+Example:
+  - cookiesession.c
 ---
 
 # NAME

@@ -10,6 +10,8 @@ See-also:
   - CURLOPT_DIRLISTONLY (3)
   - CURLOPT_FTP_SKIP_PASV_IP (3)
 Added-in: 7.15.1
+Example:
+  - ftp-mode.c
 ---
 
 # NAME

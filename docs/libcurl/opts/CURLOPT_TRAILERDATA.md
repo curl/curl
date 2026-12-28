@@ -10,6 +10,8 @@ See-also:
 Protocol:
   - HTTP
 Added-in: 7.64.0
+Example:
+  - trailer.c
 ---
 
 # NAME

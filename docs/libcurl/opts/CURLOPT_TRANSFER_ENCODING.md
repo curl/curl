@@ -10,6 +10,8 @@ See-also:
 Protocol:
   - HTTP
 Added-in: 7.21.6
+Example:
+  - http-transfer-encoding.c
 ---
 
 # NAME

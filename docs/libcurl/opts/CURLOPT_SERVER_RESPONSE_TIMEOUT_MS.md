@@ -17,6 +17,8 @@ Protocol:
   - SFTP
   - SCP
 Added-in: 8.6.0
+Example:
+  - smtp-auth.c
 ---
 
 # NAME

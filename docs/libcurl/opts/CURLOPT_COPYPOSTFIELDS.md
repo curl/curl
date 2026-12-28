@@ -14,6 +14,8 @@ Protocol:
   - MQTT
   - RTSP
 Added-in: 7.17.1
+Example:
+  - postredir.c
 ---
 
 # NAME

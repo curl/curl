@@ -16,6 +16,8 @@ Protocol:
   - RTSP
   - SFTP
 Added-in: 7.1
+Example:
+  - range.c
 ---
 
 # NAME

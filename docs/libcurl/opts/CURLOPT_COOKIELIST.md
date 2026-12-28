@@ -12,6 +12,8 @@ See-also:
 Protocol:
   - HTTP
 Added-in: 7.14.1
+Example:
+  - cookie_interface.c
 ---
 
 # NAME

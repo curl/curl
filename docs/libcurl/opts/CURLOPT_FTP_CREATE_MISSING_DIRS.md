@@ -10,6 +10,8 @@ See-also:
   - CURLOPT_FTP_FILEMETHOD (3)
   - CURLOPT_FTP_USE_EPSV (3)
 Added-in: 7.10.7
+Example:
+  - ftpuploadresume.c
 ---
 
 # NAME

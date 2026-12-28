@@ -12,6 +12,8 @@ See-also:
 Protocol:
   - All
 Added-in: 8.4.0
+Example:
+  - multi-handles.c
 ---
 
 # NAME

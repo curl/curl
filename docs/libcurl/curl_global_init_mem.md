@@ -10,6 +10,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.12.0
+Example:
+  - global-init-mem.c
 ---
 
 # NAME

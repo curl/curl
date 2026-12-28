@@ -16,6 +16,8 @@ Protocol:
   - SMTP
   - LDAP
 Added-in: 7.43.0
+Example:
+  - gssapi-delegation.c
 ---
 
 # NAME

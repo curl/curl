@@ -15,6 +15,7 @@ TLS-backend:
   - OpenSSL
   - GnuTLS
 Added-in: 7.52.0
+Deprecated-in: 8.22.0
 ---
 
 # NAME

@@ -12,6 +12,8 @@ Protocol:
   - SFTP
   - SCP
 Added-in: 7.16.1
+Example:
+  - sftpget.c
 ---
 
 # NAME

@@ -11,6 +11,10 @@ See-also:
 Protocol:
   - All
 Added-in: 7.28.0
+Example:
+  - 10-at-a-time.c
+  - crawler.c
+  - http2-pushinmemory.c
 ---
 
 # NAME

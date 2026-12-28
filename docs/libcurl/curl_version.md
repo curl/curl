@@ -9,6 +9,10 @@ See-also:
 Protocol:
   - All
 Added-in: 7.1
+Example:
+  - chkspeed.c
+  - sftpuploadresume.c
+  - sslbackend.c
 ---
 
 # NAME

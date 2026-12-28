@@ -11,6 +11,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.10.8
+Example:
+  - ipv6.c
 ---
 
 # NAME

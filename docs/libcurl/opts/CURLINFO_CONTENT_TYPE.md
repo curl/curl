@@ -12,6 +12,9 @@ See-also:
 Protocol:
   - HTTP
 Added-in: 7.9.4
+Example:
+  - crawler.c
+  - getinfo.c
 ---
 
 # NAME

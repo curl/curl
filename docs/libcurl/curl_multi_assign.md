@@ -11,6 +11,12 @@ See-also:
 Protocol:
   - All
 Added-in: 7.15.5
+Example:
+  - ephiperfifo.c
+  - evhiperfifo.c
+  - hiperfifo.c
+  - multi-event.c
+  - multi-uv.c
 ---
 
 # NAME

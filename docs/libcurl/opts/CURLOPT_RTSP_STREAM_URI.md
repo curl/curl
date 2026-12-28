@@ -10,6 +10,9 @@ See-also:
 Protocol:
   - RTSP
 Added-in: 7.20.0
+Example:
+  - getinfo-rtsp.c
+  - rtsp-stream.c
 ---
 
 # NAME

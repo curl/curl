@@ -11,6 +11,8 @@ See-also:
   - CURLOPT_FTP_USE_EPSV (3)
   - CURLOPT_ACCEPTTIMEOUT_MS (3)
 Added-in: 7.1
+Example:
+  - ftpuploadresume.c
 ---
 
 # NAME

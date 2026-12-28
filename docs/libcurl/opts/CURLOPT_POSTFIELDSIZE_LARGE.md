@@ -13,6 +13,8 @@ Protocol:
   - MQTT
   - RTSP
 Added-in: 7.11.1
+Example:
+  - getinfo-sizes.c
 ---
 
 # NAME

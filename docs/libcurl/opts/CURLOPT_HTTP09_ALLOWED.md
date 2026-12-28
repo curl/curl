@@ -10,6 +10,8 @@ See-also:
   - CURLOPT_HTTP_VERSION (3)
   - CURLOPT_SSLVERSION (3)
 Added-in: 7.64.0
+Example:
+  - http-get.c
 ---
 
 # NAME

@@ -10,6 +10,10 @@ See-also:
 Protocol:
   - All
 Added-in: 7.1
+Example:
+  - ephiperfifo.c
+  - evhiperfifo.c
+  - ghiper.c
 ---
 
 # NAME

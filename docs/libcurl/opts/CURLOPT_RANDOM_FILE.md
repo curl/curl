@@ -11,6 +11,7 @@ Protocol:
 TLS-backend:
   - OpenSSL
 Added-in: 7.7
+Deprecated-in: 7.84.0
 ---
 
 # NAME

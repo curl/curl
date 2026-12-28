@@ -11,6 +11,8 @@ See-also:
 Protocol:
   - HTTP
 Added-in: 7.10.7
+Example:
+  - getinfo-proxy.c
 ---
 
 # NAME

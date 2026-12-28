@@ -10,6 +10,8 @@ Protocol:
   - IMAP
   - IMAPS
 Added-in: 8.13.0
+Example:
+  - imap-upload-flags.c
 ---
 
 # NAME

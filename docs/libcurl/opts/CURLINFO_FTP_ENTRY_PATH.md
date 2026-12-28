@@ -11,6 +11,8 @@ Protocol:
   - FTP
   - SFTP
 Added-in: 7.15.4
+Example:
+  - getinfo-ftp.c
 ---
 
 # NAME

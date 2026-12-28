@@ -14,6 +14,8 @@ Protocol:
 TLS-backend:
   - All
 Added-in: 7.52.0
+Example:
+  - proxy-tls-verify.c
 ---
 
 # NAME

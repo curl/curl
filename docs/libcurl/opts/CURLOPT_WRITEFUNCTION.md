@@ -11,6 +11,12 @@ See-also:
 Protocol:
   - All
 Added-in: 7.1
+Example:
+  - ftpget.c
+  - getinmemory.c
+  - sftpget.c
+  - url2file.c
+  - websocket-cb.c
 ---
 
 # NAME

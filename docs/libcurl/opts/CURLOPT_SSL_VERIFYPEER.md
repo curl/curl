@@ -16,6 +16,12 @@ Protocol:
 TLS-backend:
   - All
 Added-in: 7.4.2
+Example:
+  - certinfo.c
+  - https.c
+  - imap-ssl.c
+  - simplessl.c
+  - smtp-ssl.c
 ---
 
 # NAME

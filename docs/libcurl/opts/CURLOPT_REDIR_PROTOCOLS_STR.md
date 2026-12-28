@@ -13,6 +13,8 @@ See-also:
 Protocol:
   - HTTP
 Added-in: 7.85.0
+Example:
+  - crawler.c
 ---
 
 # NAME

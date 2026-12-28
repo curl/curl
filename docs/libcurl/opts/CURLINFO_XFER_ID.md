@@ -11,6 +11,8 @@ See-also:
 Protocol:
   - All
 Added-in: 8.2.0
+Example:
+  - getinfo-conn.c
 ---
 
 # NAME

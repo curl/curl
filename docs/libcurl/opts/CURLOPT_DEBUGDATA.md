@@ -10,6 +10,11 @@ See-also:
 Protocol:
   - All
 Added-in: 7.9.6
+Example:
+  - debug.c
+  - http2-download.c
+  - http2-upload.c
+  - log_failed_transfers.c
 ---
 
 # NAME

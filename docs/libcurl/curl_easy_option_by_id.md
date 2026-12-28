@@ -11,6 +11,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.73.0
+Example:
+  - easy-options.c
 ---
 
 # NAME

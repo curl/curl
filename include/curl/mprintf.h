@@ -53,27 +53,37 @@ extern "C" {
 #endif
 #endif
 
-CURL_EXTERN int curl_mprintf(const char *format, ...)
+CURL_EXTERN int CURL_DEPRECATED(8.25.0, "Use your system printf()")
+  curl_mprintf(const char *format, ...)
   CURL_TEMP_PRINTF(1, 2);
-CURL_EXTERN int curl_mfprintf(FILE *fd, const char *format, ...)
+CURL_EXTERN int CURL_DEPRECATED(8.25.0, "Use your system fprintf()")
+  curl_mfprintf(FILE *fd, const char *format, ...)
   CURL_TEMP_PRINTF(2, 3);
-CURL_EXTERN int curl_msprintf(char *buffer, const char *format, ...)
+CURL_EXTERN int CURL_DEPRECATED(8.25.0, "Use your system sprintf()")
+  curl_msprintf(char *buffer, const char *format, ...)
   CURL_TEMP_PRINTF(2, 3);
-CURL_EXTERN int curl_msnprintf(char *buffer, size_t maxlength,
-                               const char *format, ...)
+CURL_EXTERN int CURL_DEPRECATED(8.25.0, "Use your system snprintf()")
+  curl_msnprintf(char *buffer, size_t maxlength,
+                 const char *format, ...)
   CURL_TEMP_PRINTF(3, 4);
-CURL_EXTERN int curl_mvprintf(const char *format, va_list args)
+CURL_EXTERN int CURL_DEPRECATED(8.25.0, "Use your system vprintf()")
+  curl_mvprintf(const char *format, va_list args)
   CURL_TEMP_PRINTF(1, 0);
-CURL_EXTERN int curl_mvfprintf(FILE *fd, const char *format, va_list args)
+CURL_EXTERN int CURL_DEPRECATED(8.25.0, "Use your system vfprintf()")
+  curl_mvfprintf(FILE *fd, const char *format, va_list args)
   CURL_TEMP_PRINTF(2, 0);
-CURL_EXTERN int curl_mvsprintf(char *buffer, const char *format, va_list args)
+CURL_EXTERN int CURL_DEPRECATED(8.25.0, "Use your system vsprintf()")
+  curl_mvsprintf(char *buffer, const char *format, va_list args)
   CURL_TEMP_PRINTF(2, 0);
-CURL_EXTERN int curl_mvsnprintf(char *buffer, size_t maxlength,
-                                const char *format, va_list args)
+CURL_EXTERN int CURL_DEPRECATED(8.25.0, "Use your system snprintf()")
+  curl_mvsnprintf(char *buffer, size_t maxlength,
+                  const char *format, va_list args)
   CURL_TEMP_PRINTF(3, 0);
-CURL_EXTERN char *curl_maprintf(const char *format, ...)
+CURL_EXTERN CURL_DEPRECATED(8.25.0, "Use your system alternative")
+  char *curl_maprintf(const char *format, ...)
   CURL_TEMP_PRINTF(1, 2);
-CURL_EXTERN char *curl_mvaprintf(const char *format, va_list args)
+CURL_EXTERN CURL_DEPRECATED(8.25.0, "Use your system alternative")
+  char *curl_mvaprintf(const char *format, va_list args)
   CURL_TEMP_PRINTF(1, 0);
 
 #undef CURL_TEMP_PRINTF

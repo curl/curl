@@ -12,6 +12,12 @@ See-also:
 Protocol:
   - All
 Added-in: 7.1
+Example:
+  - proxy-auth.c
+  - proxy-ftp.c
+  - proxy-preproxy.c
+  - proxy-tls-verify.c
+  - proxy-tunnel.c
 ---
 
 # NAME

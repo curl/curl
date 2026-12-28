@@ -11,6 +11,8 @@ Protocol:
   - SFTP
   - SCP
 Added-in: 7.56.0
+Example:
+  - sftp-keyauth.c
 ---
 
 # NAME

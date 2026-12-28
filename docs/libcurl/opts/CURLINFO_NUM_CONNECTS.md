@@ -10,6 +10,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.12.3
+Example:
+  - getinfo-conn.c
 ---
 
 # NAME

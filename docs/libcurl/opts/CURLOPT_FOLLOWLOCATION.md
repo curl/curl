@@ -14,6 +14,12 @@ See-also:
 Protocol:
   - HTTP
 Added-in: 7.1
+Example:
+  - debug.c
+  - easy-duphandle.c
+  - headerapi.c
+  - postredir.c
+  - simple.c
 ---
 
 # NAME

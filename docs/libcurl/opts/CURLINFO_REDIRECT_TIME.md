@@ -13,6 +13,8 @@ See-also:
 Protocol:
   - HTTP
 Added-in: 7.9.7
+Example:
+  - getinfo-timings.c
 ---
 
 # NAME

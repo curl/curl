@@ -12,6 +12,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.12.0
+Example:
+  - ssls-export.c
 ---
 
 # NAME

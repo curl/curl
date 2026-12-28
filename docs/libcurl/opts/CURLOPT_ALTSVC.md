@@ -12,6 +12,8 @@ See-also:
 Protocol:
   - HTTP
 Added-in: 7.64.1
+Example:
+  - altsvc.c
 ---
 <!-- markdown-link-check-disable -->
 # NAME

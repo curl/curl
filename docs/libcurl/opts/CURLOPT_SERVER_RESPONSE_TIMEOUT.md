@@ -17,6 +17,8 @@ Protocol:
   - SFTP
   - SCP
 Added-in: 7.20.0
+Example:
+  - ftpuploadresume.c
 ---
 
 # NAME
