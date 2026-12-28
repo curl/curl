@@ -196,30 +196,32 @@
 #define curl_multi_setopt(handle, option, value)                        \
   __extension__({                                                       \
     if(__builtin_constant_p(option)) {                                  \
-      if(curlcheck_long_option(option))                                 \
-        if(!curlcheck_long(value))                                      \
-          Wcurl_multi_setopt_err_long();                                \
-      if(curlcheck_off_t_option(option))                                \
-        if(!curlcheck_off_t(value))                                     \
-          Wcurl_multi_setopt_err_curl_off_t();                          \
-      if(curlcheck_multicb_data_option(option))                         \
-        if(!curlcheck_cb_data(value))                                   \
-          Wcurl_multi_setopt_err_cb_data();                             \
-      if(curlcheck_charpp_option(option))                               \
-        if(!curlcheck_ptrptr(value, char))                              \
-          Wcurl_multi_setopt_err_charpp();                              \
-      if((option) == CURLMOPT_NOTIFYFUNCTION)                           \
-        if(!curlcheck_multinotify_cb(value))                            \
-          Wcurl_multi_setopt_err_notifycb();                            \
-      if((option) == CURLMOPT_PUSHFUNCTION)                             \
-        if(!curlcheck_multipush_cb(value))                              \
-          Wcurl_multi_setopt_err_pushcb();                              \
-      if((option) == CURLMOPT_SOCKETFUNCTION)                           \
-        if(!curlcheck_multisocket_cb(value))                            \
-          Wcurl_multi_setopt_err_socketcb();                            \
-      if((option) == CURLMOPT_TIMERFUNCTION)                            \
-        if(!curlcheck_multitimer_cb(value))                             \
-          Wcurl_multi_setopt_err_timercb();                             \
+      CURL_IGNORE_DEPRECATION(                                          \
+        if(curlcheck_long_option(option))                               \
+          if(!curlcheck_long(value))                                    \
+            Wcurl_multi_setopt_err_long();                              \
+        if(curlcheck_off_t_option(option))                              \
+          if(!curlcheck_off_t(value))                                   \
+            Wcurl_multi_setopt_err_curl_off_t();                        \
+        if(curlcheck_multicb_data_option(option))                       \
+          if(!curlcheck_cb_data(value))                                 \
+            Wcurl_multi_setopt_err_cb_data();                           \
+        if(curlcheck_charpp_option(option))                             \
+          if(!curlcheck_ptrptr(value, char))                            \
+            Wcurl_multi_setopt_err_charpp();                            \
+        if((option) == CURLMOPT_NOTIFYFUNCTION)                         \
+          if(!curlcheck_multinotify_cb(value))                          \
+            Wcurl_multi_setopt_err_notifycb();                          \
+        if((option) == CURLMOPT_PUSHFUNCTION)                           \
+          if(!curlcheck_multipush_cb(value))                            \
+            Wcurl_multi_setopt_err_pushcb();                            \
+        if((option) == CURLMOPT_SOCKETFUNCTION)                         \
+          if(!curlcheck_multisocket_cb(value))                          \
+            Wcurl_multi_setopt_err_socketcb();                          \
+        if((option) == CURLMOPT_TIMERFUNCTION)                          \
+          if(!curlcheck_multitimer_cb(value))                           \
+            Wcurl_multi_setopt_err_timercb();                           \
+      )                                                                 \
     }                                                                   \
     (curl_multi_setopt)(handle, option, value);                         \
   })
