@@ -1304,7 +1304,7 @@ static CURLcode oldap_recv(struct Curl_easy *data,
         result = client_write(data, STRCONST("\t"), bv.bv_val, bv.bv_len,
                               STRCONST(":"));
         if(result)
-          goto out;
+          break;
 
         if(!binary)
           binval = oldap_str_needs_base64(bvals[i].bv_val, bvals[i].bv_len);
