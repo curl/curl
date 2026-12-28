@@ -1780,7 +1780,7 @@ static int myssh_in_SFTP_QUOTE_STAT(struct Curl_easy *data,
       return SSH_NO_ERROR;
     }
     sshc->quote_attrs->permissions = (mode_t)perms;
-    sshc->quote_attrs->flags |= SSH_FILEXFER_ATTR_PERMISSIONS;
+    sshc->quote_attrs->flags = SSH_FILEXFER_ATTR_PERMISSIONS;
   }
   else if(!strncmp(cmd, "chown", 5)) {
     const char *p = sshc->quote_path1;
