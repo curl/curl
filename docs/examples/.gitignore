@@ -191,6 +191,7 @@ sftp-keyauth
 sftp-knownhosts
 sftpget
 sftpuploadresume
+share
 shared-connection-cache
 simple
 simplepost
