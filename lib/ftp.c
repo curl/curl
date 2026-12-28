@@ -2347,8 +2347,10 @@ static CURLcode ftp_do_more(struct Curl_easy *data, domore *more)
       }
 
       result = ftp_statemach(data, ftpc, &complete);
-      if(complete)
-        *more = DOMORE_DONE;
+      /* As for the upload: this may be complete while still waiting on the
+       * data connection. */
+      *more = (!ftpc->wait_data_conn && complete) ?
+        DOMORE_DONE : DOMORE_INCOMPLETE;
     }
     return result;
   }
