@@ -85,6 +85,7 @@ struct mime_encoder_state {
   size_t         pos;           /* Position on output line. */
   size_t         bufbeg;        /* Next data index in input buffer. */
   size_t         bufend;        /* First unused byte index in input buffer. */
+  const char    *inbuf;         /* Active input buffer (buf or part->data). */
   char           buf[ENCODING_BUFFER_SIZE]; /* Input buffer. */
 };
 
