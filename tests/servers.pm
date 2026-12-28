@@ -1976,6 +1976,7 @@ sub rundictserver {
     $flags .= "--pidfile \"$pidfile\" --logfile \"$logfile\" ";
     $flags .= "--id $idnum " if($idnum > 1);
     $flags .= "--srcdir \"$srcdir\" ";
+    $flags .= "--logdir \"$LOGDIR\" ";
     $flags .= "--host $HOSTIP";
 
     my $port = getfreeport($ipvnum, 1);
