@@ -360,9 +360,10 @@ static CURLcode rtsp_setup_request(struct Curl_easy *data,
   else
     b->stream_uri = "*";
 
-  /* Transport Header for SETUP requests */
-  b->transport = Curl_checkheaders(data, STRCONST("Transport"));
-  if(rtspreq == RTSPREQ_SETUP && !b->transport) {
+  /* Transport Header for SETUP requests. One passed as a custom header is
+     sent together with the other custom headers. */
+  if(rtspreq == RTSPREQ_SETUP &&
+     !Curl_checkheaders(data, STRCONST("Transport"))) {
     /* New Transport: setting? */
     if(CURL_EASY_STR(data, STRING_RTSP_TRANSPORT)) {
       curlx_safefree(b->transport_allocated);

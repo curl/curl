@@ -2238,6 +2238,7 @@ TESTCASES = \
   test3452 \
   test3453 \
   test3500 \
+  test3521 \
   test3555 \
   test3595 \
   test3596 \
