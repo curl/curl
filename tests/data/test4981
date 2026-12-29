@@ -22,7 +22,7 @@ dict
 DICT lookup of a UTF-8 word
 </name>
 <command>
-dict://%HOSTIP:%DICTPORT/d:%22caf%C3%A9%22
+dict://%HOSTIP:%DICTPORT/d:%22mat%C3%A9%22
 </command>
 </client>
 
@@ -32,7 +32,7 @@ dict://%HOSTIP:%DICTPORT/d:%22caf%C3%A9%22
 ^CLIENT libcurl .*
 </strip>
 <protocol crlf="yes">
-DEFINE ! \"caf%hex[%c3%a9]hex%\"
+DEFINE ! \"mat%hex[%c3%a9]hex%\"
 QUIT
 </protocol>
 </verify>
