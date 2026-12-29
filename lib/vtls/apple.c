@@ -145,34 +145,29 @@ CURLcode Curl_vtls_apple_verify(struct Curl_cfilter *cf,
   policy = NULL;
 
 #if defined(HAVE_BUILTIN_AVAILABLE) && defined(SUPPORTS_SecOCSP)
-  {
-    if(!conn_config->no_revoke) {
-      if(__builtin_available(macOS 10.9, iOS 7, tvOS 9, watchOS 2, *)) {
-        /* Even without this set, validation seemingly-unavoidably fails
-         * for certificates that trustd already knows to be revoked.
-         * This policy further allows trustd to consult CRLs and OCSP data
-         * to determine revocation status (which it may then cache). */
-        CFOptionFlags revocation_flags = kSecRevocationUseAnyAvailableMethod;
-        if(require_ocsp)
-          revocation_flags |= kSecRevocationRequirePositiveResponse;
-        policy = SecPolicyCreateRevocation(revocation_flags);
-        if(!policy) {
-          result = CURLE_OUT_OF_MEMORY;
-          goto out;
-        }
-
-        CFArrayAppendValue(policies, policy);
-      }
+  if(__builtin_available(macOS 10.9, iOS 7, tvOS 9, watchOS 2, *)) {
+    /* Even without this set, validation seemingly-unavoidably fails
+     * for certificates that trustd already knows to be revoked.
+     * This policy further allows trustd to consult CRLs and OCSP data
+     * to determine revocation status (which it may then cache). */
+    CFOptionFlags revocation_flags = kSecRevocationUseAnyAvailableMethod;
+    if(require_ocsp)
+      revocation_flags |= kSecRevocationRequirePositiveResponse;
+    policy = SecPolicyCreateRevocation(revocation_flags);
+    if(!policy) {
+      result = CURLE_OUT_OF_MEMORY;
+      goto out;
     }
+
+    CFArrayAppendValue(policies, policy);
   }
 #else
-  /* OCSP check not available in this Apple OS version. */
   if(require_ocsp) {
+    /* OCSP check not available in this Apple OS version. */
     failf(data, "Apple SecTrust version does not support OCSP checks");
     result = CURLE_SSL_INVALIDCERTSTATUS;
     goto out;
   }
-
 #endif
 
   cert_array = CFArrayCreateMutable(NULL, num_certs, &kCFTypeArrayCallBacks);

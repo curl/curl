@@ -213,9 +213,10 @@ static bool clone_ssl_primary_config(struct ssl_filter_config *source,
   dest->earlydata = source->earlydata;
   dest->enable_beast = source->enable_beast;
   dest->no_partialchain = source->no_partialchain;
+#ifdef USE_SCHANNEL
   dest->no_revoke = source->no_revoke;
   dest->revoke_best_effort = source->revoke_best_effort;
-
+#endif
   CLONE_BLOB(cert_blob);
   CLONE_BLOB(ca_info_blob);
   CLONE_BLOB(issuercert_blob);
@@ -260,8 +261,10 @@ ssl_easy_config_compl_options(struct Curl_peer *origin,
     !!(options & CURLSSLOPT_AUTO_CLIENT_CERT);
   primary->enable_beast = !!(options & CURLSSLOPT_ALLOW_BEAST);
   primary->no_partialchain = !!(options & CURLSSLOPT_NO_PARTIALCHAIN);
+#ifdef USE_SCHANNEL
   primary->no_revoke = !!(options & CURLSSLOPT_NO_REVOKE);
   primary->revoke_best_effort = !!(options & CURLSSLOPT_REVOKE_BEST_EFFORT);
+#endif
 }
 
 static char *ssl_easy_steal(struct Curl_easy *data, enum dupstring id)
