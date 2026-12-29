@@ -11,6 +11,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.33.0
+Example:
+  - dns-bind.c
 ---
 
 # NAME

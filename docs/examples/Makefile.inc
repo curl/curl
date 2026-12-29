@@ -147,8 +147,11 @@ check_PROGRAMS = \
   multi-double \
   multi-formadd \
   multi-handles \
+  multi-info \
   multi-legacy \
+  multi-network-changed \
   multi-notify \
+  multi-options \
   multi-post \
   multi-single \
   multi-waitfds \
@@ -201,6 +204,7 @@ check_PROGRAMS = \
   sftp-knownhosts \
   sftpget \
   sftpuploadresume \
+  share \
   shared-connection-cache \
   simple \
   simplepost \

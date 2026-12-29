@@ -10,6 +10,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.16.3
+Example:
+  - 10-at-a-time.c
 ---
 
 # NAME

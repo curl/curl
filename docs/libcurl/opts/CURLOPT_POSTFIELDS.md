@@ -14,6 +14,12 @@ Protocol:
   - HTTP
   - MQTT
 Added-in: 7.1
+Example:
+  - http-post.c
+  - httpput-postfields.c
+  - postinmemory.c
+  - simplepost.c
+  - trailer.c
 ---
 
 # NAME

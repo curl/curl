@@ -14,6 +14,9 @@ TLS-backend:
   - OpenSSL
   - wolfSSL
 Added-in: 7.9.3
+Example:
+  - simplessl.c
+  - usercertinmem.c
 ---
 
 # NAME

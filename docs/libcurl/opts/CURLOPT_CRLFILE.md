@@ -17,6 +17,8 @@ TLS-backend:
   - Rustls
   - wolfSSL
 Added-in: 7.19.0
+Example:
+  - tls-verify.c
 ---
 
 # NAME

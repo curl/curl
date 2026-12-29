@@ -13,6 +13,7 @@ See-also:
 Protocol:
   - All
 Added-in: 7.4.1
+Deprecated-in: 7.55.0
 ---
 
 # NAME
@@ -29,14 +30,14 @@ CURLcode curl_easy_getinfo(CURL *handle, CURLINFO_SIZE_DOWNLOAD, double *dlp);
 
 # DESCRIPTION
 
+Deprecated. CURLINFO_SIZE_DOWNLOAD_T(3) is a newer replacement that returns a
+more sensible variable type.
+
 Pass a pointer to a double to receive the total amount of bytes that were
 downloaded. The amount is only for the latest transfer and gets reset again
 for each new transfer. This counts actual payload data, what's also commonly
 called body. All meta and header data is excluded and not included in this
 number.
-
-CURLINFO_SIZE_DOWNLOAD_T(3) is a newer replacement that returns a more
-sensible variable type.
 
 # %PROTOCOLS%
 

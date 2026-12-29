@@ -11,6 +11,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.15.2
+Example:
+  - localport.c
 ---
 
 # NAME

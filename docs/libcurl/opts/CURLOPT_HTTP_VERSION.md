@@ -12,6 +12,12 @@ See-also:
   - CURLOPT_HTTP200ALIASES (3)
   - CURLOPT_SSLVERSION (3)
 Added-in: 7.9.1
+Example:
+  - http-stream-weight.c
+  - http2-download.c
+  - http2-upload.c
+  - http3.c
+  - trailer.c
 ---
 
 # NAME

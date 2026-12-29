@@ -14,6 +14,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.80.0
+Example:
+  - urlapi.c
 ---
 
 # NAME

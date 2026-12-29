@@ -9,6 +9,12 @@ See-also:
 Protocol:
   - All
 Added-in: 7.4.1
+Example:
+  - certinfo.c
+  - chkspeed.c
+  - getinfo.c
+  - getredirect.c
+  - getreferrer.c
 ---
 
 # NAME

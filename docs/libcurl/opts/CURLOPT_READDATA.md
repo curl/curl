@@ -12,6 +12,12 @@ See-also:
 Protocol:
   - All
 Added-in: 7.9.7
+Example:
+  - anyauthput.c
+  - fileupload.c
+  - ftpupload.c
+  - post-callback.c
+  - smtp-mail.c
 ---
 
 # NAME

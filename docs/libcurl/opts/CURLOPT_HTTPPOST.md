@@ -14,6 +14,9 @@ See-also:
   - curl_formfree (3)
   - curl_mime_init (3)
 Added-in: 7.1
+Example:
+  - multi-formadd.c
+  - postit2-formadd.c
 ---
 
 # NAME

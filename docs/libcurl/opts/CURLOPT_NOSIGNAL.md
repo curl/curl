@@ -9,6 +9,9 @@ See-also:
 Protocol:
   - All
 Added-in: 7.10
+Example:
+  - cacertinmem.c
+  - usercertinmem.c
 ---
 
 # NAME

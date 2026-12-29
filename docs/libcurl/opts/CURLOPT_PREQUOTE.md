@@ -10,6 +10,8 @@ See-also:
 Protocol:
   - FTP
 Added-in: 7.9.5
+Example:
+  - ftp-quote.c
 ---
 
 # NAME

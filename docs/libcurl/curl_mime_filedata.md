@@ -14,6 +14,10 @@ Protocol:
   - IMAP
   - SMTP
 Added-in: 7.56.0
+Example:
+  - multi-post.c
+  - postit2.c
+  - smtp-mime.c
 ---
 
 # NAME

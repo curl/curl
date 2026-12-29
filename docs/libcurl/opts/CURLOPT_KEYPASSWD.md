@@ -17,6 +17,9 @@ TLS-backend:
   - Schannel
   - wolfSSL
 Added-in: 7.17.0
+Example:
+  - clientcert-blob.c
+  - simplessl.c
 ---
 
 # NAME

@@ -10,6 +10,8 @@ See-also:
 Protocol:
   - HTTP
 Added-in: 7.83.0
+Example:
+  - headerapi.c
 ---
 
 # NAME

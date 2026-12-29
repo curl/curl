@@ -14,6 +14,8 @@ TLS-backend:
   - OpenSSL
   - GnuTLS
 Added-in: 7.41.0
+Example:
+  - tls-verify.c
 ---
 
 # NAME

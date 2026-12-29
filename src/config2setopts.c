@@ -718,7 +718,7 @@ static CURLcode http_setopts(struct OperationConfig *config, CURL *curl,
 
   if(!result)
     result = cookie_setopts(config, curl);
-  if(result)
+  if(setopt_bad(result))
     return result;
   /* Enable header separation when using a proxy with HTTPS or proxytunnel
    * to prevent --header content from leaking into CONNECT requests */
@@ -1042,7 +1042,7 @@ static CURLcode protocol_setopts(struct OperationConfig *config,
   result = http_setopts(config, curl, use_proto);
   if(!result)
     result = ftp_setopts(config, curl, use_proto);
-  if(result)
+  if(setopt_bad(result))
     return result;
 
   result = ssh_setopts(config, curl);
@@ -1051,7 +1051,7 @@ static CURLcode protocol_setopts(struct OperationConfig *config,
 
   if(feature_ssl) {
     result = ssl_ca_setopts(config, curl);
-    if(!result)
+    if(!setopt_bad(result))
       result = ssl_setopts(config, curl);
     if(setopt_bad(result))
       return result;

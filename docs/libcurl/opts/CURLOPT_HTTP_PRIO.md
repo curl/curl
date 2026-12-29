@@ -12,6 +12,8 @@ See-also:
 Protocol:
   - HTTP
 Added-in: 8.25.0
+Example:
+  - http-prio.c
 ---
 
 # NAME

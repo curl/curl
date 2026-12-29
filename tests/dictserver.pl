@@ -55,6 +55,7 @@ my $verbose = 0;
 my $pidfile;
 my $logfile;
 my $srcdir;
+my $logdir;
 my $id;
 my $wrote_pidfile = 0;
 my $got_exit_signal = 0;
@@ -90,6 +91,12 @@ while(@ARGV) {
     elsif($ARGV[0] eq '--logfile') {
         if(defined $ARGV[1]) {
             $logfile = $ARGV[1];
+            shift @ARGV;
+        }
+    }
+    elsif($ARGV[0] eq '--logdir') {
+        if(defined $ARGV[1]) {
+            $logdir = $ARGV[1];
             shift @ARGV;
         }
     }
@@ -169,6 +176,16 @@ sub handle_client {
             return;
         }
         last;
+    }
+    if($logdir) {
+        if(open(my $fh, ">>", "$logdir/server.input")) {
+            binmode($fh);
+            print $fh $data;
+            close($fh);
+        }
+        else {
+            logmsg('ERROR', "failed to open $logdir/server.input: $!");
+        }
     }
     $data =~ s/^\s+//;
     $data =~ s/\s+$//;

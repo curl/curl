@@ -10,6 +10,8 @@ See-also:
   - CURLOPT_HTTPHEADER (3)
   - CURLOPT_PROXYHEADER (3)
 Added-in: 7.37.0
+Example:
+  - proxy-tunnel.c
 ---
 
 # NAME

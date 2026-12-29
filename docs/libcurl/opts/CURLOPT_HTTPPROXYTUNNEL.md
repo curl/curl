@@ -11,6 +11,8 @@ See-also:
   - CURLOPT_PROXYPORT (3)
   - CURLOPT_PROXYTYPE (3)
 Added-in: 7.3
+Example:
+  - proxy-tunnel.c
 ---
 
 # NAME

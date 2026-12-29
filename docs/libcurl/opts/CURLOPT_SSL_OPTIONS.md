@@ -13,6 +13,8 @@ Protocol:
 TLS-backend:
   - All
 Added-in: 7.25.0
+Example:
+  - tls-opts.c
 ---
 
 # NAME

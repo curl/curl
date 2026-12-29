@@ -10,6 +10,8 @@ See-also:
 Protocol:
   - FTP
 Added-in: 7.20.0
+Example:
+  - ftp-mode.c
 ---
 
 # NAME

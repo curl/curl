@@ -12,6 +12,8 @@ See-also:
 Protocol:
   - HTTP
 Added-in: 7.55.0
+Example:
+  - http-options.c
 ---
 
 # NAME

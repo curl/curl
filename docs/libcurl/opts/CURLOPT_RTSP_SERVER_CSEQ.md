@@ -11,6 +11,7 @@ See-also:
 Protocol:
   - RTSP
 Added-in: 7.20.0
+Deprecated-in: 8.25.0
 ---
 
 # NAME

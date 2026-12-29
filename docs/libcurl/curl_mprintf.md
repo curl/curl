@@ -12,6 +12,7 @@ See-also:
 Protocol:
   - All
 Added-in: 7.1
+Deprecated-in: 8.25.0
 ---
 
 # NAME
@@ -277,6 +278,10 @@ int main(void)
   curl_mprintf("Pi is almost %f\n", (double)25.0 / 8);
 }
 ~~~
+
+# DEPRECATED
+
+Deprecated in 8.25.0. They have been discouraged from use for years.
 
 # %AVAILABILITY%
 

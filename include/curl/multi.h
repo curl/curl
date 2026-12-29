@@ -366,21 +366,26 @@ typedef enum {
   CURLOPT(CURLMOPT_MAX_HOST_CONNECTIONS, CURLOPTTYPE_LONG, 7),
 
   /* maximum number of requests in a pipeline */
-  CURLOPT(CURLMOPT_MAX_PIPELINE_LENGTH, CURLOPTTYPE_LONG, 8),
+  CURLOPTDEPRECATED(CURLMOPT_MAX_PIPELINE_LENGTH, CURLOPTTYPE_LONG, 8,
+                    7.62.0, "Pipelining is gone"),
 
   /* a connection with a content-length longer than this
      is not considered for pipelining */
-  CURLOPT(CURLMOPT_CONTENT_LENGTH_PENALTY_SIZE, CURLOPTTYPE_OFF_T, 9),
+  CURLOPTDEPRECATED(CURLMOPT_CONTENT_LENGTH_PENALTY_SIZE, CURLOPTTYPE_OFF_T, 9,
+                    7.62.0, "Pipelining is gone"),
 
   /* a connection with a chunk length longer than this
      is not considered for pipelining */
-  CURLOPT(CURLMOPT_CHUNK_LENGTH_PENALTY_SIZE, CURLOPTTYPE_OFF_T, 10),
+  CURLOPTDEPRECATED(CURLMOPT_CHUNK_LENGTH_PENALTY_SIZE, CURLOPTTYPE_OFF_T, 10,
+                    7.62.0, "Pipelining is gone"),
 
   /* a list of site names(+port) that are blocked from pipelining */
-  CURLOPT(CURLMOPT_PIPELINING_SITE_BL, CURLOPTTYPE_OBJECTPOINT, 11),
+  CURLOPTDEPRECATED(CURLMOPT_PIPELINING_SITE_BL, CURLOPTTYPE_OBJECTPOINT, 11,
+                    7.62.0, "Pipelining is gone"),
 
   /* a list of server types that are blocked from pipelining */
-  CURLOPT(CURLMOPT_PIPELINING_SERVER_BL, CURLOPTTYPE_OBJECTPOINT, 12),
+  CURLOPTDEPRECATED(CURLMOPT_PIPELINING_SERVER_BL, CURLOPTTYPE_OBJECTPOINT, 12,
+                    7.62.0, "Pipelining is gone"),
 
   /* maximum number of open connections in total */
   CURLOPT(CURLMOPT_MAX_TOTAL_CONNECTIONS, CURLOPTTYPE_LONG, 13),

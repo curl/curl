@@ -11,6 +11,7 @@ See-also:
 Protocol:
   - HTTP
 Added-in: 7.30.0
+Deprecated-in: 7.62.0
 ---
 
 # NAME

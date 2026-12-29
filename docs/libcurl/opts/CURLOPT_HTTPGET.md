@@ -12,6 +12,8 @@ See-also:
   - CURLOPT_UPLOAD (3)
   - curl_easy_reset (3)
 Added-in: 7.8.1
+Example:
+  - http-get.c
 ---
 
 # NAME

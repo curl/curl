@@ -12,6 +12,8 @@ See-also:
   - CURLOPT_HSTS (3)
   - CURLOPT_RESOLVE (3)
 Added-in: 7.74.0
+Example:
+  - hsts-preload.c
 ---
 
 # NAME

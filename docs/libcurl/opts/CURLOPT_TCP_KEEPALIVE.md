@@ -13,6 +13,8 @@ See-also:
 Protocol:
   - TCP
 Added-in: 7.25.0
+Example:
+  - keepalive.c
 ---
 
 # NAME

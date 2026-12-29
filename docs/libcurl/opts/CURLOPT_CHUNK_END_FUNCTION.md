@@ -10,6 +10,8 @@ See-also:
 Protocol:
   - FTP
 Added-in: 7.21.0
+Example:
+  - ftp-wildcard.c
 ---
 
 # NAME

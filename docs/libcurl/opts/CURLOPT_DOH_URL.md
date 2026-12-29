@@ -11,6 +11,10 @@ See-also:
 Protocol:
   - All
 Added-in: 7.62.0
+Example:
+  - doh-ssl.c
+  - doh.c
+  - ech.c
 ---
 
 # NAME

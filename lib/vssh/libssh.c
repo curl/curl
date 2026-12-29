@@ -1619,7 +1619,6 @@ static int myssh_in_SFTP_QUOTE(struct Curl_easy *data,
     }
     if(*cp)
       return quote_error(data, sshc);
-    sshc->quote_attrs = NULL;
     myssh_to(data, sshc, SSH_SFTP_QUOTE_STAT);
     return SSH_NO_ERROR;
   }

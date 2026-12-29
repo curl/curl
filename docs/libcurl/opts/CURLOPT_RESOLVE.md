@@ -11,6 +11,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.21.3
+Example:
+  - resolve.c
 ---
 
 # NAME

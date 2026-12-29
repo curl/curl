@@ -10,6 +10,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.19.4
+Example:
+  - proxy-preproxy.c
 ---
 
 # NAME

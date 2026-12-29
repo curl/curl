@@ -12,6 +12,8 @@ See-also:
 Protocol:
   - All
 Added-in: 8.7.0
+Example:
+  - getinfo-proxy.c
 ---
 
 # NAME

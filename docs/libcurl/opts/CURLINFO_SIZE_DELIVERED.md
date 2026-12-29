@@ -13,6 +13,8 @@ See-also:
 Protocol:
   - All
 Added-in: 8.20.0
+Example:
+  - getinfo-sizes.c
 ---
 
 # NAME

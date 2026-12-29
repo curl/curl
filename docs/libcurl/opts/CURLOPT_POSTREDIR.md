@@ -13,6 +13,8 @@ See-also:
 Protocol:
   - HTTP
 Added-in: 7.19.1
+Example:
+  - postredir.c
 ---
 
 # NAME

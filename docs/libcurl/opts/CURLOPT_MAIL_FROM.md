@@ -10,6 +10,12 @@ See-also:
 Protocol:
   - SMTP
 Added-in: 7.20.0
+Example:
+  - smtp-mail.c
+  - smtp-mime.c
+  - smtp-multi.c
+  - smtp-ssl.c
+  - smtp-tls.c
 ---
 
 # NAME

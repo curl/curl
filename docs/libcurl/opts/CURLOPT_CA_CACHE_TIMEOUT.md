@@ -18,6 +18,8 @@ TLS-backend:
   - Schannel
   - wolfSSL
 Added-in: 7.87.0
+Example:
+  - https.c
 ---
 
 # NAME

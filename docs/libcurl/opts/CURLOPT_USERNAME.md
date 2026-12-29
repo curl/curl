@@ -12,6 +12,12 @@ See-also:
 Protocol:
   - All
 Added-in: 7.19.1
+Example:
+  - imap-fetch.c
+  - imap-tls.c
+  - pop3-retr.c
+  - smtp-ssl.c
+  - smtp-tls.c
 ---
 
 # NAME
