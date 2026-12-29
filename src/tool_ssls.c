@@ -77,8 +77,7 @@ CURLcode tool_ssls_load(struct OperationConfig *config,
     goto out;
 
   i = imported = 0;
-  while(my_get_line(fp, &buf, &error, NULL)) {
-    ++i;
+  while(my_get_line(fp, &buf, &error, &i)) {
     curlx_safefree(shmac);
     curlx_safefree(sdata);
     line = curlx_dyn_ptr(&buf);
