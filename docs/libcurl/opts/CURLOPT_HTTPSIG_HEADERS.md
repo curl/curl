@@ -46,6 +46,8 @@ Derived components are given as bare names:
 The **authority** is in lowercase and without the default port. A custom
 `Host:` header set with CURLOPT_HTTPHEADER(3) is not used.
 
+The **path** and **query** are from CURLOPT_REQUEST_TARGET(3) when it is set.
+
 HTTP header fields are given with a trailing colon, for example `content-type:`
 or `content-digest:`. This mirrors how a header looks and keeps a leading `@`
 free for its usual curl meaning (read the value from a file).

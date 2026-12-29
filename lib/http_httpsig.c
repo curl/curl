@@ -145,6 +145,30 @@ static CURLcode httpsig_authority(struct Curl_easy *data,
   return result;
 }
 
+/* @path and @query are from the request target, as in the request line:
+   CURLOPT_REQUEST_TARGET when set, otherwise the URL. */
+static CURLcode httpsig_path(struct Curl_easy *data, struct dynbuf *path_buf,
+                             const char **queryp)
+{
+  const char *path = data->state.up.path;
+  const char *target = CURL_EASY_STR(data, STRING_TARGET);
+  size_t len;
+
+  *queryp = data->state.up.query;
+  if(target) {
+    const char *q = strchr(target, '?');
+    path = target;
+    len = q ? (size_t)(q - target) : strlen(target);
+    *queryp = q ? q + 1 : NULL;
+  }
+  else
+    len = path ? strlen(path) : 0;
+
+  if(!len)
+    return curlx_dyn_add(path_buf, "/");
+  return curlx_dyn_addn(path_buf, path, len);
+}
+
 static CURLcode sf_append_quoted(struct dynbuf *buf, const char *str)
 {
   CURLcode result = curlx_dyn_addn(buf, "\"", 1);
@@ -531,6 +555,7 @@ CURLcode Curl_output_httpsig(struct Curl_easy *data)
   struct dynbuf sig_hdr;
   struct dynbuf input_hdr;
   struct dynbuf authority_buf;
+  struct dynbuf path_buf;
   const char *authority;
   const char *components[HTTPSIG_MAX_COMPONENTS];
   size_t ncomp = 0;
@@ -562,6 +587,7 @@ CURLcode Curl_output_httpsig(struct Curl_easy *data)
   curlx_dyn_init(&sig_hdr, CURL_MAX_HTTP_HEADER);
   curlx_dyn_init(&input_hdr, CURL_MAX_HTTP_HEADER);
   curlx_dyn_init(&authority_buf, CURL_MAX_HTTP_HEADER);
+  curlx_dyn_init(&path_buf, CURL_MAX_HTTP_HEADER);
   curlx_dyn_init(&query_dyn, CURL_MAX_HTTP_HEADER);
 
   if(Curl_checkheaders(data, STRCONST("Signature")) ||
@@ -583,11 +609,10 @@ CURLcode Curl_output_httpsig(struct Curl_easy *data)
 
   Curl_http_method(data, &method, &httpreq);
 
-  path = data->state.up.path;
-  if(!path || !*path)
-    path = "/";
-
-  query = data->state.up.query;
+  result = httpsig_path(data, &path_buf, &query);
+  if(result)
+    goto fail;
+  path = curlx_dyn_ptr(&path_buf);
 
   result = httpsig_authority(data, &authority_buf);
   if(result)
@@ -672,6 +697,7 @@ fail:
   curlx_dyn_free(&sig_hdr);
   curlx_dyn_free(&input_hdr);
   curlx_dyn_free(&authority_buf);
+  curlx_dyn_free(&path_buf);
   curlx_dyn_free(&query_dyn);
   return result;
 }
