@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+unittest
+mime
+</keywords>
+</info>
+
+<client>
+<features>
+unittest
+Mime
+</features>
+<name>
+MIME encoder base64 and quoted-printable boundaries
+</name>
+</client>
+<verify>
+<limits>
+Allocations: 1400
+</limits>
+</verify>
+</testcase>
