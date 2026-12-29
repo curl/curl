@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+RTSP
+OPTIONS
+</keywords>
+</info>
+
+<reply>
+<data crlf="headers">
+RTSP/1.0 200 OK
+Server: RTSPD/libcurl-test
+CSeq: 1
+Public: OPTIONS
+Curl-Private: swsclose
+
+</data>
+</reply>
+
+<client>
+<server>
+rtsp
+</server>
+<name>
+RTSP with Transport: as a custom header
+</name>
+<command>
+rtsp://%HOSTIP:%RTSPPORT/%TESTNUMBER -H "Transport: RTP/AVP/TCP;unicast"
+</command>
+</client>
+
+<verify>
+<protocol crlf="headers">
+OPTIONS * RTSP/1.0
+CSeq: 1
+User-Agent: curl/%VERSION
+Transport: RTP/AVP/TCP;unicast
+
+</protocol>
+</verify>
+
+</testcase>
