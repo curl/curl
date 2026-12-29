@@ -48,21 +48,6 @@ static int casecompare(const char *first, const char *second)
   return !*first == !*second;
 }
 
-static int ncasecompare(const char *first, const char *second, size_t max)
-{
-  while(max && *first) {
-    if(Curl_raw_toupper(*first) != Curl_raw_toupper(*second))
-      return 0;
-    max--;
-    first++;
-    second++;
-  }
-  if(max == 0)
-    return 1; /* they are equal this far */
-
-  return Curl_raw_toupper(*first) == Curl_raw_toupper(*second);
-}
-
 /*
  * Only "raw" case insensitive strings. This is meant to be locale independent
  * and only compare strings we know are safe for this.
@@ -88,7 +73,7 @@ int curl_strnequal(const char *s1, const char *s2, size_t n)
 {
   if(s1 && s2)
     /* both pointers point to something then compare them */
-    return ncasecompare(s1, s2, n);
+    return Curl_strnequal(s1, s2, n);
 
   /* if both pointers are NULL then treat them as equal if max is non-zero */
   return NULL == s1 && NULL == s2 && n;

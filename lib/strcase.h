@@ -44,14 +44,15 @@ static CURL_INLINE char Curl_raw_tolower(char in)
   return (char)Curl_tolowermap[(unsigned char)in];
 }
 
-/* Internal version of curl_strnequal() for callers that know both
-   pointers are non-NULL. Inlined so that comparisons against a string
-   literal, where the length is a compile-time constant, unroll at the
-   call site instead of paying a call into the public API function for
-   every candidate header name. The exact-match test first avoids the
-   mapping table lookups for the common case of a peer using the same
-   casing as the literal. Semantics match ncasecompare() in strequal.c,
-   including the asymmetric handling of a shorter first string. */
+/* The single implementation of the bounded case-insensitive comparison,
+   for callers that know both pointers are non-NULL. curl_strnequal() in
+   strequal.c delegates to it after its NULL checks. Inlined so that
+   comparisons against a string literal, where the length is a
+   compile-time constant, unroll at the call site instead of paying a
+   call into the public API function for every candidate header name.
+   The exact-match test first avoids the mapping table lookups for the
+   common case of a peer using the same casing as the literal. Note the
+   asymmetric handling of a shorter first string. */
 static CURL_INLINE bool Curl_strnequal(const char *first,
                                        const char *second, size_t max)
 {
