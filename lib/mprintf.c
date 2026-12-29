@@ -225,12 +225,13 @@ static int parse_flags(const char **fmtp, unsigned int *flagsp, int use_dollar,
       }
       else {
         bool is_neg;
-        curl_off_t num;
+        curl_off_t num = 0;
         flags |= FLAGS_PREC;
         is_neg = ('-' == *fmt);
         if(is_neg)
           fmt++;
-        if(curlx_str_number(&fmt, &num, INT_MAX))
+        /* a period without digits means precision zero */
+        if(ISDIGIT(*fmt) && curlx_str_number(&fmt, &num, INT_MAX))
           return PFMT_PREC;
         precision = (int)num;
         if(is_neg)
