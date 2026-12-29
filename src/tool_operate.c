@@ -1800,7 +1800,7 @@ static CURLcode add_parallel_transfers(CURLM *multi, CURLSH *share,
     if(mcode) {
       DEBUGASSERT(mcode == CURLM_OUT_OF_MEMORY);
       *wrapitup = TRUE;
-      return CURLE_OUT_OF_MEMORY;
+      return first_err ? first_err : CURLE_OUT_OF_MEMORY;
     }
 
     per->added = TRUE;
