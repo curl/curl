@@ -4762,8 +4762,9 @@ bool Curl_ftp_conn_matches(struct Curl_easy *data,
   switch(data->set.use_ssl) {
   case CURLUSESSL_TRY:
     /* A transfer that only "tries" SSL, is compatible with a connection
-     * of similar or stricter SSL use setting. */
-    return (cftpc->use_ssl != CURLUSESSL_NONE);
+     * that tried or required it for both control and data. */
+    return (cftpc->use_ssl == CURLUSESSL_TRY) ||
+           (cftpc->use_ssl == CURLUSESSL_ALL);
   default:
     return (data->set.use_ssl == cftpc->use_ssl);
   }
