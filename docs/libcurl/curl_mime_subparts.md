@@ -42,6 +42,8 @@ subsequent calls to mime API functions.
 
 A mime structure cannot be added to one of its own parts.
 
+Before 7.87.0, *part* and *subparts* must be created with the same easy handle.
+
 Setting a part's contents multiple times is valid: only the value set by the
 last call is retained. It is possible to unassign previous part's contents by
 setting *subparts* to NULL.
