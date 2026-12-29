@@ -10,6 +10,12 @@ See-also:
 Protocol:
   - All
 Added-in: 7.1
+Example:
+  - easy-escape.c
+  - getdate.c
+  - multi-handles.c
+  - parseurl.c
+  - url-dup.c
 ---
 
 # NAME

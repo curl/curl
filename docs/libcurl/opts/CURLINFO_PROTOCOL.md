@@ -11,6 +11,7 @@ See-also:
 Protocol:
   - All
 Added-in: 7.52.0
+Deprecated-in: 7.85.0
 ---
 
 # NAME

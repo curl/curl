@@ -12,6 +12,12 @@ See-also:
 Protocol:
   - All
 Added-in: 7.66.0
+Example:
+  - http2-download.c
+  - multi-app.c
+  - multi-double.c
+  - multi-post.c
+  - multi-single.c
 ---
 
 # NAME

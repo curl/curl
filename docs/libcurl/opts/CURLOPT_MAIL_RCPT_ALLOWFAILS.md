@@ -10,6 +10,8 @@ See-also:
 Protocol:
   - SMTP
 Added-in: 8.2.0
+Example:
+  - smtp-mime.c
 ---
 
 # NAME

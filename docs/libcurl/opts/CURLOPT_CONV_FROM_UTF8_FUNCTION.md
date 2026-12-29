@@ -10,6 +10,7 @@ See-also:
   - CURLOPT_CONV_FROM_NETWORK_FUNCTION (3)
   - CURLOPT_CONV_TO_NETWORK_FUNCTION (3)
 Added-in: 7.15.4
+Deprecated-in: 7.82.0
 ---
 
 # NAME

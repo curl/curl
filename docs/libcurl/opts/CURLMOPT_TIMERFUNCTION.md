@@ -10,6 +10,12 @@ See-also:
 Protocol:
   - All
 Added-in: 7.16.0
+Example:
+  - ephiperfifo.c
+  - evhiperfifo.c
+  - hiperfifo.c
+  - multi-event.c
+  - multi-uv.c
 ---
 
 # NAME

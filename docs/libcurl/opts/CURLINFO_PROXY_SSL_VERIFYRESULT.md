@@ -14,6 +14,8 @@ TLS-backend:
   - OpenSSL
   - GnuTLS
 Added-in: 7.52.0
+Example:
+  - getinfo-proxy.c
 ---
 
 # NAME

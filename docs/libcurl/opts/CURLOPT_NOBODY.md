@@ -13,6 +13,12 @@ See-also:
 Protocol:
   - All
 Added-in: 7.1
+Example:
+  - ftpgetinfo.c
+  - ftpuploadresume.c
+  - pop3-dele.c
+  - pop3-stat.c
+  - synctime.c
 ---
 
 # NAME

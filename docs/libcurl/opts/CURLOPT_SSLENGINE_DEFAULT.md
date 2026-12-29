@@ -12,6 +12,8 @@ Protocol:
 TLS-backend:
   - OpenSSL
 Added-in: 7.9.3
+Example:
+  - simplessl.c
 ---
 
 # NAME

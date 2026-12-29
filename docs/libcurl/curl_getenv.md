@@ -9,6 +9,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.1
+Example:
+  - getdate.c
 ---
 
 # NAME

@@ -17,6 +17,8 @@ TLS-backend:
   - mbedTLS
   - wolfSSL
 Added-in: 7.9.8
+Example:
+  - cacertinmem.c
 ---
 
 # NAME

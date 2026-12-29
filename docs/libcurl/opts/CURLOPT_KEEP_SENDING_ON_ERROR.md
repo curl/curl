@@ -11,6 +11,8 @@ See-also:
 Protocol:
   - HTTP
 Added-in: 7.51.0
+Example:
+  - http-keep-sending.c
 ---
 
 # NAME

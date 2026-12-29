@@ -1721,6 +1721,8 @@ TESTCASES = \
   test1727 \
   test1731 \
   test1733 \
+  test1735 \
+  test1736 \
   test1737 \
   test1740 \
   test1741 \
@@ -2041,6 +2043,7 @@ TESTCASES = \
   test2640 \
   test2641 \
   test2642 \
+  test2643 \
   test2644 \
   test2700 \
   test2701 \
@@ -2078,6 +2081,7 @@ TESTCASES = \
   test2918 \
   test2924 \
   test2952 \
+  test2962 \
   test2967 \
   test2968 \
   test3000 \
@@ -2274,6 +2278,7 @@ TESTCASES = \
   test4781 \
   test4782 \
   test4832 \
+  test4981 \
   test4997 \
   test4998 \
   test4999 \
@@ -2323,7 +2328,8 @@ TESTCASES = \
   test5043 \
   test5044 \
   test5045 \
-  test5046
+  test5046 \
+  test5050
 
 EXTRA_DIST = \
   $(TESTCASES) \

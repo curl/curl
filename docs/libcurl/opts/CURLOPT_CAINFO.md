@@ -16,6 +16,12 @@ Protocol:
 TLS-backend:
   - All
 Added-in: 7.4.2
+Example:
+  - cacertinmem.c
+  - imap-tls.c
+  - pop3-tls.c
+  - simplessl.c
+  - smtp-tls.c
 ---
 
 # NAME

@@ -11,6 +11,8 @@ See-also:
 Protocol:
   - HTTP
 Added-in: 7.1
+Example:
+  - log_failed_transfers.c
 ---
 
 # NAME

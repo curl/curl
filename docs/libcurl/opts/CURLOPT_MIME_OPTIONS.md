@@ -12,6 +12,8 @@ Protocol:
   - IMAP
   - SMTP
 Added-in: 7.81.0
+Example:
+  - mime-options.c
 ---
 
 # NAME

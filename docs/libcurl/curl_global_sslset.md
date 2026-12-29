@@ -10,6 +10,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.56.0
+Example:
+  - sslbackend.c
 ---
 
 # NAME

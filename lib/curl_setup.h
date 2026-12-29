@@ -28,6 +28,10 @@
 #define CURL_NO_OLDIES
 #endif
 
+/* prevent warnings for using curl_mprintf() and family, which is marked as
+   deprecated */
+#define CURL_DISABLE_DEPRECATION
+
 /* Set default _WIN32_WINNT */
 #ifdef __MINGW32__
 #include <_mingw.h>

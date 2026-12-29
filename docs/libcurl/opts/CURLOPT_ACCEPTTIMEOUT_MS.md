@@ -12,6 +12,8 @@ See-also:
 Protocol:
   - FTP
 Added-in: 7.24.0
+Example:
+  - ftpuploadresume.c
 ---
 
 # NAME

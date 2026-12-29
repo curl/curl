@@ -35,6 +35,7 @@ use warnings;
 
 my $cd2nroff = "0.1"; # to keep check
 my $dir;
+my $srcroot = ".";
 my $extension;
 my $keepfilename;
 
@@ -51,6 +52,10 @@ while(@ARGV) {
         shift @ARGV;
         $keepfilename = 1;
     }
+    elsif($ARGV[0] eq "-r") {
+        shift @ARGV;
+        $srcroot = shift @ARGV;
+    }
     elsif($ARGV[0] eq "-h") {
         print <<HELP
 Usage: cd2nroff [options] [file.md]
@@ -60,6 +65,7 @@ Usage: cd2nroff [options] [file.md]
 -e <ext> If -d is used, this option can provide an added "extension", arbitrary
          text really, to append to the filename.
 -h       This help text
+-r <dir> Source tree root
 -v       Show version then exit
 HELP
             ;
@@ -214,6 +220,7 @@ sub single {
     my @seealso;
     my @proto;
     my @tls;
+    my @examples;
     my $d;
     my ($f) = @_;
     my $copyright;
@@ -228,6 +235,7 @@ sub single {
     my $spdx;
     my $start = 0;
     my $title;
+    my $deprecated;
 
     if(defined($f)) {
         if(!open($fh, "<:crlf", $f)) {
@@ -275,6 +283,12 @@ sub single {
         elsif(/^TLS-backend:/i) {
             $list = 3; # 3 for TLS backend
         }
+        elsif(/^Example:/i) {
+            $list = 4; # 4 for example file in docs/examples
+        }
+        elsif(/^Deprecated-in: (.*)/i) {
+            $deprecated = $1;
+        }
         elsif(/^Added-in: *(.*)/i) {
             $addedin = $1;
             if(($addedin !~ /^[0-9.]+[0-9]\z/) &&
@@ -293,6 +307,9 @@ sub single {
             }
             elsif($list == 3) {
                 push @tls, $1;
+            }
+            elsif($list == 4) {
+                push @examples, $1;
             }
             else {
                 print STDERR "$f:$line:1:ERROR: list item without owner?\n";
@@ -363,6 +380,44 @@ sub single {
                     for my $t (@tls) {
                         if(!$knowntls{$t}) {
                             printf STDERR "$f:$line:1:ERROR: invalid TLS backend: $t:\n";
+                            exit 2;
+                        }
+                    }
+                }
+                my $basename = $f;
+                $basename =~ s/^(.*[\\\/])//;
+                if(!$examples[0]) {
+                    # The example requirement is not applied to deprecated
+                    # features and man pages in the libcurl*.md family.
+                    if(!$deprecated && ($basename !~ /^libcurl/)) {
+                        printf STDERR "$f:$line:1:ERROR: missing example\n";
+                        exit 2;
+                    }
+                }
+                else {
+                    # check that the example file exists and uses this
+                    # symbol
+
+                    if(scalar(@examples) > 5) {
+                        printf STDERR "$f:$line:1:ERROR: list maximum of 5 examples\n";
+                        exit 2;
+                    }
+
+                    my $symbol = $basename;
+                    $symbol =~ s/\.md\z//;
+                    for my $e (@examples) {
+                        my $ok = 0;
+                        open(E, "<$srcroot/docs/examples/$e") ||
+                            die "$srcroot/docs/examples/$e does not exist";
+                        while(<E>) {
+                            if($_ =~ /$symbol/) {
+                                $ok = 1;
+                                last;
+                            }
+                        }
+                        close(E);
+                        if(!$ok) {
+                            printf STDERR "$f:$line:1:ERROR: found no use of $symbol in docs/examples/$e\n";
                             exit 2;
                         }
                     }

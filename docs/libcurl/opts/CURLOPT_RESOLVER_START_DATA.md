@@ -10,6 +10,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.59.0
+Example:
+  - resolver-start.c
 ---
 
 # NAME

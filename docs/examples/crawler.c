@@ -186,7 +186,14 @@ static size_t follow_links(CURLM *multi, struct memory *mem, const char *url)
 
 static int is_html(const char *ctype)
 {
-  return ctype && strlen(ctype) > 10 && strstr(ctype, "text/html");
+  static const char html[] = "text/html";
+  if(!ctype || !curl_strnequal(ctype, html, sizeof(html) - 1))
+    return 0;
+
+  /* Parameters are optional and may be preceded by whitespace. */
+  ctype += sizeof(html) - 1;
+  ctype += strspn(ctype, " \t");
+  return !*ctype || *ctype == ';';
 }
 
 int main(void)

@@ -14,6 +14,8 @@ TLS-backend:
   - OpenSSL
   - GnuTLS
 Added-in: 7.34.0
+Example:
+  - sessioninfo.c
 ---
 
 # NAME

@@ -10,6 +10,7 @@ See-also:
 Protocol:
   - All
 Added-in: 7.1
+Deprecated-in: 7.15.4
 ---
 
 # NAME

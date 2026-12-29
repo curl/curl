@@ -77,7 +77,7 @@ static char *unescape_word(const char *input)
   /* According to RFC2229 section 2.2, these letters need to be escaped with
      \[letter] */
   for(ptr = input; *ptr; ptr++) {
-    char ch = *ptr;
+    unsigned char ch = (unsigned char)*ptr;
     if((ch <= 32) || (ch == 127) ||
        (ch == '\'') || (ch == '\"') || (ch == '\\'))
       result = curlx_dyn_addn(&out, "\\", 1);

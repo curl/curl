@@ -10,6 +10,8 @@ See-also:
   - CURLOPT_HAPROXYPROTOCOL (3)
   - CURLOPT_PROXY (3)
 Added-in: 8.2.0
+Example:
+  - haproxy.c
 ---
 
 # NAME

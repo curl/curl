@@ -11,6 +11,8 @@ Protocol:
   - SFTP
   - SCP
 Added-in: 7.19.6
+Example:
+  - sftp-knownhosts.c
 ---
 
 # NAME

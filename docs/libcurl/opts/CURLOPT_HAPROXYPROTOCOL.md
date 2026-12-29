@@ -9,6 +9,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.60.0
+Example:
+  - haproxy-protocol.c
 ---
 
 # NAME

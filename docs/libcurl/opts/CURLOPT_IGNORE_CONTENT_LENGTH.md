@@ -11,6 +11,8 @@ See-also:
   - CURLOPT_HTTP_VERSION (3)
   - CURLOPT_MAXFILESIZE_LARGE (3)
 Added-in: 7.14.1
+Example:
+  - http-get.c
 ---
 
 # NAME

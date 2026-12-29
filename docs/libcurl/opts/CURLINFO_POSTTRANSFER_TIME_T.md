@@ -12,6 +12,8 @@ See-also:
 Protocol:
   - All
 Added-in: 8.10.0
+Example:
+  - getinfo-timings-us.c
 ---
 
 # NAME

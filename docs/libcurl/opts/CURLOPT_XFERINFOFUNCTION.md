@@ -10,6 +10,11 @@ See-also:
 Protocol:
   - All
 Added-in: 7.32.0
+Example:
+  - evhiperfifo.c
+  - ghiper.c
+  - hiperfifo.c
+  - progressfunc.c
 ---
 
 # NAME

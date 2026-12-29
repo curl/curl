@@ -11,6 +11,8 @@ See-also:
 Protocol:
   - HTTP
 Added-in: 7.50.0
+Example:
+  - getinfo-http.c
 ---
 
 # NAME

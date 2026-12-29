@@ -12,6 +12,12 @@ See-also:
 Protocol:
   - All
 Added-in: 7.1
+Example:
+  - externalsocket.c
+  - progressfunc.c
+  - sepheaders.c
+  - sftpuploadresume.c
+  - url2file.c
 ---
 
 # NAME

@@ -1077,11 +1077,11 @@ static CURLcode on_stream_frame(struct Curl_cfilter *cf,
     Curl_multi_mark_dirty(data);
     break;
   case NGHTTP2_WINDOW_UPDATE:
-    if(CURL_REQ_WANT_SEND(data) && Curl_bufq_is_empty(&stream->sendbuf)) {
-      /* need more data, force processing of transfer */
+    if(Curl_req_want_send(data)) {
+      /* need more data or a flush, force processing of transfer */
       Curl_multi_mark_dirty(data);
     }
-    else if(!Curl_bufq_is_empty(&stream->sendbuf)) {
+    if(!Curl_bufq_is_empty(&stream->sendbuf)) {
       /* resume the potentially suspended stream */
       if(Curl_ngh2_is_fatal(&ctx->ngh2,
            Curl_ngh2_session_resume_data(&ctx->ngh2, stream->id)))

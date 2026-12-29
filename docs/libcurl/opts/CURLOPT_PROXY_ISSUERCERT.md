@@ -16,6 +16,8 @@ TLS-backend:
   - OpenSSL
   - GnuTLS
 Added-in: 7.71.0
+Example:
+  - proxy-tls-verify.c
 ---
 
 # NAME

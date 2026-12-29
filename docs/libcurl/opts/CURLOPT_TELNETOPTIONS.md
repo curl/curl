@@ -10,6 +10,8 @@ See-also:
 Protocol:
   - TELNET
 Added-in: 7.7
+Example:
+  - telnet.c
 ---
 
 # NAME

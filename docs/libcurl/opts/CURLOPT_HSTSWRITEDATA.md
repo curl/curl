@@ -12,6 +12,8 @@ See-also:
   - CURLOPT_HSTSREADFUNCTION (3)
   - CURLOPT_HSTSWRITEFUNCTION (3)
 Added-in: 7.74.0
+Example:
+  - hsts-preload.c
 ---
 
 # NAME

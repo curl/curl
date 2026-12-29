@@ -19,6 +19,8 @@ TLS-backend:
   - wolfSSL
   - Schannel
 Added-in: 7.77.0
+Example:
+  - cainfo-blob.c
 ---
 
 # NAME

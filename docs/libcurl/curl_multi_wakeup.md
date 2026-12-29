@@ -10,6 +10,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.68.0
+Example:
+  - multi-waitfds.c
 ---
 
 # NAME

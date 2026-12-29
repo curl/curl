@@ -11,6 +11,9 @@ See-also:
 Protocol:
   - All
 Added-in: 7.55.0
+Example:
+  - ftpgetinfo.c
+  - sftpuploadresume.c
 ---
 
 # NAME

@@ -11,6 +11,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.19.0
+Example:
+  - getinfo-timings.c
 ---
 
 # NAME

@@ -10,6 +10,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.87.0
+Example:
+  - http-options.c
 ---
 
 # NAME

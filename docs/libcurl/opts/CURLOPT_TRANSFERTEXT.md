@@ -9,6 +9,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.1.1
+Example:
+  - ftp-ascii.c
 ---
 
 # NAME

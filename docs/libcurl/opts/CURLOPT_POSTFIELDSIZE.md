@@ -12,6 +12,12 @@ Protocol:
   - MQTT
   - RTSP
 Added-in: 7.2
+Example:
+  - post-callback.c
+  - postinmemory.c
+  - postredir.c
+  - simplepost.c
+  - trailer.c
 ---
 
 # NAME

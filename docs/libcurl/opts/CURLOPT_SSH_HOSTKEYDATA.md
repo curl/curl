@@ -10,6 +10,8 @@ Protocol:
   - SFTP
   - SCP
 Added-in: 7.84.0
+Example:
+  - sftp-hostkey.c
 ---
 
 # NAME

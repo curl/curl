@@ -12,6 +12,9 @@ Protocol:
   - FTP
   - SFTP
 Added-in: 7.17.0
+Example:
+  - ftpuploadresume.c
+  - sftpuploadresume.c
 ---
 
 # NAME

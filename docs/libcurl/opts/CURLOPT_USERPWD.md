@@ -11,6 +11,12 @@ See-also:
 Protocol:
   - All
 Added-in: 7.1
+Example:
+  - anyauthput.c
+  - aws-sigv4.c
+  - ftpuploadfrommem.c
+  - getinfo-auth.c
+  - gssapi-delegation.c
 ---
 
 # NAME

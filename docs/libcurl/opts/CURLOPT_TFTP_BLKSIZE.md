@@ -9,6 +9,8 @@ See-also:
 Protocol:
   - TFTP
 Added-in: 7.19.4
+Example:
+  - tftp.c
 ---
 
 # NAME

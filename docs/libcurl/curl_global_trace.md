@@ -10,6 +10,8 @@ See-also:
 Protocol:
   - All
 Added-in: 8.3.0
+Example:
+  - log_failed_transfers.c
 ---
 
 # NAME

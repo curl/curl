@@ -14,6 +14,8 @@ TLS-backend:
   - Rustls
   - wolfSSL
 Added-in: 7.71.0
+Example:
+  - clientcert-blob.c
 ---
 
 # NAME
