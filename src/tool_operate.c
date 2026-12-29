@@ -1510,6 +1510,14 @@ static CURLcode create_single(struct OperationConfig *config,
     if(result)
       return result;
 
+    if((config->etag_save_file || config->etag_compare_file) &&
+       ((state->urlnum > 1) || (state->upnum > 1))) {
+      /* URL or upload globs create more than one transfer, which the
+         single-etag-file options cannot handle */
+      errorf("The etag options only work on a single URL");
+      return CURLE_FAILED_INIT;
+    }
+
     result = setup_etag_files(config, &etag_first, &break_loop);
     if(result || break_loop)
       return result;
