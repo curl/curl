@@ -145,6 +145,11 @@ CURLcode Curl_vtls_apple_verify(struct Curl_cfilter *cf,
   policy = NULL;
 
 #if defined(HAVE_BUILTIN_AVAILABLE) && defined(SUPPORTS_SecOCSP)
+  if(require_ocsp && !ocsp_len) {
+    failf(data, "No OCSP response received");
+    result = CURLE_SSL_INVALIDCERTSTATUS;
+    goto out;
+  }
   if(__builtin_available(macOS 10.9, iOS 7, tvOS 9, watchOS 2, *)) {
     /* Even without this set, validation seemingly-unavoidably fails
      * for certificates that trustd already knows to be revoked.
