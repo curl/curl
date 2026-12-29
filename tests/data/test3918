@@ -16,4 +16,9 @@ Mime
 MIME encoder base64 and quoted-printable boundaries
 </name>
 </client>
+<verify>
+<limits>
+Allocations: 1400
+</limits>
+</verify>
 </testcase>
