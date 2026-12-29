@@ -280,8 +280,7 @@ ParameterError parseconfig(const char *filename, int max_recursive,
         break;
       }
 
-      /* skip leading whitespace, ignore lines with nothing else (like a lone
-         CR from a CRLF line ending) */
+      /* skip leading whitespace, ignore lines with nothing else */
       while(ISSPACE(*line))
         line++;
       if(!*line)
@@ -358,15 +357,7 @@ static bool get_line(FILE *input, struct dynbuf *buf, bool *error)
         return FALSE; /* error */
       }
 
-      else if(b[rlen - 1] == '\n') {
-        /* end of the line, drop the newline */
-        size_t len = curlx_dyn_len(buf);
-        if(len)
-          curlx_dyn_setlen(buf, len - 1);
-        return TRUE; /* all good */
-      }
-
-      else if(feof(input))
+      else if((b[rlen - 1] == '\n') || feof(input))
         return TRUE; /* all good */
     }
     else if(curlx_dyn_len(buf))
@@ -389,11 +380,15 @@ bool my_get_line(FILE *input, struct dynbuf *buf, bool *error, int *lineno)
   do {
     retcode = get_line(input, buf, error);
     if(!*error && retcode) {
+      const char *line = curlx_dyn_ptr(buf);
       size_t len = curlx_dyn_len(buf);
+      /* drop the LF or CRLF line ending */
+      while(len && ISNEWLINE(line[len - 1]))
+        len--;
+      curlx_dyn_setlen(buf, len);
       if(lineno)
         (*lineno)++;
       if(len) {
-        const char *line = curlx_dyn_ptr(buf);
         while(ISBLANK(*line))
           line++;
 
