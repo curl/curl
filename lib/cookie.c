@@ -146,6 +146,35 @@ pathmatched:
 }
 
 /*
+ * Return TRUE if two sanitized cookie paths overlap, meaning either path
+ * path-matches the other (RFC 6265 section 5.1.4 / RFC 6265bis section 5.6).
+ */
+static bool cookie_path_overlap(const char *p1, size_t l1,
+                                const char *p2, size_t l2)
+{
+  if(l1 > l2) {
+    const char *tp = p1;
+    size_t tl = l1;
+    p1 = p2;
+    l1 = l2;
+    p2 = tp;
+    l2 = tl;
+  }
+
+  if(!l1 || p1[0] != '/' || p2[0] != '/')
+    return FALSE;
+
+  if(l1 == 1)
+    /* p1 is "/", which path-matches every path */
+    return TRUE;
+
+  if(memcmp(p1, p2, l1))
+    return FALSE;
+
+  return (l1 == l2) || (p2[l1] == '/');
+}
+
+/*
  * Return the top-level domain, for optimal hashing.
  */
 static const char *get_top_domain(const struct Curl_str *domain,
@@ -981,26 +1010,17 @@ static bool cookie_accept(struct Curl_easy *data,
           matching_domains = TRUE;
 
         if(matching_domains) {
-          size_t cllen;
-          const char *sep = NULL;
-
           /*
            * A non-secure cookie may not overlay an existing secure cookie.
-           * For an existing cookie "a" with path "/login", refuse a new
-           * cookie "a" with for example path "/login/en", while the path
-           * "/loginhelper" is ok.
+           * Refuse a new cookie if either cookie's path path-matches the
+           * other (RFC 6265bis section 5.6). For an existing cookie "a" with
+           * path "/login", refuse a new cookie "a" with path "/" or
+           * "/login/en", while the path "/loginhelper" is ok.
            */
-
           DEBUGASSERT(clist->path[0]);
-          if(clist->path[0])
-            sep = strchr(clist->path + 1, '/');
-          if(sep)
-            cllen = sep - clist->path;
-          else
-            cllen = strlen(clist->path);
-
-          if((cllen <= curlx_strlen(&co->path)) &&
-             !strncmp(clist->path, curlx_str(&co->path), cllen)) {
+          if(cookie_path_overlap(clist->path, strlen(clist->path),
+                                 curlx_str(&co->path),
+                                 curlx_strlen(&co->path))) {
             infof(data, "cookie '%s' for domain '%.*s' dropped, would "
                   "overlay an existing cookie", clist->name,
                   (int)dlen, domain);
