@@ -29,7 +29,7 @@ http
 --parallel --libcurl emits a perform call for each URL
 </name>
 <command>
---parallel --libcurl %LOGDIR/test%TESTNUMBER.c http://%HOSTIP:%HTTPPORT/%TESTNUMBER http://%HOSTIP:%HTTPPORT/%TESTNUMBER
+--parallel --libcurl %LOGDIR/test%TESTNUMBER.txt http://%HOSTIP:%HTTPPORT/%TESTNUMBER http://%HOSTIP:%HTTPPORT/%TESTNUMBER
 </command>
 </client>
 
@@ -37,7 +37,7 @@ http
 <stripfile>
 $_ = '' unless /curl_easy_(perform|reset)\(curl\);/
 </stripfile>
-<file name="%LOGDIR/test%TESTNUMBER.c" mode="text">
+<file name="%LOGDIR/test%TESTNUMBER.txt" mode="text">
   result = curl_easy_perform(curl);
   curl_easy_reset(curl);
   result = curl_easy_perform(curl);
