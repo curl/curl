@@ -36,7 +36,10 @@ http
 Get cookies from PSL domain then use *.domain
 </name>
 <command>
---resolve github.io:%HTTPPORT:%HOSTIP --resolve attacker.github.io:%HTTPPORT:%HOSTIP -b "" http://github.io:%HTTPPORT/%TESTNUMBER http://attacker.github.io:%HTTPPORT/%TESTNUMBER0002 http://github.io:%HTTPPORT/%TESTNUMBER
+--resolve github.io:%HTTPPORT:%HOSTIP --resolve attacker.github.io:%HTTPPORT:%HOSTIP -b ""
+http://github.io:%HTTPPORT/%TESTNUMBER
+http://attacker.github.io:%HTTPPORT/%TESTNUMBER0002
+http://github.io:%HTTPPORT/%TESTNUMBER
 </command>
 </client>
 
