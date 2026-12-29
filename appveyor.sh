@@ -35,11 +35,6 @@ fi
 export CURL_CI=appveyor
 verbose=''
 
-if [ -z "${NO_PATCH_1:-}" ]; then
-  curl -LO https://raw.githubusercontent.com/EntropyRoot/curl-win-timings/8e8e654b47491239b0f17c652932e04767516e8a/idle-wait.patch
-  patch -p1 -i idle-wait.patch
-fi
-
 # build
 
 if [ -n "${CMAKE_GENERATOR:-}" ]; then
