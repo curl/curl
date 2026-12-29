@@ -57,7 +57,14 @@ cookies
 Plain HTTP must not inject cookie overlaying HTTPS Secure cookie
 </name>
 <command>
--k -b "" --resolve a.example:%HTTPSPORT:%HOSTIP --resolve a.example:%HTTPPORT:%HOSTIP https://a.example:%HTTPSPORT/p/%TESTNUMBER0001 http://a.example:%HTTPPORT/p/%TESTNUMBER0002 https://a.example:%HTTPSPORT/p/%TESTNUMBER0003 https://a.example:%HTTPSPORT/p2/%TESTNUMBER0003 https://a.example:%HTTPSPORT/
+-k -b ""
+--resolve a.example:%HTTPSPORT:%HOSTIP
+--resolve a.example:%HTTPPORT:%HOSTIP
+https://a.example:%HTTPSPORT/p/%TESTNUMBER0001
+http://a.example:%HTTPPORT/p/%TESTNUMBER0002
+https://a.example:%HTTPSPORT/p/%TESTNUMBER0003
+https://a.example:%HTTPSPORT/p2/%TESTNUMBER0003
+https://a.example:%HTTPSPORT/
 </command>
 </client>
 
