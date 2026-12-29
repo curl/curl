@@ -31,7 +31,21 @@ sha256
 httpsig: @authority from the URL, lowercase, without the default port
 </name>
 <command>
-http://Example.COM/%TESTNUMBER --httpsig-algo ed25519 --httpsig-key @%SRCDIR/data/data-httpsig-ed25519.key --httpsig-keyid k1 --connect-to ::%HOSTIP:%HTTPPORT --next -H "Host: other.example" http://example.com/%TESTNUMBER --httpsig-algo ed25519 --httpsig-key @%SRCDIR/data/data-httpsig-ed25519.key --httpsig-keyid k1 --connect-to ::%HOSTIP:%HTTPPORT --next http://example.com/%TESTNUMBER --httpsig-algo ed25519 --httpsig-key @%SRCDIR/data/data-httpsig-ed25519.key --httpsig-keyid k1 --connect-to ::%HOSTIP:%HTTPPORT --next http://[2001:DB8::AB]:8080/%TESTNUMBER --httpsig-algo ed25519 --httpsig-key @%SRCDIR/data/data-httpsig-ed25519.key --httpsig-keyid k1 --connect-to ::%HOSTIP:%HTTPPORT --next http://example.com:0/%TESTNUMBER --httpsig-algo ed25519 --httpsig-key @%SRCDIR/data/data-httpsig-ed25519.key --httpsig-keyid k1 --connect-to ::%HOSTIP:%HTTPPORT
+http://Example.COM/%TESTNUMBER
+--httpsig-algo ed25519 --httpsig-key @%SRCDIR/data/data-httpsig-ed25519.key --httpsig-keyid k1
+--connect-to ::%HOSTIP:%HTTPPORT --next
+-H "Host: other.example" http://example.com/%TESTNUMBER
+--httpsig-algo ed25519 --httpsig-key @%SRCDIR/data/data-httpsig-ed25519.key --httpsig-keyid k1
+--connect-to ::%HOSTIP:%HTTPPORT --next
+http://example.com/%TESTNUMBER
+--httpsig-algo ed25519 --httpsig-key @%SRCDIR/data/data-httpsig-ed25519.key --httpsig-keyid k1
+--connect-to ::%HOSTIP:%HTTPPORT --next
+http://[2001:DB8::AB]:8080/%TESTNUMBER
+--httpsig-algo ed25519 --httpsig-key @%SRCDIR/data/data-httpsig-ed25519.key --httpsig-keyid k1
+--connect-to ::%HOSTIP:%HTTPPORT --next
+http://example.com:0/%TESTNUMBER
+--httpsig-algo ed25519 --httpsig-key @%SRCDIR/data/data-httpsig-ed25519.key --httpsig-keyid k1
+--connect-to ::%HOSTIP:%HTTPPORT
 </command>
 </client>
 
