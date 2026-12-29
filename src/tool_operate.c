@@ -374,7 +374,7 @@ void single_transfer_cleanup(void)
   glob_cleanup(&state->inglob);
 }
 
-/* Helper function for retrycheck.
+/* Helper function for prepare_retry.
  *
  * This function is a prerequisite check used to determine whether or not some
  * already downloaded data (ie out->bytes written) can be safely resumed in a
@@ -382,7 +382,7 @@ void single_transfer_cleanup(void)
  * of data corruption.
  *
  * Specific HTTP limitations (scheme, method, response code, etc) are checked
- * in retrycheck if this prerequisite check is met.
+ * in prepare_retry if this prerequisite check is met.
  */
 static bool is_outfile_auto_resumable(struct OperationConfig *config,
                                       struct per_transfer *per,
@@ -409,11 +409,19 @@ enum retryreason {
   RETRY_FTP
 };
 
+/* A retry must start strictly before the deadline, including its delay. */
+static bool retry_expired(struct per_transfer *per, uint32_t delay)
+{
+  long limit = per->config->retry_maxtime_ms;
+  return limit &&
+    (curlx_timediff_ms(curlx_now(), per->retrystart) >=
+     (timediff_t)limit - delay);
+}
+
 /* figure out how long to wait until retry */
 static uint32_t retry_sleep(struct OperationConfig *config,
                             struct per_transfer *per,
-                            enum retryreason retry,
-                            bool *retryp)
+                            enum retryreason retry)
 {
   static const char * const m[] = {
     "(retrying all errors)",
@@ -424,8 +432,8 @@ static uint32_t retry_sleep(struct OperationConfig *config,
   };
   CURL *curl = per->curl;
   uint32_t sleeptime = 0;
+  curl_off_t retry_after = 0;
   if(RETRY_HTTP == retry) {
-    curl_off_t retry_after = 0;
     curl_easy_getinfo(curl, CURLINFO_RETRY_AFTER, &retry_after);
     if(retry_after) {
       /* make sure it does not overflow */
@@ -433,22 +441,6 @@ static uint32_t retry_sleep(struct OperationConfig *config,
         sleeptime = UINT32_MAX;
       else
         sleeptime = (uint32_t)retry_after * 1000U; /* milliseconds */
-
-      /* if adding retry_after seconds to the process would exceed the
-         maximum time allowed for retrying, then exit the retries right
-         away */
-      if(config->retry_maxtime_ms) {
-        timediff_t ms = curlx_timediff_ms(curlx_now(), per->retrystart);
-
-        if((CURL_OFF_T_MAX - sleeptime < ms) ||
-           (ms + sleeptime > config->retry_maxtime_ms)) {
-          warnf("The Retry-After: time would "
-                "make this command line exceed the maximum allowed time "
-                "for retries.");
-          *retryp = FALSE;
-          return 0; /* no retry */
-        }
-      }
     }
   }
   if(!sleeptime && !config->retry_delay_ms) {
@@ -461,6 +453,13 @@ static uint32_t retry_sleep(struct OperationConfig *config,
   }
   if(!sleeptime)
     sleeptime = per->retry_sleep;
+
+  if(retry_expired(per, sleeptime)) {
+    if(retry_after)
+      warnf("The Retry-After: time would make this command line exceed "
+            "the maximum allowed time for retries.");
+    return 0;
+  }
 
   warnf("Problem %s. Retrying in %u%s%.*u second%s. "
         "%ld retr%s left.",
@@ -475,14 +474,10 @@ static uint32_t retry_sleep(struct OperationConfig *config,
   return sleeptime;
 }
 
-static CURLcode retrycheck(struct OperationConfig *config,
-                           struct per_transfer *per,
-                           CURLcode result,
-                           bool *retryp,
-                           uint32_t *delayms)
+static uint32_t retrycheck(struct OperationConfig *config,
+                           struct per_transfer *per, CURLcode result)
 {
   CURL *curl = per->curl;
-  struct OutStruct *outs = &per->outs;
   enum retryreason reason = RETRY_NO;
   if((result == CURLE_OPERATION_TIMEDOUT) ||
      (result == CURLE_COULDNT_RESOLVE_HOST) ||
@@ -554,18 +549,21 @@ static CURLcode retrycheck(struct OperationConfig *config,
   if(result && !reason && config->retry_all_errors)
     reason = RETRY_ALL_ERRORS;
 
-  if(reason) {
-    bool truncate = TRUE; /* truncate output file */
+  return reason ? retry_sleep(config, per, reason) : 0;
+}
 
-    /* how long to wait until next attempt */
-    uint32_t sleeptime;
+/* A delayed retry may have waited for a parallel slot. Preserve the last
+   response until we know the retry can actually start. */
+static CURLcode prepare_retry(struct per_transfer *per, bool *retryp)
+{
+  struct OperationConfig *config = per->config;
+  struct OutStruct *outs = &per->outs;
+  CURL *curl = per->curl;
+  CURLcode result = per->retry_result;
 
-    *retryp = TRUE;
-
-    sleeptime = retry_sleep(config, per, reason, retryp);
-    if(!*retryp)
-      /* no retry */
-      return result;
+  *retryp = !retry_expired(per, 0);
+  if(*retryp) {
+    bool truncate = TRUE;
     per->retry_remaining--;
 
     /* Skip truncation of outfile if auto-resume is enabled for download and
@@ -649,7 +647,7 @@ static CURLcode retrycheck(struct OperationConfig *config,
       }
     }
     per->num_retries++;
-    *delayms = sleeptime;
+    curlx_safefree(per->etag);
     result = CURLE_OK;
   }
   return result;
@@ -821,6 +819,8 @@ static CURLcode post_etag_save(struct per_transfer *per)
   return CURLE_OK;
 }
 
+static CURLcode finish_transfer(struct per_transfer *per, CURLcode result);
+
 /*
  * Call this after a transfer has completed.
  */
@@ -829,7 +829,6 @@ static CURLcode post_per_transfer(struct per_transfer *per,
                                   bool *retryp,
                                   uint32_t *delay) /* milliseconds! */
 {
-  struct OutStruct *outs = &per->outs;
   struct OperationConfig *config = per->config;
 
   *retryp = FALSE;
@@ -864,19 +863,24 @@ static CURLcode post_per_transfer(struct per_transfer *per,
     result = post_check_result(per, result);
     result = post_output_handling(per, result);
 
-    /* if retry-max-time is non-zero, make sure we have not exceeded the
-       time */
-    if(per->retry_remaining &&
-       (!config->retry_maxtime_ms ||
-        (curlx_timediff_ms(curlx_now(), per->retrystart) <
-         config->retry_maxtime_ms))) {
-      result = retrycheck(config, per, result, retryp, delay);
-      if(!result && *retryp) {
-        curlx_safefree(per->etag);
-        return CURLE_OK; /* retry! */
+    if(per->retry_remaining) {
+      *delay = retrycheck(config, per, result);
+      if(*delay) {
+        per->retry_result = result;
+        *retryp = TRUE;
+        return CURLE_OK;
       }
     }
+  }
+  return finish_transfer(per, result);
+}
 
+static CURLcode finish_transfer(struct per_transfer *per, CURLcode result)
+{
+  struct OutStruct *outs = &per->outs;
+  struct OperationConfig *config = per->config;
+
+  if(!per->skip) {
     if((global->progressmode == CURL_PROGRESS_BAR) &&
        per->progressbar.calls)
       /* if the custom progress bar has been displayed, we output a
@@ -1726,6 +1730,7 @@ static CURLcode add_parallel_transfers(CURLM *multi, CURLSH *share,
   }
   /* add transfers until max parallelism is achieved again */
   for(per = transfers; per && (all_added < global->parallel_max);) {
+    bool ready = TRUE;
     if(per->added || per->skip) {
       /* already added or to be skipped */
       per = per->next;
@@ -1744,18 +1749,28 @@ static CURLcode add_parallel_transfers(CURLM *multi, CURLSH *share,
         continue;
       }
       per->retry_delay_ms = 0;
+      result = prepare_retry(per, &ready);
+      if(ready)
+        progress_reset_retry(per);
     }
 
-    result = pre_transfer(per);
-    if(result) {
-      bool retry;
-      uint32_t delay;
-      per->retry_remaining = 0;
-      (void)post_per_transfer(per, result, &retry, &delay);
+    if(ready)
+      result = pre_transfer(per);
+    if(!ready || result) {
+      if(!ready) {
+        result = finish_transfer(per, result);
+        progress_finalize(per);
+      }
+      else {
+        bool retry;
+        uint32_t delay;
+        per->retry_remaining = 0;
+        (void)post_per_transfer(per, result, &retry, &delay);
+      }
       per = del_per_transfer(per);
       if(!first_err)
         first_err = result;
-      if(is_fatal_error(result) || global->fail_early) {
+      if(is_fatal_error(result) || (result && global->fail_early)) {
         *morep = (per || sleeping || global->current);
         return first_err;
       }
@@ -2102,7 +2117,6 @@ static CURLcode check_finished(struct parastate *s)
       all_added--; /* one fewer added */
       checkmore = TRUE;
       if(retry) {
-        progress_reset_retry(ended);
         ended->added = FALSE; /* add it again */
         ended->retry_start = curlx_now();
         ended->retry_delay_ms = delay;
@@ -2344,7 +2358,10 @@ static CURLcode serial_transfers(CURLSH *share)
     returncode = post_per_transfer(per, result, &retry, &delay_ms);
     if(retry) {
       curlx_wait_ms(delay_ms);
-      continue;
+      returncode = prepare_retry(per, &retry);
+      if(retry)
+        continue;
+      returncode = finish_transfer(per, returncode);
     }
 
     /* Bail out upon critical errors or --fail-early */
