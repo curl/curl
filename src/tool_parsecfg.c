@@ -360,6 +360,11 @@ static bool get_line(FILE *input, struct dynbuf *buf, bool *error)
       else if((b[rlen - 1] == '\n') || feof(input))
         return TRUE; /* all good */
     }
+    else if(ferror(input)) {
+      /* a read error is not the end of the file */
+      *error = TRUE;
+      return FALSE; /* error */
+    }
     else if(curlx_dyn_len(buf))
       return TRUE; /* all good */
     else
