@@ -30,7 +30,6 @@ use warnings;
 # nghttpx runs as a proxy in front of our "actual" HTTP/1 server.
 use Cwd;
 use Cwd 'abs_path';
-use File::Basename;
 use File::Spec;
 
 my $verbose = 0;     # set to 1 for debugging
