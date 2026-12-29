@@ -295,8 +295,8 @@ static void t3918_test_qp(CURL *easy)
 
   /* Mixed UTF-8, '=', tab, trailing space, and CRLF. */
   CHECK_STR("qp-mixed", "quoted-printable",
-            "caf\xC3\xA9 = 100%\twith space \r\nline2",
-            "caf=C3=A9 =3D 100%\twith space=20\r\nline2");
+            "car\xC3\xA9 = 100%\twith space \r\nline2",
+            "car=C3=A9 =3D 100%\twith space=20\r\nline2");
 }
 
 static void t3918_test_7bit_and_binary(CURL *easy)
