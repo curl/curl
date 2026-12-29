@@ -394,7 +394,7 @@ static bool is_outfile_auto_resumable(struct OperationConfig *config,
     per->resume_from >= 0 && outs->init == per->resume_from &&
     outs->bytes > 0 && outs->filename && outs->regular_file && outs->fopened &&
     outs->stream && !ferror(outs->stream) && !config->encoding &&
-    !config->customrequest && !per->uploadfile &&
+    !config->show_headers && !config->customrequest && !per->uploadfile &&
     (config->httpreq == TOOL_HTTPREQ_UNSPEC ||
      config->httpreq == TOOL_HTTPREQ_GET) &&
     /* CURLE_WRITE_ERROR could mean outs->bytes is not accurate */
@@ -611,7 +611,9 @@ static CURLcode prepare_retry(struct per_transfer *per, bool *retryp)
       }
     }
 
-    if(truncate && outs->bytes && outs->filename && outs->stream) {
+    /* Included headers can be the only bytes written to the file. */
+    if(truncate && (outs->bytes || config->show_headers) &&
+       outs->filename && outs->stream) {
       curlx_struct_stat fileinfo;
 
       /* The output can be a named pipe or a character device etc that
@@ -649,6 +651,8 @@ static CURLcode prepare_retry(struct per_transfer *per, bool *retryp)
     }
     per->num_retries++;
     curlx_safefree(per->etag);
+    slist_wc_free_all(per->hdrcbdata.headlist);
+    per->hdrcbdata.headlist = NULL;
     result = CURLE_OK;
   }
   return result;

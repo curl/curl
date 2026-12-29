@@ -2338,6 +2338,7 @@ TESTCASES = \
   test5041 \
   test5042 \
   test5043 \
+  test5044 \
   test5050
 
 EXTRA_DIST = \

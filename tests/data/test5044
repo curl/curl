@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP GET
+--retry
+--show-headers
+</keywords>
+</info>
+
+<reply>
+<data crlf="headers" nocheck="yes">
+HTTP/1.1 503 Busy swsbounce
+Content-Length: 0
+
+</data>
+<data1 crlf="headers" nocheck="yes">
+HTTP/1.1 200 OK
+Content-Length: 3
+
+ok
+</data1>
+</reply>
+
+<client>
+<server>
+http
+</server>
+<name>
+Discard included headers from a bodyless 503 before retrying
+</name>
+<command option="no-output,no-include">
+--show-headers --retry 1 --retry-delay 0.1 -o %LOGDIR/out%TESTNUMBER http://%HOSTIP:%HTTPPORT/%TESTNUMBER
+</command>
+</client>
+
+<verify>
+<file name="%LOGDIR/out%TESTNUMBER" crlf="headers">
+HTTP/1.1 200 OK
+Content-Length: 3
+
+ok
+</file>
+</verify>
+</testcase>
