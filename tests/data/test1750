@@ -36,8 +36,8 @@ http://%HOSTIP:%HTTPPORT/%TESTNUMBER --no-progress-meter --ssl-sessions "%LOGDIR
 
 <verify>
 <stderr mode="text">
-Warning: import of session from line 1 rejected(26)
 Warning: import of session from line 2 rejected(26)
+Warning: import of session from line 3 rejected(26)
 </stderr>
 </verify>
 </testcase>
