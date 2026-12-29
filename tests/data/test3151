@@ -46,7 +46,11 @@ parallel transfers drop only a transfer that fails setup
 # setup fails. curl must drop only the third transfer, finish the second and
 # fourth, and exit with the setup error code.
 <command option="no-output,no-include">
---parallel --parallel-max 1 -o %LOGDIR/out%TESTNUMBER http://%HOSTIP:%HTTPPORT/%TESTNUMBER0001 --next -o %LOGDIR/form%TESTNUMBER file://localhost%FILE_PWD/%LOGDIR/test%TESTNUMBER.txt --next -F file=@%LOGDIR/form%TESTNUMBER http://%HOSTIP:%HTTPPORT/%TESTNUMBER0003 --next -o %LOGDIR/out4-%TESTNUMBER http://%HOSTIP:%HTTPPORT/%TESTNUMBER0004
+--parallel --parallel-max 1
+-o %LOGDIR/out%TESTNUMBER http://%HOSTIP:%HTTPPORT/%TESTNUMBER0001 --next
+-o %LOGDIR/form%TESTNUMBER file://localhost%FILE_PWD/%LOGDIR/test%TESTNUMBER.txt --next
+-F file=@%LOGDIR/form%TESTNUMBER http://%HOSTIP:%HTTPPORT/%TESTNUMBER0003 --next
+-o %LOGDIR/out4-%TESTNUMBER http://%HOSTIP:%HTTPPORT/%TESTNUMBER0004
 </command>
 <file name="%LOGDIR/test%TESTNUMBER.txt">
 data

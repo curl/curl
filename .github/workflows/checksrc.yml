@@ -182,8 +182,26 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: 'check'
+      - name: 'check format'
         run: git grep -z -i -l -E '^<\?xml' | xargs -0 -r xmllint --output /dev/null
+
+      - name: 'check command entry line lengths'
+        run: |
+          max=192
+          err=0
+          while read -r f; do
+            cnt=0
+            while read -r l; do
+              if [ "${#l}" -gt "${max}" ]; then
+                printf '%s:%d: too long (%d > %d) command entry line: %.30s...\n' "${f}" "${cnt}" "${#l}" "${max}" "${l}"
+                err=$((err + 1))
+              fi
+              cnt=$((cnt + 1))
+            done < <(xmllint --xpath '/testcase/client/command/text()' "${f}" 2>/dev/null)
+          done < <(git ls-files 'tests/data/test*')
+          if [ "${err}" -gt 0 ]; then
+            false
+          fi
 
   miscchecks:
     name: 'misc checks'

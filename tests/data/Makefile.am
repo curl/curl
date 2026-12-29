@@ -2386,4 +2386,5 @@ EXTRA_DIST = \
   data1706-3.md \
   data1706-4.md \
   data1706-stdout.txt \
-  DISABLED
+  DISABLED \
+  extract-commands.sh

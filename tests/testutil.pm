@@ -138,6 +138,22 @@ sub repeatit {
     return $d x $n;
 }
 
+sub rangeit {
+    my ($forstart, $forend, $d) = @_;
+    my $out = '';
+
+    my @range = ($forstart <= $forend) ?
+        ($forstart .. $forend) :
+        reverse($forend .. $forstart);
+    for my $i (@range) {
+        my $exp = $d;
+        $exp =~ s/%I/$i/g;
+        $out .= $exp;
+    }
+
+    return $out;
+}
+
 sub hexit {
     my ($d) = @_;
     $d =~ s/%([0-9A-Fa-f]{2})/chr(hex($1))/eg;
@@ -170,6 +186,7 @@ sub subfuncs {
     $$thing =~ s/%b64\[(.*?)\]b64%/b64it($1)/eg;
     $$thing =~ s/%hex\[(.*?)\]hex%/hexit($1)/eg;
     $$thing =~ s/%repeat\[(\d+) x (.*?)\]%/repeatit($1, $2)/eg;
+    $$thing =~ s/%range\[(\d+):(\d+) (.*?)\]%/rangeit($1, $2, $3)/eg;
     $$thing =~ s/%days\[(.*?)\]/daysit($1)/eg;
     $$thing =~ s/%include ([^%]*)%[\n\r]+/includefile($1, 0)/ge;
 }

@@ -72,7 +72,7 @@ md5
 HTTP Digest range upload with a modified method
 </name>
 <command>
-http://%HOSTIP:%HTTPPORT/%TESTNUMBER -u auser:apasswd --digest -T %LOGDIR/%TESTNUMBER -x  http://%HOSTIP:%HTTPPORT --range 0-4 -X GET
+http://%HOSTIP:%HTTPPORT/%TESTNUMBER -u auser:apasswd --digest -T %LOGDIR/%TESTNUMBER -x http://%HOSTIP:%HTTPPORT --range 0-4 -X GET
 </command>
 <file name="%LOGDIR/%TESTNUMBER">
 test

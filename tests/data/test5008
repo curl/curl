@@ -32,7 +32,8 @@ sha256
 httpsig: error - missing --httpsig-key
 </name>
 <command>
-"http://example.com/%TESTNUMBER/resource" --httpsig-algo "ed25519" --httpsig-keyid "my-key" --connect-to example.com::%HOSTIP:%HTTPPORT
+"http://example.com/%TESTNUMBER/resource" --httpsig-algo "ed25519" --httpsig-keyid "my-key"
+--connect-to example.com::%HOSTIP:%HTTPPORT
 </command>
 </client>
 

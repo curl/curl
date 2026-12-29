@@ -29,7 +29,9 @@ http
 --path-as-is with --get, --url-query and --upload-file
 </name>
 <command>
---path-as-is -G -d name=val http://%HOSTIP:%HTTPPORT/we/../want/%TESTNUMBER --next --path-as-is --url-query name=val http://%HOSTIP:%HTTPPORT/we/../want/%TESTNUMBER --next --path-as-is -T %LOGDIR/upload%TESTNUMBER http://%HOSTIP:%HTTPPORT/we/../want/%TESTNUMBER/
+--path-as-is -G -d name=val http://%HOSTIP:%HTTPPORT/we/../want/%TESTNUMBER --next
+--path-as-is --url-query name=val http://%HOSTIP:%HTTPPORT/we/../want/%TESTNUMBER --next
+--path-as-is -T %LOGDIR/upload%TESTNUMBER http://%HOSTIP:%HTTPPORT/we/../want/%TESTNUMBER/
 </command>
 <file name="%LOGDIR/upload%TESTNUMBER">
 data

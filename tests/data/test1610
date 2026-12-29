@@ -40,7 +40,9 @@ http
 # The rate limited first transfer keeps the only slot for about two
 # seconds, longer than --retry-max-time for the second transfer
 <command option="no-output">
---parallel --parallel-max 1 --limit-rate 1000 http://%HOSTIP:%HTTPPORT/%TESTNUMBER0001 -o %LOGDIR/first%TESTNUMBER --next --retry 1 --retry-delay 0.1 --retry-max-time 1 http://%HOSTIP:%HTTPPORT/%TESTNUMBER0002 -o %LOGDIR/out%TESTNUMBER
+--parallel --parallel-max 1 --limit-rate 1000
+http://%HOSTIP:%HTTPPORT/%TESTNUMBER0001 -o %LOGDIR/first%TESTNUMBER --next --retry 1 --retry-delay 0.1 --retry-max-time 1
+http://%HOSTIP:%HTTPPORT/%TESTNUMBER0002 -o %LOGDIR/out%TESTNUMBER
 </command>
 </client>
 
