@@ -49,6 +49,7 @@ static CURLcode test_lib1927(const char *URL)
 {
   CURLcode result = CURLE_OK;
   CURL *curl = NULL;
+  CURLSH *share = NULL;
 
   global_init(CURL_GLOBAL_ALL);
 
@@ -56,6 +57,15 @@ static CURLcode test_lib1927(const char *URL)
 
   easy_setopt(curl, CURLOPT_URL, URL);
   easy_setopt(curl, CURLOPT_COOKIEFILE, libtest_arg2);
+  if(testnum == 1951) {
+    share = curl_share_init();
+    if(!share) {
+      result = TEST_ERR_MAJOR_BAD;
+      goto test_cleanup;
+    }
+    curl_share_setopt(share, CURLSHOPT_SHARE, CURL_LOCK_DATA_COOKIE);
+    easy_setopt(curl, CURLOPT_SHARE, share);
+  }
   result = curl_easy_perform(curl);
   if(result)
     goto test_cleanup;
@@ -63,13 +73,22 @@ static CURLcode test_lib1927(const char *URL)
   /* 1927: the file was read by the first transfer, the next one must not
      read it again. 1930: the file did not exist for the first transfer, so
      the next one must read it. 1950: the file is set again, so the next
-     one must read it */
+     one must read it. 1951: same, but set in a new handle before that gets
+     the shared jar that already read the file */
   if(!t1927_replace(libtest_arg3, libtest_arg2)) {
     result = TEST_ERR_FOPEN;
     goto test_cleanup;
   }
   if(testnum == 1950)
     easy_setopt(curl, CURLOPT_COOKIEFILE, libtest_arg2);
+  else if(testnum == 1951) {
+    curl_easy_cleanup(curl);
+    curl = NULL;
+    easy_init(curl);
+    easy_setopt(curl, CURLOPT_URL, URL);
+    easy_setopt(curl, CURLOPT_COOKIEFILE, libtest_arg2);
+    easy_setopt(curl, CURLOPT_SHARE, share);
+  }
   result = curl_easy_perform(curl);
   if(result)
     goto test_cleanup;
@@ -80,6 +99,7 @@ static CURLcode test_lib1927(const char *URL)
 
 test_cleanup:
   curl_easy_cleanup(curl);
+  curl_share_cleanup(share);
   curl_global_cleanup();
 
   return result;

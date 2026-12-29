@@ -157,7 +157,6 @@ void Curl_cookie_clearsess(struct CookieInfo *ci);
 #define Curl_cookie_run(x)       Curl_nop_stmt
 #define Curl_cookie_cleanup(x)   Curl_nop_stmt
 #define Curl_flush_cookies(x, y) Curl_nop_stmt
-#define Curl_cookie_setfile(x, y) Curl_nop_stmt
 #else
 void Curl_flush_cookies(struct Curl_easy *data, bool cleanup);
 void Curl_cookie_cleanup(struct CookieInfo *ci);
@@ -166,7 +165,6 @@ struct curl_slist *Curl_cookie_list(struct Curl_easy *data);
 CURLcode Curl_cookie_loadfiles(struct Curl_easy *data,
                                int flags, bool reload) WARN_UNUSED_RESULT;
 void Curl_cookie_run(struct Curl_easy *data);
-void Curl_cookie_setfile(struct Curl_easy *data, const char *file);
 #endif
 
 #endif /* HEADER_CURL_COOKIE_H */

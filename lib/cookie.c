@@ -1374,21 +1374,6 @@ static void cookie_file_forget(struct curl_slist **lp, const char *file)
   }
 }
 
-/*
- * Curl_cookie_setfile() is called when 'file' is set with CURLOPT_COOKIEFILE.
- * A file set again is read again by the next transfer, even if the jar
- * already read it once.
- */
-void Curl_cookie_setfile(struct Curl_easy *data, const char *file)
-{
-  if(!data->cookies)
-    return;
-  Curl_share_lock(data, CURL_LOCK_DATA_COOKIE, CURL_LOCK_ACCESS_SINGLE);
-  cookie_file_forget(&data->cookies->loaded, file);
-  cookie_file_forget(&data->cookies->loaded_nosession, file);
-  Curl_share_unlock(data, CURL_LOCK_DATA_COOKIE);
-}
-
 /* A file read with COOKIE_NOSESSION lacks its session cookies, so it only
    counts as read for a load that drops them too */
 static bool cookie_file_loaded(const struct CookieInfo *ci, const char *file,
@@ -1406,7 +1391,9 @@ static bool cookie_file_loaded(const struct CookieInfo *ci, const char *file,
  * This runs before every transfer. A file already read into the jar is
  * skipped unless 'reload' is set, as reading it again is costly for a big jar
  * and only adds back what the jar already holds. A file that could not be
- * read is tried again next time.
+ * read is tried again next time, and a file set again since the last load is
+ * read again. That is checked here and not when the option is set, as the
+ * handle may switch to a shared jar in between.
  */
 CURLcode Curl_cookie_loadfiles(struct Curl_easy *data,
                                int flags, bool reload)
@@ -1420,6 +1407,15 @@ CURLcode Curl_cookie_loadfiles(struct Curl_easy *data,
     if(!data->cookies)
       result = CURLE_OUT_OF_MEMORY;
     else {
+      const struct curl_slist *l;
+      size_t n = 0;
+      for(l = list; l; l = l->next) {
+        if(n++ >= data->state.cookiefiles) {
+          cookie_file_forget(&data->cookies->loaded, l->data);
+          cookie_file_forget(&data->cookies->loaded_nosession, l->data);
+        }
+      }
+      data->state.cookiefiles = n;
       data->state.cookie_engine = TRUE;
       while(list) {
         bool loaded = cookie_file_loaded(data->cookies, list->data, flags);

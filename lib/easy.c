@@ -1099,6 +1099,7 @@ CURL *curl_easy_duphandle(CURL *curl)
 
     if(data->state.cookielist) {
       outcurl->state.cookielist = Curl_slist_duplicate(data->state.cookielist);
+      outcurl->state.cookiefiles = data->state.cookiefiles;
       if(!outcurl->state.cookielist)
         goto fail;
     }

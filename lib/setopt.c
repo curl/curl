@@ -1622,11 +1622,11 @@ static CURLcode cookiefile(struct Curl_easy *data, const char *ptr)
        them later */
     if(Curl_slist_add(&data->state.cookielist, ptr))
       return CURLE_OUT_OF_MEMORY;
-    Curl_cookie_setfile(data, ptr);
   }
   else {
     /* clear the list of cookie files */
     Curl_slist_safefree(&data->state.cookielist);
+    data->state.cookiefiles = 0;
 
     if(!data->share || !data->share->cookies) {
       /* throw away all existing cookies if this is not a shared cookie

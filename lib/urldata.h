@@ -539,6 +539,8 @@ struct UrlState {
 #ifndef CURL_DISABLE_COOKIES
   struct curl_slist *cookielist; /* list of cookie files set by
                                     curl_easy_setopt(COOKIEFILE) calls */
+  size_t cookiefiles; /* number of files in cookielist at the last load, the
+                         ones after that are set since */
 #endif
 
 #ifdef CURLVERBOSE
