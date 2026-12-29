@@ -53,7 +53,10 @@ https
 same-name cookie over HTTPS and HTTP with different domains
 </name>
 <command>
-https://www.example.com:%HTTPSPORT/ http://www.example.com:%HTTPPORT/%TESTNUMBER0002 https://www.example.com:%HTTPSPORT/%TESTNUMBER0003 --insecure -c %LOGDIR/cookie%TESTNUMBER --resolve www.example.com:%HTTPSPORT:%HOSTIP --resolve www.example.com:%HTTPPORT:%HOSTIP
+https://www.example.com:%HTTPSPORT/
+http://www.example.com:%HTTPPORT/%TESTNUMBER0002
+https://www.example.com:%HTTPSPORT/%TESTNUMBER0003
+--insecure -c %LOGDIR/cookie%TESTNUMBER --resolve www.example.com:%HTTPSPORT:%HOSTIP --resolve www.example.com:%HTTPPORT:%HOSTIP
 </command>
 </client>
 
