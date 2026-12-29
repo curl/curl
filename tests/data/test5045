@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP GET
+--silent
+--fail-with-body
+</keywords>
+</info>
+
+<reply>
+<data crlf="headers" nocheck="yes">
+HTTP/1.1 404 Not Found swsclose
+Content-Length: 10
+Connection: close
+
+short
+</data>
+</reply>
+
+<client>
+<server>
+http
+</server>
+<name>
+--silent --fail-with-body preserves a partial file error
+</name>
+<command option="no-include">
+--silent --fail-with-body http://%HOSTIP:%HTTPPORT/%TESTNUMBER
+</command>
+</client>
+
+<verify>
+<errorcode>
+18
+</errorcode>
+</verify>
+</testcase>
