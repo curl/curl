@@ -42,7 +42,7 @@ my $nghttpx = "nghttpx";
 my $listenport = 9017;
 my $connect = "127.0.0.1,8990";
 my $cert = "test-localhost";
-my $conf;
+my $conf = dirname(__FILE__) . '/nghttpx.conf';
 my $dev_null = File::Spec->devnull();
 
 #***************************************************************************
@@ -97,11 +97,11 @@ while(@ARGV) {
     }
     elsif($ARGV[0] eq '--conf') {
         if($ARGV[1]) {
-            $conf = "--conf=" . $ARGV[1] . ' ';
+            $conf = $ARGV[1];
             shift @ARGV;
         }
     }
-    else {
+    elsif($ARGV[0]) {
         print STDERR "\nWarning: http3-server.pl unknown parameter: '$ARGV[0]'\n";
     }
     shift @ARGV;
@@ -117,7 +117,7 @@ my $cmdline = "$nghttpx --http2-proxy --backend=$connect " .
     "--log-level=INFO " .
     "--pid-file=$pidfile " .
     "--errorlog-file=$logfile " .
-    $conf .
+    "--conf=$conf " .
     "$keyfile $certfile";
 print "RUN: $cmdline\n" if($verbose);
 exec("exec $cmdline 2>$dev_null");
