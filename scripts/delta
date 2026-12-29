@@ -184,7 +184,7 @@ my $days = $elapsed / 3600 / 24;
 printf "Elapsed time:                   %.1f days (total %d / %d)\n",
     $days, $total / 3600 / 24, $totalhttpget / 3600 / 24;
 printf "Commits:                        %d (%.1f per day, total %d)\n",
-    $commits, $commits / $days, $acommits;
+    $commits, $days ? $commits / $days : $commits, $acommits;
 printf "Commit authors:                 %d, %d new (total %d)\n",
     $committers, $ncommitters, $acommitters;
 printf "Contributors:                   %d, %d new (total %d)\n",
