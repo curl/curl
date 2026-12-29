@@ -677,7 +677,7 @@ static CURLcode post_check_result(struct per_transfer *per, CURLcode result)
     if(result == CURLE_PEER_FAILED_VERIFICATION)
       fputs(CURL_CA_CERT_ERRORMSG, tool_stderr);
   }
-  else if(config->fail == FAIL_WITH_BODY) {
+  else if(!result && config->fail == FAIL_WITH_BODY) {
     /* if HTTP response >= 400, return error */
     long code = 0;
     curl_easy_getinfo(per->curl, CURLINFO_RESPONSE_CODE, &code);
