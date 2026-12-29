@@ -1746,7 +1746,8 @@ static int myssh_in_SFTP_QUOTE_STAT(struct Curl_easy *data,
 
   /* We read the file attributes, store them in sshc->quote_attrs
    * and modify them accordingly to command. Then we switch to
-   * QUOTE_SETSTAT state to write new ones.
+   * QUOTE_SETSTAT state to write the new ones. Only the attribute the
+   * command changes is sent to the server.
    */
 
   if(sshc->quote_attrs)
@@ -1769,7 +1770,7 @@ static int myssh_in_SFTP_QUOTE_STAT(struct Curl_easy *data,
       return SSH_NO_ERROR;
     }
     sshc->quote_attrs->gid = (uint32_t)gid;
-    sshc->quote_attrs->flags |= SSH_FILEXFER_ATTR_UIDGID;
+    sshc->quote_attrs->flags = SSH_FILEXFER_ATTR_UIDGID;
   }
   else if(!strncmp(cmd, "chmod", 5)) {
     curl_off_t perms;
@@ -1791,7 +1792,7 @@ static int myssh_in_SFTP_QUOTE_STAT(struct Curl_easy *data,
       return SSH_NO_ERROR;
     }
     sshc->quote_attrs->uid = (uint32_t)uid;
-    sshc->quote_attrs->flags |= SSH_FILEXFER_ATTR_UIDGID;
+    sshc->quote_attrs->flags = SSH_FILEXFER_ATTR_UIDGID;
   }
   else if(!strncmp(cmd, "atime", 5) ||
           !strncmp(cmd, "mtime", 5)) {
@@ -1816,7 +1817,7 @@ static int myssh_in_SFTP_QUOTE_STAT(struct Curl_easy *data,
     else /* mtime */
       sshc->quote_attrs->mtime = (uint32_t)date;
 
-    sshc->quote_attrs->flags |= SSH_FILEXFER_ATTR_ACMODTIME;
+    sshc->quote_attrs->flags = SSH_FILEXFER_ATTR_ACMODTIME;
   }
 
   /* Now send the completed structure... */
