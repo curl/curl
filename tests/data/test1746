@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP GET
+SOCKS5
+</keywords>
+</info>
+
+<reply>
+<data crlf="headers">
+HTTP/1.1 200 OK
+Content-Length: 6
+Connection: close
+
+-foo-
+</data>
+<servercmd>
+nmethods_min 1
+nmethods_max 1
+</servercmd>
+</reply>
+
+<client>
+<features>
+proxy
+</features>
+<server>
+http
+socks5
+</server>
+<name>
+SOCKS5 with only a service name does not offer username/password
+</name>
+<command>
+-x socks5://%HOSTIP:%SOCKSPORT
+--socks5-basic
+--proxy-service-name foo
+http://%HOSTIP:%HTTPPORT/%TESTNUMBER
+</command>
+</client>
+
+<verify>
+<protocol crlf="headers">
+GET /%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+User-Agent: curl/%VERSION
+Accept: */*
+
+</protocol>
+</verify>
+</testcase>
