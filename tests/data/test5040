@@ -33,7 +33,11 @@ sha256
 httpsig: error - non-ASCII header component name
 </name>
 <command>
-"http://example.com:6000/%TESTNUMBER/resource" --httpsig-algo "ed25519" --httpsig-key @%SRCDIR/data/data-httpsig-ed25519.key --httpsig-keyid "test-key-ed25519" -H "x%hex[%c3%a9]hex%: x" --httpsig-headers "method x%hex[%c3%a9]hex%:" --no-progress-meter --connect-to example.com:6000:%HOSTIP:%HTTPPORT
+"http://example.com:6000/%TESTNUMBER/resource"
+--httpsig-algo "ed25519" --httpsig-key @%SRCDIR/data/data-httpsig-ed25519.key --httpsig-keyid "test-key-ed25519"
+-H "x%hex[%c3%a9]hex%: x" --httpsig-headers "method x%hex[%c3%a9]hex%:"
+--no-progress-meter
+--connect-to example.com:6000:%HOSTIP:%HTTPPORT
 </command>
 </client>
 
