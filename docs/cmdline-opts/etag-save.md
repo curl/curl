@@ -17,7 +17,8 @@ Example:
 # `--etag-save`
 
 Save an HTTP ETag to the specified file. An ETag is a caching related header,
-usually returned in a response. Use this option with a single URL only.
+usually returned in a response. Use this option with a single URL only. A URL
+glob that expands to more than one URL is not supported.
 
 When following redirects, curl saves only the ETag from the final response.
 If the response has no ETag, curl leaves an existing file unchanged or

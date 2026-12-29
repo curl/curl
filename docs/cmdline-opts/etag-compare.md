@@ -27,4 +27,5 @@ empty ETag.
 Use the option --etag-save to first save the ETag from a response, and then
 use this option to compare against the saved ETag in a subsequent request.
 
-Use this option with a single URL only.
+Use this option with a single URL only. A URL glob that expands to more than
+one URL is not supported.
