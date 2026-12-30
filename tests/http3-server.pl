@@ -31,6 +31,7 @@ use warnings;
 
 use Cwd;
 use Cwd 'abs_path';
+use File::Basename;
 use File::Spec;
 
 my $verbose = 0;     # set to 1 for debugging
@@ -41,7 +42,7 @@ my $nghttpx = "nghttpx";
 my $listenport = 9017;
 my $connect = "127.0.0.1,8990";
 my $cert = "test-localhost";
-my $conf = abs_path("nghttpx.conf");
+my $conf = dirname(abs_path($0)) . '/nghttpx.conf';
 my $dev_null = File::Spec->devnull();
 
 #***************************************************************************
