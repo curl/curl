@@ -1216,7 +1216,7 @@ jobs:
         if: ${{ contains(matrix.name, '+examples') }}
         run: cmake --build bld --config "${MATRIX_TYPE}" --parallel 5 --target curl-examples-build
 
-      - name: 'profiling start'
+      - name: 'profiling end'
         run: |
           logman stop my_stats
           cat /c/tmp/my_stats*.csv
