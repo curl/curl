@@ -40,6 +40,7 @@ For example: --proto -ftps uses the default protocols, but disables ftps
 
 --proto =http,https also only enables http and https
 
-Unknown and disabled protocols produce a warning. This allows scripts to
-safely rely on being able to disable potentially dangerous protocols, without
-relying upon support for that protocol being built into curl to avoid an error.
+Protocols that are not built into curl, or that curl no longer supports,
+produce a warning. This allows scripts to safely rely on being able to disable
+potentially dangerous protocols, without relying upon support for that protocol
+being built into curl to avoid an error. Unknown protocol names are an error.
