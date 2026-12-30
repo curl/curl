@@ -125,6 +125,7 @@ my %doesntrun;     # servers that do not work, identified by pidfile
 my %PORT = (nolisten => 47); # port we use for a local non-listening service
 my $server_response_maxtime = 13;
 my %run;           # running server
+my %pidalias;      # pidfile => [Windows PID tag, child PID]
 my %runcert;       # cert file currently in use by an SSL running server
 my $CLIENTIP = "127.0.0.1";  # address which curl uses for incoming connections
 my $CLIENT6IP = "[::1]";     # address which curl uses for incoming connections
@@ -330,6 +331,7 @@ sub startnew {
 
     logmsg "startnew: $cmd\n" if($verbose);
 
+    delete $pidalias{$pidfile};
     my $child = fork();
 
     if(not defined $child) {
@@ -374,10 +376,13 @@ sub startnew {
     my $count = $timeout;
     while($count--) {
         $pid2 = pidfromfile($pidfile, 0);
-        if(($pid2 > 0) && pidexists($pid2)) {
-            # if $pid2 is valid, then make sure this pid is alive, as
-            # otherwise it is likely to be the _previous_ pidfile or
-            # similar!
+        # Check that the process is alive as the pidfile might be stale.
+        if(($pid2 > 0) && (my $pid = pidexists($pid2))) {
+            # A Windows PID can lose its mapping to the child on exit.
+            if($pid == $child && $pid2 != $child) {
+                $pidalias{$pidfile} = [$pid2, $child];
+                $pid2 = $child;
+            }
             last;
         }
         if(checkdied($child)) {
@@ -471,6 +476,7 @@ sub stopserver {
     foreach my $server (@killservers) {
         my $pidfile = $serverpidfile{$server};
         if($pidfile) {
+            delete $pidalias{$pidfile};
             unlink($pidfile) if(-f $pidfile);
         }
         else {
@@ -2952,6 +2958,14 @@ sub stopservers {
     my $result = 0;
     foreach my $server (keys %serverpidfile) {
         my $pidfile = $serverpidfile{$server};
+        # After reaping our child, its old Windows PID may already belong
+        # to another process. Still check a new pidfile value as usual.
+        my $alias = delete $pidalias{$pidfile};
+        if($alias && !pidexists($alias->[1]) &&
+           pidfromfile($pidfile, 0) == $alias->[0]) {
+            unlink($pidfile);
+            next;
+        }
         my $pid = processexists($pidfile);
         if($pid > 0) {
             if($err_unexpected) {
