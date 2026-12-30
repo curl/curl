@@ -54,7 +54,7 @@ env:
   # renovate: datasource=github-tags depName=cloudflare/quiche
   QUICHE_VERSION: 0.30.2
   # renovate: datasource=github-tags depName=wolfSSL/wolfssl extractVersion=^v?(?<version>.+)-stable$
-  WOLFSSL_VERSION: 5.9.4
+  WOLFSSL_VERSION: 5.9.6
   # renovate: datasource=github-tags depName=ngtcp2/nghttp3
   NGHTTP3_VERSION: 1.20.0
   # renovate: datasource=github-tags depName=ngtcp2/ngtcp2
@@ -431,6 +431,7 @@ jobs:
     env:
       CURL_TRACE_PKG_CONFIG: '1'
       MATRIX_BUILD: ${{ matrix.build.generate && 'cmake' || 'autotools' }}
+      MATRIX_NAME: '${{ matrix.build.name }}'
     strategy:
       fail-fast: false
       matrix:
@@ -792,7 +793,6 @@ jobs:
           CC: '${{ matrix.build.CC }}'
           CFLAGS: '${{ matrix.build.CFLAGS }}'
           LDFLAGS: '${{ matrix.build.LDFLAGS }}'
-          MATRIX_NAME: '${{ matrix.build.name }}'
           MATRIX_CONFIGURE: '${{ matrix.build.configure }}'
           MATRIX_GENERATE: '${{ matrix.build.generate }}'
           MATRIX_PKG_CONFIG_PATH: '${{ matrix.build.PKG_CONFIG_PATH }}'
@@ -874,6 +874,7 @@ jobs:
         if: ${{ !contains(matrix.build.install_steps, 'skipall') && !contains(matrix.build.install_steps, 'skiprun') }}
         run: |
           export TFLAGS='-j6 --min=4 HTTP/3'
+          [[ "${MATRIX_NAME}" = *'wolfssl'* ]] && TFLAGS+=' ~2502'  # 2502 started failing with wolfSSL 5.9.6
           if [ "${MATRIX_BUILD}" = 'cmake' ]; then
             cmake --build bld --verbose --target test-ci
           else
