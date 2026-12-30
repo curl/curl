@@ -33,6 +33,10 @@ httpsig: @path and @query from --request-target
 <command>
 --request-target "/%TESTNUMBER/target?x=1" http://example.com/%TESTNUMBER --httpsig-algo ed25519 --httpsig-key @%SRCDIR/data/data-httpsig-ed25519.key --httpsig-keyid k1 --connect-to ::%HOSTIP:%HTTPPORT --next --request-target "/%TESTNUMBER/target" "http://example.com/%TESTNUMBER?a=b" --httpsig-algo ed25519 --httpsig-key @%SRCDIR/data/data-httpsig-ed25519.key --httpsig-keyid k1 --connect-to ::%HOSTIP:%HTTPPORT
 </command>
+<setenv>
+# To avoid expanding "/%TESTNUMBER/..." into a full Windows path.
+MSYS2_ARG_CONV_EXCL=*
+</setenv>
 </client>
 
 <verify>
