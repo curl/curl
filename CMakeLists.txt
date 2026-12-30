@@ -1894,7 +1894,7 @@ endif()
 
 curl_internal_test(HAVE_TIME_T_UNSIGNED)
 
-curl_internal_test(HAVE_GLIBC_STRERROR_R)
+curl_internal_test(HAVE_STRERROR_R_GLIBC)
 curl_internal_test(HAVE_POSIX_STRERROR_R)
 
 if(NOT WIN32)

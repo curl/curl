@@ -25,8 +25,8 @@
 
 #ifdef HAVE_STRERROR_R
 #  if (!defined(HAVE_POSIX_STRERROR_R) && \
-       !defined(HAVE_GLIBC_STRERROR_R)) || \
-      (defined(HAVE_POSIX_STRERROR_R) && defined(HAVE_GLIBC_STRERROR_R))
+       !defined(HAVE_STRERROR_R_GLIBC)) || \
+      (defined(HAVE_POSIX_STRERROR_R) && defined(HAVE_STRERROR_R_GLIBC))
 #    error "strerror_r MUST be either POSIX, glibc style"
 #  endif
 #endif
@@ -282,7 +282,7 @@ const char *curlx_strerror(int err, char *buf, size_t buflen)
     if(buf[0] == '\0')
       SNPRINTF(buf, buflen, "Unknown error %d", err);
   }
-#elif defined(HAVE_STRERROR_R) && defined(HAVE_GLIBC_STRERROR_R)
+#elif defined(HAVE_STRERROR_R) && defined(HAVE_STRERROR_R_GLIBC)
   /*
    * The glibc-style strerror_r() only *might* use the buffer we pass to
    * the function, but it always returns the error message as a pointer,

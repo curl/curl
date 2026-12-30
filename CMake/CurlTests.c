@@ -260,7 +260,7 @@ int main(void)
 }
 #endif
 
-#ifdef HAVE_GLIBC_STRERROR_R
+#ifdef HAVE_STRERROR_R_GLIBC
 #include <string.h>
 #include <errno.h>
 

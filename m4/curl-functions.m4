@@ -3527,7 +3527,7 @@ dnl Verify if strerror_r is available, prototyped, can be compiled and
 dnl seems to work. If all of these are true, and usage has not been
 dnl previously disallowed with shell variable curl_disallow_strerror_r,
 dnl then HAVE_STRERROR_R is defined, as well as one of
-dnl HAVE_GLIBC_STRERROR_R or HAVE_POSIX_STRERROR_R.
+dnl HAVE_STRERROR_R_GLIBC or HAVE_POSIX_STRERROR_R.
 dnl
 dnl glibc-style strerror_r:
 dnl
@@ -3764,7 +3764,7 @@ AC_DEFUN([CURL_CHECK_FUNC_STRERROR_R], [
     if test "$tst_glibc_strerror_r" = "yes"; then
       AC_DEFINE_UNQUOTED(HAVE_STRERROR_R, 1,
         [Define to 1 if you have the strerror_r function.])
-      AC_DEFINE_UNQUOTED(HAVE_GLIBC_STRERROR_R, 1,
+      AC_DEFINE_UNQUOTED(HAVE_STRERROR_R_GLIBC, 1,
         [Define to 1 if you have a working glibc-style strerror_r function.])
     fi
     if test "$tst_posix_strerror_r" = "yes"; then
