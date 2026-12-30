@@ -1202,11 +1202,12 @@ jobs:
             TFLAGS+=' -vc /c/msys64/usr/bin/curl.exe'
           fi
           PATH="$PWD/bld/lib/${MATRIX_TYPE}:$(cygpath --unix "${VCPKG_INSTALLATION_ROOT}")/installed/${MATRIX_ARCH}-${MATRIX_PLAT}/${MATRIX_TYPE}/bin:$PATH:/c/my-stunnel/bin"
-          logman create counter my_stats -c '\Processor(*)\% Processor Time' '\System\Processes' '\Memory\Available Bytes' -si 00:00:01 -f csv -o 'C:\Temp\my_stats.csv' -ow
+          mkdir /c/tmp
+          logman create counter my_stats -c '\Processor(*)\% Processor Time' '\System\Processes' '\Memory\Available Bytes' -si 00:00:01 -f csv -o 'C:\tmp\my_stats.csv' -ow
           logman start my_stats
           cmake --build bld --config "${MATRIX_TYPE}" --target test-ci
           logman stop my_stats
-          cat /c/Temp/my_stats.csv
+          cat /c/tmp/my_stats.csv
 
       - name: 'build examples'
         timeout-minutes: 5
