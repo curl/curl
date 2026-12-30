@@ -461,6 +461,7 @@ static DWORD WINAPI select_ws_wait_thread(void *lpParameter)
       /* there is some data available, stop waiting */
       logmsg("[select_ws_wait_thread] data available, DISK: %p", handle);
       SetEvent(signal);
+      break;
     }
     break;
 
@@ -490,6 +491,7 @@ static DWORD WINAPI select_ws_wait_thread(void *lpParameter)
       /* there is some data available, stop waiting */
       logmsg("[select_ws_wait_thread] data available, CHAR: %p", handle);
       SetEvent(signal);
+      break;
     }
     break;
 
@@ -536,6 +538,7 @@ static DWORD WINAPI select_ws_wait_thread(void *lpParameter)
       /* there is some data available, stop waiting */
       logmsg("[select_ws_wait_thread] data available, PIPE: %p", handle);
       SetEvent(signal);
+      break;
     }
     break;
 
