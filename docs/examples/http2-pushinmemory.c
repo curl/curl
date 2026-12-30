@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * HTTP/2 server push. Receive all data in memory.
+ * Receive an HTTP/2 transfer and server-pushed resources in memory using
+ * CURLMOPT_PUSHFUNCTION.
  * </DESC>
  */
 #include <stdio.h>

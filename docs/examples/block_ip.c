@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Show how CURLOPT_OPENSOCKETFUNCTION can be used to block IP addresses.
+ * Filter connections by IP address or CIDR range using
+ * CURLOPT_OPENSOCKETFUNCTION.
  * </DESC>
  */
 /* This is an advanced example that defines a allowlist or a blocklist to

@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Delete POP3 emails
+ * Delete a POP3 email using the DELE command and CURLOPT_CUSTOMREQUEST.
  * </DESC>
  */
 #include <stdio.h>

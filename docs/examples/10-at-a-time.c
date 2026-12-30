@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Download many files in parallel, in the same thread.
+ * Download many files in parallel in a single thread using the multi
+ * interface.
  * </DESC>
  */
 #include <stdlib.h>

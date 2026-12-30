@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * HTTP PUT with easy interface and read callback
+ * Upload a file via HTTP PUT using CURLOPT_UPLOAD and a read callback.
  * </DESC>
  */
 #ifdef _MSC_VER

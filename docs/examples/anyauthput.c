@@ -22,8 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * HTTP PUT upload with authentication using "any" method. libcurl picks the
- * one the server supports/wants.
+ * Upload a file via HTTP PUT using CURLAUTH_ANY authentication and
+ * CURLOPT_SEEKFUNCTION.
  * </DESC>
  */
 #ifdef _MSC_VER

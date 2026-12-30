@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * IMAP using TLS
+ * Fetch an email over IMAP using explicit TLS (STARTTLS) with
+ * CURLOPT_USE_SSL.
  * </DESC>
  */
 #include <stdio.h>

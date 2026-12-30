@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Use credentials from .netrc
+ * Load authentication credentials from a custom netrc file using
+ * CURLOPT_NETRC and CURLOPT_NETRC_FILE.
  * </DESC>
  */
 #include <stdio.h>

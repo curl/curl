@@ -22,8 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * A basic application source code using the multi interface doing two
- * transfers in parallel.
+ * Perform an HTTPS download and an FTP upload in parallel using the multi
+ * interface and curl_multi_poll.
  * </DESC>
  */
 #include <stdio.h>

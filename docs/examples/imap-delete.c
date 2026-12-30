@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Delete an IMAP folder
+ * Delete an IMAP folder using CURLOPT_CUSTOMREQUEST.
  * </DESC>
  */
 #include <stdio.h>

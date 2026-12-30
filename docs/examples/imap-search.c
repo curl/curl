@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Search for new IMAP emails
+ * Search for new emails in an IMAP mailbox using CURLOPT_CUSTOMREQUEST.
  * </DESC>
  */
 #include <stdio.h>

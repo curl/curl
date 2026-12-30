@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Retrieve emails from a shared IMAP mailbox
+ * Fetch an email from a shared IMAP mailbox using CURLOPT_SASL_AUTHZID.
  * </DESC>
  */
 #include <stdio.h>

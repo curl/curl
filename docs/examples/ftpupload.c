@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Performs an FTP upload and renames the file after a successful transfer.
+ * Upload a local file via FTP and rename it after the transfer using
+ * CURLOPT_POSTQUOTE.
  * </DESC>
  */
 #ifdef _MSC_VER

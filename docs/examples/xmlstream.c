@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Stream-parse a document using the streaming Expat parser.
+ * Stream-parse an XML document as it downloads using the Expat parser.
  * </DESC>
  */
 /* Written by David Strauss

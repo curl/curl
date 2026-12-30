@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Send SMTP email with the multi interface
+ * Send an SMTP email using the multi interface.
  * </DESC>
  */
 #include <string.h>

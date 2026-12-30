@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Retrieve POP3 email
+ * Retrieve an email from a POP3 mailbox.
  * </DESC>
  */
 #include <stdio.h>

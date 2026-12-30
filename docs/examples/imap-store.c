@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Modify the properties of an email over IMAP
+ * Mark an email as deleted and expunge it over IMAP using STORE and EXPUNGE.
  * </DESC>
  */
 #include <stdio.h>

@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * List the contents of a POP3 mailbox
+ * List the contents of a POP3 mailbox.
  * </DESC>
  */
 #include <stdio.h>

@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Set maximum number of persistent connections to 1.
+ * Limit the persistent connection cache size using CURLOPT_MAXCONNECTS.
  * </DESC>
  */
 #include <stdio.h>

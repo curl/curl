@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * multi_socket API using libevent
+ * Download multiple URLs in parallel using curl_multi_socket_action and
+ * libevent.
  * </DESC>
  */
 #include <stdio.h>

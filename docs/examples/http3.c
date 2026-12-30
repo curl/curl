@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Simple HTTP/3 GET
+ * Perform an HTTPS GET request using HTTP/3 with CURL_HTTP_VERSION_3.
  * </DESC>
  */
 #include <stdio.h>

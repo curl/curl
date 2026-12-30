@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Send specific cookies
+ * Send specific HTTP cookies in a request using CURLOPT_COOKIE.
  * </DESC>
  */
 #include <stdio.h>

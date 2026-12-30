@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Send SMTP email using implicit TLS
+ * Send an email over SMTP using explicit TLS (STARTTLS) with CURLOPT_USE_SSL.
  * </DESC>
  */
 #include <stdio.h>

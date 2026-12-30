@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Shows HTTPS usage with client certs and optional SSL engine use.
+ * List available TLS backends or select one at runtime using
+ * curl_global_sslset.
  * </DESC>
  */
 #include <assert.h>

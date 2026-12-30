@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * WebSocket using CONNECT_ONLY
+ * Exchange WebSocket frames using CURLOPT_CONNECT_ONLY with curl_ws_send and
+ * curl_ws_recv.
  * </DESC>
  */
 #include <stdio.h>

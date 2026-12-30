@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Show how to extract referrer header.
+ * Retrieve the sent HTTP Referer header using CURLINFO_REFERER.
  * </DESC>
  */
 #include <stdio.h>

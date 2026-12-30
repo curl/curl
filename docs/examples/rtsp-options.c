@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Simple RTSP request sending OPTIONS.
+ * Send an RTSP OPTIONS request with a session ID using CURLOPT_RTSP_REQUEST.
  * </DESC>
  */
 #include <stdio.h>

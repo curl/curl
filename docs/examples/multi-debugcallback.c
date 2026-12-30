@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * multi interface and debug callback
+ * Trace a multi interface transfer using CURLOPT_DEBUGFUNCTION.
  * </DESC>
  */
 #include <stdio.h>

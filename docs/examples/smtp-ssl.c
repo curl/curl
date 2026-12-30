@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Send SMTP email using implicit SSL
+ * Send an email over SMTPS using implicit TLS.
  * </DESC>
  */
 #include <stdio.h>

@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * POP3 using TLS
+ * Retrieve an email over POP3 using explicit TLS (STLS) with CURLOPT_USE_SSL.
  * </DESC>
  */
 #include <stdio.h>

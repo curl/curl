@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * FTP wildcard pattern matching
+ * Download matching FTP files using CURLOPT_WILDCARDMATCH and chunk
+ * callbacks.
  * </DESC>
  */
 #ifdef _MSC_VER

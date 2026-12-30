@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Show how to extract Location: header and URL to redirect to.
+ * Extract the redirect target URL from a 3xx HTTP response using
+ * CURLINFO_REDIRECT_URL.
  * </DESC>
  */
 #include <stdio.h>

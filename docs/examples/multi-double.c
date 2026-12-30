@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * multi interface code doing two parallel HTTP transfers
+ * Perform two parallel HTTP downloads using the multi interface and
+ * curl_multi_poll.
  * </DESC>
  */
 #include <stdio.h>

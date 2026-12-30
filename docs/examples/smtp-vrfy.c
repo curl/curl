@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Verify an SMTP email address
+ * Verify an email address on an SMTP server using VRFY.
  * </DESC>
  */
 #include <stdio.h>

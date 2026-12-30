@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Create a new IMAP folder
+ * Create a new IMAP folder using CURLOPT_CUSTOMREQUEST.
  * </DESC>
  */
 #include <stdio.h>

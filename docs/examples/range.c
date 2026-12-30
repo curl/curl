@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * GET a range only of an HTTP resource
+ * Download a byte range of an HTTP resource using CURLOPT_RANGE.
  * </DESC>
  */
 #include <curl/curl.h>

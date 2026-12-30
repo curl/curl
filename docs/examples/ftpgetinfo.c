@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Checks a single file's size and mtime from an FTP server.
+ * Check a remote FTP file's size and modification time without downloading
+ * it.
  * </DESC>
  */
 #ifdef _MSC_VER

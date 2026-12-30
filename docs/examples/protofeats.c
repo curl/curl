@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Outputs all protocols and features supported
+ * List supported protocols and features using curl_version_info.
  * </DESC>
  */
 #include <stdio.h>

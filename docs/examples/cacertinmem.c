@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * CA cert in memory with OpenSSL to get an HTTPS page.
+ * Load CA certificates from memory with OpenSSL using
+ * CURLOPT_SSL_CTX_FUNCTION.
  * </DESC>
  */
 

@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Change default scheme when none is provided in the URL
+ * Set the default URL scheme for schemeless URLs using
+ * CURLOPT_DEFAULT_PROTOCOL.
  * </DESC>
  */
 #include <stdio.h>

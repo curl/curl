@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Simple HTTP GET
+ * Perform a simple HTTP GET request following redirects.
  * </DESC>
  */
 #include <stdio.h>

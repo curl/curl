@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Multiplexed HTTP/2 uploads over a single connection
+ * Perform multiplexed HTTP/2 uploads over a single connection using the multi
+ * interface.
  * </DESC>
  */
 #ifdef _MSC_VER

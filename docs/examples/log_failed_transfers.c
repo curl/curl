@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Save failed transfer verbose log to disk
+ * Buffer per-transfer verbose logs in memory with CURLOPT_DEBUGFUNCTION and
+ * write them to disk only on failure.
  * </DESC>
  */
 /*

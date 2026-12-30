@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Extract lots of TLS certificate info.
+ * Extract TLS server certificate information using CURLOPT_CERTINFO and
+ * CURLINFO_CERTINFO.
  * </DESC>
  */
 #include <stdio.h>

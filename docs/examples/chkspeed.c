@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Show transfer timing info after download completes.
+ * Print download size, speed, and timing metrics using curl_easy_getinfo.
  * </DESC>
  */
 /* Example source code to show how the callback function can be used to

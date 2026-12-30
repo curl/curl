@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Issue an HTTP 'OPTIONS *' request
+ * Issue an HTTP OPTIONS * request using CURLOPT_REQUEST_TARGET.
  * </DESC>
  */
 #include <stdio.h>

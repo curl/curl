@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Perform a POP3 noop
+ * Send a POP3 NOOP command using CURLOPT_CUSTOMREQUEST.
  * </DESC>
  */
 #include <stdio.h>

@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Extract headers post transfer with the header API
+ * Extract HTTP response headers after a transfer using curl_easy_header and
+ * curl_easy_nextheader.
  * </DESC>
  */
 #include <stdio.h>

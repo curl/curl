@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Retrieve IMAP emails
+ * Fetch an email message by UID using IMAP.
  * </DESC>
  */
 #include <stdio.h>

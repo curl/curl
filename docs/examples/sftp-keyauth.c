@@ -22,8 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Authenticate an SFTP transfer using SSH key files, compression, and
- * permissions for newly created remote files and directories.
+ * Configure SFTP SSH key authentication, compression, and permissions for
+ * newly created remote files and directories.
  * </DESC>
  */
 #include <stdio.h>

@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Obtain POP3 message statistics
+ * Obtain POP3 mailbox statistics using the STAT command and
+ * CURLOPT_CUSTOMREQUEST.
  * </DESC>
  */
 #include <stdio.h>

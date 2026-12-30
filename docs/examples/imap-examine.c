@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Obtain information about an IMAP folder
+ * Obtain information about an IMAP folder using the EXAMINE command.
  * </DESC>
  */
 #include <stdio.h>

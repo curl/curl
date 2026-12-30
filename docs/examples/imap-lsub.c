@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * List the subscribed IMAP folders
+ * List subscribed IMAP folders using the LSUB command.
  * </DESC>
  */
 #include <stdio.h>

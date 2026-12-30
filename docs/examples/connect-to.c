@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Use CURLOPT_CONNECT_TO to connect to "wrong" hostname
+ * Redirect a connection to a different host and port using
+ * CURLOPT_CONNECT_TO.
  * </DESC>
  */
 #include <stdio.h>

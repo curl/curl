@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Send email on behalf of another user with SMTP
+ * Send an SMTP email on behalf of another user using CURLOPT_SASL_AUTHZID.
  * </DESC>
  */
 #include <stdio.h>

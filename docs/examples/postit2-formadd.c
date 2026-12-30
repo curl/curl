@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * HTTP Multipart formpost with file upload and two additional parts.
+ * Send an HTTP multipart form POST with a file upload using the deprecated
+ * curl_formadd API.
  * </DESC>
  */
 /*

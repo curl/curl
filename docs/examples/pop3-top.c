@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * POP3 example showing how to retrieve only the headers of an email
+ * Retrieve only the headers of a POP3 email using the TOP command and
+ * CURLOPT_CUSTOMREQUEST.
  * </DESC>
  */
 #include <stdio.h>

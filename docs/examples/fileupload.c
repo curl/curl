@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Upload to a file:// URL
+ * Upload a local file to a file:// URL using CURLOPT_UPLOAD.
  * </DESC>
  */
 #ifdef _MSC_VER

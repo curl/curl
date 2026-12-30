@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * IMAP with implicit SSL
+ * Fetch an email over IMAPS using implicit TLS.
  * </DESC>
  */
 #include <stdio.h>

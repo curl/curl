@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * HTTP with Alt-Svc support
+ * Enable HTTP Alt-Svc caching and version selection using CURLOPT_ALTSVC and
+ * CURLOPT_ALTSVC_CTRL.
  * </DESC>
  */
 #include <stdio.h>

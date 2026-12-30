@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Copy an email from one IMAP folder to another
+ * Copy an email between IMAP folders using CURLOPT_CUSTOMREQUEST.
  * </DESC>
  */
 #include <stdio.h>
