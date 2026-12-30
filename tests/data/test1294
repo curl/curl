@@ -43,7 +43,6 @@ CURL_SMALLREQSEND=128
 <command>
 http://%HOSTIP:%HTTPPORT/%repeat[30 x 012345679]%/%TESTNUMBER
 -H "%repeat[30 x words and words]%o: 511"
-
 </command>
 </client>
 
