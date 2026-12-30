@@ -24,8 +24,7 @@
 #include "curl_setup.h"
 
 #ifdef HAVE_STRERROR_R
-#  if (!defined(HAVE_STRERROR_R_POSIX) && \
-       !defined(HAVE_STRERROR_R_GLIBC)) || \
+#  if (!defined(HAVE_STRERROR_R_POSIX) && !defined(HAVE_STRERROR_R_GLIBC)) || \
       (defined(HAVE_STRERROR_R_POSIX) && defined(HAVE_STRERROR_R_GLIBC))
 #    error "strerror_r MUST be either POSIX, glibc style"
 #  endif
