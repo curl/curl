@@ -15,7 +15,7 @@ http/2
 h2c
 </features>
 <name>
-HTTP/2 WINDOW_UPDATE wakes up an upload with buffered data
+HTTP/2 blocked uploads wait for WINDOW_UPDATE and get woken up by it
 </name>
 </client>
 </testcase>

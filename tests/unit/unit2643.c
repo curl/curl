@@ -29,9 +29,11 @@
 #include "curl_trc.h"
 #include "http2.h"
 #include "multiif.h"
+#include "select.h"
 #include "uint-bset.h"
 #include "url.h"
 
+#define T2643_SOCK         ((curl_socket_t)3)
 #define T2643_SETTINGS_LEN 9
 #define T2643_UPDATE_LEN   13
 
@@ -40,13 +42,15 @@ static const char t2643_request[] =
   "Host: example.com\r\n"
   "\r\n";
 
-/* SETTINGS, then four times a WINDOW_UPDATE of one byte for stream 3 */
+/* SETTINGS, then four times a WINDOW_UPDATE of one byte for stream 3 and one
+ * of 1 MB for the connection */
 static const unsigned char t2643_reply[] = {
   0, 0, 0, 4, 0, 0, 0, 0, 0,
   0, 0, 4, 8, 0, 0, 0, 0, 3, 0, 0, 0, 1,
   0, 0, 4, 8, 0, 0, 0, 0, 3, 0, 0, 0, 1,
   0, 0, 4, 8, 0, 0, 0, 0, 3, 0, 0, 0, 1,
-  0, 0, 4, 8, 0, 0, 0, 0, 3, 0, 0, 0, 1
+  0, 0, 4, 8, 0, 0, 0, 0, 3, 0, 0, 0, 1,
+  0, 0, 4, 8, 0, 0, 0, 0, 0, 0, 0x10, 0, 0
 };
 
 struct t2643_input {
@@ -101,7 +105,8 @@ static const struct Curl_cftype t2643_cft = {
   Curl_cf_def_query
 };
 
-/* Let `reader` receive the next WINDOW_UPDATE, which is for `upload` */
+/* Let `reader` receive the next WINDOW_UPDATE and see if `upload` gets to
+ * run */
 static bool t2643_wakes_upload(struct Curl_cfilter *h2,
                                struct t2643_input *in,
                                struct Curl_easy *reader,
@@ -118,6 +123,29 @@ static bool t2643_wakes_upload(struct Curl_cfilter *h2,
               "receiving WINDOW_UPDATE");
   return Curl_uint32_bset_contains(&upload->multi->dirty, upload->mid);
 }
+
+static CURLcode t2643_open_stream(struct Curl_cfilter *h2,
+                                  struct Curl_easy *upload)
+{
+  size_t nwritten;
+
+  upload->state.httpreq = HTTPREQ_POST;
+  return h2->cft->do_send(h2, upload, (const uint8_t *)t2643_request,
+                          CURL_CSTRLEN(t2643_request), FALSE, &nwritten);
+}
+
+static int t2643_poll_flags(struct Curl_cfilter *h2, struct Curl_easy *data)
+{
+  struct easy_pollset ps;
+  int flags = 0;
+
+  Curl_pollset_init(&ps);
+  if(!Curl_pollset_add_out(data, &ps, T2643_SOCK) &&
+     !h2->cft->adjust_pollset(h2, data, &ps) && ps.n)
+    flags = ps.actions[0];
+  Curl_pollset_cleanup(&ps);
+  return flags;
+}
 #endif
 
 static CURLcode test_unit2643(const char *arg)
@@ -127,6 +155,7 @@ static CURLcode test_unit2643(const char *arg)
   struct Curl_multi *multi = NULL;
   struct Curl_easy *reader = NULL;
   struct Curl_easy *upload = NULL;
+  struct Curl_easy *late = NULL;
   struct connectdata *conn = NULL;
   struct Curl_cfilter *lower, *h2;
   struct t2643_input in = { 0, T2643_SETTINGS_LEN };
@@ -138,9 +167,11 @@ static CURLcode test_unit2643(const char *arg)
   multi = curl_multi_init();
   reader = curl_easy_init();
   upload = curl_easy_init();
-  abort_unless(multi && reader && upload, "creating handles");
+  late = curl_easy_init();
+  abort_unless(multi && reader && upload && late, "creating handles");
   abort_unless(!curl_multi_add_handle(multi, reader) &&
-               !curl_multi_add_handle(multi, upload), "adding transfers");
+               !curl_multi_add_handle(multi, upload) &&
+               !curl_multi_add_handle(multi, late), "adding transfers");
 
   conn = curlx_calloc(1, sizeof(*conn));
   abort_unless(conn, "allocating connection");
@@ -150,16 +181,16 @@ static CURLcode test_unit2643(const char *arg)
   Curl_cfchain_init(&conn->chain, conn, TRUE);
   abort_unless(!Curl_cf_create(&lower, &t2643_cft, &in), "creating filter");
   Curl_cfchain_add(&conn->chain, lower);
+  conn->chain.sock = T2643_SOCK;
   Curl_attach_connection(reader, conn, TRUE);
   Curl_attach_connection(upload, conn, TRUE);
+  Curl_attach_connection(late, conn, TRUE);
 
   /* An upgrade opens stream 1 for the reader */
   abort_unless(!Curl_http2_upgrade(reader, NULL, 0), "opening HTTP/2 session");
   h2 = conn->chain.cf;
 
-  upload->state.httpreq = HTTPREQ_POST;
-  result = h2->cft->do_send(h2, upload, (const uint8_t *)t2643_request,
-                            CURL_CSTRLEN(t2643_request), FALSE, &nwritten);
+  result = t2643_open_stream(h2, upload);
   abort_unless(!result, "opening stream 3");
   fail_unless(!t2643_wakes_upload(h2, &in, reader, upload),
               "do not wake up when there is nothing to send");
@@ -167,6 +198,8 @@ static CURLcode test_unit2643(const char *arg)
   CURL_REQ_SET_SEND(upload);
   fail_unless(t2643_wakes_upload(h2, &in, reader, upload),
               "wake up when nothing is buffered");
+  fail_unless(t2643_poll_flags(h2, upload) == CURL_POLL_OUT,
+              "poll for writes while the windows are open");
 
   while(!result && (sent < 1024 * 1024)) {
     result = h2->cft->do_send(h2, upload, body, sizeof(body), FALSE,
@@ -174,6 +207,8 @@ static CURLcode test_unit2643(const char *arg)
     sent += nwritten;
   }
   abort_unless(result == CURLE_AGAIN, "filling window and buffer");
+  fail_unless(t2643_poll_flags(h2, upload) == CURL_POLL_IN,
+              "only poll for reads when the connection window is used up");
   fail_unless(t2643_wakes_upload(h2, &in, reader, upload),
               "wake up when data is buffered and there is more to come");
 
@@ -181,14 +216,29 @@ static CURLcode test_unit2643(const char *arg)
   fail_unless(t2643_wakes_upload(h2, &in, reader, upload),
               "wake up when only buffered data is left");
 
+  CURL_REQ_SET_SEND(late);
+  fail_unless(t2643_poll_flags(h2, late) & CURL_POLL_OUT,
+              "sending a request does not need the window");
+  abort_unless(!t2643_open_stream(h2, late), "opening stream 5");
+  fail_unless(t2643_poll_flags(h2, late) == CURL_POLL_IN,
+              "a new upload has to wait as well");
+  fail_unless(t2643_wakes_upload(h2, &in, reader, upload) &&
+              Curl_uint32_bset_contains(&multi->dirty, late->mid),
+              "wake up all uploads when the connection window opens");
+  fail_unless(t2643_poll_flags(h2, late) == CURL_POLL_OUT,
+              "poll for writes again");
+
 unit_test_abort:
   if(conn) {
     Curl_detach_connection(reader);
     Curl_detach_connection(upload);
+    Curl_detach_connection(late);
     Curl_conn_free(multi->admin, conn);
   }
+  curl_multi_remove_handle(multi, late);
   curl_multi_remove_handle(multi, upload);
   curl_multi_remove_handle(multi, reader);
+  curl_easy_cleanup(late);
   curl_easy_cleanup(upload);
   curl_easy_cleanup(reader);
   curl_multi_cleanup(multi);
