@@ -57,7 +57,8 @@ static CURLcode test_lib1927(const char *URL)
 
   easy_setopt(curl, CURLOPT_URL, URL);
   easy_setopt(curl, CURLOPT_COOKIEFILE, libtest_arg2);
-  if((testnum == 1951) || (testnum == 1952)) {
+  if((testnum == 1951) || (testnum == 1952) || (testnum == 1954) ||
+     (testnum == 1962)) {
     share = curl_share_init();
     if(!share) {
       result = TEST_ERR_MAJOR_BAD;
@@ -75,7 +76,9 @@ static CURLcode test_lib1927(const char *URL)
      the next one must read it. 1950: the file is set again, so the next
      one must read it. 1951: same, but set while the shared jar that already
      read the file is detached. 1952: a new handle using that shared jar must
-     not read the file again. 1953: set again after a reset, must be read */
+     not read the file again. 1953: set again after a reset, must be
+     read. 1954: same, with a shared jar. 1962: set again after a NULL, before
+     the shared jar is attached again, must be read */
   if(!t1927_replace(libtest_arg3, libtest_arg2)) {
     result = TEST_ERR_FOPEN;
     goto test_cleanup;
@@ -95,10 +98,15 @@ static CURLcode test_lib1927(const char *URL)
     easy_setopt(curl, CURLOPT_SHARE, share);
     easy_setopt(curl, CURLOPT_COOKIEFILE, libtest_arg2);
   }
-  else if(testnum == 1953) {
+  else if((testnum == 1953) || (testnum == 1954)) {
     curl_easy_reset(curl);
     easy_setopt(curl, CURLOPT_URL, URL);
     easy_setopt(curl, CURLOPT_COOKIEFILE, libtest_arg2);
+  }
+  else if(testnum == 1962) {
+    easy_setopt(curl, CURLOPT_COOKIEFILE, NULL);
+    easy_setopt(curl, CURLOPT_COOKIEFILE, libtest_arg2);
+    easy_setopt(curl, CURLOPT_SHARE, share);
   }
   result = curl_easy_perform(curl);
   if(result)

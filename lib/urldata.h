@@ -604,6 +604,8 @@ struct UrlState {
                 being invoked twice. */
 #ifndef CURL_DISABLE_COOKIES
   BIT(cookie_engine);
+  BIT(cookies_loaded); /* this handle has loaded cookie files, kept when the
+                          list of files is cleared */
 #endif
   BIT(prefer_ascii);   /* ASCII rather than binary */
   BIT(netascii);       /* ASCII uploads use TFTP netascii line ends */
