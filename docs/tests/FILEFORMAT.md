@@ -651,7 +651,7 @@ If the variable name has no assignment, no `=`, then that variable is deleted.
 Command line to run.
 
 If the command spans multiple lines, they are concatenated with a space added
-between them.
+between them. Lines may not exceed 192 characters.
 
 Set `type="perl"` to write the test case as a perl script. It implies that
 there is no memory debugging and valgrind gets shut off for this test.
