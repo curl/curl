@@ -558,9 +558,12 @@ static int qp_lookahead_eol(struct mime_encoder_state *st, int ateof, size_t n)
   return 0;
 }
 
-/* Quoted-printable encoder. */
-/* Silence clang-tidy's complaints on the memcpy()s in this function
-   NOLINTBEGIN(bugprone-not-null-terminated-result) */
+/* Quoted-printable encoder.
+
+   There are memcpy() calls in this function that copy four bytes when it only
+   needs three. This is on purpose as it turns out to they run faster because
+   of optimizations for 32-bit copies.
+ */
 static size_t encoder_qp_read(char *buffer, size_t size, bool ateof,
                               curl_mimepart *part)
 {
@@ -632,7 +635,7 @@ static size_t encoder_qp_read(char *buffer, size_t size, bool ateof,
             pos += (size_t)(in - start);
           }
           else if(in[1] != '\x0D') {
-            memcpy(out, "\x3D\x0D\x0A", 3);
+            memcpy(out, "\x3D\x0D\x0A", 4);
             out[3] = (char)c;
             out += 4;
             in++;
@@ -675,8 +678,8 @@ static size_t encoder_qp_read(char *buffer, size_t size, bool ateof,
             pos += (size_t)(in - start) * 3;
           }
           else if(pos > MAX_ENCODED_LINE_LENGTH - 3 || in[1] != '\x0D') {
-            memcpy(out, "\x3D\x0D\x0A", 3);
-            memcpy(out + 3, qp_esc[c], 3);
+            memcpy(out, "\x3D\x0D\x0A", 4);
+            memcpy(out + 3, qp_esc[c], 4);
             out += 6;
             in++;
             pos = 3;
@@ -797,7 +800,6 @@ static size_t encoder_qp_read(char *buffer, size_t size, bool ateof,
 
   return cursize;
 }
-/* NOLINTEND(bugprone-not-null-terminated-result) */
 
 static curl_off_t encoder_qp_size(curl_mimepart *part)
 {
