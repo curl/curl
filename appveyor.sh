@@ -39,7 +39,11 @@ verbose=''
 
 if [ "${APPVEYOR_BUILD_WORKER_IMAGE}" != 'Visual Studio 2015' ]; then
   mkdir /c/tmp
-  logman create counter my_stats -c '\Processor(*)\% Processor Time' '\System\Processes' '\System\Context Switches/sec' '\Memory\% Committed Bytes In Use' -si 00:00:01 -f csv -o 'C:/tmp/my_stats.csv' -ow
+  logman create counter my_stats -si 00:00:01 -f csv -o 'C:/tmp/my_stats.csv' -ow -c \
+    '\Processor(*)\% Processor Time' \
+    '\System\Processes' \
+    '\System\Context Switches/sec' \
+    '\Memory\% Committed Bytes In Use'
   logman start my_stats
 fi
 
