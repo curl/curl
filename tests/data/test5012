@@ -35,8 +35,7 @@ sha256
 httpsig: default port omitted from @authority
 </name>
 <command>
-"http://example.com/%TESTNUMBER/resource"
---httpsig-algo "ed25519" --httpsig-key @%SRCDIR/data/data-httpsig-ed25519.key --httpsig-keyid "test-key-ed25519"
+"http://example.com/%TESTNUMBER/resource" --httpsig-algo "ed25519" --httpsig-key @%SRCDIR/data/data-httpsig-ed25519.key --httpsig-keyid "test-key-ed25519"
 --connect-to example.com::%HOSTIP:%HTTPPORT
 </command>
 </client>
