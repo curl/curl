@@ -262,8 +262,8 @@ jobs:
               config: '--with-openssl --enable-httpsig' }
           # MinGW
           - { name: 'default',
-              build: 'autotools', sys: 'clang64'   , env: 'clang-x86_64' , tflags: 'skiprun',
-              config: '--enable-debug --with-openssl --disable-threaded-resolver --enable-static --without-zlib --enable-ares' }
+              build: 'autotools', sys: 'clang64'   , env: 'clang-x86_64' , tflags: '', openssh: 'msys',
+              config: '--enable-debug --with-openssl --disable-threaded-resolver --enable-static --without-zlib --enable-ares --enable-httpsig' }
           - { name: 'wolfssl U',
               build: 'autotools', sys: 'ucrt64'    , env: 'ucrt-x86_64'  , tflags: '', openssh: 'msys',
               config: '--enable-debug --with-wolfssl --enable-windows-unicode --enable-static --disable-shared --enable-ca-native' }
