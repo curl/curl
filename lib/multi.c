@@ -2729,6 +2729,7 @@ static CURLMcode multi_runsingle(struct Curl_multi *multi,
       result = mstate_handle_timeout(data, Curl_pgrs_now(data),
                                      data->mstate == MSTATE_CONNECT);
 
+    DEBUGASSERT(data->mstate < MSTATE_LAST);
     if(!result && mstate_process[data->mstate])
       result = mstate_process[data->mstate](data);
 
