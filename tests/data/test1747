@@ -37,16 +37,8 @@ FTPS --ssl does not reuse an --ftp-ssl-control connection
 # the test server handles one control connection at a time, limit the
 # connections per host to make curl close the idle one
 <command>
--Z
---parallel-max 1
---parallel-max-host 1
---insecure
---ftp-ssl-control
-ftps://%HOSTIP:%FTPSPORT/%TESTNUMBER
---next
---insecure
---ssl
-ftps://%HOSTIP:%FTPSPORT/%TESTNUMBER
+-Z --parallel-max 1 --parallel-max-host 1 --insecure --ftp-ssl-control ftps://%HOSTIP:%FTPSPORT/%TESTNUMBER
+--next --insecure --ssl ftps://%HOSTIP:%FTPSPORT/%TESTNUMBER
 </command>
 </client>
 
