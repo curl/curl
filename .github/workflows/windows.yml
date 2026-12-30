@@ -1204,8 +1204,10 @@ jobs:
           PATH="$PWD/bld/lib/${MATRIX_TYPE}:$(cygpath --unix "${VCPKG_INSTALLATION_ROOT}")/installed/${MATRIX_ARCH}-${MATRIX_PLAT}/${MATRIX_TYPE}/bin:$PATH:/c/my-stunnel/bin"
           mkdir /c/tmp
           logman create counter my_stats -c '\Processor(*)\% Processor Time' '\System\Processes' '\Memory\Available Bytes' -si 00:00:01 -f csv -o 'C:/tmp/my_stats.csv' -ow
-          logman query my_stats   # DEBUG
           logman start my_stats
+          sleep 2
+          logman query my_stats   # DEBUG
+          ls -l /c/tmp
           cmake --build bld --config "${MATRIX_TYPE}" --target test-ci
           logman stop my_stats
           cat /c/tmp/my_stats.csv
