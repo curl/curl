@@ -3431,6 +3431,10 @@ static CURLcode http_header_s(struct Curl_easy *data,
     const unsigned char secure_context =
       Curl_secure_context(data, host, strlen(host)) ? COOKIE_SECURE : 0;
     CURLcode result;
+    DEBUGASSERT(MAX_SET_COOKIE_AMOUNT <= 255); /* unsigned char counter */
+    if(data->req.setcookies >= MAX_SET_COOKIE_AMOUNT)
+      return CURLE_OK; /* silently ignore */
+    data->req.setcookies++;
     Curl_share_lock(data, CURL_LOCK_DATA_COOKIE, CURL_LOCK_ACCESS_SINGLE);
     result = Curl_cookie_add(data, data->cookies, v, host,
                              data->state.up.path,

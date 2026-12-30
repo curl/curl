@@ -1147,10 +1147,6 @@ CURLcode Curl_cookie_add(struct Curl_easy *data,
   bool iponly;
 
   DEBUGASSERT(data);
-  DEBUGASSERT(MAX_SET_COOKIE_AMOUNT <= 255); /* counter is an unsigned char */
-  if(data->req.setcookies >= MAX_SET_COOKIE_AMOUNT)
-    return CURLE_OK; /* silently ignore */
-
   memset(&cookie, 0, sizeof(cookie));
 
   if(flags & COOKIE_HTTPHEADER)
@@ -1240,9 +1236,6 @@ CURLcode Curl_cookie_add(struct Curl_easy *data,
    */
   if(cookie.expires && (cookie.expires < ci->next_expiration))
     ci->next_expiration = cookie.expires;
-
-  if(flags & COOKIE_HTTPHEADER)
-    data->req.setcookies++;
 
   return result;
 }

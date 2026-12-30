@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP GET
+HTTP proxy
+cookies
+</keywords>
+</info>
+
+<reply>
+<data crlf="headers">
+HTTP/1.1 200 OK
+Date: Tue, 09 Nov 2010 14:49:00 GMT
+Content-Length: 4
+
+boo
+</data>
+</reply>
+
+<client>
+<server>
+http
+</server>
+<features>
+cookies
+proxy
+</features>
+<name>
+More than 50 header style lines in a cookie file
+</name>
+<command>
+http://example.com/%TESTNUMBER
+-b %LOGDIR/cookies%TESTNUMBER
+-x %HOSTIP:%HTTPPORT
+</command>
+<file name="%LOGDIR/cookies%TESTNUMBER">
+Set-Cookie: c01=01; domain=example.com; path=/
+Set-Cookie: c02=02; domain=example.com; path=/
+Set-Cookie: c03=03; domain=example.com; path=/
+Set-Cookie: c04=04; domain=example.com; path=/
+Set-Cookie: c05=05; domain=example.com; path=/
+Set-Cookie: c06=06; domain=example.com; path=/
+Set-Cookie: c07=07; domain=example.com; path=/
+Set-Cookie: c08=08; domain=example.com; path=/
+Set-Cookie: c09=09; domain=example.com; path=/
+Set-Cookie: c10=10; domain=example.com; path=/
+Set-Cookie: c11=11; domain=example.com; path=/
+Set-Cookie: c12=12; domain=example.com; path=/
+Set-Cookie: c13=13; domain=example.com; path=/
+Set-Cookie: c14=14; domain=example.com; path=/
+Set-Cookie: c15=15; domain=example.com; path=/
+Set-Cookie: c16=16; domain=example.com; path=/
+Set-Cookie: c17=17; domain=example.com; path=/
+Set-Cookie: c18=18; domain=example.com; path=/
+Set-Cookie: c19=19; domain=example.com; path=/
+Set-Cookie: c20=20; domain=example.com; path=/
+Set-Cookie: c21=21; domain=example.com; path=/
+Set-Cookie: c22=22; domain=example.com; path=/
+Set-Cookie: c23=23; domain=example.com; path=/
+Set-Cookie: c24=24; domain=example.com; path=/
+Set-Cookie: c25=25; domain=example.com; path=/
+Set-Cookie: c26=26; domain=example.com; path=/
+Set-Cookie: c27=27; domain=example.com; path=/
+Set-Cookie: c28=28; domain=example.com; path=/
+Set-Cookie: c29=29; domain=example.com; path=/
+Set-Cookie: c30=30; domain=example.com; path=/
+Set-Cookie: c31=31; domain=example.com; path=/
+Set-Cookie: c32=32; domain=example.com; path=/
+Set-Cookie: c33=33; domain=example.com; path=/
+Set-Cookie: c34=34; domain=example.com; path=/
+Set-Cookie: c35=35; domain=example.com; path=/
+Set-Cookie: c36=36; domain=example.com; path=/
+Set-Cookie: c37=37; domain=example.com; path=/
+Set-Cookie: c38=38; domain=example.com; path=/
+Set-Cookie: c39=39; domain=example.com; path=/
+Set-Cookie: c40=40; domain=example.com; path=/
+Set-Cookie: c41=41; domain=example.com; path=/
+Set-Cookie: c42=42; domain=example.com; path=/
+Set-Cookie: c43=43; domain=example.com; path=/
+Set-Cookie: c44=44; domain=example.com; path=/
+Set-Cookie: c45=45; domain=example.com; path=/
+Set-Cookie: c46=46; domain=example.com; path=/
+Set-Cookie: c47=47; domain=example.com; path=/
+Set-Cookie: c48=48; domain=example.com; path=/
+Set-Cookie: c49=49; domain=example.com; path=/
+Set-Cookie: c50=50; domain=example.com; path=/
+Set-Cookie: c51=51; domain=example.com; path=/
+Set-Cookie: c52=52; domain=example.com; path=/
+</file>
+</client>
+
+<verify>
+<protocol crlf="headers">
+GET http://example.com/%TESTNUMBER HTTP/1.1
+Host: example.com
+User-Agent: curl/%VERSION
+Accept: */*
+Proxy-Connection: Keep-Alive
+Cookie: c52=52; c51=51; c50=50; c49=49; c48=48; c47=47; c46=46; c45=45; c44=44; c43=43; c42=42; c41=41; c40=40; c39=39; c38=38; c37=37; c36=36; c35=35; c34=34; c33=33; c32=32; c31=31; c30=30; c29=29; c28=28; c27=27; c26=26; c25=25; c24=24; c23=23; c22=22; c21=21; c20=20; c19=19; c18=18; c17=17; c16=16; c15=15; c14=14; c13=13; c12=12; c11=11; c10=10; c09=09; c08=08; c07=07; c06=06; c05=05; c04=04; c03=03; c02=02; c01=01
+
+</protocol>
+</verify>
+</testcase>
