@@ -344,6 +344,7 @@ TESTS_C = \
   lib2506.c \
   lib2579.c \
   lib2644.c \
+  lib2645.c \
   lib2700.c \
   lib2727.c \
   lib2786.c \

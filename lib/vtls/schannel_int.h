@@ -115,6 +115,9 @@ struct sbuffer {
 struct schannel_ssl_backend_data {
   unsigned char *send_buffer;
   size_t send_buffer_len;
+  size_t send_start;
+  size_t send_end;
+  size_t send_blocked_len; /* the caller has to pass this much again */
   struct sbuffer encdata;
   struct bufq decdata;
   struct Curl_schannel_cred *cred;
@@ -136,6 +139,8 @@ struct schannel_ssl_backend_data {
   BIT(use_manual_cred_validation); /* true if manual cred validation is used */
   BIT(sent_shutdown);
   BIT(shutdown_generated);
+  BIT(handshake_unsent);
+  BIT(send_failed);
   /* encdata_is_incomplete: if encdata contains only a partial record that
      cannot be decrypted without another recv() (that is, status is
      SEC_E_INCOMPLETE_MESSAGE) then set this true. after recv() adds more

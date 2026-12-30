@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTPS
+HTTP PUT
+multi
+libtest
+</keywords>
+</info>
+
+<reply>
+<data crlf="headers">
+HTTP/1.1 200 OK
+Content-Length: 0
+
+</data>
+</reply>
+
+<client>
+<features>
+SSL
+!mbedtls
+</features>
+<server>
+https
+</server>
+<name>
+HTTPS PUT with the application relaying the data
+</name>
+<command>
+https://%HOSTIP:%HTTPSPORT/%TESTNUMBER %HOSTIP %HTTPSPORT
+</command>
+</client>
+
+<verify>
+<protocol crlf="headers" nonewline="yes">
+PUT /%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPSPORT
+Accept: */*
+Content-Length: 1000000
+
+%repeat[15625 x 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcde%0a]%
+</protocol>
+</verify>
+</testcase>
