@@ -982,10 +982,10 @@ jobs:
         run: |
           mkdir /c/tmp
           logman create counter my_stats -si 00:00:01 -f csv -o 'C:/tmp/my_stats.csv' -ow -c \
-            '\Processor(*)\% Processor Time' \
             '\System\Processes' \
             '\System\Context Switches/sec' \
-            '\Memory\% Committed Bytes In Use'
+            '\Memory\% Committed Bytes In Use' \
+            '\Processor(*)\% Processor Time'
           logman start my_stats
 
       - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
