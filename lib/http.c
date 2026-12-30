@@ -1374,6 +1374,7 @@ CURLcode Curl_http_follow(struct Curl_easy *data, const char *newurl,
   if(rewind_result && !switch_to_get)
     return rewind_result;
 
+  data->info.filetime = -1; /* the next resource has its own timestamp */
   Curl_pgrsTime(data, TIMER_REDIRECT);
   Curl_pgrsResetTransferSizes(data);
 
@@ -2531,6 +2532,9 @@ static CURLcode http_range(struct Curl_easy *data,
      * or uploading and we always let customized headers override our internal
      * ones if any such are specified.
      */
+    /* drop any range line left over from an earlier request on this handle,
+       such as when curl_easy_reset() was called since then */
+    curlx_safefree(data->state.rangeline);
     if(((httpreq == HTTPREQ_GET) || (httpreq == HTTPREQ_HEAD)) &&
        !Curl_checkheaders(data, STRCONST("Range"))) {
       /* if a line like this was already allocated, free the previous one */
@@ -3046,12 +3050,18 @@ static statusline checkprotoprefix(struct Curl_easy *data,
   return checkhttpprefix(data, s, len);
 }
 
-/* HTTP header has field name `n` (a string constant) */
+/* HTTP header has field name `n` (a string constant, including the
+   trailing colon). The colon position test rejects most non-matching
+   candidates, which often share a long prefix with the name checked
+   for, like the Content-* family, without scanning that prefix. It is
+   a necessary condition only: a colon in the value at that position
+   still falls through to the full comparison. */
 #define HD_IS(hd, hdlen, n) \
-  (((hdlen) >= (sizeof(n) - 1)) && curl_strnequal(n, hd, sizeof(n) - 1))
+  (((hdlen) >= (sizeof(n) - 1)) && ((hd)[sizeof(n) - 2] == ':') && \
+   curl_strnequal(n, hd, sizeof(n) - 1))
 
 #define HD_VAL(hd, hdlen, n) \
-  ((((hdlen) >= (sizeof(n) - 1)) && (hd) && \
+  ((((hdlen) >= (sizeof(n) - 1)) && (hd) && ((hd)[sizeof(n) - 2] == ':') && \
     curl_strnequal(n, hd, sizeof(n) - 1)) ? ((hd) + (sizeof(n) - 1)) : NULL)
 
 /* HTTP header has field name `n` (a string constant) and contains `v`
@@ -3159,7 +3169,7 @@ static CURLcode http_header_c(struct Curl_easy *data,
      */
     return Curl_build_unencoding_stack(data, v, FALSE);
   }
-  if((k->httpversion < 20) &&
+  if((k->httpcode/100 >= 2) && (k->httpversion < 20) &&
      HD_IS_AND_SAYS(hd, hdlen, "Connection:", "close")) {
     /*
      * [RFC 2616, section 8.1.2.1]
@@ -3170,7 +3180,7 @@ static CURLcode http_header_c(struct Curl_easy *data,
     connclose(conn);
     return CURLE_OK;
   }
-  if((k->httpversion == 10) &&
+  if((k->httpcode/100 >= 2) && (k->httpversion == 10) &&
      HD_IS_AND_SAYS(hd, hdlen, "Connection:", "keep-alive")) {
     /*
      * An HTTP/1.0 reply with the 'Connection: keep-alive' line
@@ -3616,6 +3626,7 @@ static CURLcode http_statusline(struct Curl_easy *data,
 
   data->info.httpcode = k->httpcode;
   data->info.httpversion = k->httpversion;
+  data->info.retry_after = 0;
   conn->httpversion_seen = k->httpversion;
 
   if(!data->state.http_neg.rcvd_min ||
@@ -3699,13 +3710,14 @@ static CURLcode http_size(struct Curl_easy *data)
 }
 
 CURLcode Curl_verify_header(struct Curl_easy *data,
-                            const char *hd, size_t hdlen)
+                            const char *hd, size_t hdlen,
+                            size_t headerline)
 {
-  struct SingleRequest *k = &data->req;
   const char *nul = memchr(hd, '\0', hdlen);
   const char *cr = memchr(hd, '\r', nul ? (size_t)(nul - hd) : hdlen);
   /* CR may only precede the LF, nothing else */
-  if(cr && ((size_t)(cr - hd) < hdlen - 2)) {
+  if(cr && ((hdlen < 2) || ((size_t)(cr - hd) != hdlen - 2) ||
+            (hd[hdlen - 1] != '\n'))) {
     failf(data, "Carriage return found in header");
     return CURLE_WEIRD_SERVER_REPLY;
   }
@@ -3714,10 +3726,10 @@ CURLcode Curl_verify_header(struct Curl_easy *data,
     failf(data, "NUL byte in header");
     return CURLE_WEIRD_SERVER_REPLY;
   }
-  if(k->headerline < 2)
+  if(headerline < 2)
     /* the first "header" is the status-line and it has no colon */
     return CURLE_OK;
-  if(((hd[0] == ' ') || (hd[0] == '\t')) && k->headerline > 2)
+  if(hdlen && ((hd[0] == ' ') || (hd[0] == '\t')) && headerline > 2)
     /* line folding, cannot happen on line 2 */
     ;
   else if(!memchr(hd, ':', hdlen)) {
@@ -4228,7 +4240,7 @@ static CURLcode http_rw_hd(struct Curl_easy *data,
     }
   }
 
-  result = Curl_verify_header(data, hd, hdlen);
+  result = Curl_verify_header(data, hd, hdlen, (size_t)k->headerline);
   if(result)
     return result;
 

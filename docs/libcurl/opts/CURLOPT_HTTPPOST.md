@@ -14,6 +14,9 @@ See-also:
   - curl_formfree (3)
   - curl_mime_init (3)
 Added-in: 7.1
+Example:
+  - multi-formadd.c
+  - postit2-formadd.c
 ---
 
 # NAME
@@ -86,6 +89,7 @@ int main(void)
   curl = curl_easy_init();
   if(curl) {
     CURLcode result;
+    curl_easy_setopt(curl, CURLOPT_URL, "https://example.com");
     curl_easy_setopt(curl, CURLOPT_HTTPPOST, formpost);
     result = curl_easy_perform(curl);
     curl_easy_cleanup(curl);

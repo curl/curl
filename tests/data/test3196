@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTPS
+HTTP GET
+cookies
+</keywords>
+</info>
+
+<reply>
+<data crlf="headers" nocheck="yes">
+HTTP/1.1 200 OK
+Content-Length: 0
+
+</data>
+
+<data1 crlf="headers" nocheck="yes">
+HTTP/1.1 200 OK
+Content-Length: 0
+Set-Cookie: dom=https_sec; Path=/p; Secure
+Set-Cookie: root=https_sec; Path=/p; Secure
+Set-Cookie: same=https_sec; Path=/p; Secure
+Set-Cookie: deep=https_sec; Path=/p/a; Secure
+Set-Cookie: sib=https_sec; Path=/p; Secure
+
+</data1>
+
+<data2 crlf="headers" nocheck="yes">
+HTTP/1.1 200 OK
+Content-Length: 0
+Set-Cookie: dom=http_dom; Domain=a.example; Path=/
+Set-Cookie: root=http_root; Path=/
+Set-Cookie: same=http_same; Path=/p
+Set-Cookie: deep=http_deep; Path=/p
+Set-Cookie: sib=http_sib; Path=/p2
+
+</data2>
+
+<data3 crlf="headers" nocheck="yes">
+HTTP/1.1 200 OK
+Content-Length: 0
+
+</data3>
+</reply>
+
+<client>
+<server>
+http
+https
+</server>
+<features>
+cookies
+</features>
+<name>
+Plain HTTP must not inject cookie overlaying HTTPS Secure cookie
+</name>
+<command>
+-k -b "" --resolve a.example:%HTTPSPORT:%HOSTIP --resolve a.example:%HTTPPORT:%HOSTIP https://a.example:%HTTPSPORT/p/%TESTNUMBER0001 http://a.example:%HTTPPORT/p/%TESTNUMBER0002 https://a.example:%HTTPSPORT/p/%TESTNUMBER0003 https://a.example:%HTTPSPORT/p2/%TESTNUMBER0003 https://a.example:%HTTPSPORT/
+</command>
+</client>
+
+<verify>
+<protocol crlf="headers">
+GET /p/%TESTNUMBER0001 HTTP/1.1
+Host: a.example:%HTTPSPORT
+User-Agent: curl/%VERSION
+Accept: */*
+
+GET /p/%TESTNUMBER0002 HTTP/1.1
+Host: a.example:%HTTPPORT
+User-Agent: curl/%VERSION
+Accept: */*
+
+GET /p/%TESTNUMBER0003 HTTP/1.1
+Host: a.example:%HTTPSPORT
+User-Agent: curl/%VERSION
+Accept: */*
+Cookie: same=https_sec; root=https_sec; sib=https_sec; dom=https_sec
+
+GET /p2/%TESTNUMBER0003 HTTP/1.1
+Host: a.example:%HTTPSPORT
+User-Agent: curl/%VERSION
+Accept: */*
+Cookie: sib=http_sib
+
+GET / HTTP/1.1
+Host: a.example:%HTTPSPORT
+User-Agent: curl/%VERSION
+Accept: */*
+
+</protocol>
+</verify>
+</testcase>

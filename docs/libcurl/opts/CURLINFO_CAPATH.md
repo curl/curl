@@ -16,6 +16,8 @@ TLS-backend:
   - mbedTLS
   - wolfSSL
 Added-in: 7.84.0
+Example:
+  - getinfo-tls.c
 ---
 
 # NAME

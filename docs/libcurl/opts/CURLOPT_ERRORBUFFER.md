@@ -14,6 +14,12 @@ See-also:
 Protocol:
   - All
 Added-in: 7.1
+Example:
+  - ephiperfifo.c
+  - evhiperfifo.c
+  - hiperfifo.c
+  - htmltidy.c
+  - log_failed_transfers.c
 ---
 
 # NAME

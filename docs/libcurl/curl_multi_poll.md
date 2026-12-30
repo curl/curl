@@ -12,6 +12,12 @@ See-also:
 Protocol:
   - All
 Added-in: 7.66.0
+Example:
+  - http2-download.c
+  - multi-app.c
+  - multi-double.c
+  - multi-post.c
+  - multi-single.c
 ---
 
 # NAME
@@ -103,6 +109,8 @@ int main(void)
 
   multi_handle = curl_multi_init();
   easy_handle = curl_easy_init();
+
+  curl_easy_setopt(easy_handle, CURLOPT_URL, "https://example.com");
 
   /* add the individual easy handle */
   curl_multi_add_handle(multi_handle, easy_handle);

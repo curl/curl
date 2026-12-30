@@ -16,6 +16,12 @@ See-also:
   - CURLOPT_PROXYHEADER (3)
   - curl_mime_init (3)
 Added-in: 7.1
+Example:
+  - httpcustomheader.c
+  - httpput-postfields.c
+  - post-callback.c
+  - postit2.c
+  - trailer.c
 ---
 
 # NAME

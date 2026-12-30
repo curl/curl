@@ -22,11 +22,15 @@
 #
 ###########################################################################
 #
+import contextlib
 import difflib
 import filecmp
 import logging
 import os
 import shutil
+import socket
+import threading
+import time
 
 import pytest
 from testenv import CurlClient, Env, LocalClient, VsFTPD
@@ -266,6 +270,61 @@ class TestVsFTPD:
                 fd.writelines(fd2.readlines())
         dfile = os.path.join(curl.run_dir, 'download_#1.data')
         self.check_download(reffile, dfile)
+
+    # The server connects back some time after its 150 reply. The second LIST
+    # is sent without a TYPE before it. That 150 goes out with the reply to
+    # EPRT, so that curl always has it already when it sends the LIST.
+    def test_30_14_active_late_connect(self, env: Env):
+        replies = {
+            'USER': b'331 password\r\n',
+            'PASS': b'230 logged in\r\n',
+            'PWD': b'257 "/"\r\n',
+            'CWD': b'250 ok\r\n',
+            'EPRT': b'200 ok\r\n',
+            'TYPE': b'200 ok\r\n',
+            'LIST': b'150 listing\r\n',
+            'QUIT': b'221 bye\r\n',
+        }
+        seen = []
+
+        def serve(server):
+            # the client may go away when the test fails
+            with contextlib.suppress(OSError):
+                conn, _ = server.accept()
+                with conn, conn.makefile('rb') as cmds:
+                    conn.sendall(b'220 hello\r\n')
+                    for line in cmds:
+                        cmd, _, arg = line.decode().strip().partition(' ')
+                        reply = replies.get(cmd, b'500 unknown\r\n')
+                        again = 'LIST' in seen
+                        seen.append(cmd)
+                        if cmd == 'EPRT':
+                            port = int(arg.split('|')[3])
+                            if again:
+                                reply += replies['LIST']
+                        if cmd != 'LIST' or not again:
+                            conn.sendall(reply)
+                        if cmd == 'LIST':
+                            time.sleep(.2)
+                            with socket.create_connection(('127.0.0.1', port)) as dconn:
+                                dconn.sendall(b'data-1k\r\n')
+                            conn.sendall(b'226 done\r\n')
+
+        with socket.create_server(('127.0.0.1', 0)) as server:
+            server.settimeout(Env.SERVER_TIMEOUT)
+            t = threading.Thread(target=serve, daemon=True, args=[server])
+            t.start()
+            curl = CurlClient(env=env)
+            url = f'ftp://127.0.0.1:{server.getsockname()[1]}/[0-1]/'
+            r = curl.ftp_get(urls=[url], with_stats=True, extra_args=[
+                '--ftp-port', '127.0.0.1'
+            ])
+            t.join(timeout=10)
+        r.check_stats(count=2, http_status=226)
+        assert seen.count('TYPE') == 1, f'commands: {seen}'
+        for i in range(2):
+            with open(curl.download_file(i)) as fd:
+                assert fd.readlines() == ['data-1k\n'], f'listing {i}\n{r.dump_logs()}'
 
     def check_downloads(self, client, srcfile: str, count: int,
                         complete: bool = True):

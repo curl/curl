@@ -12,9 +12,9 @@ globbing
 <name>
 [] globbing overflowing the range counter
 </name>
-# 2^62 == 4611686018427387904
+# Both ranges are valid, but 2 * 2^62 exceeds CURL_OFF_T_MAX.
 <command>
-"%HOSTIP:%NOLISTENPORT/1234[0-1]{" "%HOSTIP:%NOLISTENPORT/[1-4611686018427387904][1-4611686018427387904]"
+--fail-early "%HOSTIP:%NOLISTENPORT/[0-1][1-4611686018427387904]"
 </command>
 </client>
 

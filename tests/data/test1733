@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+SFTP
+pre-quote
+</keywords>
+</info>
+
+<reply>
+<data>
+Test data
+for ssh test
+</data>
+</reply>
+
+<client>
+<server>
+sftp
+</server>
+<name>
+SFTP chmod, chown, chgrp, atime and mtime before a download
+</name>
+<command>
+--key %LOGDIR/server/curl_client_key --pubkey %LOGDIR/server/curl_client_key.pub -u %USER:
+%if win32
+-Q "atime '01 Jan 2005 12:00:00 GMT' %SFTP_PWD/%LOGDIR/file%TESTNUMBER.txt"
+-Q "mtime '01 Jan 2005 12:00:00 GMT' %SFTP_PWD/%LOGDIR/file%TESTNUMBER.txt"
+-Q "chmod 600 %SFTP_PWD/%LOGDIR/file%TESTNUMBER.txt"
+-Q "chmod 644 %SFTP_PWD/%LOGDIR/file%TESTNUMBER.txt"
+%else
+-Q "chmod 444 %SFTP_PWD/%LOGDIR/file%TESTNUMBER.txt"
+-Q "atime '01 Jan 2005 12:00:00 GMT' %SFTP_PWD/%LOGDIR/file%TESTNUMBER.txt"
+-Q "mtime '01 Jan 2005 12:00:00 GMT' %SFTP_PWD/%LOGDIR/file%TESTNUMBER.txt"
+-Q "chown %UID %SFTP_PWD/%LOGDIR/file%TESTNUMBER.txt"
+-Q "chgrp %GID %SFTP_PWD/%LOGDIR/file%TESTNUMBER.txt"
+-Q "chmod 644 %SFTP_PWD/%LOGDIR/file%TESTNUMBER.txt"
+%endif
+sftp://%HOSTIP:%SSHPORT%SFTP_PWD/%LOGDIR/file%TESTNUMBER.txt --insecure
+</command>
+<file name="%LOGDIR/file%TESTNUMBER.txt">
+Test data
+for ssh test
+</file>
+</client>
+
+<verify>
+</verify>
+</testcase>

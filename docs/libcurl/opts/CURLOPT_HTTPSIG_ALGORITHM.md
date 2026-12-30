@@ -12,6 +12,8 @@ See-also:
 Protocol:
   - HTTP
 Added-in: 8.22.0
+Example:
+  - httpsig.c
 ---
 
 # NAME

@@ -69,9 +69,11 @@ struct ssl_filter_config {
                               certificate for authentication (Schannel) */
   BIT(enable_beast); /* allow this flaw for interoperability's sake */
   BIT(no_partialchain); /* do not accept partial certificate chains */
+#ifdef USE_SCHANNEL
   BIT(no_revoke);    /* disable SSL certificate revocation checks */
   BIT(revoke_best_effort); /* ignore SSL revocation offline/missing revocation
                               list errors */
+#endif
 };
 
 struct ssl_easy_config {

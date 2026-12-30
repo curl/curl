@@ -13,6 +13,8 @@ Protocol:
 TLS-backend:
   - OpenSSL
 Added-in: 7.12.3
+Example:
+  - getinfo-tls.c
 ---
 
 # NAME

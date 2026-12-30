@@ -10,6 +10,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.87.0
+Example:
+  - http-options.c
 ---
 
 # NAME
@@ -48,6 +50,7 @@ int main(void)
   CURL *curl = curl_easy_init();
   if(curl) {
     CURLcode result;
+    curl_easy_setopt(curl, CURLOPT_URL, "https://example.com");
     curl_easy_setopt(curl, CURLOPT_QUICK_EXIT, 1L);
     result = curl_easy_perform(curl);
   }

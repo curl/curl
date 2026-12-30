@@ -328,9 +328,10 @@ static size_t content_disposition(const char *str, const char *end,
   struct HdrCbData *hdrcbdata = &per->hdrcbdata;
   struct OutStruct *outs = &per->outs;
 
-  if((cb > 9) && checkprefix("Location:", str) && (response/100 == 3)) {
-    /* Get the name off the location header as a temporary measure in case
-       there is no Content-Disposition */
+  if(per->config->followlocation && (cb > 9) &&
+     checkprefix("Location:", str) && (response/100 == 3)) {
+    /* When following redirects, get the name off the location header as a
+       temporary measure in case there is no Content-Disposition */
     const char *p = &str[9];
     curlx_str_passblanks(&p);
     if(p < end) { /* as a precaution */

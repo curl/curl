@@ -10,6 +10,8 @@ See-also:
   - CURLOPT_ACCEPT_ENCODING (3)
   - CURLOPT_HTTP_CONTENT_DECODING (3)
 Added-in: 7.16.2
+Example:
+  - http-decoding.c
 ---
 
 # NAME

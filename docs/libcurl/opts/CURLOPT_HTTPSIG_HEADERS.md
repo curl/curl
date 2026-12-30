@@ -11,6 +11,8 @@ See-also:
 Protocol:
   - HTTP
 Added-in: 8.22.0
+Example:
+  - httpsig.c
 ---
 
 # NAME
@@ -37,9 +39,14 @@ RFC 9421 HTTP Message Signature.
 Derived components are given as bare names:
 
 - **method** - the HTTP method (GET, POST, etc.)
-- **authority** - the host and optional port
+- **authority** - the hostname and port from the URL
 - **path** - the request path
 - **query** - the query string including the leading `?`
+
+The **authority** is in lowercase and without the default port. A custom
+`Host:` header set with CURLOPT_HTTPHEADER(3) is not used.
+
+The **path** and **query** are from CURLOPT_REQUEST_TARGET(3) when it is set.
 
 HTTP header fields are given with a trailing colon, for example `content-type:`
 or `content-digest:`. This mirrors how a header looks and keeps a leading `@`

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+SFTP
+directory
+--max-filesize
+</keywords>
+</info>
+
+<client>
+<server>
+sftp
+</server>
+<name>
+SFTP abort a directory listing on the first entry
+</name>
+<command>
+--key %LOGDIR/server/curl_client_key --pubkey %LOGDIR/server/curl_client_key.pub -u %USER: --max-filesize 1 --list-only sftp://%HOSTIP:%SSHPORT%SFTP_PWD/%LOGDIR/server/ --insecure
+</command>
+</client>
+
+<verify>
+<errorcode>
+63
+</errorcode>
+</verify>
+</testcase>

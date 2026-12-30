@@ -12,6 +12,8 @@ See-also:
   - CURLOPT_MAXLIFETIME_CONN (3)
   - CURLMOPT_NETWORK_CHANGED (3)
 Added-in: 7.7
+Example:
+  - cacertinmem.c
 ---
 
 # NAME

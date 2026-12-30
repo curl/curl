@@ -406,6 +406,10 @@ static CURLcode file_upload(struct Curl_easy *data,
       result = CURLE_OPERATION_TIMEDOUT;
     }
   }
+  if(!result && data->state.resume_from) {
+    failf(data, "Resume point beyond source size");
+    result = CURLE_BAD_DOWNLOAD_RESUME;
+  }
   if(!result)
     result = Curl_pgrsUpdate(data);
 

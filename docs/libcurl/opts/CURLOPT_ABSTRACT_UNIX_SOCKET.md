@@ -10,6 +10,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.53.0
+Example:
+  - unixsocket.c
 ---
 
 # NAME

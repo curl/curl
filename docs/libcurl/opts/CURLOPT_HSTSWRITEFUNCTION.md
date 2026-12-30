@@ -12,6 +12,8 @@ See-also:
   - CURLOPT_HSTSWRITEFUNCTION (3)
   - CURLOPT_HSTS_CTRL (3)
 Added-in: 7.74.0
+Example:
+  - hsts-preload.c
 ---
 
 # NAME
@@ -89,6 +91,8 @@ int main(void)
   if(curl) {
     struct priv my_stuff;
     CURLcode result;
+
+    curl_easy_setopt(curl, CURLOPT_URL, "https://example.com");
 
     /* set HSTS read callback */
     curl_easy_setopt(curl, CURLOPT_HSTSWRITEFUNCTION, hswr_cb);

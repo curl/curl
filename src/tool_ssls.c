@@ -77,8 +77,7 @@ CURLcode tool_ssls_load(struct OperationConfig *config,
     goto out;
 
   i = imported = 0;
-  while(my_get_line(fp, &buf, &error, NULL)) {
-    ++i;
+  while(my_get_line(fp, &buf, &error, &i)) {
     curlx_safefree(shmac);
     curlx_safefree(sdata);
     line = curlx_dyn_ptr(&buf);
@@ -95,11 +94,9 @@ CURLcode tool_ssls_load(struct OperationConfig *config,
       continue;
     }
     line = c + 1;
-    end = line + strlen(line) - 1;
-    while((end > line) && (*end == '\n' || *end == '\r' || ISBLANK(*line))) {
-      *end = '\0';
-      --end;
-    }
+    end = line + strlen(line);
+    while((end > line) && ISBLANK(end[-1]))
+      *--end = '\0';
     result = curlx_base64_decode(line, &sdata, &sdata_len);
     if(result) {
       warnf("invalid sdata base64 encoding in line %d: %s", i, line);

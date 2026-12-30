@@ -12,6 +12,8 @@ See-also:
   - CURLOPT_SERVER_RESPONSE_TIMEOUT (3)
   - CURLOPT_USERNAME (3)
 Added-in: 7.15.5
+Example:
+  - ftp-ssl-auth.c
 ---
 
 # NAME

@@ -11,6 +11,8 @@ See-also:
   - CURLOPT_TCP_NODELAY (3)
   - CURLOPT_LOCALPORT (3)
 Added-in: 7.3
+Example:
+  - interface.c
 ---
 
 # NAME

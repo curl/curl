@@ -12,6 +12,8 @@ See-also:
 Protocol:
   - All
 Added-in: 8.8.0
+Example:
+  - multi-waitfds.c
 ---
 
 # NAME

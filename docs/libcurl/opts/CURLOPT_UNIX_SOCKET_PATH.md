@@ -11,6 +11,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.40.0
+Example:
+  - unixsocket.c
 ---
 
 # NAME

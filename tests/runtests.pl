@@ -1070,6 +1070,11 @@ sub singletest_shouldrun {
         $why = "no test";
     }
     else {
+        my $xmlerr = checkxml("${TESTDIR}/test${testnum}");
+        if($xmlerr) {
+            logmsg "ERROR: $xmlerr\n";
+            exit 1;
+        }
         @what = getpart("client", "features");
     }
 

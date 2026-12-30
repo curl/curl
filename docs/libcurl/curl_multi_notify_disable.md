@@ -11,6 +11,8 @@ See-also:
 Protocol:
   - All
 Added-in: 8.17.0
+Example:
+  - multi-notify.c
 ---
 
 # NAME

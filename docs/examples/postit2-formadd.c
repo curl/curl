@@ -117,5 +117,5 @@ int main(int argc, const char *argv[])
 
   curl_global_cleanup();
 
-  return 0;
+  return (int)result;
 }

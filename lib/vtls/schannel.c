@@ -95,7 +95,7 @@
 #define SECBUFFER_ALERT                 17
 #endif
 
-/* Both schannel buffer sizes must be > 0 */
+#define CURL_SCHANNEL_MAX_PLAINTEXT     (16 * 1024)
 #define CURL_SCHANNEL_BUFFER_INIT_SIZE   4096
 #define CURL_SCHANNEL_BUFFER_FREE_SIZE   1024
 
@@ -867,7 +867,7 @@ static CURLcode schannel_acquire_credential_handle(struct Curl_cfilter *cf,
 static CURLcode schannel_connect_step1(struct Curl_cfilter *cf,
                                        struct Curl_easy *data)
 {
-  const size_t chunk_size = 16 * 1024;
+  const size_t chunk_size = CURL_SCHANNEL_MAX_PLAINTEXT;
   const size_t chunks = (READBUFFER_MAX + chunk_size - 1) / chunk_size;
   size_t written = 0;
   struct ssl_connect_data *connssl = cf->ctx;
@@ -1202,24 +1202,27 @@ static CURLcode ensure_encoding_size(struct Curl_easy *data,
                                      struct sbuffer *encdata,
                                      size_t min_length)
 {
-  size_t size;
   DEBUGASSERT(encdata->length >= encdata->offset);
   if(encdata->length < encdata->offset)
     return CURLE_FAILED_INIT;
-  size = encdata->length - encdata->offset;
-  if(size < CURL_SCHANNEL_BUFFER_FREE_SIZE || encdata->length < min_length) {
-    unsigned char *buffer;
-    size_t length = encdata->offset + CURL_SCHANNEL_BUFFER_FREE_SIZE;
-    if(length < min_length)
-      length = min_length;
-    buffer = curlx_realloc(encdata->buffer, length);
+
+  if(encdata->length == encdata->offset) {
+    /* Schannel needs a complete record. Double the buffered size up to
+       the TLS plaintext limit, then add room for record overhead. */
+    size_t length = encdata->offset;
+    if(length < CURL_SCHANNEL_MAX_PLAINTEXT)
+      length = CURLMIN(2 * length, CURL_SCHANNEL_MAX_PLAINTEXT);
+    min_length = CURLMAX(min_length, length + CURL_SCHANNEL_BUFFER_FREE_SIZE);
+  }
+  if(encdata->length < min_length) {
+    unsigned char *buffer = curlx_realloc(encdata->buffer, min_length);
     if(!buffer) {
       failf(data, "schannel: unable to re-allocate memory");
       return CURLE_OUT_OF_MEMORY;
     }
 
     encdata->buffer = buffer;
-    encdata->length = length;
+    encdata->length = min_length;
     SCH_DEV(infof(data, "schannel: encdata.buffer resized %zu",
                   encdata->length));
   }

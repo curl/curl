@@ -10,6 +10,11 @@ See-also:
 Protocol:
   - All
 Added-in: 7.1
+Example:
+  - ephiperfifo.c
+  - evhiperfifo.c
+  - ghiper.c
+  - hiperfifo.c
 ---
 
 # NAME
@@ -63,6 +68,8 @@ int main(void)
   if(curl) {
     CURLcode result;
     struct progress data;
+
+    curl_easy_setopt(curl, CURLOPT_URL, "https://example.com");
 
     /* pass struct to callback */
     curl_easy_setopt(curl, CURLOPT_PROGRESSDATA, &data);

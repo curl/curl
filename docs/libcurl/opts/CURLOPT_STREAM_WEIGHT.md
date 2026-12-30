@@ -13,6 +13,8 @@ See-also:
 Protocol:
   - HTTP
 Added-in: 7.46.0
+Example:
+  - http-stream-weight.c
 ---
 
 # NAME

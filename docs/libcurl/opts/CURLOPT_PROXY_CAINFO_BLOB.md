@@ -21,6 +21,8 @@ TLS-backend:
   - Rustls
   - Schannel
 Added-in: 7.77.0
+Example:
+  - proxy-tls-blob.c
 ---
 
 # NAME

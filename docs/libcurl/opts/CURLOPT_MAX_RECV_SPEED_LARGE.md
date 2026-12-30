@@ -11,6 +11,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.15.5
+Example:
+  - limit-rate.c
 ---
 
 # NAME

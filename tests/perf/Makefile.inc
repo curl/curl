@@ -50,6 +50,7 @@ TESTS_C = \
   dateparser.c \
   findeasyopt.c \
   maprintf.c \
+  mimeenc.c \
   numparser.c \
   respheaders.c \
   simpleformat.c \

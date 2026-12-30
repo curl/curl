@@ -1200,7 +1200,7 @@ static CURLcode sftp_quote_stat(struct Curl_easy *data,
   if(!strncmp(cmd, "chgrp", 5)) {
     const char *p = sshc->quote_path1;
     curl_off_t gid;
-    if(!curlx_str_number(&p, &gid, ULONG_MAX)) {
+    if(!curlx_str_number(&p, &gid, UINT_MAX)) {
       sshp->quote_attrs.gid = (unsigned long)gid;
       sshp->quote_attrs.flags = LIBSSH2_SFTP_ATTR_UIDGID;
     }
@@ -1224,7 +1224,7 @@ static CURLcode sftp_quote_stat(struct Curl_easy *data,
   else if(!strncmp(cmd, "chown", 5)) {
     const char *p = sshc->quote_path1;
     curl_off_t uid;
-    if(!curlx_str_number(&p, &uid, ULONG_MAX)) {
+    if(!curlx_str_number(&p, &uid, UINT_MAX)) {
       sshp->quote_attrs.uid = (unsigned long)uid;
       sshp->quote_attrs.flags = LIBSSH2_SFTP_ATTR_UIDGID;
     }
@@ -3302,6 +3302,13 @@ static CURLcode ssh_block_statemach(struct Curl_easy *data,
                               (!left_ms || left_ms > 1000) ? 1000 : left_ms);
     }
   }
+
+  /* If graceful disconnect stopped early, end socket I/O before freeing
+     the session. Otherwise the nonblocking cleanup can still need a peer
+     reply and return EAGAIN with the session allocated. */
+  if(disconnect && sshc->ssh_session &&
+     data->conn->chain.sock != CURL_SOCKET_BAD)
+    (void)shutdown(data->conn->chain.sock, SHUT_RDWR);
 
   return result;
 }

@@ -11,6 +11,9 @@ See-also:
 Protocol:
   - All
 Added-in: 7.17.1
+Example:
+  - block_ip.c
+  - externalsocket.c
 ---
 
 # NAME

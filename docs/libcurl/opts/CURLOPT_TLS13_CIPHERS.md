@@ -19,6 +19,8 @@ TLS-backend:
   - mbedTLS
   - Rustls
 Added-in: 7.61.0
+Example:
+  - tls-ciphers.c
 ---
 
 # NAME

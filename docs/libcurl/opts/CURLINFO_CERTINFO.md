@@ -16,6 +16,8 @@ TLS-backend:
   - Schannel
   - Rustls
 Added-in: 7.19.1
+Example:
+  - certinfo.c
 ---
 
 # NAME

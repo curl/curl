@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP GET
+-o
+--next
+</keywords>
+</info>
+
+<reply>
+<data crlf="headers" nocheck="yes">
+HTTP/1.1 200 OK
+Content-Length: 3
+
+OK
+</data>
+</reply>
+
+<client>
+<server>
+http
+</server>
+<name>
+more -o options than URLs, then --next with another URL
+</name>
+<command option="no-output">
+http://%HOSTIP:%HTTPPORT/first/%TESTNUMBER -o %LOGDIR/%TESTNUMBER-1 -o %LOGDIR/%TESTNUMBER-2 --next http://%HOSTIP:%HTTPPORT/second/%TESTNUMBER
+</command>
+</client>
+
+<verify>
+<stdout>
+OK
+</stdout>
+<protocol crlf="headers">
+GET /first/%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+User-Agent: curl/%VERSION
+Accept: */*
+
+GET /second/%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+User-Agent: curl/%VERSION
+Accept: */*
+
+</protocol>
+</verify>
+</testcase>

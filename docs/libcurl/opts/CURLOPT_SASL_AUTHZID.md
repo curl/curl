@@ -11,6 +11,10 @@ See-also:
 Protocol:
   - IMAP
 Added-in: 7.66.0
+Example:
+  - imap-authzid.c
+  - pop3-authzid.c
+  - smtp-authzid.c
 ---
 
 # NAME

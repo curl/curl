@@ -2347,8 +2347,10 @@ static CURLcode ftp_do_more(struct Curl_easy *data, domore *more)
       }
 
       result = ftp_statemach(data, ftpc, &complete);
-      if(complete)
-        *more = DOMORE_DONE;
+      /* As for the upload: this may be complete while still waiting on the
+       * data connection. */
+      *more = (!ftpc->wait_data_conn && complete) ?
+        DOMORE_DONE : DOMORE_INCOMPLETE;
     }
     return result;
   }
@@ -4760,8 +4762,9 @@ bool Curl_ftp_conn_matches(struct Curl_easy *data,
   switch(data->set.use_ssl) {
   case CURLUSESSL_TRY:
     /* A transfer that only "tries" SSL, is compatible with a connection
-     * of similar or stricter SSL use setting. */
-    return (cftpc->use_ssl != CURLUSESSL_NONE);
+     * that tried or required it for both control and data. */
+    return (cftpc->use_ssl == CURLUSESSL_TRY) ||
+           (cftpc->use_ssl == CURLUSESSL_ALL);
   default:
     return (data->set.use_ssl == cftpc->use_ssl);
   }

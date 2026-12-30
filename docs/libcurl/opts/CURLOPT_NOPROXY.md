@@ -11,6 +11,8 @@ See-also:
   - CURLOPT_PROXYAUTH (3)
   - CURLOPT_PROXYTYPE (3)
 Added-in: 7.19.4
+Example:
+  - proxy-auth.c
 ---
 
 # NAME

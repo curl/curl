@@ -1273,10 +1273,8 @@ static ParameterError parse_ech(struct OperationConfig *config,
         curlx_free(tmpcfg);
         if(!tmp)
           return PARAM_NO_MEM;
-        config->ech_config = curlx_strdup(tmp);
+        err = getstr(&config->ech_config, tmp, DENY_BLANK);
         curl_free(tmp);
-        if(!config->ech_config)
-          return PARAM_NO_MEM;
       }
     } /* file done */
   }
@@ -1706,6 +1704,7 @@ static ParameterError parse_upload_flags(struct OperationConfig *config,
     }
 
     if(!map->name) {
+      errorf("unknown upload flag '%.*s'", (int)len, flag);
       err = PARAM_OPTION_UNKNOWN;
       break;
     }
@@ -3091,6 +3090,11 @@ ParameterError getparameter(const char *flag, /* f or -long-flag */
         cleanarg(CURL_UNCONST(nextarg));
     }
     else {
+      if(!consumearg) {
+        /* --option=value for an option that takes no argument */
+        err = PARAM_GOT_EXTRA_PARAMETER;
+        break;
+      }
       if(a->desc & ARG_DEPR) {
         opt_depr(a);
         break;

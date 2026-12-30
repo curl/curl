@@ -13,6 +13,8 @@ See-also:
 Protocol:
   - WS
 Added-in: 8.16.0
+Example:
+  - websocket-updown.c
 ---
 
 # NAME

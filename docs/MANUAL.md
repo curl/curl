@@ -56,7 +56,7 @@ password-protected) to authenticate:
 Get a file from an SSH server using SCP using a private key
 (password-protected) to authenticate:
 
-    curl -u username: --key ~/.ssh/id_rsa --pass private_key_password
+    curl -u username: --key ~/.ssh/id_rsa --pass private_key_password \
       scp://example.com/~/file.txt
 
 Get the main page from an IPv6 web server:
@@ -175,8 +175,8 @@ curl supports the `-u`, `-Q` and `--ftp-account` options that can be used to
 set up transfers through many FTP proxies. For example, a file can be uploaded
 to a remote FTP server using a Blue Coat FTP proxy with the options:
 
-    curl -u "username@ftp.server.example Proxy-Username:Remote-Pass"
-      --ftp-account Proxy-Password --upload-file local-file
+    curl -u "username@ftp.server.example Proxy-Username:Remote-Pass" \
+      --ftp-account Proxy-Password --upload-file local-file \
       ftp://my-ftp.proxy.example:21/remote/upload/path/
 
 See the manual for your FTP proxy to determine the form it expects to set up
@@ -187,7 +187,7 @@ transfers, and curl's `-v` option to see exactly what curl is sending.
 Get a key file and install it as a trusted one (when on a system that uses
 `apt` for package management):
 
-    curl -L https://apt.example.org/llvm-snapshot.gpg.key | sudo tee
+    curl -L https://apt.example.org/llvm-snapshot.gpg.key | sudo tee \
       /etc/apt/trusted.gpg.d/llvm-snapshot.asc >/dev/null
 
 The '|' pipes the output to stdin. `tee` reads from stdin.
@@ -334,7 +334,7 @@ We want to enter user `foobar` with password `12345`.
 
 To post to this, you would enter a curl command line like:
 
-    curl -d "user=foobar&pass=12345&id=blablabla&ding=submit"
+    curl -d "user=foobar&pass=12345&id=blablabla&ding=submit" \
       https://example.com/post.cgi
 
 While `-d` uses the application/x-www-form-urlencoded mime-type, generally
@@ -348,7 +348,7 @@ filename. You can also post the contents of several files in one field.  For
 example, the field name `coolfiles` is used to send three files, with
 different content types using the following syntax:
 
-    curl -F "coolfiles=@fil1.gif;type=image/gif,fil2.txt,fil3.html"
+    curl -F "coolfiles=@fil1.gif;type=image/gif,fil2.txt,fil3.html" \
       https://www.example.com/postit.cgi
 
 If the content-type is not specified, curl tries to guess from the file
@@ -364,8 +364,8 @@ favorite browser, you have to read the HTML source of the form page and find
 the names of the input fields. In our example, the input field names are
 `file`, `yourname` and `filedescription`.
 
-    curl -F "file=@cooltext.txt" -F "yourname=Daniel"
-      -F "filedescription=Cool text file with cool text inside"
+    curl -F "file=@cooltext.txt" -F "yourname=Daniel" \
+      -F "filedescription=Cool text file with cool text inside" \
       https://www.example.com/postit.cgi
 
 To send two files in one post you can do it in two ways:
@@ -430,7 +430,7 @@ headers that looks like `Set-Cookie: <data>` where the data part then
 typically contains a set of `NAME=VALUE` pairs (separated by semicolons `;`
 like `NAME1=VALUE1; NAME2=VALUE2;`). The server can also specify for what path
 the cookie should be used for (by specifying `path=value`), when the cookie
-should expire (`expire=DATE`), for what domain to use it (`domain=NAME`) and
+should expire (`expires=DATE`), for what domain to use it (`domain=NAME`) and
 if it should be used on secure connections only (`secure`).
 
 If you have received a page from a server that contains a header like:
@@ -450,7 +450,7 @@ curl also has the ability to use previously received cookies in following
 sessions. If you get cookies from a server and store them in a file in a
 manner similar to:
 
-    curl --dump-header headers www.example.com
+    curl --dump-header headers.txt www.example.com
 
 ... you can then in a second connect to that (or another) site, use the
 cookies from the `headers.txt` file like:

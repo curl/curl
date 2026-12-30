@@ -9,6 +9,12 @@ See-also:
 Protocol:
   - All
 Added-in: 7.4.1
+Example:
+  - certinfo.c
+  - chkspeed.c
+  - getinfo.c
+  - getredirect.c
+  - getreferrer.c
 ---
 
 # NAME
@@ -294,7 +300,8 @@ RTSP CSeq last received. See CURLINFO_RTSP_CSEQ_RECV(3)
 
 ## CURLINFO_RTSP_SERVER_CSEQ
 
-The RTSP server CSeq that is expected next. See CURLINFO_RTSP_SERVER_CSEQ(3)
+(**Deprecated**) Always returns zero. See
+CURLINFO_RTSP_SERVER_CSEQ(3)
 
 ## CURLINFO_RTSP_SESSION_ID
 

@@ -14,6 +14,12 @@ Protocol:
   - SMTP
   - IMAP
 Added-in: 7.56.0
+Example:
+  - mime-cb.c
+  - mime-options.c
+  - multi-post.c
+  - postit2.c
+  - smtp-mime.c
 ---
 
 # NAME
@@ -67,6 +73,7 @@ int main(void)
       curl_mime_filedata(part, "curl.png");
 
       /* Set the form info */
+      curl_easy_setopt(curl, CURLOPT_URL, "https://example.com");
       curl_easy_setopt(curl, CURLOPT_MIMEPOST, multipart);
 
       result = curl_easy_perform(curl); /* post away */

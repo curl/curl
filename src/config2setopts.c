@@ -718,7 +718,7 @@ static CURLcode http_setopts(struct OperationConfig *config, CURL *curl,
 
   if(!result)
     result = cookie_setopts(config, curl);
-  if(result)
+  if(setopt_bad(result))
     return result;
   /* Enable header separation when using a proxy with HTTPS or proxytunnel
    * to prevent --header content from leaking into CONNECT requests */
@@ -898,7 +898,8 @@ static CURLcode check_post_resume(struct OperationConfig *config)
   return CURLE_OK;
 }
 
-static CURLcode setopt_post(struct OperationConfig *config, CURL *curl)
+static CURLcode setopt_post(struct OperationConfig *config,
+                            struct per_transfer *per, CURL *curl)
 {
   CURLcode result = CURLE_OK;
   switch(config->httpreq) {
@@ -912,14 +913,11 @@ static CURLcode setopt_post(struct OperationConfig *config, CURL *curl)
     }
     break;
   case TOOL_HTTPREQ_MIMEPOST:
-    /* free previous remainders */
-    curl_mime_free(config->mimepost);
-    config->mimepost = NULL;
     result = check_post_resume(config);
     if(!result) {
-      result = tool2curlmime(curl, config->mimeroot, &config->mimepost);
+      result = tool2curlmime(curl, config->mimeroot, &per->mimepost);
       if(!result)
-        result = my_setopt_mimepost(curl, CURLOPT_MIMEPOST, config->mimepost);
+        result = my_setopt_mimepost(curl, CURLOPT_MIMEPOST, per->mimepost);
     }
     break;
   default:
@@ -997,7 +995,7 @@ static CURLcode transfer_setopts(struct OperationConfig *config,
   my_setopt_ptr(curl, CURLOPT_ERRORBUFFER, per->errorbuffer);
   my_setopt_long(curl, CURLOPT_TIMEOUT_MS, config->timeout_ms);
 
-  result = setopt_post(config, curl);
+  result = setopt_post(config, per, curl);
   if(result)
     return result;
 
@@ -1042,7 +1040,7 @@ static CURLcode protocol_setopts(struct OperationConfig *config,
   result = http_setopts(config, curl, use_proto);
   if(!result)
     result = ftp_setopts(config, curl, use_proto);
-  if(result)
+  if(setopt_bad(result))
     return result;
 
   result = ssh_setopts(config, curl);
@@ -1051,7 +1049,7 @@ static CURLcode protocol_setopts(struct OperationConfig *config,
 
   if(feature_ssl) {
     result = ssl_ca_setopts(config, curl);
-    if(!result)
+    if(!setopt_bad(result))
       result = ssl_setopts(config, curl);
     if(setopt_bad(result))
       return result;

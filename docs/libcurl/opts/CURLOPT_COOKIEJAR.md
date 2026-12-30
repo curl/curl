@@ -11,6 +11,8 @@ See-also:
 Protocol:
   - HTTP
 Added-in: 7.9
+Example:
+  - cookiejar.c
 ---
 
 # NAME

@@ -79,9 +79,9 @@ static int multiply(curl_off_t *amount, curl_off_t with)
     if(__builtin_mul_overflow(*amount, with, &sum))
       return 1;
 #else
+    if(*amount > CURL_OFF_T_MAX / with)
+      return 1;
     sum = *amount * with;
-    if(sum / with != *amount)
-      return 1; /* did not fit, bail out */
 #endif
   }
   *amount = sum;

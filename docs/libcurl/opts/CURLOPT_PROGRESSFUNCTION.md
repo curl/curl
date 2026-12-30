@@ -11,6 +11,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.1
+Example:
+  - ephiperfifo.c
 ---
 
 # NAME
@@ -110,6 +112,8 @@ int main(void)
   CURL *curl = curl_easy_init();
   if(curl) {
     CURLcode result;
+    curl_easy_setopt(curl, CURLOPT_URL, "https://example.com");
+
     /* pass struct to callback */
     curl_easy_setopt(curl, CURLOPT_PROGRESSDATA, &data);
     curl_easy_setopt(curl, CURLOPT_PROGRESSFUNCTION, progress_callback);

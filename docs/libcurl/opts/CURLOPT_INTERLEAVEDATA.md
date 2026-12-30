@@ -10,6 +10,8 @@ See-also:
   - CURLOPT_INTERLEAVEFUNCTION (3)
   - CURLOPT_RTSP_REQUEST (3)
 Added-in: 7.20.0
+Example:
+  - rtsp-interleave.c
 ---
 
 # NAME
@@ -57,6 +59,7 @@ int main(void)
   CURL *curl = curl_easy_init();
   if(curl) {
     CURLcode result;
+    curl_easy_setopt(curl, CURLOPT_URL, "rtsp://example.com/");
     curl_easy_setopt(curl, CURLOPT_INTERLEAVEFUNCTION, rtp_write);
     curl_easy_setopt(curl, CURLOPT_INTERLEAVEDATA, &rtp_data);
 

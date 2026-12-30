@@ -1279,25 +1279,25 @@ Here is an example building an email message with an inline plain/html text
 alternative and a file attachment encoded in base64:
 
 ~~~c
-    curl_mime *message = curl_mime_init(handle);
+    curl_mime *mime = curl_mime_init(handle);
 
     /* The inline part is an alternative proposing the html and the text
        versions of the email. */
     curl_mime *alt = curl_mime_init(handle);
 
-    /* HTML message. */
+    /* Text message. */
     curl_mimepart *part = curl_mime_addpart(alt);
+    curl_mime_data(part, "This is plain text message",
+                         CURL_ZERO_TERMINATED);
+
+    /* HTML message. */
+    part = curl_mime_addpart(alt);
     curl_mime_data(part, "<html><body><p>This is HTML</p></body></html>",
                          CURL_ZERO_TERMINATED);
     curl_mime_type(part, "text/html");
 
-    /* Text message. */
-    part = curl_mime_addpart(alt);
-    curl_mime_data(part, "This is plain text message",
-                         CURL_ZERO_TERMINATED);
-
     /* Create the inline part. */
-    part = curl_mime_addpart(message);
+    part = curl_mime_addpart(mime);
     curl_mime_subparts(part, alt);
     curl_mime_type(part, "multipart/alternative");
     struct curl_slist *headers = curl_slist_append(NULL,
@@ -1305,7 +1305,7 @@ alternative and a file attachment encoded in base64:
     curl_mime_headers(part, headers, TRUE);
 
     /* Add the attachment. */
-    part = curl_mime_addpart(message);
+    part = curl_mime_addpart(mime);
     curl_mime_filedata(part, "manual.pdf");
     curl_mime_encoder(part, "base64");
 

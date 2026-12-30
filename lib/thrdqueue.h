@@ -65,7 +65,8 @@ CURLcode Curl_thrdq_create(struct curl_thrdq **ptqueue,
 /* Destroy the queue, free all queued items unprocessed and destroy
  * the thread pool used.
  * @param join TRUE when thread pool shall be joined. FALSE for
- *             detaching any running threads.
+ *             detaching threads that are processing an item. All
+ *             others end without delay and are always joined.
  */
 void Curl_thrdq_destroy(struct curl_thrdq *tqueue, bool join);
 

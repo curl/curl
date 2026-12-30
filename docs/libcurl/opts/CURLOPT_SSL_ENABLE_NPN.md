@@ -12,6 +12,7 @@ Protocol:
 TLS-backend:
   - All
 Added-in: 7.36.0
+Deprecated-in: 7.86.0
 ---
 
 # NAME

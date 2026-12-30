@@ -11,6 +11,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.45.0
+Example:
+  - default-scheme.c
 ---
 
 # NAME

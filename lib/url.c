@@ -1202,6 +1202,10 @@ static CURLcode hsts_upgrade(struct Curl_easy *data,
     CURLcode result;
 
     uc = curl_url_set(uh, CURLUPART_SCHEME, "https", 0);
+    /* RFC 6797 section 8.3: port 80 becomes 443, other ports are kept. Drop
+       it from the URL to get the default port. */
+    if(!uc && !port_override && (data->state.origin->port == PORT_HTTP))
+      uc = curl_url_set(uh, CURLUPART_PORT, NULL, 0);
     if(uc)
       return Curl_uc_to_curlcode(uc);
     Curl_bufref_free(&data->state.url);

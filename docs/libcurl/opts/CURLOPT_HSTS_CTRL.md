@@ -12,6 +12,8 @@ See-also:
   - CURLOPT_HSTS (3)
   - CURLOPT_RESOLVE (3)
 Added-in: 7.74.0
+Example:
+  - hsts-preload.c
 ---
 
 # NAME
@@ -65,6 +67,7 @@ int main(void)
   CURL *curl = curl_easy_init();
   if(curl) {
     CURLcode result;
+    curl_easy_setopt(curl, CURLOPT_URL, "https://example.com");
     /* enable HSTS */
     curl_easy_setopt(curl, CURLOPT_HSTS_CTRL, CURLHSTS_ENABLE);
     /* specify where to store the HSTS cache */

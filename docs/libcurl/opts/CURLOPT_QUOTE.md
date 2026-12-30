@@ -13,6 +13,8 @@ Protocol:
   - FTP
   - SFTP
 Added-in: 7.1
+Example:
+  - ftp-quote.c
 ---
 
 # NAME
@@ -65,7 +67,8 @@ example, rename with sftp using a quote command like this:
 
 For SFTP, filenames must be provided within double quotes to embed spaces,
 backslashes, quotes or double quotes. Within double quotes the following
-escape sequences are available for that purpose: \\, \", and \'.
+escape sequences are available for that purpose: **\\\\**, **\\"**, and
+**\\'**.
 
 # SFTP commands
 

@@ -793,15 +793,16 @@ void ourWriteOut(struct OperationConfig *config, struct per_transfer *per,
           }
           vlen = end - ptr;
 
-          curlx_dyn_reset(&name);
-          if(!curlx_dyn_addn(&name, ptr, vlen)) {
+          /* a name too long for the buffer cannot be a known one */
+          if(vlen < MAX_WRITEOUT_NAME_LENGTH) {
+            curlx_dyn_reset(&name);
+            if(curlx_dyn_addn(&name, ptr, vlen))
+              break;
             find.name = curlx_dyn_ptr(&name);
             wv = bsearch(&find,
                          variables, CURL_ARRAYSIZE(variables),
                          sizeof(variables[0]), matchvar);
           }
-          else
-            break;
           if(wv) {
             switch(wv->id) {
             case VAR_ONERROR:

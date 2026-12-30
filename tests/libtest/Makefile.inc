@@ -345,6 +345,7 @@ TESTS_C = \
   lib2579.c \
   lib2644.c \
   lib2700.c \
+  lib2727.c \
   lib2786.c \
   lib2805.c \
   lib2924.c \
@@ -374,10 +375,12 @@ TESTS_C = \
   lib3451.c \
   lib3452.c \
   lib3453.c \
+  lib3454.c \
   lib3595.c \
   lib3596.c \
   lib3598.c \
   lib3709.c \
   lib3992.c \
   lib5000.c \
-  lib5004.c
+  lib5004.c \
+  lib5041.c

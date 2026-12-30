@@ -450,17 +450,10 @@ static int read_field_headers(FILE *fp, struct curl_slist **pheaders)
   while(my_get_line(fp, &line, &error, NULL)) {
     const char *ptr = curlx_dyn_ptr(&line);
     size_t len = curlx_dyn_len(&line);
-    bool folded = FALSE;
-    if(ptr[0] == '#') /* comment */
-      continue;
-    else if(ptr[0] == ' ') /* a continuation from the line before */
-      folded = TRUE;
-    /* trim off trailing CRLFs and whitespaces */
-    while(len && (ISNEWLINE(ptr[len - 1]) || ISBLANK(ptr[len - 1])))
+    bool folded = (ptr[0] == ' '); /* a continuation from the line before */
+    /* trim off trailing whitespace */
+    while(len && ISBLANK(ptr[len - 1]))
       len--;
-
-    if(!len)
-      continue;
     curlx_dyn_setlen(&line, len); /* set the new length */
 
     if(folded && *pheaders) {

@@ -12,6 +12,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.10
+Example:
+  - http2-download.c
 ---
 
 # NAME

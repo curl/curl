@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+SFTP
+</keywords>
+</info>
+
+<client>
+<features>
+libssh2
+!win32
+!torture
+</features>
+<server>
+sftp
+</server>
+<name>
+SFTP session cleanup after a timeout in remote open
+</name>
+<precheck>
+%PERL -MPOSIX -e 'unlink("%LOGDIR/fifo%TESTNUMBER"); POSIX::mkfifo("%LOGDIR/fifo%TESTNUMBER", 0600) or die $!'
+</precheck>
+<command>
+--max-time 2 --key %LOGDIR/server/curl_client_key --pubkey %LOGDIR/server/curl_client_key.pub -u %USER: sftp://%HOSTIP:%SSHPORT%SFTP_PWD/%LOGDIR/fifo%TESTNUMBER --insecure
+</command>
+</client>
+
+<verify>
+<errorcode>
+28
+</errorcode>
+<postcheck>
+%PERL -MFcntl -e 'sysopen(my $f, "%LOGDIR/fifo%TESTNUMBER", O_WRONLY|O_NONBLOCK) and close($f); unlink("%LOGDIR/fifo%TESTNUMBER") or die $!'
+</postcheck>
+</verify>
+</testcase>

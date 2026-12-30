@@ -12,6 +12,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.15.4
+Example:
+  - multi-legacy.c
 ---
 
 # NAME

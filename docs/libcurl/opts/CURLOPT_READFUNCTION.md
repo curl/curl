@@ -14,6 +14,11 @@ See-also:
 Protocol:
   - All
 Added-in: 7.1
+Example:
+  - anyauthput.c
+  - ftpupload.c
+  - post-callback.c
+  - websocket-updown.c
 ---
 
 # NAME
@@ -108,6 +113,8 @@ int main(int argc, char *argv[])
 
   CURL *curl = curl_easy_init();
   if(curl) {
+    curl_easy_setopt(curl, CURLOPT_URL, "https://example.com");
+    curl_easy_setopt(curl, CURLOPT_UPLOAD, 1L);
     /* set callback to use */
     curl_easy_setopt(curl, CURLOPT_READFUNCTION, read_callback);
 

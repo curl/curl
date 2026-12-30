@@ -76,7 +76,6 @@
 /* Machine states. */
 typedef enum {
   OLDAP_STOP,           /* Do nothing state, stops the state machine */
-  OLDAP_SSL,            /* Performing SSL handshake. */
   OLDAP_STARTTLS,       /* STARTTLS request sent. */
   OLDAP_TLS,            /* Performing TLS handshake. */
   OLDAP_MECHS,          /* Get SASL authentication mechanisms. */
@@ -133,7 +132,6 @@ static void oldap_state(struct Curl_easy *data, struct ldapconninfo *li,
   /* for debug purposes */
   static const char * const names[] = {
     "STOP",
-    "SSL",
     "STARTTLS",
     "TLS",
     "MECHS",
@@ -738,11 +736,7 @@ static CURLcode oldap_connect(struct Curl_easy *data, bool *done)
   }
 
 #ifdef USE_SSL
-  if(oldap_scheme == &Curl_scheme_ldaps) {
-    oldap_state(data, li, OLDAP_SSL);
-    goto out;
-  }
-  else if(data->set.use_ssl) {
+  if(data->set.use_ssl && !Curl_conn_is_ssl(conn)) {
     result = oldap_perform_starttls(data);
     if(!result || data->set.use_ssl != CURLUSESSL_TRY)
       goto out;
@@ -922,7 +916,7 @@ static CURLcode oldap_connecting(struct Curl_easy *data, bool *done)
     return CURLE_FAILED_INIT;
 
   CF_DATA_SAVE(save, li, data);
-  if(li->state != OLDAP_SSL && li->state != OLDAP_TLS) {
+  if(li->state != OLDAP_TLS) {
     /* Get response to last command. */
     rc = oldap_result(li, li->msgid, &msg);
     switch(rc) {
@@ -970,14 +964,6 @@ static CURLcode oldap_connecting(struct Curl_easy *data, bool *done)
   switch(li->state) {
 
 #ifdef USE_SSL
-  case OLDAP_SSL:
-    if(li->sasl.prefmech != SASL_AUTH_NONE) {
-      result = oldap_perform_mechs(data);
-    }
-    else {
-      result = oldap_perform_bind(data, OLDAP_BIND);
-    }
-    break;
   case OLDAP_STARTTLS:
     if(code != LDAP_SUCCESS) {
       if(data->set.use_ssl != CURLUSESSL_TRY)
@@ -1304,7 +1290,7 @@ static CURLcode oldap_recv(struct Curl_easy *data,
         result = client_write(data, STRCONST("\t"), bv.bv_val, bv.bv_len,
                               STRCONST(":"));
         if(result)
-          goto out;
+          break;
 
         if(!binary)
           binval = oldap_str_needs_base64(bvals[i].bv_val, bvals[i].bv_len);

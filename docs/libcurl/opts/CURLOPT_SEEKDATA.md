@@ -14,6 +14,8 @@ Protocol:
   - HTTP
   - SFTP
 Added-in: 7.18.0
+Example:
+  - anyauthput.c
 ---
 
 # NAME

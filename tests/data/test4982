@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+DICT
+</keywords>
+</info>
+
+<reply>
+</reply>
+
+<client>
+<server>
+dict
+</server>
+<features>
+dict
+</features>
+<name>
+DICT database with a space is escaped
+</name>
+<command>
+dict://%HOSTIP:%DICTPORT/DEFINE:word:db%20INJECTED%20arg
+</command>
+</client>
+
+<verify>
+<strip>
+^CLIENT libcurl .*
+</strip>
+<protocol crlf="yes">
+DEFINE db\ INJECTED\ arg word
+QUIT
+</protocol>
+</verify>
+</testcase>

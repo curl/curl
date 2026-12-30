@@ -454,6 +454,7 @@ typedef enum {
   EXPIRE_ALPN_EYEBALLS,
   EXPIRE_SHUTDOWN,
   EXPIRE_SERVER_RESPONSE,
+  EXPIRE_MQTT_PING,
   EXPIRE_LAST /* not an actual timer, used as a marker only */
 } expire_id;
 
@@ -564,7 +565,6 @@ struct UrlState {
   uint8_t rtp_channel_mask[32]; /* for the correctness checking of the
                                          interleaved data */
   uint32_t rtsp_next_client_CSeq; /* the session's next client CSeq */
-  uint32_t rtsp_next_server_CSeq; /* the session's next server CSeq */
   uint32_t rtsp_CSeq_recv; /* most recent CSeq received */
 #endif
 

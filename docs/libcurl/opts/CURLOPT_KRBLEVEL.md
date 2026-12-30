@@ -9,6 +9,7 @@ See-also:
 Protocol:
   - FTP
 Added-in: 7.16.4
+Deprecated-in: 8.17.0
 ---
 
 # NAME

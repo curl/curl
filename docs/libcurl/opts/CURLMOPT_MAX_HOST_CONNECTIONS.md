@@ -10,6 +10,9 @@ See-also:
 Protocol:
   - All
 Added-in: 7.30.0
+Example:
+  - crawler.c
+  - http2-upload.c
 ---
 
 # NAME

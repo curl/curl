@@ -38,6 +38,7 @@
 #include "rand.h"
 #include "cfilters.h"
 #include "connect.h"
+#include "multiif.h"
 
 /* first byte is command.
    second byte is for flags. */
@@ -845,15 +846,11 @@ static CURLcode mqtt_ping(struct Curl_easy *data)
 {
   struct MQTT *mq = Curl_meta_get(data, CURL_META_MQTT_EASY);
   CURLcode result = CURLE_OK;
-  struct connectdata *conn = data->conn;
-  struct mqtt_conn *mqtt = Curl_conn_meta_get(conn, CURL_META_MQTT_CONN);
 
-  if(!mqtt || !mq)
+  if(!mq)
     return CURLE_FAILED_INIT;
 
-  if((mqtt->state == MQTT_FIRST || mqtt->state == MQTT_PUB_REMAIN) &&
-     !mq->pingsent &&
-     data->set.upkeep_interval_ms > 0) {
+  if(!mq->pingsent && data->set.upkeep_interval_ms > 0) {
     struct curltime t = *Curl_pgrs_now(data);
     timediff_t diff = curlx_ptimediff_ms(&t, &mq->lastTime);
 
@@ -868,6 +865,9 @@ static CURLcode mqtt_ping(struct Curl_easy *data)
       }
       infof(data, "mqtt_ping: sent ping request.");
     }
+    else /* wake up when the ping is due, also without any traffic */
+      Curl_expire_set(data, EXPIRE_MQTT_PING, data->set.upkeep_interval_ms,
+                      &mq->lastTime);
   }
   return result;
 }
@@ -896,10 +896,10 @@ static CURLcode mqtt_doing(struct Curl_easy *data, bool *done)
       return result;
   }
 
-  result = mqtt_ping(data);
-  /* Packet processing may send more output, so finish PINGREQ first. */
-  if(result || curlx_dyn_len(&mq->sendbuf))
-    return result;
+  /* Do not read or ping while receiving is paused. Unpausing makes the
+     transfer run again. */
+  if(mqtt->state < MQTT_POST_DRAIN && Curl_xfer_recv_is_paused(data))
+    return CURLE_OK;
 
   infof(data, "mqtt_doing: state [%d]", (int)mqtt->state);
   switch(mqtt->state) {
@@ -1026,6 +1026,11 @@ static CURLcode mqtt_doing(struct Curl_easy *data, bool *done)
 
   if(result == CURLE_AGAIN)
     result = CURLE_OK;
+  /* A queued packet tail has to go out before a PINGREQ. The write callback
+     might have paused the transfer. */
+  if(!result && !*done && !curlx_dyn_len(&mq->sendbuf) &&
+     !Curl_xfer_recv_is_paused(data))
+    result = mqtt_ping(data);
   return result;
 }
 

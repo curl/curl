@@ -11,6 +11,7 @@ See-also:
 Protocol:
   - RTSP
 Added-in: 7.20.0
+Deprecated-in: 8.25.0
 ---
 
 # NAME
@@ -27,9 +28,7 @@ CURLcode curl_easy_setopt(CURL *handle, CURLOPT_RTSP_SERVER_CSEQ, long cseq);
 
 # DESCRIPTION
 
-Pass a long to set the CSEQ number to expect for the next RTSP Server to
-Client request. **NOTE**: this feature (listening for Server requests) is
-unimplemented.
+This option is deprecated. It does nothing.
 
 # DEFAULT
 
@@ -52,6 +51,10 @@ int main(void)
   }
 }
 ~~~
+
+# DEPRECATED
+
+This option was deprecated in 8.25.0.
 
 # %AVAILABILITY%
 

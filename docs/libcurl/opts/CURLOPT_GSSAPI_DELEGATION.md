@@ -10,6 +10,8 @@ See-also:
   - CURLOPT_HTTPAUTH (3)
   - CURLOPT_PROXYAUTH (3)
 Added-in: 7.22.0
+Example:
+  - gssapi-delegation.c
 ---
 
 # NAME

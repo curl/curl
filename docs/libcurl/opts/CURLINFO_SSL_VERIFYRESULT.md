@@ -14,6 +14,8 @@ TLS-backend:
   - OpenSSL
   - GnuTLS
 Added-in: 7.5
+Example:
+  - getinfo-tls.c
 ---
 
 # NAME

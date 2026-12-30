@@ -14,6 +14,9 @@ Protocol:
   - SMTP
   - LDAP
 Added-in: 7.10.8
+Example:
+  - crawler.c
+  - getredirect.c
 ---
 
 # NAME

@@ -42,7 +42,7 @@ env:
   OPENSSH_WINDOWS_SHA256_ARM64: d2b1928225479fec9e0c938f527fdb5ed676446cca1bbcc5af84aca1f272842e
   OPENSSH_WINDOWS_SHA256_WIN64: b67ff8becd203502190ec42ac7787c24c2cd3325ed7700485fe7a1c83d2a7957
   # renovate: datasource=github-tags depName=mtrojnar/stunnel versioning=semver-coerced extractVersion=^stunnel-(?<version>.+)$
-  STUNNEL_VERSION: 5.82
+  STUNNEL_VERSION: 5.83
 
 jobs:
   build-cache:
@@ -213,6 +213,7 @@ jobs:
           PATH=/usr/bin:/cygdrive/c/my-stunnel/bin
           TFLAGS="-j8 ${TFLAGS}"
           if [ -x "$(cygpath "${SYSTEMROOT}/System32/curl.exe")" ]; then
+            "$(cygpath "${SYSTEMROOT}/System32/curl.exe")" --disable --version
             TFLAGS+=" -vc $(cygpath "${SYSTEMROOT}/System32/curl.exe")"
           fi
           if [ "${MATRIX_BUILD}" = 'cmake' ]; then
@@ -261,8 +262,8 @@ jobs:
               config: '--with-openssl --enable-httpsig' }
           # MinGW
           - { name: 'default',
-              build: 'autotools', sys: 'clang64'   , env: 'clang-x86_64' , tflags: 'skiprun',
-              config: '--enable-debug --with-openssl --disable-threaded-resolver --enable-static --without-zlib --enable-ares' }
+              build: 'autotools', sys: 'clang64'   , env: 'clang-x86_64' , tflags: '', openssh: 'msys',
+              config: '--enable-debug --with-openssl --disable-threaded-resolver --enable-static --without-zlib --enable-ares --enable-httpsig' }
           - { name: 'wolfssl U',
               build: 'autotools', sys: 'ucrt64'    , env: 'ucrt-x86_64'  , tflags: '', openssh: 'msys',
               config: '--enable-debug --with-wolfssl --enable-windows-unicode --enable-static --disable-shared --enable-ca-native' }
@@ -299,10 +300,10 @@ jobs:
               config: '-DENABLE_DEBUG=ON  -DBUILD_SHARED_LIBS=ON  -DCURL_USE_SCHANNEL=ON -DCURL_USE_WOLFSSL=ON -DENABLE_UNICODE=ON -DCURL_DISABLE_HTTPSIG=OFF' }
       fail-fast: false
     steps:
-      - name: 'filesystems'
-        if: ${{ matrix.sys != 'msys' }}
+      - name: 'system info'
         shell: pwsh
-        run: 'Get-Volume | ? DriveLetter -in C,D | % { "$($_.DriveLetter): $($_.FileSystem)" }'
+        run: |
+          & "$env:SYSTEMROOT\System32\curl.exe" --disable --version
 
       - name: 'preinstalled tools'
         shell: bash
@@ -520,9 +521,6 @@ jobs:
           fi
           if [ "${MATRIX_OPENSSH}" != 'msys' ]; then  # OpenSSH-Windows*
             TFLAGS+=' ~601 ~603 ~617 ~619 ~621 ~641 ~665 ~2004 ~3022'  # SCP
-            if [[ "${MATRIX_CONFIG} " = *'-DCURL_USE_LIBSSH=ON'* ]]; then
-              TFLAGS+=' ~614'  # 'SFTP pre-quote chmod' SFTP, pre-quote, directory
-            fi
           fi
           if [ "${MATRIX_OPENSSH}" = 'OpenSSH-Windows' ]; then
             if [[ "${MATRIX_IMAGE}" = *'-arm'* ]]; then
@@ -532,6 +530,7 @@ jobs:
             fi
           fi
           if [ -x "$(cygpath "${SYSTEMROOT}/System32/curl.exe")" ]; then
+            "$(cygpath "${SYSTEMROOT}/System32/curl.exe")" --disable --version
             TFLAGS+=" -vc $(cygpath "${SYSTEMROOT}/System32/curl.exe")"
           fi
           PATH="$PATH:/c/my-stunnel/bin"
@@ -750,8 +749,9 @@ jobs:
           TFLAGS="-j8 ${TFLAGS}"
           TFLAGS+=' !498'  # 'Reject too large HTTP response headers on endless redirects' HTTP, HTTP GET (runtests detecting result code 2009 instead of 56 returned by curl)
           TFLAGS+=' ~3000 ~3001 ~3023 ~3024'  # 'HTTPS localhost, last subject alt name matches, CN does not match' HTTPS, HTTP GET, PEM certificate (returning 56)
-          if [ -x "$(cygpath "${SYSTEMROOT}/System32/curl.exe")" ]; then
-            TFLAGS+=" -vc $(cygpath "${SYSTEMROOT}/System32/curl.exe")"
+          if [ -x /c/msys64/usr/bin/curl.exe ]; then
+            /c/msys64/usr/bin/curl.exe --disable --version
+            TFLAGS+=' -vc /c/msys64/usr/bin/curl.exe'
           fi
           PATH="$PWD/bld/lib:$PATH:/c/my-stunnel/bin"
           cmake --build bld --target test-ci
@@ -1185,10 +1185,8 @@ jobs:
           fi
           if [ -n "${MATRIX_OPENSSH}" ]; then  # OpenSSH-Windows
             TFLAGS+=' ~601 ~603 ~617 ~619 ~621 ~641 ~665 ~2004'  # SCP
-            if [[ "${MATRIX_INSTALL_MSYS2} " = *'libssh '* || \
-                  "${MATRIX_INSTALL_VCPKG} " = *'libssh '* ]]; then
-              TFLAGS+=' ~614'  # 'SFTP pre-quote chmod' SFTP, pre-quote, directory
-            else
+            if [[ "${MATRIX_INSTALL_MSYS2} " != *'libssh '* && \
+                  "${MATRIX_INSTALL_VCPKG} " != *'libssh '* ]]; then
               TFLAGS+=' ~3022'  # 'SCP correct sha256 host key' SCP, server sha256 key check
             fi
           fi
@@ -1199,8 +1197,9 @@ jobs:
               PATH="/c/OpenSSH-Win64:$PATH"
             fi
           fi
-          if [ -x "$(cygpath "${SYSTEMROOT}/System32/curl.exe")" ]; then
-            TFLAGS+=" -vc $(cygpath "${SYSTEMROOT}/System32/curl.exe")"
+          if [ -x /c/msys64/usr/bin/curl.exe ]; then
+            /c/msys64/usr/bin/curl.exe --disable --version
+            TFLAGS+=' -vc /c/msys64/usr/bin/curl.exe'
           fi
           PATH="$PWD/bld/lib/${MATRIX_TYPE}:$(cygpath --unix "${VCPKG_INSTALLATION_ROOT}")/installed/${MATRIX_ARCH}-${MATRIX_PLAT}/${MATRIX_TYPE}/bin:$PATH:/c/my-stunnel/bin"
           cmake --build bld --config "${MATRIX_TYPE}" --target test-ci

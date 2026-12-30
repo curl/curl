@@ -17,6 +17,8 @@ TLS-backend:
   - OpenSSL
   - wolfSSL
 Added-in: 7.52.0
+Example:
+  - proxy-tls-verify.c
 ---
 
 # NAME

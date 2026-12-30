@@ -77,7 +77,7 @@ static char *unescape_word(const char *input)
   /* According to RFC2229 section 2.2, these letters need to be escaped with
      \[letter] */
   for(ptr = input; *ptr; ptr++) {
-    char ch = *ptr;
+    unsigned char ch = (unsigned char)*ptr;
     if((ch <= 32) || (ch == 127) ||
        (ch == '\'') || (ch == '\"') || (ch == '\\'))
       result = curlx_dyn_addn(&out, "\\", 1);
@@ -165,6 +165,8 @@ static CURLcode dict_do(struct Curl_easy *data, bool *done)
 {
   char *word;
   char *eword = NULL;
+  char *edatabase = NULL;
+  char *estrategy = NULL;
   char *ppath;
   char *database = NULL;
   char *strategy = NULL;
@@ -206,7 +208,11 @@ static CURLcode dict_do(struct Curl_easy *data, bool *done)
       infof(data, "lookup word is missing");
     }
     eword = unescape_word((!word || (*word == (char)0)) ? "default" : word);
-    if(!eword) {
+    edatabase = unescape_word((!database || (*database == (char)0)) ?
+                              "!" : database);
+    estrategy = unescape_word((!strategy || (*strategy == (char)0)) ?
+                              "." : strategy);
+    if(!eword || !edatabase || !estrategy) {
       result = CURLE_OUT_OF_MEMORY;
       goto error;
     }
@@ -218,8 +224,8 @@ static CURLcode dict_do(struct Curl_easy *data, bool *done)
                    "%s "    /* strategy */
                    "%s\r\n" /* word */
                    "QUIT\r\n",
-                   (!database || (*database == (char)0)) ? "!" : database,
-                   (!strategy || (*strategy == (char)0)) ? "." : strategy,
+                   edatabase,
+                   estrategy,
                    eword);
 
     if(result) {
@@ -249,7 +255,9 @@ static CURLcode dict_do(struct Curl_easy *data, bool *done)
       infof(data, "lookup word is missing");
     }
     eword = unescape_word((!word || (*word == (char)0)) ? "default" : word);
-    if(!eword) {
+    edatabase = unescape_word((!database || (*database == (char)0)) ?
+                              "!" : database);
+    if(!eword || !edatabase) {
       result = CURLE_OUT_OF_MEMORY;
       goto error;
     }
@@ -260,7 +268,7 @@ static CURLcode dict_do(struct Curl_easy *data, bool *done)
                    "%s "     /* database */
                    "%s\r\n"  /* word */
                    "QUIT\r\n",
-                   (!database || (*database == (char)0)) ? "!" : database,
+                   edatabase,
                    eword);
 
     if(result) {
@@ -295,6 +303,8 @@ static CURLcode dict_do(struct Curl_easy *data, bool *done)
 
 error:
   curlx_free(eword);
+  curlx_free(edatabase);
+  curlx_free(estrategy);
   curlx_free(path);
   return result;
 }

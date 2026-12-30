@@ -17,6 +17,8 @@ TLS-backend:
   - Schannel
   - wolfSSL
 Added-in: 7.48.0
+Example:
+  - getinfo-tls.c
 ---
 
 # NAME

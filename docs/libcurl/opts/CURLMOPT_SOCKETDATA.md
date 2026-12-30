@@ -11,6 +11,12 @@ See-also:
 Protocol:
   - All
 Added-in: 7.15.4
+Example:
+  - ephiperfifo.c
+  - evhiperfifo.c
+  - ghiper.c
+  - hiperfifo.c
+  - multi-uv.c
 ---
 
 # NAME

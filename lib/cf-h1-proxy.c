@@ -66,10 +66,15 @@ struct h1_tunnel_state {
     KEEPON_CONNECT,
     KEEPON_IGNORE
   } keepon;
+  enum {
+    H1_TE_NONE,
+    H1_TE_OTHER,
+    H1_TE_CHUNKED,
+    H1_TE_INVALID
+  } te;
   curl_off_t cl; /* size of content to read and ignore */
   h1_tunnel_state tunnel_state;
-  BIT(has_transfer_encoding);
-  BIT(chunked_encoding);
+  BIT(has_cl);
   BIT(close_connection);
   BIT(maybe_folded);
   BIT(leading_unfold);
@@ -111,11 +116,11 @@ static CURLcode tunnel_reinit(struct Curl_cfilter *cf,
   ts->tunnel_state = H1_TUNNEL_INIT;
   ts->keepon = KEEPON_CONNECT;
   ts->cl = 0;
+  ts->has_cl = FALSE;
   ts->close_connection = FALSE;
   ts->maybe_folded = FALSE;
   ts->leading_unfold = FALSE;
-  ts->has_transfer_encoding = FALSE;
-  ts->chunked_encoding = FALSE;
+  ts->te = H1_TE_NONE;
   ts->nsent = 0;
   ts->headerlines = 0;
   return CURLE_OK;
@@ -316,7 +321,7 @@ static CURLcode on_resp_status(struct Curl_cfilter *cf,
           ((header[7] == '0') || (header[7] == '1')) &&
           (header[8] == ' ') &&
           ISDIGIT(header[9]) && ISDIGIT(header[10]) && ISDIGIT(header[11]) &&
-          !ISDIGIT(header[12])) {
+          ((header[12] == ' ') || ISNEWLINE(header[12]))) {
     /* store the HTTP code from the proxy */
     data->info.httpproxycode = k->httpcode = ((header[9] - '0') * 100) +
       ((header[10] - '0') * 10) + (header[11] - '0');
@@ -326,6 +331,79 @@ static CURLcode on_resp_status(struct Curl_cfilter *cf,
   }
   failf(data, "Invalid response header");
   return CURLE_WEIRD_SERVER_REPLY;
+}
+
+static CURLcode parse_connect_cl(struct Curl_easy *data,
+                                 struct h1_tunnel_state *ts,
+                                 const char *v)
+{
+  curl_off_t cl = ts->cl;
+  bool has_cl = (bool)ts->has_cl;
+
+  do {
+    curl_off_t contentlength;
+    int offt = curlx_str_numblanks(&v, &contentlength);
+
+    if((offt == STRE_OK) &&
+       (!has_cl || (cl == contentlength))) {
+      cl = contentlength;
+      has_cl = TRUE;
+      curlx_str_passblanks(&v);
+
+      /* on a comma, loop and get the next instead */
+      if(!curlx_str_single(&v, ','))
+        continue;
+
+      if(!curlx_str_newline(&v)) {
+        ts->cl = cl;
+        ts->has_cl = TRUE;
+        return CURLE_OK;
+      }
+    }
+    failf(data, "Unsupported Content-Length value");
+    return CURLE_WEIRD_SERVER_REPLY;
+  } while(1);
+}
+
+static void parse_connect_te(struct h1_tunnel_state *ts, const char *v)
+{
+  /* Do not use Content-Length to frame a Transfer-Encoding response. */
+  if(ts->te == H1_TE_NONE)
+    ts->te = H1_TE_OTHER;
+  ts->has_cl = FALSE;
+  ts->cl = 0;
+
+  do {
+    const char *tok;
+    size_t tlen = 0;
+
+    while(ISBLANK(*v))
+      v++;
+    tok = v;
+    while(*v && (*v != ',') && !ISNEWLINE(*v)) {
+      if(!ISBLANK(*v))
+        tlen = (size_t)(v - tok) + 1;
+      v++;
+    }
+    if(!tlen) {
+      /* Empty transfer-coding element (e.g. "", ",chunked", "chunked,"). */
+      ts->te = H1_TE_INVALID;
+      return;
+    }
+    if((tlen == 7) && curl_strnequal(tok, "chunked", 7)) {
+      if(ts->te == H1_TE_OTHER)
+        ts->te = H1_TE_CHUNKED;
+      else
+        ts->te = H1_TE_INVALID;
+    }
+    else if(ts->te == H1_TE_CHUNKED)
+      ts->te = H1_TE_INVALID;
+
+    if(*v == ',')
+      v++;
+    else
+      break;
+  } while(1);
 }
 
 static CURLcode on_resp_header(struct Curl_cfilter *cf,
@@ -366,12 +444,11 @@ static CURLcode on_resp_header(struct Curl_cfilter *cf,
       infof(data, "Ignoring Content-Length in CONNECT%s %03d response",
             is_udp ? "-UDP" : "", k->httpcode);
     }
-    else if(!ts->has_transfer_encoding) {
-      const char *p = header + CURL_CSTRLEN("Content-Length:");
-      if(curlx_str_numblanks(&p, &ts->cl)) {
-        failf(data, "Unsupported Content-Length value");
-        return CURLE_WEIRD_SERVER_REPLY;
-      }
+    else if(ts->te == H1_TE_NONE) {
+      result = parse_connect_cl(data, ts,
+                                header + CURL_CSTRLEN("Content-Length:"));
+      if(result)
+        return result;
     }
   }
   else if(Curl_compareheader(header,
@@ -394,12 +471,7 @@ static CURLcode on_resp_header(struct Curl_cfilter *cf,
             "CONNECT%s %03d response", is_udp ? "-UDP" : "", k->httpcode);
     }
     else {
-      /* Do not use Content-Length to frame a Transfer-Encoding response. */
-      ts->has_transfer_encoding = TRUE;
-      ts->cl = 0;
-      ts->chunked_encoding = Curl_compareheader(header,
-                                                STRCONST("Transfer-Encoding:"),
-                                                STRCONST("chunked"));
+      parse_connect_te(ts, header + CURL_CSTRLEN("Transfer-Encoding:"));
     }
   }
   else if(is_udp && checkprefix("Capsule-protocol:", header)) {
@@ -435,7 +507,9 @@ static CURLcode single_header(struct Curl_cfilter *cf,
 
   /* a CONNECT response line is handed to the client as a header, so it must
      pass the same checks as a regular response header before delivery */
-  result = Curl_verify_header(data, linep, line_len);
+  result = Curl_verify_header(data, linep, line_len,
+                              (line_len && ISNEWLINE(linep[0])) ?
+                              0 : ts->headerlines);
   if(result)
     return result;
 
@@ -452,8 +526,8 @@ static CURLcode single_header(struct Curl_cfilter *cf,
 
   if(ISNEWLINE(linep[0])) {
     /* end of response-headers from the proxy */
-    if(ts->has_transfer_encoding) {
-      if(ts->chunked_encoding) {
+    if(ts->te != H1_TE_NONE) {
+      if(ts->te == H1_TE_CHUNKED) {
         CURL_TRC_CF(data, cf, "CONNECT response chunked");
         Curl_httpchunk_reset(data, &ts->ch, TRUE);
       }
@@ -477,14 +551,19 @@ static CURLcode single_header(struct Curl_cfilter *cf,
       if(ts->cl) {
         infof(data, "Ignore %" FMT_OFF_T " bytes of response-body", ts->cl);
       }
-      else if(ts->chunked_encoding) {
+      else if(ts->te == H1_TE_CHUNKED) {
         infof(data, "Ignore chunked response-body");
+      }
+      else if(ts->has_cl) {
+        /* Content-Length: 0, no body to ignore */
+        ts->keepon = KEEPON_DONE;
       }
       else {
         /* without content-length or chunked encoding, we
            cannot keep the connection alive since the close is
            the end signal so we bail out at once instead */
         CURL_TRC_CF(data, cf, "CONNECT: no content-length or chunked");
+        ts->close_connection = TRUE;
         ts->keepon = KEEPON_DONE;
       }
     }
@@ -577,7 +656,7 @@ static CURLcode recv_CONNECT_resp(struct Curl_cfilter *cf,
 
     if(ts->keepon == KEEPON_IGNORE) {
       /* This means we are currently ignoring a response-body */
-      if(ts->chunked_encoding) {
+      if(ts->te == H1_TE_CHUNKED) {
         /* chunked-encoded body, so we need to do the chunked dance
            properly to know when the end of the body is reached */
         size_t consumed = 0;
@@ -641,8 +720,8 @@ static CURLcode recv_CONNECT_resp(struct Curl_cfilter *cf,
     else {
       const char *linep = curlx_dyn_ptr(&ts->rcvbuf);
       size_t hlen = curlx_dyn_len(&ts->rcvbuf);
-      if(hlen && ISNEWLINE(linep[0])) {
-        /* end of headers */
+      if(!ts->headerlines || (hlen && ISNEWLINE(linep[0]))) {
+        /* status line (cannot be folded) or end of headers */
         result = single_header(cf, data, ts);
         if(result)
           return result;

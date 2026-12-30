@@ -2055,8 +2055,9 @@ static CURLcode mstate_process_retry(struct Curl_easy *data)
    * errors record the reason for a failed retry. */
   data->mstate_result = CURLE_OK;
 
-  if(data->req.done || (result == CURLE_RECV_ERROR)) {
-    /* If CURLE_RECV_ERROR happens early enough, we assume it was a race
+  if(data->req.done || (result == CURLE_RECV_ERROR) ||
+     (result == CURLE_SEND_ERROR)) {
+    /* If one of these errors happens early enough, we assume it was a race
      * condition and the server closed the reused connection exactly when we
      * wanted to use it, so figure out if that is indeed the case.
      */

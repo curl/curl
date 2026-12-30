@@ -1161,9 +1161,6 @@ static CURLcode setopt_long_proto(struct Curl_easy *data, CURLoption option,
       data->state.rtsp_next_client_CSeq = (uint32_t)arg;
     break;
   case CURLOPT_RTSP_SERVER_CSEQ:
-    result = value_range(&arg, 0, 0, INT_MAX);
-    if(!result)
-      data->state.rtsp_next_server_CSeq = (uint32_t)arg;
     break;
 #endif
 #ifdef USE_SSH

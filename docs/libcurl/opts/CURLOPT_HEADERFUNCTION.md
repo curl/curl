@@ -15,6 +15,11 @@ Protocol:
   - IMAP
   - SMTP
 Added-in: 7.7.2
+Example:
+  - ftpgetinfo.c
+  - ftpgetresp.c
+  - ftpuploadresume.c
+  - synctime.c
 ---
 
 # NAME

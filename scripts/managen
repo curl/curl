@@ -170,7 +170,8 @@ sub printdesc {
 
     if($manpage) {
         for my $d (@desc) {
-            print $d;
+            chomp $d;
+            print "$d\n";
         }
     }
     else {
@@ -277,7 +278,7 @@ sub protocols {
         return ".SH \"PROTOCOLS\"\n$data\n";
     }
     else {
-        return "($data) " if($manpage);
+        return "($data)" if($manpage);
         return "[1]($data) " if(!$manpage);
     }
 }
@@ -907,20 +908,16 @@ sub single {
                 }
             }
         }
-        if($manpage) {
-            print "\nExample$s:\n";
-            print ".nf\n";
-            foreach my $e (@examples) {
-                $e =~ s!\$URL!https://example.com!g;
-                # convert single backslashes to doubles
-                $e =~ s/\\/\\\\/g;
-                print "curl $e\n";
-            }
-            print ".fi\n";
-        }
-        else {
+
+        {
             my @ex;
-            push @ex, "[0q]Example$s:\n";
+            if($manpage) {
+                print "\nExample$s:\n";
+                print ".nf\n";
+            }
+            else {
+                push @ex, "[0q]Example$s:\n";
+            }
             #
             # long ASCII examples are wrapped. Preferably at the last space
             # before the margin. Or at a colon. Otherwise it cuts at the
@@ -929,11 +926,23 @@ sub single {
             foreach my $e (@examples) {
                 $e =~ s!\$URL!https://example.com!g;
                 my $maxwidth = 60; # plus the "    curl " 18 col prefix
+                my $sep;
+                my $prefix;
+                if($manpage) {
+                    # convert single backslashes to doubles for nroff
+                    $e =~ s/\\/\\\\/g;
+                    $sep = "\\\\";
+                    $prefix = "";
+                }
+                else {
+                    $sep = "\\";
+                    $prefix = "[0q] ";
+                }
                 if(length($e) > $maxwidth) {
                     # a long example, shorten it
                     my $p = substr($e, 0, $maxwidth);
                     $p = maybespace($p);
-                    push @ex, "[0q] curl " . $p . "\\";
+                    push @ex, "${prefix}curl " . $p . $sep;
                     $e = substr($e, length($p));
                     do {
                         my $r = substr($e, 0, $maxwidth);
@@ -943,18 +952,19 @@ sub single {
                         my $slash = "";
                         $e = substr($e, length($r));
                         if(length($e) > 0) {
-                            $slash = "\\";
+                            $slash = $sep;
                         }
 
-                        push @ex, "[0q]      $r$slash" if($r);
+                        push @ex, "$prefix    $r$slash" if($r);
                     } while(length($e));
                 }
                 else {
-                    push @ex, "[0q] curl $e\n";
+                    push @ex, "${prefix}curl $e\n";
                 }
             }
             printdesc($manpage, 2, @ex);
         }
+        print ".fi\n" if($manpage);
     }
     if($added) {
         push @foot, added($standalone, $added);

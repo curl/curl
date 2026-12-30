@@ -24,8 +24,12 @@ Derived components are given as bare names: `method`, `authority`, `path`, and
 `query`. HTTP header fields are given with a trailing colon, for example
 `content-type:` and `content-digest:`.
 
+`authority` is the hostname and port from the URL, in lowercase and without
+the default port. A custom `Host:` header is not used.
+`path` and `query` are from --request-target when it is used.
+
 If not specified, the default set is `method authority path` (plus `query`
-when a query string is present in the URL).
+when a query string is present).
 
 ## Signing request headers
 

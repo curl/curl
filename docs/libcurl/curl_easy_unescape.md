@@ -10,6 +10,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.15.4
+Example:
+  - easy-escape.c
 ---
 
 # NAME

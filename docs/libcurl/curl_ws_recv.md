@@ -13,6 +13,8 @@ See-also:
 Protocol:
   - WS
 Added-in: 7.86.0
+Example:
+  - websocket.c
 ---
 
 # NAME

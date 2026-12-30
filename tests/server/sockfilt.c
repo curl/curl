@@ -181,7 +181,7 @@ static ssize_t fullread(int filedes, void *buffer, size_t nbytes)
   int error;
   ssize_t nread = 0;
 
-  do {
+  while((size_t)nread < nbytes) {
     ssize_t rc = SOCKFILT_read(filedes,
                                (unsigned char *)buffer + nread,
                                nbytes - nread);
@@ -218,8 +218,7 @@ static ssize_t fullread(int filedes, void *buffer, size_t nbytes)
     }
 
     nread += rc;
-
-  } while((size_t)nread < nbytes);
+  }
 
   if(verbose)
     logmsg("read %ld bytes", (long)nread);
@@ -238,7 +237,7 @@ static ssize_t fullwrite(int filedes, const void *buffer, size_t nbytes)
   int error;
   ssize_t nwrite = 0;
 
-  do {
+  while((size_t)nwrite < nbytes) {
     ssize_t wc = SOCKFILT_write(filedes,
                                 (const unsigned char *)buffer + nwrite,
                                 nbytes - nwrite);
@@ -266,8 +265,7 @@ static ssize_t fullwrite(int filedes, const void *buffer, size_t nbytes)
     }
 
     nwrite += wc;
-
-  } while((size_t)nwrite < nbytes);
+  }
 
   if(verbose)
     logmsg("wrote %ld bytes", (long)nwrite);
@@ -508,9 +506,10 @@ static DWORD WINAPI select_ws_wait_thread(void *lpParameter)
       /* peek into the pipe and retrieve the amount of data available */
       length = 0;
       if(PeekNamedPipe(handle, NULL, 0, NULL, &length, NULL)) {
-        /* if there is no data available, sleep and continue waiting */
         if(length == 0) {
-          SleepEx(0, FALSE);
+          /* Avoid spinning on an idle pipe. Wake immediately on abort. */
+          if(WaitForSingleObjectEx(handles[0], 1, FALSE) != WAIT_TIMEOUT)
+            break;
           continue;
         }
         else {

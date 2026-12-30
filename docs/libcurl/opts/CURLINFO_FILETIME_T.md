@@ -13,6 +13,8 @@ Protocol:
   - FTP
   - SFTP
 Added-in: 7.59.0
+Example:
+  - getinfo-http.c
 ---
 
 # NAME

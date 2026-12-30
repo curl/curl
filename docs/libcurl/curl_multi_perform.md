@@ -16,6 +16,12 @@ See-also:
 Protocol:
   - All
 Added-in: 7.9.6
+Example:
+  - 10-at-a-time.c
+  - http2-download.c
+  - multi-app.c
+  - multi-double.c
+  - multi-single.c
 ---
 
 # NAME
@@ -77,6 +83,7 @@ int main(void)
   CURLM *multi = curl_multi_init();
   CURL *curl = curl_easy_init();
   if(curl) {
+    curl_easy_setopt(curl, CURLOPT_URL, "https://example.com");
     curl_multi_add_handle(multi, curl);
     for(;;) {
       CURLMcode mresult = curl_multi_perform(multi, &still_running);

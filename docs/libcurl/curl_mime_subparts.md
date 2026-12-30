@@ -12,6 +12,8 @@ Protocol:
   - IMAP
   - SMTP
 Added-in: 7.56.0
+Example:
+  - smtp-mime.c
 ---
 
 # NAME
@@ -40,6 +42,8 @@ subsequent calls to mime API functions.
 
 A mime structure cannot be added to one of its own parts.
 
+Before 7.87.0, *part* and *subparts* must be created with the same easy handle.
+
 Setting a part's contents multiple times is valid: only the value set by the
 last call is retained. It is possible to unassign previous part's contents by
 setting *subparts* to NULL.
@@ -65,14 +69,14 @@ int main(void)
     curl_mime *alt = curl_mime_init(curl);
     curl_mimepart *part;
 
+    /* Text message. */
+    part = curl_mime_addpart(alt);
+    curl_mime_data(part, inline_text, CURL_ZERO_TERMINATED);
+
     /* HTML message. */
     part = curl_mime_addpart(alt);
     curl_mime_data(part, inline_html, CURL_ZERO_TERMINATED);
     curl_mime_type(part, "text/html");
-
-    /* Text message. */
-    part = curl_mime_addpart(alt);
-    curl_mime_data(part, inline_text, CURL_ZERO_TERMINATED);
 
     /* Create the inline part. */
     part = curl_mime_addpart(mime);

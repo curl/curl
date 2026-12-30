@@ -17,6 +17,12 @@ See-also:
 Protocol:
   - All
 Added-in: 7.1
+Example:
+  - ftpget.c
+  - getinmemory.c
+  - http-post.c
+  - https.c
+  - simple.c
 ---
 
 # NAME
