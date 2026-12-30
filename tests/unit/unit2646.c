@@ -43,6 +43,7 @@ static struct {
   unsigned int records;
   const char *incoming;
   bool stuck;
+  bool need_more;
 } t2646;
 
 static SECURITY_STATUS SEC_ENTRY t2646_encrypt(PCtxtHandle context,
@@ -89,6 +90,10 @@ static SECURITY_STATUS SEC_ENTRY t2646_token(
   (void)new_context;
   (void)expiry;
   *attributes = flags;
+  if(input_desc && t2646.need_more) {
+    t2646.need_more = FALSE;
+    return SEC_I_CONTINUE_NEEDED;
+  }
   output_desc->pBuffers[0].BufferType = SECBUFFER_TOKEN;
   output_desc->pBuffers[0].pvBuffer = input_desc ? reply : close_notify;
   output_desc->pBuffers[0].cbBuffer = 1;
@@ -176,7 +181,18 @@ static const struct Curl_cftype t2646_cft = {
   Curl_cf_def_query,
 };
 
-static void t2646_run(struct Curl_easy *data, curl_socket_t sock)
+static int t2646_abort(void *clientp, curl_off_t dltotal, curl_off_t dlnow,
+                       curl_off_t ultotal, curl_off_t ulnow)
+{
+  (void)clientp;
+  (void)dltotal;
+  (void)dlnow;
+  (void)ultotal;
+  (void)ulnow;
+  return 1;
+}
+
+static void t2646_run(struct Curl_easy *data, curl_socket_t sock, bool cancel)
 {
   static char hostname[] = "example.invalid";
   static struct schannel_ssl_backend_data backend;
@@ -194,6 +210,11 @@ static void t2646_run(struct Curl_easy *data, curl_socket_t sock)
   bool done = FALSE;
   int i;
 
+  memset(&t2646, 0, sizeof(t2646));
+  memset(&backend, 0, sizeof(backend));
+  memset(&connssl, 0, sizeof(connssl));
+  memset(&conn, 0, sizeof(conn));
+  memset(&cf, 0, sizeof(cf));
   backend.cred = &cred;
   backend.ctxt = &ctxt;
   t2646_query(NULL, SECPKG_ATTR_STREAM_SIZES, &backend.stream_sizes);
@@ -208,9 +229,34 @@ static void t2646_run(struct Curl_easy *data, curl_socket_t sock)
   conn.chain.sock = sock;
   cf.cft = &Curl_cft_ssl;
   cf.ctx = &connssl;
+  cf.connected = TRUE;
   cf.next = &lower;
   lower.cft = &t2646_cft;
   data->mstate = MSTATE_PERFORMING;
+
+  if(cancel) {
+    /* Start renegotiating on recv, then resume on send. */
+    t2646.need_more = TRUE;
+    t2646.incoming = "?";
+    result = ssl->recv_plain(&cf, data, buf, sizeof(buf), &n);
+    fail_unless(result == CURLE_AGAIN && !n, "waiting for handshake data");
+
+    /* Abort while the handshake reply is blocked. */
+    curl_easy_setopt(data, CURLOPT_XFERINFOFUNCTION, t2646_abort);
+    curl_easy_setopt(data, CURLOPT_NOPROGRESS, 0L);
+    t2646.incoming = "?";
+    result = ssl->send_plain(&cf, data, "abc", 3, &n);
+    fail_unless(result == CURLE_ABORTED_BY_CALLBACK && !n, "aborted");
+    fail_unless(conn.bits.close, "connection must not be reused");
+    result = ssl->recv_plain(&cf, data, buf, sizeof(buf), &n);
+    fail_unless(result == CURLE_ABORTED_BY_CALLBACK && !n, "recv after abort");
+    result = ssl->send_plain(&cf, data, "abc", 3, &n);
+    fail_unless(result == CURLE_SEND_ERROR && !n, "send after abort");
+    fail_unless(!t2646.nsent, "send did not flush the handshake reply");
+    result = ssl->shut_down(&cf, data, TRUE, &done);
+    fail_unless(!result && done && !t2646.nsent, "shutdown sent nothing");
+    goto out;
+  }
 
   /* a retry may come from another buffer and with more data */
   result = ssl->send_plain(&cf, data, "abc", 3, &n);
@@ -230,6 +276,7 @@ static void t2646_run(struct Curl_easy *data, curl_socket_t sock)
   fail_unless(result == CURLE_AGAIN && !n, "no data received");
   result = ssl->send_plain(&cf, data, "def", 3, &n);
   fail_unless(!result && n == 3, "the record was sent meanwhile");
+  fail_unless(!conn.bits.close, "a blocked send allows reuse");
 
   /* success without progress must not be tried forever */
   t2646.room = 0;
@@ -250,6 +297,7 @@ static void t2646_run(struct Curl_easy *data, curl_socket_t sock)
   curl_mfprintf(stderr, "sent: %s\n", t2646.sent);
   fail_unless(!strcmp(t2646.sent, "<abc><def>!<ghi>."), "wrong order");
 
+out:
   backend.cred = NULL;
   backend.ctxt = NULL;
   ssl->close(&cf, data);
@@ -296,7 +344,8 @@ static CURLcode test_unit2646(const char *arg)
   functions.QueryContextAttributes = t2646_query;
   functions.FreeContextBuffer = t2646_free;
   Curl_pSecFn = &functions;
-  t2646_run(easy, sock);
+  t2646_run(easy, sock, FALSE);
+  t2646_run(easy, sock, TRUE);
   Curl_pSecFn = original;
 
   UNITTEST_END(t2646_stop(easy, sock))

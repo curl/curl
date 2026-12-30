@@ -892,6 +892,15 @@ static CURLcode schannel_queue_token(struct schannel_ssl_backend_data *backend,
   return CURLE_OK;
 }
 
+static void schannel_fail_send(struct Curl_cfilter *cf,
+                               struct schannel_ssl_backend_data *backend)
+{
+  backend->send_failed = TRUE;
+  /* Only prevent reuse of the established primary connection. */
+  if(cf->connected && CF_IS_PRIMARY(cf) && !cf->chain->parent)
+    connclose(CF_CONN(cf));
+}
+
 static CURLcode schannel_flush(struct Curl_cfilter *cf, struct Curl_easy *data)
 {
   struct ssl_connect_data *connssl = cf->ctx;
@@ -910,7 +919,7 @@ static CURLcode schannel_flush(struct Curl_cfilter *cf, struct Curl_easy *data)
                         FALSE, &nwritten);
     if(result) {
       if(result != CURLE_AGAIN)
-        backend->send_failed = TRUE;
+        schannel_fail_send(cf, backend);
       return result;
     }
     if(!nwritten)
@@ -1441,7 +1450,8 @@ static CURLcode schannel_connect_step2(struct Curl_cfilter *cf,
           DEBUGF(infof(data, "schannel: sending next handshake data: "
                        "sending %lu bytes.", outbuf[i].cbBuffer));
           result = schannel_queue_token(backend, &outbuf[i]);
-          backend->handshake_unsent = TRUE;
+          if(!result)
+            backend->handshake_unsent = TRUE;
         }
       }
       for(i = 0; i < 3; i++) {
@@ -2009,8 +2019,12 @@ static CURLcode schannel_recv_renegotiate(
   backend->recv_renegotiating = FALSE;
   connssl->io_need = CURL_SSL_IO_NEED_NONE;
 
-  if(result)
+  if(result) {
+    /* A resumed renegotiation can fail outside schannel_recv_finish(). */
+    backend->recv_unrecoverable_err = result;
+    schannel_fail_send(cf, backend);
     failf(data, "schannel: renegotiation failed");
+  }
   else
     infof(data, "schannel: SSL/TLS connection renegotiated");
 
