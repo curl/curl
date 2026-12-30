@@ -864,12 +864,92 @@ static CURLcode schannel_acquire_credential_handle(struct Curl_cfilter *cf,
   return result;
 }
 
+static unsigned char *schannel_send_room(
+  struct schannel_ssl_backend_data *backend, size_t len)
+{
+  size_t needed = backend->send_end + len;
+
+  if(needed > backend->send_buffer_len) {
+    unsigned char *buffer = curlx_realloc(backend->send_buffer, needed);
+    if(!buffer)
+      return NULL;
+    backend->send_buffer = buffer;
+    backend->send_buffer_len = needed;
+  }
+  return backend->send_buffer + backend->send_end;
+}
+
+static CURLcode schannel_queue_token(struct schannel_ssl_backend_data *backend,
+                                     const SecBuffer *token)
+{
+  if(token->cbBuffer) {
+    unsigned char *room = schannel_send_room(backend, token->cbBuffer);
+    if(!room)
+      return CURLE_OUT_OF_MEMORY;
+    memcpy(room, token->pvBuffer, token->cbBuffer);
+    backend->send_end += token->cbBuffer;
+  }
+  return CURLE_OK;
+}
+
+static CURLcode schannel_flush(struct Curl_cfilter *cf, struct Curl_easy *data)
+{
+  struct ssl_connect_data *connssl = cf->ctx;
+  struct schannel_ssl_backend_data *backend =
+    (struct schannel_ssl_backend_data *)connssl->backend;
+
+  if(backend->send_failed)
+    return CURLE_SEND_ERROR;
+
+  while(backend->send_start < backend->send_end) {
+    size_t nwritten;
+    CURLcode result =
+      Curl_conn_cf_send(cf->next, data,
+                        backend->send_buffer + backend->send_start,
+                        backend->send_end - backend->send_start,
+                        FALSE, &nwritten);
+    if(result) {
+      if(result != CURLE_AGAIN)
+        backend->send_failed = TRUE;
+      return result;
+    }
+    if(!nwritten)
+      return CURLE_AGAIN;
+    backend->send_start += nwritten;
+  }
+  backend->send_start = backend->send_end = 0;
+  return CURLE_OK;
+}
+
+static CURLcode schannel_flush_handshake(struct Curl_cfilter *cf,
+                                         struct Curl_easy *data)
+{
+  struct ssl_connect_data *connssl = cf->ctx;
+  struct schannel_ssl_backend_data *backend =
+    (struct schannel_ssl_backend_data *)connssl->backend;
+  CURLcode result;
+
+  if(!backend->handshake_unsent)
+    return CURLE_OK;
+
+  result = schannel_flush(cf, data);
+  if(result == CURLE_AGAIN) {
+    connssl->io_need = CURL_SSL_IO_NEED_SEND;
+    return CURLE_OK;
+  }
+  if(result) {
+    failf(data, "schannel: failed to send handshake data");
+    return CURLE_SSL_CONNECT_ERROR;
+  }
+  backend->handshake_unsent = FALSE;
+  return CURLE_OK;
+}
+
 static CURLcode schannel_connect_step1(struct Curl_cfilter *cf,
                                        struct Curl_easy *data)
 {
   const size_t chunk_size = CURL_SCHANNEL_MAX_PLAINTEXT;
   const size_t chunks = (READBUFFER_MAX + chunk_size - 1) / chunk_size;
-  size_t written = 0;
   struct ssl_connect_data *connssl = cf->ctx;
   struct schannel_ssl_backend_data *backend =
     (struct schannel_ssl_backend_data *)connssl->backend;
@@ -1065,19 +1145,11 @@ static CURLcode schannel_connect_step1(struct Curl_cfilter *cf,
                "sending %lu bytes.", outbuf.cbBuffer));
 
   /* send initial handshake data which is now stored in output buffer */
-  result = Curl_conn_cf_send(cf->next, data,
-                             (const uint8_t *)outbuf.pvBuffer,
-                             outbuf.cbBuffer, FALSE,
-                             &written);
+  result = schannel_queue_token(backend, &outbuf);
   Curl_pSecFn->FreeContextBuffer(outbuf.pvBuffer);
-  if(result || (outbuf.cbBuffer != written)) {
-    failf(data, "schannel: failed to send initial handshake data: "
-          "sent %zu of %lu bytes", written, outbuf.cbBuffer);
-    return CURLE_SSL_CONNECT_ERROR;
-  }
-
-  DEBUGF(infof(data, "schannel: sent initial handshake data: "
-               "sent %zu bytes", written));
+  if(result)
+    return result;
+  backend->handshake_unsent = TRUE;
 
   backend->recv_unrecoverable_err = CURLE_OK;
   backend->recv_sspi_close_notify = FALSE;
@@ -1340,17 +1412,6 @@ static CURLcode schannel_connect_step2(struct Curl_cfilter *cf,
       return CURLE_OUT_OF_MEMORY;
     }
 
-    /* The socket must be writable (or a poll error occurred) before we call
-       InitializeSecurityContext to continue processing the received TLS
-       records. This is because that function is not idempotent and we do not
-       support partial save/resume sending replies of handshake tokens. */
-    if(!SOCKET_WRITABLE(cf->chain->sock, 0)) {
-      SCH_DEV(infof(data, "schannel: handshake waiting for writable socket"));
-      connssl->io_need = CURL_SSL_IO_NEED_SEND;
-      curlx_free(inbuf[0].pvBuffer);
-      return CURLE_OK;
-    }
-
     sspi_status = Curl_pSecFn->InitializeSecurityContext(
       &backend->cred->cred_handle, &backend->ctxt->ctxt_handle,
       backend->cred->sni_hostname, backend->req_flags,
@@ -1375,21 +1436,12 @@ static CURLcode schannel_connect_step2(struct Curl_cfilter *cf,
       result = CURLE_OK;
       for(i = 0; i < 3; i++) {
         /* search for handshake tokens that need to be sent */
-        if(outbuf[i].BufferType == SECBUFFER_TOKEN && outbuf[i].cbBuffer > 0) {
-          size_t written = 0;
+        if(!result && outbuf[i].BufferType == SECBUFFER_TOKEN &&
+           outbuf[i].cbBuffer > 0) {
           DEBUGF(infof(data, "schannel: sending next handshake data: "
                        "sending %lu bytes.", outbuf[i].cbBuffer));
-
-          /* send handshake token to server */
-          result = Curl_conn_cf_send(cf->next, data,
-                                     (const uint8_t *)outbuf[i].pvBuffer,
-                                     outbuf[i].cbBuffer,
-                                     FALSE, &written);
-          if(result || (outbuf[i].cbBuffer != written)) {
-            failf(data, "schannel: failed to send next handshake data: "
-                  "sent %zu of %lu bytes", written, outbuf[i].cbBuffer);
-            result = CURLE_SSL_CONNECT_ERROR;
-          }
+          result = schannel_queue_token(backend, &outbuf[i]);
+          backend->handshake_unsent = TRUE;
         }
       }
       for(i = 0; i < 3; i++) {
@@ -1700,6 +1752,8 @@ static CURLcode schannel_connect(struct Curl_cfilter *cf,
                                  bool *done)
 {
   struct ssl_connect_data *connssl = cf->ctx;
+  struct schannel_ssl_backend_data *backend =
+    (struct schannel_ssl_backend_data *)connssl->backend;
   CURLcode result;
 
   /* check if the connection has already been established */
@@ -1708,6 +1762,7 @@ static CURLcode schannel_connect(struct Curl_cfilter *cf,
     return CURLE_OK;
   }
 
+  DEBUGASSERT(backend);
   *done = FALSE;
 
   if(connssl->connecting_state == ssl_connect_1) {
@@ -1716,9 +1771,18 @@ static CURLcode schannel_connect(struct Curl_cfilter *cf,
       return result;
   }
 
+  if(backend->handshake_unsent) {
+    result = schannel_flush_handshake(cf, data);
+    if(result || backend->handshake_unsent)
+      return result;
+    connssl->io_need = CURL_SSL_IO_NEED_NONE;
+  }
+
   if(connssl->connecting_state == ssl_connect_2) {
     result = schannel_connect_step2(cf, data);
-    if(result)
+    if(!result)
+      result = schannel_flush_handshake(cf, data);
+    if(result || backend->handshake_unsent)
       return result;
   }
 
@@ -1729,10 +1793,6 @@ static CURLcode schannel_connect(struct Curl_cfilter *cf,
   }
 
   if(connssl->connecting_state == ssl_connect_done) {
-    struct schannel_ssl_backend_data *backend =
-      (struct schannel_ssl_backend_data *)connssl->backend;
-    DEBUGASSERT(backend);
-
     if(Curl_pSecFn->QueryContextAttributes(
          &backend->ctxt->ctxt_handle,
          SECPKG_ATTR_STREAM_SIZES,
@@ -1957,27 +2017,13 @@ static CURLcode schannel_recv_renegotiate(
   return result;
 }
 
-static CURLcode schannel_send(struct Curl_cfilter *cf, struct Curl_easy *data,
-                              const void *buf, size_t len, size_t *pnwritten)
+static CURLcode schannel_encrypt(struct schannel_ssl_backend_data *backend,
+                                 const void *buf, size_t len)
 {
-  size_t data_len = 0;
-  unsigned char *ptr = NULL;
-  struct ssl_connect_data *connssl = cf->ctx;
   SecBuffer outbuf[4];
   SecBufferDesc outbuf_desc;
   SECURITY_STATUS sspi_status = SEC_E_OK;
-  CURLcode result = CURLE_OK;
-  struct schannel_ssl_backend_data *backend =
-    (struct schannel_ssl_backend_data *)connssl->backend;
-
-  DEBUGASSERT(backend);
-  *pnwritten = 0;
-
-  if(backend->recv_renegotiating) {
-    result = schannel_recv_renegotiate(cf, data, SCH_RENEG_CALLER_IS_SEND);
-    if(result)
-      return result;
-  }
+  unsigned char *ptr;
 
   /* check if the buffer is longer than the maximum message length */
   if(len > backend->stream_sizes.cbMaximumMessage) {
@@ -1985,17 +2031,10 @@ static CURLcode schannel_send(struct Curl_cfilter *cf, struct Curl_easy *data,
   }
 
   /* calculate the complete message length and prepare the send buffer */
-  data_len = backend->stream_sizes.cbHeader + len +
-    backend->stream_sizes.cbTrailer;
-  if(data_len > backend->send_buffer_len) {
-    ptr = curlx_realloc(backend->send_buffer, data_len);
-    if(!ptr)
-      return CURLE_OUT_OF_MEMORY;
-    backend->send_buffer = ptr;
-    backend->send_buffer_len = data_len;
-  }
-  else
-    ptr = backend->send_buffer;
+  ptr = schannel_send_room(backend, backend->stream_sizes.cbHeader + len +
+                           backend->stream_sizes.cbTrailer);
+  if(!ptr)
+    return CURLE_OUT_OF_MEMORY;
 
   /* setup output buffers (header, data, trailer, empty) */
   InitSecBuffer(&outbuf[0], SECBUFFER_STREAM_HEADER,
@@ -2014,81 +2053,54 @@ static CURLcode schannel_send(struct Curl_cfilter *cf, struct Curl_easy *data,
   /* https://learn.microsoft.com/windows/win32/api/sspi/nf-sspi-encryptmessage */
   sspi_status = Curl_pSecFn->EncryptMessage(&backend->ctxt->ctxt_handle, 0,
                                             &outbuf_desc, 0);
+  if(sspi_status == SEC_E_INSUFFICIENT_MEMORY)
+    return CURLE_OUT_OF_MEMORY;
+  if(sspi_status != SEC_E_OK)
+    return CURLE_SEND_ERROR;
 
-  /* check if the message was encrypted */
-  if(sspi_status == SEC_E_OK) {
+  backend->send_end += outbuf[0].cbBuffer + outbuf[1].cbBuffer +
+    outbuf[2].cbBuffer;
+  backend->send_blocked_len = outbuf[1].cbBuffer;
+  return CURLE_OK;
+}
 
-    /* send the encrypted message including header, data and trailer */
-    len = outbuf[0].cbBuffer + outbuf[1].cbBuffer + outbuf[2].cbBuffer;
+static CURLcode schannel_send(struct Curl_cfilter *cf, struct Curl_easy *data,
+                              const void *buf, size_t len, size_t *pnwritten)
+{
+  struct ssl_connect_data *connssl = cf->ctx;
+  struct schannel_ssl_backend_data *backend =
+    (struct schannel_ssl_backend_data *)connssl->backend;
+  CURLcode result;
 
-    /* it is important to send the full message which includes the header,
-       encrypted payload, and trailer. Until the client receives all the
-       data a coherent message has not been delivered and the client
-       cannot read any of it.
+  DEBUGASSERT(backend);
+  *pnwritten = 0;
 
-       If we wanted to buffer the unwritten encrypted bytes, we would
-       tell the client that all data it has requested to be sent has been
-       sent. The unwritten encrypted bytes would be the first bytes to
-       send on the next invocation.
-       Here's the catch with this - if we tell the client that all the
-       bytes have been sent, does the client call this method again to
-       send the buffered data?  Looking at who calls this function, it
-       seems the answer is NO. */
+  if(backend->send_failed)
+    return CURLE_SEND_ERROR;
 
-    /* send entire message or fail */
-    while(len > *pnwritten) {
-      size_t this_write = 0;
-      int what;
-      timediff_t timeout_ms = Curl_timeleft_ms(data);
-      if(timeout_ms < 0) {
-        /* we already got the timeout */
-        failf(data, "schannel: timed out sending data (bytes sent: %zu)",
-              *pnwritten);
-        result = CURLE_OPERATION_TIMEDOUT;
-        break;
-      }
-      else if(!timeout_ms)
-        timeout_ms = TIMEDIFF_T_MAX;
-      what = SOCKET_WRITABLE(cf->chain->sock, timeout_ms);
-      if(what < 0) {
-        /* fatal error */
-        failf(data, "select/poll on SSL socket, errno: %d", SOCKERRNO);
-        result = CURLE_SEND_ERROR;
-        break;
-      }
-      else if(what == 0) {
-        failf(data, "schannel: timed out sending data (bytes sent: %zu)",
-              *pnwritten);
-        result = CURLE_OPERATION_TIMEDOUT;
-        break;
-      }
-      /* socket is writable */
-
-       result = Curl_conn_cf_send(cf->next, data,
-                                  (const uint8_t *)ptr + *pnwritten,
-                                  len - *pnwritten,
-                                  FALSE, &this_write);
-      if(result == CURLE_AGAIN)
-        continue;
-      else if(result) {
-        break;
-      }
-
-      *pnwritten += this_write;
-    }
-  }
-  else if(sspi_status == SEC_E_INSUFFICIENT_MEMORY) {
-    result = CURLE_OUT_OF_MEMORY;
-  }
-  else {
-    result = CURLE_SEND_ERROR;
+  if(backend->recv_renegotiating) {
+    result = schannel_recv_renegotiate(cf, data, SCH_RENEG_CALLER_IS_SEND);
+    if(result)
+      return result;
   }
 
-  if(len == *pnwritten)
-    /* Encrypted message including header, data and trailer entirely sent.
-       The return value is the number of unencrypted bytes that were sent. */
-    *pnwritten = outbuf[1].cbBuffer;
+  if(!backend->send_blocked_len) {
+    result = schannel_encrypt(backend, buf, len);
+    if(result)
+      return result;
+  }
+  else if(backend->send_blocked_len > len) {
+    DEBUGASSERT(0);
+    failf(data, "schannel: send retried with less data (%zu) than the %zu "
+          "bytes already encrypted", len, backend->send_blocked_len);
+    return CURLE_BAD_FUNCTION_ARGUMENT;
+  }
 
+  result = schannel_flush(cf, data);
+  if(!result) {
+    *pnwritten = backend->send_blocked_len;
+    backend->send_blocked_len = 0;
+  }
   return result;
 }
 
@@ -2433,7 +2445,7 @@ static CURLcode schannel_shutdown(struct Curl_cfilter *cf,
           connssl->peer.origin->hostname, connssl->peer.origin->port);
   }
 
-  if(!backend->ctxt || cf->shutdown) {
+  if(!backend->ctxt || cf->shutdown || backend->send_failed) {
     *done = TRUE;
     goto out;
   }
@@ -2500,21 +2512,20 @@ static CURLcode schannel_shutdown(struct Curl_cfilter *cf,
     DEBUGASSERT(backend->shutdown_offset <= backend->shutdown_token.cbBuffer);
     remaining = backend->shutdown_token.cbBuffer - backend->shutdown_offset;
 
-    if(remaining) {
+    result = schannel_flush(cf, data);
+    if(!result && remaining) {
       result = Curl_conn_cf_send(cf->next, data,
                                  ((uint8_t *)backend->shutdown_token.pvBuffer +
                                   backend->shutdown_offset),
                                  remaining, FALSE, &written);
       if(!result)
         backend->shutdown_offset += written;
-      if(result == CURLE_AGAIN || (!result && written < remaining)) {
-        connssl->io_need = CURL_SSL_IO_NEED_SEND;
-        result = CURLE_OK;
-        goto out;
-      }
     }
-    else /* no shutdown message to send? */
+    if(result == CURLE_AGAIN || (!result && written < remaining)) {
+      connssl->io_need = CURL_SSL_IO_NEED_SEND;
       result = CURLE_OK;
+      goto out;
+    }
     if(result) {
       if(backend->recv_connection_closed) {
         /* The server already closed, so sending close_notify is optional. */
@@ -2600,6 +2611,9 @@ static void schannel_close(struct Curl_cfilter *cf, struct Curl_easy *data)
   /* free the buffer used to encrypt outgoing data */
   curlx_safefree(backend->send_buffer);
   backend->send_buffer_len = 0;
+  backend->send_start = backend->send_end = 0;
+  backend->send_blocked_len = 0;
+  backend->send_failed = FALSE;
 
   /* free internal buffer for received encrypted data */
   if(backend->encdata.buffer) {
