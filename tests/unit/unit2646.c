@@ -221,9 +221,10 @@ static void t2646_run(struct Curl_easy *data, curl_socket_t sock)
   fail_unless(t2646.records == 1, "it is not encrypted again");
 
   /* a handshake message has to wait for the record in front of it */
-  t2646.room = 0;
+  t2646.room = 2;
   result = ssl->send_plain(&cf, data, "def", 3, &n);
-  fail_unless(result == CURLE_AGAIN, "blocked again");
+  fail_unless(result == CURLE_AGAIN && !n, "blocked again");
+  fail_unless(!strcmp(t2646.sent, "<abc><d"), "partial record");
   t2646.incoming = "?";
   result = ssl->recv_plain(&cf, data, buf, sizeof(buf), &n);
   fail_unless(result == CURLE_AGAIN && !n, "no data received");
