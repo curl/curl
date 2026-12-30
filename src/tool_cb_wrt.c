@@ -358,7 +358,7 @@ size_t tool_write_cb(char *buffer, size_t sz, size_t nmemb, void *userdata)
          temporary stream instead of opening the URL-derived file;
          post_per_transfer() copies it to the output file once the
          retry decision is final, or discards it when a retry follows. */
-      outs->stream = tmpfile();
+      outs->stream = curlx_tmpfile();
       if(!outs->stream)
         return CURL_WRITEFUNC_ERROR;
       outs->fopened = TRUE;

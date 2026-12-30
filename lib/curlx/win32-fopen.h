@@ -86,11 +86,13 @@ int curlx_win32_mkdir(const char *path);
 #define curlx_fdopen(file, mode) \
   curl_dbg_fdopen(file, mode, __LINE__, __FILE__)
 #define curlx_fclose(file)      curl_dbg_fclose(file, __LINE__, __FILE__)
+#define curlx_tmpfile()         curl_dbg_tmpfile(__LINE__, __FILE__)
 #else
 #define curlx_fopen             CURLX_FOPEN_LOW
 #define curlx_freopen           CURLX_FREOPEN_LOW
 #define curlx_fdopen            CURLX_FDOPEN_LOW
 #define curlx_fclose            fclose
+#define curlx_tmpfile           tmpfile
 #endif
 
 #endif /* HEADER_CURLX_FOPEN_H */

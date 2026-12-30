@@ -507,6 +507,17 @@ FILE *curl_dbg_fdopen(int filedes, const char *mode,
   return res;
 }
 
+ALLOC_FUNC
+FILE *curl_dbg_tmpfile(int line, const char *source)
+{
+  FILE *res = tmpfile();
+  if(source)
+    curl_dbg_log("FILE %s:%d fopen(\"%s\",\"%s\") = %p\n",
+                 source, line, "tmpfile", "wb+", (void *)res);
+
+  return res;
+}
+
 int curl_dbg_fclose(FILE *file, int line, const char *source)
 {
   int res;

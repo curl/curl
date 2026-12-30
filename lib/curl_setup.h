@@ -1444,6 +1444,7 @@ CURL_EXTERN ALLOC_FUNC FILE *curl_dbg_freopen(const char *file,
                                               int line, const char *source);
 CURL_EXTERN ALLOC_FUNC FILE *curl_dbg_fdopen(int filedes, const char *mode,
                                              int line, const char *source);
+CURL_EXTERN ALLOC_FUNC FILE *curl_dbg_tmpfile(int line, const char *source);
 
 #define sclose(sockfd) curl_dbg_sclose(sockfd, __LINE__, __FILE__)
 #define fake_sclose(sockfd) curl_dbg_mark_sclose(sockfd, __LINE__, __FILE__)
