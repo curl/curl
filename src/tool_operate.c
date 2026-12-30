@@ -358,6 +358,12 @@ static CURLcode pre_transfer(struct per_transfer *per)
       my_setopt_offt(per->curl, CURLOPT_INFILESIZE_LARGE, uploadfilesize);
   }
   per->uploadfilesize = uploadfilesize;
+  /* Emit one perform per configured transfer, also in parallel mode. */
+  if(global->libcurl && !per->num_retries) {
+    result = easysrc_perform();
+    if(result)
+      return result;
+  }
   per->start = curlx_now();
   if(!per->num_retries)
     /* the retry timer starts with the first attempt */
@@ -2336,12 +2342,6 @@ static CURLcode serial_transfers(CURLSH *share)
       result = pre_transfer(per);
       if(result)
         break;
-
-      if(global->libcurl) {
-        result = easysrc_perform();
-        if(result)
-          break;
-      }
 
 #ifdef DEBUGBUILD
       if(getenv("CURL_FORBID_REUSE"))
