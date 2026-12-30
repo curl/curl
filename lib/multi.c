@@ -2605,17 +2605,84 @@ static CURLcode mstate_process_failed(struct Curl_easy *data)
   return CURLE_OK;
 }
 
+typedef CURLcode mstate_process_fn(struct Curl_easy *data);
+
+static mstate_process_fn * const mstate_process[MSTATE_LAST] = {
+  mstate_process_init,            /* MSTATE_INIT */
+  mstate_process_setup,           /* MSTATE_SETUP */
+  NULL,                           /* MSTATE_PENDING */
+  mstate_process_connect,         /* MSTATE_CONNECT */
+  mstate_process_connecting,      /* MSTATE_CONNECTING */
+  mstate_process_protoconnect,    /* MSTATE_PROTOCONNECT */
+  mstate_process_protoconnecting, /* MSTATE_PROTOCONNECTING */
+  mstate_process_do,              /* MSTATE_DO */
+  mstate_process_doing,           /* MSTATE_DOING */
+  mstate_process_doing_more,      /* MSTATE_DOING_MORE */
+  mstate_process_did,             /* MSTATE_DID */
+  mstate_process_performing,      /* MSTATE_PERFORMING */
+  mstate_process_ratelimiting,    /* MSTATE_RATELIMITING */
+  mstate_process_finish,          /* MSTATE_FINISH */
+  mstate_process_follow,          /* MSTATE_FOLLOW */
+  mstate_process_retry,           /* MSTATE_RETRY */
+  mstate_process_done,            /* MSTATE_DONE */
+  mstate_process_failed,          /* MSTATE_FAILED */
+  mstate_process_completed,       /* MSTATE_COMPLETED */
+  NULL                            /* MSTATE_MSGSENT */
+};
+
+static void multi_run_admin(struct Curl_multi *multi,
+                            struct Curl_sigpipe_ctx *sigpipe_ctx)
+{
+#ifdef ENABLE_INTERNAL_WAKEUP
+  /* Consume any pending wakeup signals before processing.
+   * This is necessary for event based processing. See #21547 */
+  (void)Curl_wakeup_consume(multi->wakeup_internal, TRUE);
+#endif
+#ifdef USE_RESOLV_THREADED
+  Curl_async_thrdd_multi_process(multi);
+#endif
+  Curl_cshutdn_perform(&multi->cshutdn, multi->admin, sigpipe_ctx);
+}
+
+#if defined(DEBUGBUILD) && !defined(CURL_DISABLE_VERBOSE_STRINGS)
+static void multi_check_leave_state(struct Curl_multi *multi,
+                                    struct Curl_easy *data)
+{
+  const struct multi_xfer_state *ms = &mxfer_state[data->mstate];
+
+  if(!data->mid)
+    return;
+
+  /* We should only leave here under certain conditions */
+  DEBUGASSERT(mstate_is_consistent(data));
+  if(!ms->is_terminal && !ms->leave_loop && !ms->has_pollset &&
+     (data->mstate != MSTATE_PENDING) &&
+     !data->req.writer.paused &&
+     !Curl_uint32_bset_contains(&multi->dirty, data->mid) &&
+     !Curl_xfer_recv_is_paused(data) &&
+     !Curl_xfer_send_is_paused(data)) {
+    /* this looks fishy */
+    curl_mfprintf(stderr, "[%" FMT_OFF_T "-%" FMT_OFF_T "]: leaves "
+                  "runsingle: state %s, not dirty, not blocked, no pollset, "
+                  "writer.paused=%d\n",
+                  data->id, data->conn ? data->conn->connection_id : -1,
+                  ms->name, data->req.writer.paused);
+    DEBUGASSERT(0);
+  }
+}
+#else
+#define multi_check_leave_state(x, y) Curl_nop_stmt
+#endif
+
 static CURLMcode multi_runsingle(struct Curl_multi *multi,
                                  struct Curl_easy *data,
                                  struct Curl_sigpipe_ctx *sigpipe_ctx)
 {
-  CURLMcode mresult = CURLM_OK;
-  const struct curltime *pnow = NULL;
-  bool run_more = TRUE;
+  bool run_more;
 
   if(multi->dead) {
     /* a multi-level callback returned error before, meaning every individual
-    transfer now has failed */
+       transfer now has failed */
     multistate_error(data, MSTATE_FAILED, CURLE_ABORTED_BY_CALLBACK);
   }
 
@@ -2626,30 +2693,19 @@ static CURLMcode multi_runsingle(struct Curl_multi *multi,
   Curl_uint32_bset_remove(&multi->dirty, data->mid);
 
   if(data == multi->admin) {
-#ifdef ENABLE_INTERNAL_WAKEUP
-    /* Consume any pending wakeup signals before processing.
-     * This is necessary for event based processing. See #21547 */
-    (void)Curl_wakeup_consume(multi->wakeup_internal, TRUE);
-#endif
-#ifdef USE_RESOLV_THREADED
-    Curl_async_thrdd_multi_process(multi);
-#endif
-    Curl_cshutdn_perform(&multi->cshutdn, multi->admin, sigpipe_ctx);
-    goto out;
+    multi_run_admin(multi, sigpipe_ctx);
+    return CURLM_OK;
   }
 
   sigpipe_apply(data, sigpipe_ctx);
   do {
     CURLcode result = CURLE_OK;
     CURLMstate mstate_start = (CURLMstate)data->mstate;
-    mresult = CURLM_OK;
-    pnow = NULL;
-    run_more = FALSE;
+    const struct multi_xfer_state *ms;
+    const struct curltime *pnow = NULL;
 
-    if(!mstate_is_consistent(data)) {
-      mresult = CURLM_INTERNAL_ERROR;
-      goto out;
-    }
+    if(!mstate_is_consistent(data))
+      return CURLM_INTERNAL_ERROR;
 
     if(multi_ischanged(multi, TRUE)) {
       CURL_TRC_M(data, "multi changed, check CONNECT_PEND queue");
@@ -2659,111 +2715,39 @@ static CURLMcode multi_runsingle(struct Curl_multi *multi,
     if((data->mstate == MSTATE_INIT) &&  /* brand new transfer */
        !data->state.really_alive) {
       data->state.really_alive = TRUE;
-      ++data->multi->xfers_really_alive;
-      if(data->multi->xfers_really_alive == 1) {
-        mresult = multi_assess_wakeup(data->multi);
+      if(++multi->xfers_really_alive == 1) {
+        CURLMcode mresult = multi_assess_wakeup(multi);
         if(mresult) {
           failf(data, "error enabling wakeup listening: %d", mresult);
-          goto out;
+          return mresult;
         }
       }
     }
 
-    /* Check timeoue, if state requires it */
-    if(mxfer_state[data->mstate].check_timeout) {
-      pnow = Curl_pgrs_now(data);
-      result = mstate_handle_timeout(data, pnow,
+    DEBUGASSERT(data->mstate < MSTATE_LAST);
+    /* Check timeout, if state requires it */
+    if(mxfer_state[data->mstate].check_timeout)
+      result = mstate_handle_timeout(data, Curl_pgrs_now(data),
                                      data->mstate == MSTATE_CONNECT);
-      pnow = NULL;
-    }
 
-    if(!result) {
-      /* All fine, process the state */
-      switch(data->mstate) {
-      case MSTATE_INIT:
-        result = mstate_process_init(data);
-        break;
-      case MSTATE_SETUP:
-        result = mstate_process_setup(data);
-        break;
-      case MSTATE_PENDING:
-        break;
-      case MSTATE_CONNECT:
-        result = mstate_process_connect(data);
-        break;
-      case MSTATE_CONNECTING:
-        result = mstate_process_connecting(data);
-        break;
-      case MSTATE_PROTOCONNECT:
-        result = mstate_process_protoconnect(data);
-        break;
-      case MSTATE_PROTOCONNECTING:
-        result = mstate_process_protoconnecting(data);
-        break;
-      case MSTATE_DO:
-        result = mstate_process_do(data);
-        break;
-      case MSTATE_DOING:
-        result = mstate_process_doing(data);
-        break;
-      case MSTATE_DOING_MORE:
-        result = mstate_process_doing_more(data);
-        break;
-      case MSTATE_DID:
-        result = mstate_process_did(data);
-        break;
-      case MSTATE_PERFORMING:
-        result = mstate_process_performing(data);
-        break;
-      case MSTATE_RATELIMITING:
-        result = mstate_process_ratelimiting(data);
-        break;
-      case MSTATE_FINISH:
-        result = mstate_process_finish(data);
-        break;
-      case MSTATE_FOLLOW:
-        result = mstate_process_follow(data);
-        break;
-      case MSTATE_RETRY:
-        result = mstate_process_retry(data);
-        break;
-      case MSTATE_DONE:
-        result = mstate_process_done(data);
-        break;
-      case MSTATE_FAILED:
-        result = mstate_process_failed(data);
-        break;
-      case MSTATE_COMPLETED:
-        result = mstate_process_completed(data);
-        break;
-      case MSTATE_MSGSENT:
-        break;
-      default:
-        DEBUGASSERT(0);
-        mresult = CURLM_INTERNAL_ERROR;
-        goto out;
-      }
-    }
+    if(!result && mstate_process[data->mstate])
+      result = mstate_process[data->mstate](data);
 
+    ms = &mxfer_state[data->mstate];
     /* on state change, continue processing */
-    if((data->mstate != mstate_start) &&
-        !mxfer_state[data->mstate].leave_loop) {
-      run_more = !mxfer_state[data->mstate].is_terminal;
-    }
+    run_more = (data->mstate != mstate_start) &&
+               !ms->leave_loop && !ms->is_terminal;
 
-    if(!result && !run_more &&
-       mxfer_state[data->mstate].check_timeout &&
-       data->conn &&
-       (Curl_is_connecting(data) ||
-        (data->conn && data->conn->connect_start_ms >= 0)) &&
+    if(!result && !run_more && ms->check_timeout && data->conn &&
+       (Curl_is_connecting(data) || (data->conn->connect_start_ms >= 0)) &&
        !multi_ischanged(multi, FALSE)) {
-      /* Looks we are leaving. Check timeouts again. */
+      /* Looks like we are leaving. Check timeouts again. */
       pnow = Curl_pgrs_now(data);
       result = mstate_handle_timeout(data, pnow, TRUE);
     }
 
     /* after having connected, call the progress function */
-    if(!result && mxfer_state[data->mstate].update_pgrs) {
+    if(!result && ms->update_pgrs) {
       if(!pnow)
         pnow = Curl_pgrs_now(data);
       if(data->mstate < MSTATE_PROTOCONNECT)
@@ -2772,57 +2756,29 @@ static CURLMcode multi_runsingle(struct Curl_multi *multi,
         result = Curl_pgrsUpdateX(data, pnow);
     }
 
-    if(!result && run_more && (data->mstate == MSTATE_PERFORMING) &&
-       (data->multi->xfers_alive > 1) && data->conn && data->conn->scheme &&
-       (data->conn->scheme->protocol & PROTO_FAMILY_HTTP)) {
-      /* For HTTP transfers that just entered PERFORMING we yield
-       * to let other transfer send off their requests, if there are some. */
-      run_more = FALSE;
-    }
-
     /* If any error happened, enter FAILED and process it */
     if(result) {
-      if(data->mstate < MSTATE_FAILED) {
-        multistate_error(data, MSTATE_FAILED, result);
-        run_more = TRUE;
-      }
-      else {
+      if(data->mstate >= MSTATE_FAILED) {
         /* An error during FAILED or later states processing.
          * This is not supposed to happen. */
         DEBUGASSERT(0);
-        mresult = CURLM_INTERNAL_ERROR;
-        goto out;
+        return CURLM_INTERNAL_ERROR;
       }
+      multistate_error(data, MSTATE_FAILED, result);
+      run_more = TRUE;
+    }
+    else if(run_more && (data->mstate == MSTATE_PERFORMING) &&
+            (multi->xfers_alive > 1) && data->conn && data->conn->scheme &&
+            (data->conn->scheme->protocol & PROTO_FAMILY_HTTP)) {
+      /* For HTTP transfers that just entered PERFORMING we yield to let
+       * other transfers send off their requests, if there are some. */
+      run_more = FALSE;
     }
 
   } while(run_more || multi_ischanged(multi, FALSE));
 
-out:
-#if defined(DEBUGBUILD) && !defined(CURL_DISABLE_VERBOSE_STRINGS)
-
-  if(!mresult && !run_more && data->mid) {
-    /* We should only leave here under certain conditions */
-    DEBUGASSERT(mstate_is_consistent(data));
-    if(!mxfer_state[data->mstate].is_terminal &&
-       !mxfer_state[data->mstate].leave_loop &&
-       !mxfer_state[data->mstate].has_pollset &&
-       (data->mstate != MSTATE_PENDING) &&
-       !data->req.writer.paused &&
-       !Curl_uint32_bset_contains(&multi->dirty, data->mid) &&
-       !Curl_xfer_recv_is_paused(data) &&
-       !Curl_xfer_send_is_paused(data)) {
-      /* this looks fishy */
-      curl_mfprintf(stderr, "[%" FMT_OFF_T "-%" FMT_OFF_T "]: leaves "
-                   "runsingle: state %s, not dirty, not blocked, no pollset, "
-                   "writer.paused=%d\n",
-                   data->id, data->conn ? data->conn->connection_id : -1,
-                  mxfer_state[data->mstate].name,
-                  data->req.writer.paused);
-      DEBUGASSERT(0);
-    }
-  }
-#endif
-  return mresult;
+  multi_check_leave_state(multi, data);
+  return CURLM_OK;
 }
 
 static CURLMcode multi_perform(struct Curl_multi *multi,
