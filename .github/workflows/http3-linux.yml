@@ -874,7 +874,7 @@ jobs:
         if: ${{ !contains(matrix.build.install_steps, 'skipall') && !contains(matrix.build.install_steps, 'skiprun') }}
         run: |
           export TFLAGS='-j6 --min=4 HTTP/3'
-          [[ "${MATRIX_NAME}" = *'wolfssl'* ]] && TFLAGS+='~2502'  # 2502 started failing with wolfSSL 5.9.6
+          [[ "${MATRIX_NAME}" = *'wolfssl'* ]] && TFLAGS+=' ~2502'  # 2502 started failing with wolfSSL 5.9.6
           if [ "${MATRIX_BUILD}" = 'cmake' ]; then
             cmake --build bld --verbose --target test-ci
           else
