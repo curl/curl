@@ -702,7 +702,8 @@ static CURLcode post_check_result(struct per_transfer *per, CURLcode result)
  */
 static bool cd_creation_deferred(struct per_transfer *per)
 {
-  return per->hdrcbdata.honor_cd_filename && (per->retry_remaining > 0);
+  return per->hdrcbdata.honor_cd_filename &&
+    ((per->retry_remaining > 0) || (per->num_retries > 0));
 }
 
 static CURLcode post_output_handling(struct per_transfer *per,
@@ -793,19 +794,21 @@ static CURLcode create_deferred_output(struct per_transfer *per,
   struct OutStruct *outs = &per->outs;
   struct OperationConfig *config = per->config;
 
-  if(!result && outs->tmp_stream &&
-     per->hdrcbdata.honor_cd_filename) {
+  if(outs->tmp_stream && per->hdrcbdata.honor_cd_filename) {
     /* The body was buffered in a temporary stream because a retry
        could still follow. No retry follows and no Content-Disposition
        filename arrived, so copy the buffered body to the URL-derived
-       output file now that the filename decision is final. */
+       output file now that the filename decision is final. On failure
+       the caller only asks for this when the output file did not
+       exist before, preserving the partial download like a
+       non-deferred transfer would. */
     FILE *tmp = outs->stream;
     curl_off_t bytes = outs->bytes;
     char buffer[16384];
     size_t nread;
 
     if(fflush(tmp) || fseek(tmp, 0, SEEK_SET))
-      return CURLE_WRITE_ERROR;
+      return result ? result : CURLE_WRITE_ERROR;
     outs->stream = NULL;
     outs->fopened = FALSE;
     outs->tmp_stream = FALSE;
@@ -815,23 +818,23 @@ static CURLcode create_deferred_output(struct per_transfer *per,
       outs->fopened = TRUE;
       outs->tmp_stream = TRUE;
       outs->bytes = bytes;
-      return CURLE_WRITE_ERROR;
+      return result ? result : CURLE_WRITE_ERROR;
     }
     /* write headers buffered while waiting for a -J filename */
     if(per->hdrcbdata.headlist &&
        tool_write_headers(&per->hdrcbdata, outs->stream)) {
       curlx_fclose(tmp);
-      return CURLE_WRITE_ERROR;
+      return result ? result : CURLE_WRITE_ERROR;
     }
     while((nread = fread(buffer, 1, sizeof(buffer), tmp)) > 0) {
       if(fwrite(buffer, 1, nread, outs->stream) != nread) {
         curlx_fclose(tmp);
-        return CURLE_WRITE_ERROR;
+        return result ? result : CURLE_WRITE_ERROR;
       }
     }
     if(ferror(tmp)) {
       curlx_fclose(tmp);
-      return CURLE_WRITE_ERROR;
+      return result ? result : CURLE_WRITE_ERROR;
     }
     curlx_fclose(tmp);
     outs->bytes = bytes;
@@ -1021,21 +1024,31 @@ static CURLcode post_per_transfer(struct per_transfer *per,
       result = create_deferred_output(per, result);
       if(result && per->retry_remaining) {
         *delay = retrycheck(config, per, result);
-        per->retry_result = result;
-        *retryp = TRUE;
         if(*delay) {
+          per->retry_result = result;
+          *retryp = TRUE;
           discard_buffered_output(per);
           return CURLE_OK; /* retry! */
         }
       }
     }
 
-    /* A body buffered while the -J filename decision was open is only
+    /* A body buffered while the -J filename decision was open is
        copied to the output file on success (create_deferred_output()
-       above). On failure, discard it instead of truncating an
-       existing file for a download that did not complete. */
-    if(result)
-      discard_buffered_output(per);
+       above). On final failure, keep the partial body when the
+       output file did not exist before, like a non-deferred
+       transfer; discard it when the file already existed, so a
+       failed download never truncates it. --remove-on-error
+       discards either way. */
+    if(result) {
+      struct OutStruct *outs = &per->outs;
+      curlx_struct_stat st;
+      if(!config->rm_partial && outs->tmp_stream && outs->filename &&
+         curlx_stat(outs->filename, &st))
+        (void)create_deferred_output(per, result);
+      else
+        discard_buffered_output(per);
+    }
   }
   return finish_transfer(per, result);
 }

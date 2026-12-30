@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP GET
+Content-Disposition
+-J
+--retry
+--fail-with-body
+</keywords>
+</info>
+
+<reply>
+<data nocheck="yes">
+HTTP/1.1 503 Service Unavailable swsbounce
+Retry-After: 1
+Content-Length: 5
+Connection: close
+
+ERROR
+</data>
+<data1 nocheck="yes">
+HTTP/1.1 503 Service Unavailable swsbounce
+Retry-After: 1
+Content-Length: 5
+Connection: close
+
+ERROR
+</data1>
+</reply>
+
+<client>
+<server>
+http
+</server>
+<features>
+http
+</features>
+<name>
+HTTP GET -O -J --retry final failure keeps partial body in new file
+</name>
+<command option="no-output,no-include">
+http://%HOSTIP:%HTTPPORT/partial%TESTNUMBER -O -J --retry 1 --fail-with-body --output-dir %LOGDIR
+</command>
+</client>
+
+<verify>
+<protocol crlf="headers">
+GET /partial%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+User-Agent: curl/%VERSION
+Accept: */*
+
+GET /partial%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+User-Agent: curl/%VERSION
+Accept: */*
+
+</protocol>
+<errorcode>
+22
+</errorcode>
+<file name="%LOGDIR/partial%TESTNUMBER" nonewline="yes">
+ERROR
+</file>
+</verify>
+</testcase>

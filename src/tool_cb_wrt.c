@@ -350,7 +350,8 @@ size_t tool_write_cb(char *buffer, size_t sz, size_t nmemb, void *userdata)
 #endif /* DEBUGBUILD */
 
   if(!outs->stream) {
-    if(per->hdrcbdata.honor_cd_filename && (per->retry_remaining > 0)) {
+    if(per->hdrcbdata.honor_cd_filename &&
+       ((per->retry_remaining > 0) || (per->num_retries > 0))) {
       /* With -O -J and a retry still possible, the filename decision is
          not final: a later attempt can still return a
          Content-Disposition filename that must be honored (or refused)
