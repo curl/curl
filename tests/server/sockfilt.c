@@ -666,14 +666,6 @@ static int select_ws(int nfds, fd_set *readfds, fd_set *writefds,
           }
         }
       }
-      else if(fd == fileno(stdout)) {
-        handles[nfd] = GetStdHandle(STD_OUTPUT_HANDLE);
-        nfd++;
-      }
-      else if(fd == fileno(stderr)) {
-        handles[nfd] = GetStdHandle(STD_ERROR_HANDLE);
-        nfd++;
-      }
       else {
         WSAEVENT wsaevent;
         wsaevent = WSACreateEvent();
@@ -757,15 +749,10 @@ static int select_ws(int nfds, fd_set *readfds, fd_set *writefds,
     /* check if the current internal handle was triggered */
     if(wait != WAIT_FAILED && (wait - WAIT_OBJECT_0) <= i &&
        WaitForSingleObjectEx(handle, 0, FALSE) == WAIT_OBJECT_0) {
-      /* first handle stdin, stdout and stderr */
+      /* first handle stdin */
       if(fd == fileno(stdin)) {
         /* stdin is never ready for write or exceptional */
         FD_CLR(wsasock, writefds);
-        FD_CLR(wsasock, exceptfds);
-      }
-      else if(fd == fileno(stdout) || fd == fileno(stderr)) {
-        /* stdout and stderr are never ready for read or exceptional */
-        FD_CLR(wsasock, readfds);
         FD_CLR(wsasock, exceptfds);
       }
       else {
