@@ -2272,8 +2272,8 @@ static CURLUcode url_append_query(CURLU *u, struct dynbuf *encp)
     if(!result && addamperand)
       /* add ampersand */
       result = curlx_dyn_addn(&qbuf, "&", 1);
-    if(!result)
-      /* add new query part */
+    if(!result && newp)
+      /* add new query part, NULL when URL encoding an empty string */
       result = curlx_dyn_add(&qbuf, newp);
     if(result)
       goto nomem;
@@ -2412,7 +2412,6 @@ CURLUcode curl_url_set(CURLU *u, CURLUPart what,
   }
   DEBUGASSERT(storep);
   {
-    const char *newp = NULL;
     struct dynbuf enc;
     CURLUcode status;
     curlx_dyn_init(&enc, (what == CURLUPART_HOST) ?
@@ -2429,9 +2428,7 @@ CURLUcode curl_url_set(CURLU *u, CURLUPart what,
     else
       status = url_uppercasehex_part(&enc, part);
     if(!status) {
-      newp = curlx_dyn_ptr(&enc);
-
-      if(appendquery && newp)
+      if(appendquery)
         return url_append_query(u, &enc);
       else if(what == CURLUPART_HOST)
         status = url_sethost(u, &enc, urlencode, flags);
