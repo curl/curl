@@ -429,7 +429,7 @@ using the Content-disposition: header to generate a filename. An application
 could also use CURLINFO_EFFECTIVE_URL(3) to generate a filename from a
 server-supplied redirect URL. Special care must be taken to sanitize such
 names to avoid the possibility of a malicious server supplying one like
-**"/etc/passwd"**, **"autoexec.bat"**, **"prn:"** or even **".bashrc"**.
+**"/etc/passwd"**, **"\\autoexec.bat"**, **"prn:"** or even **".bashrc"**.
 
 # Server Certificates
 
