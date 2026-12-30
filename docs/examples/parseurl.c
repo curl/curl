@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Basic URL API use.
+ * Parse a URL, extract its host and path, and resolve a relative URL using
+ * the curl_url API.
  * </DESC>
  */
 #include <stdio.h>

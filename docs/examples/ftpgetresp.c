@@ -22,8 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Similar to ftpget.c but also stores the received response-lines
- * in a separate file using our own callback!
+ * Fetch an FTP directory listing and save server response lines to a separate
+ * file using CURLOPT_HEADERFUNCTION.
  * </DESC>
  */
 #ifdef _MSC_VER

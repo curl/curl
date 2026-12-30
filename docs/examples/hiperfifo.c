@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * multi socket interface with libevent 2
+ * Download URLs from a named pipe using curl_multi_socket_action and libevent
+ * 2.
  * </DESC>
  */
 /* Example application source code using the multi socket interface to

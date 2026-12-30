@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Download with network speed limit
+ * Limit download transfer speed using CURLOPT_MAX_RECV_SPEED_LARGE.
  * </DESC>
  */
 #include <stdio.h>

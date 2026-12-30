@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * multi_socket API using libuv
+ * Download multiple URLs in parallel using curl_multi_socket_action and
+ * libuv.
  * </DESC>
  */
 /* Use the socket_action interface to download multiple files in parallel,

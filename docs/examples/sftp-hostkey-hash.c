@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Pin an SFTP server host public key by its SHA-256 and MD5 fingerprints.
+ * Pin an SFTP server host public key by its SHA-256 or MD5 fingerprint.
  * </DESC>
  */
 #include <stdio.h>

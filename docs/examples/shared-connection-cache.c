@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Connection cache shared between easy handles with the share interface
+ * Share a connection cache across easy handles using CURL_LOCK_DATA_CONNECT.
  * </DESC>
  */
 #include <stdio.h>

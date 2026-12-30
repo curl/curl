@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * List the contents of a POP3 mailbox by unique ID
+ * List POP3 mailbox messages by unique ID using the UIDL command and
+ * CURLOPT_CUSTOMREQUEST.
  * </DESC>
  */
 #include <stdio.h>

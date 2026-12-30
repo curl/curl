@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Send SMTP mime emails
+ * Send a multipart MIME email with text, HTML, and a file attachment over
+ * SMTP.
  * </DESC>
  */
 #include <stdio.h>

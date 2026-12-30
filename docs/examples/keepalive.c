@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Use the TCP keep-alive options
+ * Enable and configure TCP keep-alive probes with CURLOPT_TCP_KEEPALIVE and
+ * related options.
  * </DESC>
  */
 #include <stdio.h>

@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Get IMAP email with the multi interface
+ * Fetch an IMAP email using the multi interface.
  * </DESC>
  */
 #include <stdio.h>

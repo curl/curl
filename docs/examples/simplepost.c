@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Simple HTTP POST
+ * Perform a simple HTTP POST request with CURLOPT_POSTFIELDS and
+ * CURLOPT_POSTFIELDSIZE.
  * </DESC>
  */
 #include <stdio.h>

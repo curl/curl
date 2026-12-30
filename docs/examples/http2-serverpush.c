@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * HTTP/2 server push
+ * Handle HTTP/2 server push and save pushed streams to files using
+ * CURLMOPT_PUSHFUNCTION.
  * </DESC>
  */
 #ifdef _MSC_VER

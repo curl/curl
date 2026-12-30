@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Use CURLOPT_TIMEVALUE to perform a conditional HTTP request.
+ * Perform a conditional HTTP request using CURLOPT_TIMEVALUE and check
+ * CURLINFO_CONDITION_UNMET.
  * </DESC>
  */
 #include <stdio.h>

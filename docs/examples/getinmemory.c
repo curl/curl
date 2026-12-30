@@ -22,8 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Shows how the write callback function can be used to download data into a
- * chunk of memory.
+ * Download remote data into a memory buffer using CURLOPT_WRITEFUNCTION.
  * </DESC>
  */
 #include <stdio.h>

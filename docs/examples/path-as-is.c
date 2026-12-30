@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Keep dot-dot sequences in the path in HTTP request.
+ * Preserve dot-dot sequences in a request URL path using CURLOPT_PATH_AS_IS.
  * </DESC>
  */
 #include <stdio.h>

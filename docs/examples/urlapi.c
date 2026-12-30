@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Set working URL with CURLU *.
+ * Set the transfer URL with CURLOPT_CURLU and restrict allowed protocols.
  * </DESC>
  */
 #include <stdio.h>

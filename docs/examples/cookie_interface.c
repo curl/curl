@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Import and export cookies with COOKIELIST.
+ * Import, clear, and export cookies using CURLOPT_COOKIELIST and
+ * CURLINFO_COOKIELIST.
  * </DESC>
  */
 #ifdef _MSC_VER

@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * HTTPS GET using IPv6 only
+ * Perform an HTTPS GET over IPv6 only using CURLOPT_IPRESOLVE.
  * </DESC>
  */
 #include <stdio.h>

@@ -22,8 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Use CURLOPT_RESOLVE to feed custom IP addresses for given hostname + port
- * number combinations.
+ * Resolve a hostname and port to a custom IP address using CURLOPT_RESOLVE.
  * </DESC>
  */
 #include <stdio.h>

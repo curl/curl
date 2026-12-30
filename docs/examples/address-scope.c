@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * HTTP GET to an IPv6 address with specific scope
+ * Set the IPv6 address scope ID for a transfer using CURLOPT_ADDRESS_SCOPE.
  * </DESC>
  */
 #include <stdio.h>

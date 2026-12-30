@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * using the multi interface to do a single download
+ * Download a single URL using the multi interface and curl_multi_poll.
  * </DESC>
  */
 

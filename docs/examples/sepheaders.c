@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Simple HTTP GET that stores the headers in a separate file
+ * Perform an HTTP GET and save response headers and body to separate files.
  * </DESC>
  */
 #ifdef _MSC_VER

@@ -22,8 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * A basic application source code using the multi interface doing two
- * transfers in parallel without curl_multi_wait/poll.
+ * Perform parallel HTTPS and FTP transfers with the legacy multi interface
+ * using curl_multi_fdset, curl_multi_timeout, and select.
  * </DESC>
  */
 #include <stdio.h>

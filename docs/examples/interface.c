@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Use CURLOPT_INTERFACE to bind the outgoing socket to an interface
+ * Use CURLOPT_INTERFACE to bind the outgoing socket to an interface.
  * </DESC>
  */
 #include <stdio.h>

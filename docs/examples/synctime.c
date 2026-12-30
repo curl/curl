@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Set your system time from a remote HTTP server's Date: header.
+ * Synchronize the Windows system clock from a remote HTTP server's Date
+ * header.
  * </DESC>
  */
 /* This example code only builds as-is on Windows.

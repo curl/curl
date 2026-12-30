@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Checks if HTTP/3 support is present in libcurl.
+ * Check for HTTP/2, HTTP/3, and Alt-Svc support using curl_version_info.
  * </DESC>
  */
 #include <stdio.h>

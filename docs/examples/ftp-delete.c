@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Delete a single file from an FTP server.
+ * Delete a file from an FTP server using CURLOPT_POSTQUOTE.
  * </DESC>
  */
 #include <stdio.h>

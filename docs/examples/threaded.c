@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * A multi-threaded program using pthreads to fetch several files at once
+ * Fetch multiple URLs concurrently using POSIX threads (pthreads).
  * </DESC>
  */
 /* A multi-threaded example that uses pthreads and fetches 4 remote files at

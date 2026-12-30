@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Shows HTTPS usage with client certs and optional SSL engine use.
+ * Perform an HTTPS request with a client certificate and optional SSL engine.
  * </DESC>
  */
 #ifdef _MSC_VER

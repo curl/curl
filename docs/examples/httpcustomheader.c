@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * HTTP request with custom modified, removed and added headers
+ * Add, modify, and remove HTTP request headers using CURLOPT_HTTPHEADER.
  * </DESC>
  */
 #include <stdio.h>

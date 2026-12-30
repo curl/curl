@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * multi socket interface with libev
+ * Download URLs from a named pipe using curl_multi_socket_action and libev.
  * </DESC>
  */
 /* Example application source code using the multi socket interface to

@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * HTTP with cookies from and to a jar
+ * Read and save HTTP cookies using CURLOPT_COOKIEFILE and CURLOPT_COOKIEJAR.
  * </DESC>
  */
 #include <stdio.h>

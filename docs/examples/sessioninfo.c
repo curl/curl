@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Uses the CURLINFO_TLS_SESSION data.
+ * Inspect GnuTLS peer certificates using deprecated CURLINFO_TLS_SESSION.
  * </DESC>
  */
 

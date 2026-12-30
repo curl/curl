@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Upload to FTP, resuming failed transfers. Active mode.
+ * Upload a file via active-mode FTP, resuming failed transfers with
+ * CURLOPT_APPEND.
  * </DESC>
  */
 #ifdef _MSC_VER

@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Use in-memory user certificate and private key and retrieve an HTTPS page.
+ * Load a client certificate and private key from memory with OpenSSL using
+ * CURLOPT_SSL_CTX_FUNCTION.
  * </DESC>
  */
 

@@ -22,8 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * A multi-threaded application that uses a progress bar to show
- * status. It uses Gtk+ to make a smooth pulse.
+ * Download multiple HTTPS URLs across pthreads while smoothly pulsing a GTK+
+ * progress bar.
  * </DESC>
  */
 /*

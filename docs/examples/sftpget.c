@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Gets a file using an SFTP URL.
+ * Download a file over SFTP using SSH agent authentication.
  * </DESC>
  */
 #ifdef _MSC_VER

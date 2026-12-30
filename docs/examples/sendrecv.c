@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Demonstrate curl_easy_send() and curl_easy_recv() usage.
+ * Send and receive raw data over a CURLOPT_CONNECT_ONLY connection using
+ * curl_easy_send and curl_easy_recv.
  * </DESC>
  */
 #include <stdio.h>

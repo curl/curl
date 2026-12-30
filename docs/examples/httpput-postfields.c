@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * HTTP PUT using CURLOPT_POSTFIELDS
+ * Perform an HTTP PUT from memory using CURLOPT_POSTFIELDS and
+ * CURLOPT_CUSTOMREQUEST.
  * </DESC>
  */
 #include <stdio.h>

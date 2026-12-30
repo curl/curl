@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * simple HTTP POST using the easy interface
+ * Perform a simple HTTP POST request with CURLOPT_POSTFIELDS.
  * </DESC>
  */
 #include <stdio.h>

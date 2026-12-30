@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Get a single file from an FTPS server.
+ * Get a single file from an FTP server using explicit FTPS with
+ * CURLOPT_USE_SSL.
  * </DESC>
  */
 #ifdef _MSC_VER

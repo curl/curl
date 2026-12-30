@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Expand an SMTP email mailing list
+ * Expand an SMTP mailing list using the EXPN command and
+ * CURLOPT_CUSTOMREQUEST.
  * </DESC>
  */
 #include <stdio.h>

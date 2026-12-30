@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * WebSocket download-only using write callback
+ * Receive WebSocket frames using a write callback and curl_ws_meta.
  * </DESC>
  */
 #include <stdio.h>

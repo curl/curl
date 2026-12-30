@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Use getinfo to get content-type after completed transfer.
+ * Retrieve the received Content-Type after a transfer using
+ * curl_easy_getinfo.
  * </DESC>
  */
 #include <stdio.h>

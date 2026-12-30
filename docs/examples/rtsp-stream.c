@@ -22,8 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Send an RTSP SETUP request with stream URI, Transport header, and CSeq
- * numbers.
+ * Send an RTSP SETUP request with a stream URI, Transport header, and client
+ * CSeq number.
  * </DESC>
  */
 #include <stdio.h>

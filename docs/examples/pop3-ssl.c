@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Get POP3 email using implicit SSL
+ * Retrieve an email over POP3S using implicit TLS.
  * </DESC>
  */
 #include <stdio.h>

@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Simple HTTPS GET
+ * Perform a simple HTTPS GET request with CA bundle caching.
  * </DESC>
  */
 #include <stdio.h>

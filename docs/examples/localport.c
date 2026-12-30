@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Use CURLOPT_LOCALPORT to control local port number
+ * Bind outgoing connections to a local port range with CURLOPT_LOCALPORT and
+ * CURLOPT_LOCALPORTRANGE.
  * </DESC>
  */
 #include <stdio.h>

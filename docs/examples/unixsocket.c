@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Access HTTP server over Unix domain socket
+ * Access an HTTP server over a filesystem or abstract Unix domain socket.
  * </DESC>
  */
 #include <stdio.h>

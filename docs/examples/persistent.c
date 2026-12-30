@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * reusing handles to do HTTP persistent connections
+ * Reuse an easy handle across requests over a persistent HTTP connection.
  * </DESC>
  */
 #include <stdio.h>

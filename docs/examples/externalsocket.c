@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Pass in a custom socket for libcurl to use.
+ * Pass a pre-connected custom socket to libcurl using
+ * CURLOPT_OPENSOCKETFUNCTION.
  * </DESC>
  */
 #ifdef _MSC_VER

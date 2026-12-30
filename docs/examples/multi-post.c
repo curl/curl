@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * using the multi interface to do a multipart formpost without blocking
+ * Send a multipart form POST using the multi interface and CURLOPT_MIMEPOST.
  * </DESC>
  */
 #include <stdio.h>

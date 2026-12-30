@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Send email with IMAP
+ * Append an email message to an IMAP mailbox folder using CURLOPT_UPLOAD.
  * </DESC>
  */
 #include <stdio.h>

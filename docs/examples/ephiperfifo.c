@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * multi socket interface with epoll and timerfd
+ * Download URLs from a named pipe using curl_multi_socket_action, epoll, and
+ * timerfd.
  * </DESC>
  */
 /* Example application source code using the multi socket interface to

@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * FTP upload a file from memory
+ * Upload data from memory to an FTP server using CURLOPT_READFUNCTION.
  * </DESC>
  */
 #include <stdio.h>

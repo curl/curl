@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Perform an IMAP noop
+ * Send an IMAP NOOP command using CURLOPT_CUSTOMREQUEST.
  * </DESC>
  */
 #include <stdio.h>

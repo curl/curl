@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * List the folders within an IMAP mailbox
+ * List the folders within an IMAP mailbox.
  * </DESC>
  */
 #include <stdio.h>

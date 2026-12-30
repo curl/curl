@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Preload domains to HSTS
+ * Preload HSTS domains and inspect cache updates using HSTS read and write
+ * callbacks.
  * </DESC>
  */
 #include <stdio.h>

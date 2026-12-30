@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Send email with SMTP
+ * Send an email over SMTP using a read callback.
  * </DESC>
  */
 #include <stdio.h>

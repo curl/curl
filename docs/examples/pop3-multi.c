@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Get POP3 email using the multi interface
+ * Retrieve a POP3 email using the multi interface.
  * </DESC>
  */
 #include <stdio.h>

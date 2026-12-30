@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Retrieve emails from a shared POP3 mailbox
+ * Retrieve a POP3 email from a shared mailbox using CURLOPT_SASL_AUTHZID.
  * </DESC>
  */
 #include <stdio.h>

@@ -22,8 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Use the progress callbacks, old and/or new one depending on available
- * libcurl version.
+ * Track transfer progress and abort a download using
+ * CURLOPT_XFERINFOFUNCTION.
  * </DESC>
  */
 #include <stdio.h>

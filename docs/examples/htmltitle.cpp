@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Get a webpage, extract the title with libxml.
+ * Get a webpage and extract its HTML title using libxml2.
  * </DESC>
  *
  * Written by Lars Nilsson

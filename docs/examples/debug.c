@@ -22,7 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Show how CURLOPT_DEBUGFUNCTION can be used.
+ * Trace transfer headers, data, and info using CURLOPT_DEBUGFUNCTION.
  * </DESC>
  */
 #include <stdio.h>

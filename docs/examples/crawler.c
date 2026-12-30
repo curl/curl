@@ -22,8 +22,7 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Web crawler based on curl and libxml2 to stress-test curl with
- * hundreds of concurrent connections to various servers.
+ * Crawl web pages concurrently using the multi interface and libxml2.
  * </DESC>
  */
 /*
