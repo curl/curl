@@ -50,10 +50,10 @@ HTTP browsers used to do backslash-escaping in the past but have over time
 transitioned to use percent-encoding. This option allows one to address
 server-side applications that have not yet have been converted.
 
-As an example, consider field or filename *strangename"kind*. When the
+As an example, consider field or filename *strange\\name"kind*. When the
 containing multipart form is sent, this is normally transmitted as
-*strangename%22kind*. When this option is set, it is sent as
-*strangename"kind*.
+*strange\\name%22kind*. When this option is set, it is sent as
+*strange\\\\name\\"kind*.
 
 # DEFAULT
 
