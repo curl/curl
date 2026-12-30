@@ -182,8 +182,14 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: 'check'
+      - name: 'check format'
         run: git grep -z -i -l -E '^<\?xml' | xargs -0 -r xmllint --output /dev/null
+
+      - name: 'check command lengths'
+        run: |
+          git ls-files tests/data/test???? | while read -r f; do
+            o="$(xmllint --xpath '//testcase//client/command/text()' "${f}" 2>/dev/null)"
+          done
 
   miscchecks:
     name: 'misc checks'

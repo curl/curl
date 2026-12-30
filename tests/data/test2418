@@ -32,7 +32,8 @@ sha256
 aws-sigv4 for s3express does not encode the path again
 </name>
 <command>
-"http://fake.fake.fake:8000/%TESTNUMBER/a%23b.txt" -u user:secret --aws-sigv4 "aws:amz:us-east-2:s3express" -H "x-amz-content-sha256: UNSIGNED-PAYLOAD" --connect-to fake.fake.fake:8000:%HOSTIP:%HTTPPORT
+"http://fake.fake.fake:8000/%TESTNUMBER/a%23b.txt" -u user:secret --aws-sigv4 "aws:amz:us-east-2:s3express" -H "x-amz-content-sha256: UNSIGNED-PAYLOAD"
+--connect-to fake.fake.fake:8000:%HOSTIP:%HTTPPORT
 </command>
 </client>
 

@@ -37,7 +37,8 @@ simple HTTPS GET with base64-sha256 public key pinning (Schannel)
 CURL_SSL_BACKEND=schannel
 </setenv>
 <command>
--4 --cacert %CERTDIR/certs/test-ca.crt --pinnedpubkey sha256//%sha256b64file[%CERTDIR/certs/test-localhost.pub.der]sha256b64file% --ssl-revoke-best-effort https://localhost:%HTTPSPORT/%TESTNUMBER
+-4 --cacert %CERTDIR/certs/test-ca.crt --pinnedpubkey sha256//%sha256b64file[%CERTDIR/certs/test-localhost.pub.der]sha256b64file% --ssl-revoke-best-effort
+https://localhost:%HTTPSPORT/%TESTNUMBER
 </command>
 </client>
 
