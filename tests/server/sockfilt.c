@@ -409,7 +409,6 @@ static DWORD WINAPI select_ws_wait_thread(void *lpParameter)
   struct select_ws_wait_data *data;
   HANDLE signal, handle, handles[2];
   INPUT_RECORD inputrecord;
-  LARGE_INTEGER size, pos;
   DWORD type, length, ret;
 
   /* retrieve handles from internal structure */
@@ -428,41 +427,11 @@ static DWORD WINAPI select_ws_wait_thread(void *lpParameter)
   type = GetFileType(handle);
   switch(type) {
   case FILE_TYPE_DISK:
-    /* The handle represents a file on disk, this means:
-     * - WaitForMultipleObjectsEx is always signalled for it.
-     * - comparison of current position in file and total size of
-     *   the file can be used to check if we reached the end yet.
-     *
-     * Approach: Loop till either the internal event is signalled
-     *           or if the end of the file has already been reached.
+    /* The handle represents a file on disk, which select() always reports
+     * as readable (at EOF read() returns 0), so signal right away.
      */
-    while(WaitForMultipleObjectsEx(1, handles, FALSE, 0, FALSE)
-          == WAIT_TIMEOUT) {
-      /* get total size of file */
-      length = 0;
-      size.QuadPart = 0;
-      size.LowPart = GetFileSize(handle, &length);
-      if((size.LowPart != INVALID_FILE_SIZE) ||
-         (GetLastError() == NO_ERROR)) {
-        size.HighPart = (LONG)length;
-        /* get the current position within the file */
-        pos.QuadPart = 0;
-        pos.LowPart = SetFilePointer(handle, 0, &pos.HighPart, FILE_CURRENT);
-        if((pos.LowPart != INVALID_SET_FILE_POINTER) ||
-           (GetLastError() == NO_ERROR)) {
-          /* compare position with size, abort if not equal */
-          if(size.QuadPart == pos.QuadPart) {
-            /* sleep and continue waiting */
-            SleepEx(0, FALSE);
-            continue;
-          }
-        }
-      }
-      /* there is some data available, stop waiting */
-      logmsg("[select_ws_wait_thread] data available, DISK: %p", handle);
-      SetEvent(signal);
-      break;
-    }
+    logmsg("[select_ws_wait_thread] data available, DISK: %p", handle);
+    SetEvent(signal);
     break;
 
   case FILE_TYPE_CHAR:
