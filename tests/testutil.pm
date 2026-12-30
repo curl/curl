@@ -130,7 +130,7 @@ sub subchars {
 }
 
 sub repeatit {
-    my ($n, $d)=@_;
+    my ($n, $d) = @_;
     # decode %NN characters
 
     $d =~ s/%([0-9A-Fa-f]{2})/chr(hex($1))/eg;
