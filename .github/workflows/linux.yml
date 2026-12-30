@@ -56,7 +56,7 @@ env:
   # renovate: datasource=github-tags depName=rustls/rustls-ffi
   RUSTLS_VERSION: 0.15.8
   # renovate: datasource=github-tags depName=wolfSSL/wolfssl extractVersion=^v?(?<version>.+)-stable$
-  WOLFSSL_VERSION: 5.9.4
+  WOLFSSL_VERSION: 5.9.6
 
 jobs:
   linux:

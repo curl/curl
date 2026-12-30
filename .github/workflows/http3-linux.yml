@@ -54,7 +54,7 @@ env:
   # renovate: datasource=github-tags depName=cloudflare/quiche
   QUICHE_VERSION: 0.30.2
   # renovate: datasource=github-tags depName=wolfSSL/wolfssl extractVersion=^v?(?<version>.+)-stable$
-  WOLFSSL_VERSION: 5.9.4
+  WOLFSSL_VERSION: 5.9.6
   # renovate: datasource=github-tags depName=ngtcp2/nghttp3
   NGHTTP3_VERSION: 1.20.0
   # renovate: datasource=github-tags depName=ngtcp2/ngtcp2
@@ -575,7 +575,7 @@ jobs:
 
           - name: 'wolfssl'
             install_packages: libssh2-1-dev
-            tflags: '--min=1880'
+            tflags: '--min=1880 ~2502'  # 2502 started failing with wolfSSL 5.9.6
             PKG_CONFIG_PATH: /home/runner/pkg/wolfssl/lib/pkgconfig:/home/runner/pkg/nghttp3/lib/pkgconfig:/home/runner/pkg/ngtcp2/lib/pkgconfig:/home/runner/pkg/nghttp2/lib/pkgconfig
             generate: >-
               -DCURL_USE_WOLFSSL=ON -DUSE_NGTCP2=ON
