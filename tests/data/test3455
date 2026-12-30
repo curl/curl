@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+FTPS
+UPLOAD
+OpenSSL
+libtest
+</keywords>
+</info>
+
+<client>
+<features>
+SSL
+OpenSSL
+ftp
+UnixSockets
+!win32
+</features>
+<name>
+OpenSSL retries SSL_shutdown when close_notify blocks on FTPS upload
+</name>
+<command>
+ftp://127.0.0.1:21/upload.bin %CERTDIR/certs/test-localhost.pem %CERTDIR/certs/test-localhost.key
+</command>
+</client>
+
+<verify>
+<stdout mode="text">
+close_notify received
+</stdout>
+</verify>
+</testcase>
