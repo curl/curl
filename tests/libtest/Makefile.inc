@@ -375,6 +375,7 @@ TESTS_C = \
   lib3451.c \
   lib3452.c \
   lib3453.c \
+  lib3454.c \
   lib3595.c \
   lib3596.c \
   lib3598.c \
