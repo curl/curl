@@ -204,6 +204,7 @@ void Curl_freeset(struct Curl_easy *data)
 
 #ifndef CURL_DISABLE_COOKIES
   Curl_slist_safefree(&data->state.cookielist);
+  data->state.cookiefiles = 0;
 #endif
 }
 

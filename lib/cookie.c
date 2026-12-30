@@ -1374,6 +1374,33 @@ static void cookie_file_forget(struct curl_slist **lp, const char *file)
   }
 }
 
+/* Forget the files that were set again since the last load. Handles sharing a
+   jar tend to set the same files, so there a file is only set again when this
+   handle has loaded it before. */
+static void cookie_files_set_again(struct Curl_easy *data)
+{
+  struct CookieInfo *ci = data->cookies;
+  bool shared = data->share && (data->share->cookies == ci);
+  const struct curl_slist *l;
+  size_t n = 0;
+
+  for(l = data->state.cookielist; l; l = l->next, n++) {
+    if(n >= data->state.cookiefiles) {
+      const struct curl_slist *old = data->state.cookielist;
+      size_t i = 0;
+      while((i < data->state.cookiefiles) && strcmp(old->data, l->data)) {
+        old = old->next;
+        i++;
+      }
+      if(!shared || (i < data->state.cookiefiles)) {
+        cookie_file_forget(&ci->loaded, l->data);
+        cookie_file_forget(&ci->loaded_nosession, l->data);
+      }
+    }
+  }
+  data->state.cookiefiles = n;
+}
+
 /* A file read with COOKIE_NOSESSION lacks its session cookies, so it only
    counts as read for a load that drops them too */
 static bool cookie_file_loaded(const struct CookieInfo *ci, const char *file,
@@ -1407,15 +1434,7 @@ CURLcode Curl_cookie_loadfiles(struct Curl_easy *data,
     if(!data->cookies)
       result = CURLE_OUT_OF_MEMORY;
     else {
-      const struct curl_slist *l;
-      size_t n = 0;
-      for(l = list; l; l = l->next) {
-        if(n++ >= data->state.cookiefiles) {
-          cookie_file_forget(&data->cookies->loaded, l->data);
-          cookie_file_forget(&data->cookies->loaded_nosession, l->data);
-        }
-      }
-      data->state.cookiefiles = n;
+      cookie_files_set_again(data);
       data->state.cookie_engine = TRUE;
       while(list) {
         bool loaded = cookie_file_loaded(data->cookies, list->data, flags);
