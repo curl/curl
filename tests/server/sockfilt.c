@@ -559,6 +559,8 @@ struct select_ws_data {
   HANDLE thread;         /* internal thread handle    (indexed by nth) */
 };
 
+static HANDLE select_ws_abort;
+
 static int select_ws(int nfds, fd_set *readfds, fd_set *writefds,
                      fd_set *exceptfds, struct timeval *tv)
 {
@@ -589,17 +591,19 @@ static int select_ws(int nfds, fd_set *readfds, fd_set *writefds,
     return 0;
   }
 
-  /* create internal event to abort waiting threads */
-  abort = CreateEvent(NULL, TRUE, FALSE, NULL);
+  /* internal event to abort waiting threads, create once and reuse */
+  if(!select_ws_abort)
+    select_ws_abort = CreateEvent(NULL, TRUE, FALSE, NULL);
+  abort = select_ws_abort;
   if(!abort) {
     SET_SOCKERRNO(SOCKENOMEM);
     return -1;
   }
+  ResetEvent(abort);
 
   /* allocate internal array for the internal data */
   data = calloc(nfds, sizeof(struct select_ws_data));
   if(!data) {
-    CloseHandle(abort);
     SET_SOCKERRNO(SOCKENOMEM);
     return -1;
   }
@@ -607,7 +611,6 @@ static int select_ws(int nfds, fd_set *readfds, fd_set *writefds,
   /* allocate internal array for the internal event handles */
   handles = calloc(nfds + 1, sizeof(HANDLE));
   if(!handles) {
-    CloseHandle(abort);
     free(data);
     SET_SOCKERRNO(SOCKENOMEM);
     return -1;
@@ -817,7 +820,6 @@ static int select_ws(int nfds, fd_set *readfds, fd_set *writefds,
   for(i = 0; i < nth; i++) {
     CloseHandle(data[i].signal);
   }
-  CloseHandle(abort);
 
   free(handles);
   free(data);
