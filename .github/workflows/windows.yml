@@ -978,6 +978,7 @@ jobs:
         run: echo '::group::MSYS2 packages'; /c/msys64/usr/bin/pacman.exe -Q || true; echo '::endgroup::'
 
       - name: 'profiling start'
+        shell: bash
         run: |
           mkdir /c/tmp
           logman create counter my_stats -c '\Processor(*)\% Processor Time' '\System\Processes' '\System\Context Switches/sec' '\Memory\% Committed Bytes In Use' -si 00:00:01 -f csv -o 'C:/tmp/my_stats.csv' -ow
