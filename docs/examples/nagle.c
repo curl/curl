@@ -22,7 +22,8 @@
  *
  ***************************************************************************/
 /* <DESC>
- * Enable the TCP Nagle algorithm using CURLOPT_TCP_NODELAY.
+ * Leave the TCP Nagle algorithm enabled by clearing TCP_NODELAY with
+ * CURLOPT_TCP_NODELAY.
  * </DESC>
  */
 #include <stdio.h>
