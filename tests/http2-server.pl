@@ -43,7 +43,7 @@ my $listenport = 9015;
 my $listenport2 = 9016;
 my $connect = "127.0.0.1,8990";
 my $cert = "test-localhost";
-my $conf = dirname(abs_path($0)) . '/nghttpx.conf';
+my $conf = dirname(__FILE__) . '/nghttpx.conf';
 my $dev_null = File::Spec->devnull();
 
 #***************************************************************************
