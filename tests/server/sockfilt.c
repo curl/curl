@@ -528,7 +528,8 @@ static DWORD WINAPI select_ws_wait_thread(void *lpParameter)
                  ret, buffer);
           if(ret == ERROR_NOT_SUPPORTED)  /* avoid potential endless loop */
              break;
-          SleepEx(0, FALSE);
+          if(WaitForSingleObjectEx(handles[0], 1, FALSE) != WAIT_TIMEOUT)
+            break;
           continue;
         }
         else {
