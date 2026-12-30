@@ -1269,9 +1269,8 @@ static int on_frame_recv(nghttp2_session *session, const nghttp2_frame *frame,
          * due to exhaustion. The (initial) SETTINGS may announce a much larger
          * window and *assume* that we treat this like a WINDOW_UPDATE. Some
          * servers send an explicit WINDOW_UPDATE, but not all seem to do that.
-         * To be safe, we UNHOLD a stream in order not to stall. */
-        if(CURL_REQ_WANT_SEND(data))
-          Curl_multi_mark_dirty(data);
+         * To be safe, we UNHOLD all streams in order not to stall. */
+        Curl_u32_ptrset_visit(&ctx->streams, h2_wake_upload, cf);
       }
       break;
     }

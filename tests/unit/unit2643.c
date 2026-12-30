@@ -34,8 +34,7 @@
 #include "url.h"
 
 #define T2643_SOCK         ((curl_socket_t)3)
-#define T2643_SETTINGS_LEN 9
-#define T2643_UPDATE_LEN   13
+#define T2643_FRAME_HD_LEN 9
 
 static const char t2643_request[] =
   "POST http://example.com/ HTTP/1.1\r\n"
@@ -43,14 +42,16 @@ static const char t2643_request[] =
   "\r\n";
 
 /* SETTINGS, then four times a WINDOW_UPDATE of one byte for stream 3 and one
- * of 1 MB for the connection */
+ * of 1 MB for the connection. At last, SETTINGS with an initial stream window
+ * of 128 KB. */
 static const unsigned char t2643_reply[] = {
   0, 0, 0, 4, 0, 0, 0, 0, 0,
   0, 0, 4, 8, 0, 0, 0, 0, 3, 0, 0, 0, 1,
   0, 0, 4, 8, 0, 0, 0, 0, 3, 0, 0, 0, 1,
   0, 0, 4, 8, 0, 0, 0, 0, 3, 0, 0, 0, 1,
   0, 0, 4, 8, 0, 0, 0, 0, 3, 0, 0, 0, 1,
-  0, 0, 4, 8, 0, 0, 0, 0, 0, 0, 0x10, 0, 0
+  0, 0, 4, 8, 0, 0, 0, 0, 0, 0, 0x10, 0, 0,
+  0, 0, 6, 4, 0, 0, 0, 0, 0, 0, 4, 0, 2, 0, 0
 };
 
 struct t2643_input {
@@ -105,8 +106,7 @@ static const struct Curl_cftype t2643_cft = {
   Curl_cf_def_query
 };
 
-/* Let `reader` receive the next WINDOW_UPDATE and see if `upload` gets to
- * run */
+/* Let `reader` receive the next frame and see if `upload` gets to run */
 static bool t2643_wakes_upload(struct Curl_cfilter *h2,
                                struct t2643_input *in,
                                struct Curl_easy *reader,
@@ -117,10 +117,10 @@ static bool t2643_wakes_upload(struct Curl_cfilter *h2,
   CURLcode result;
 
   Curl_uint32_bset_clear(&upload->multi->dirty);
-  in->available += T2643_UPDATE_LEN;
+  in->available += T2643_FRAME_HD_LEN + t2643_reply[in->available + 2];
   result = h2->cft->do_recv(h2, reader, buf, sizeof(buf), &nread);
   fail_unless((result == CURLE_AGAIN) && (in->offset == in->available),
-              "receiving WINDOW_UPDATE");
+              "receiving a frame");
   return Curl_uint32_bset_contains(&upload->multi->dirty, upload->mid);
 }
 
@@ -158,7 +158,7 @@ static CURLcode test_unit2643(const char *arg)
   struct Curl_easy *late = NULL;
   struct connectdata *conn = NULL;
   struct Curl_cfilter *lower, *h2;
-  struct t2643_input in = { 0, T2643_SETTINGS_LEN };
+  struct t2643_input in = { 0, T2643_FRAME_HD_LEN };
   CURLcode result;
   size_t nwritten, sent = 0;
 
@@ -227,6 +227,11 @@ static CURLcode test_unit2643(const char *arg)
               "wake up all uploads when the connection window opens");
   fail_unless(t2643_poll_flags(h2, late) == CURL_POLL_OUT,
               "poll for writes again");
+
+  fail_unless(t2643_poll_flags(h2, upload) == CURL_POLL_IN,
+              "only poll for reads when the stream window is used up");
+  fail_unless(t2643_wakes_upload(h2, &in, reader, upload),
+              "wake up when SETTINGS open the stream window");
 
 unit_test_abort:
   if(conn) {
