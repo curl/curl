@@ -199,7 +199,7 @@ jobs:
               ((c++))
             done < <(xmllint --xpath '//testcase//client/command/text()' "${f}" 2>/dev/null)
           done < <(git ls-files tests/data/test*)
-          [ "${err}" -eq 0 ] && exit 0 || exit 1
+          [ "${err}" -eq 0 ] && true || false
 
   miscchecks:
     name: 'misc checks'
