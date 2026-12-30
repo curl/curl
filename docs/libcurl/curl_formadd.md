@@ -62,6 +62,9 @@ parts.
 
 # OPTIONS
 
+Using the same option more than once in the same function call is not
+supported and might lead to unintended behavior or even errors.
+
 ## CURLFORM_COPYNAME
 
 followed by a string which provides the *name* of this part. libcurl
