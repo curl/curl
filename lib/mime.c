@@ -363,12 +363,41 @@ static size_t encoder_7bit_read(char *buffer, size_t size, bool ateof,
 #define B64_LINE_IN     (B64_LINE_GROUPS * 3)
 #define B64_LINE_OUT    (MAX_ENCODED_LINE_LENGTH + 2)
 
+/* 12 bits --> two base64 characters (ASCII codes). */
+#define B64_ROW(c)                                                           \
+  {c,0x41}, {c,0x42}, {c,0x43}, {c,0x44}, {c,0x45}, {c,0x46}, {c,0x47},      \
+  {c,0x48}, {c,0x49}, {c,0x4A}, {c,0x4B}, {c,0x4C}, {c,0x4D}, {c,0x4E},      \
+  {c,0x4F}, {c,0x50}, {c,0x51}, {c,0x52}, {c,0x53}, {c,0x54}, {c,0x55},      \
+  {c,0x56}, {c,0x57}, {c,0x58}, {c,0x59}, {c,0x5A}, {c,0x61}, {c,0x62},      \
+  {c,0x63}, {c,0x64}, {c,0x65}, {c,0x66}, {c,0x67}, {c,0x68}, {c,0x69},      \
+  {c,0x6A}, {c,0x6B}, {c,0x6C}, {c,0x6D}, {c,0x6E}, {c,0x6F}, {c,0x70},      \
+  {c,0x71}, {c,0x72}, {c,0x73}, {c,0x74}, {c,0x75}, {c,0x76}, {c,0x77},      \
+  {c,0x78}, {c,0x79}, {c,0x7A}, {c,0x30}, {c,0x31}, {c,0x32}, {c,0x33},      \
+  {c,0x34}, {c,0x35}, {c,0x36}, {c,0x37}, {c,0x38}, {c,0x39}, {c,0x2B},      \
+  {c,0x2F}
+
+static const unsigned char b64_pair[4096][2] = {
+  B64_ROW(0x41), B64_ROW(0x42), B64_ROW(0x43), B64_ROW(0x44), B64_ROW(0x45),
+  B64_ROW(0x46), B64_ROW(0x47), B64_ROW(0x48), B64_ROW(0x49), B64_ROW(0x4A),
+  B64_ROW(0x4B), B64_ROW(0x4C), B64_ROW(0x4D), B64_ROW(0x4E), B64_ROW(0x4F),
+  B64_ROW(0x50), B64_ROW(0x51), B64_ROW(0x52), B64_ROW(0x53), B64_ROW(0x54),
+  B64_ROW(0x55), B64_ROW(0x56), B64_ROW(0x57), B64_ROW(0x58), B64_ROW(0x59),
+  B64_ROW(0x5A), B64_ROW(0x61), B64_ROW(0x62), B64_ROW(0x63), B64_ROW(0x64),
+  B64_ROW(0x65), B64_ROW(0x66), B64_ROW(0x67), B64_ROW(0x68), B64_ROW(0x69),
+  B64_ROW(0x6A), B64_ROW(0x6B), B64_ROW(0x6C), B64_ROW(0x6D), B64_ROW(0x6E),
+  B64_ROW(0x6F), B64_ROW(0x70), B64_ROW(0x71), B64_ROW(0x72), B64_ROW(0x73),
+  B64_ROW(0x74), B64_ROW(0x75), B64_ROW(0x76), B64_ROW(0x77), B64_ROW(0x78),
+  B64_ROW(0x79), B64_ROW(0x7A), B64_ROW(0x30), B64_ROW(0x31), B64_ROW(0x32),
+  B64_ROW(0x33), B64_ROW(0x34), B64_ROW(0x35), B64_ROW(0x36), B64_ROW(0x37),
+  B64_ROW(0x38), B64_ROW(0x39), B64_ROW(0x2B), B64_ROW(0x2F)
+};
+#undef B64_ROW
+
 /* Encode one full 76-character base64 line (57 input bytes -> 76 output bytes
    + CRLF). Caller guarantees at least 58 readable input bytes and 78 writable
    output bytes. */
 static void base64_encode_line(char *ptr, const unsigned char *in)
 {
-  const char * const b64 = curlx_base64encdec;
   size_t k;
   uint32_t w32;
 
@@ -377,24 +406,18 @@ static void base64_encode_line(char *ptr, const unsigned char *in)
                  ((uint64_t)in[2] << 40) | ((uint64_t)in[3] << 32) |
                  ((uint64_t)in[4] << 24) | ((uint64_t)in[5] << 16) |
                  ((uint64_t)in[6] << 8)  | (uint64_t)in[7];
-    ptr[0] = b64[w >> 58];
-    ptr[1] = b64[(w >> 52) & 0x3F];
-    ptr[2] = b64[(w >> 46) & 0x3F];
-    ptr[3] = b64[(w >> 40) & 0x3F];
-    ptr[4] = b64[(w >> 34) & 0x3F];
-    ptr[5] = b64[(w >> 28) & 0x3F];
-    ptr[6] = b64[(w >> 22) & 0x3F];
-    ptr[7] = b64[(w >> 16) & 0x3F];
+    memcpy(ptr + 0, b64_pair[(w >> 52) & 0xFFF], 2);
+    memcpy(ptr + 2, b64_pair[(w >> 40) & 0xFFF], 2);
+    memcpy(ptr + 4, b64_pair[(w >> 28) & 0xFFF], 2);
+    memcpy(ptr + 6, b64_pair[(w >> 16) & 0xFFF], 2);
     in += 6;
     ptr += 8;
   }
 
   w32 = ((uint32_t)in[0] << 24) | ((uint32_t)in[1] << 16) |
         ((uint32_t)in[2] << 8)  | (uint32_t)in[3];
-  ptr[0] = b64[w32 >> 26];
-  ptr[1] = b64[(w32 >> 20) & 0x3F];
-  ptr[2] = b64[(w32 >> 14) & 0x3F];
-  ptr[3] = b64[(w32 >> 8) & 0x3F];
+  memcpy(ptr, b64_pair[w32 >> 20], 2);
+  memcpy(ptr + 2, b64_pair[(w32 >> 8) & 0xFFF], 2);
   ptr[4] = '\r';
   ptr[5] = '\n';
 }
