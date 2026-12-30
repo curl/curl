@@ -62,6 +62,12 @@ parts.
 
 # OPTIONS
 
+Most options should only be specified once in the same function call.
+*CURLFORM_FILE* is an exception: it may be repeated to add multiple files to
+one part, with an optional *CURLFORM_CONTENTTYPE* after each file. Other
+duplicate options are not supported and might lead to unintended behavior or
+even errors.
+
 ## CURLFORM_COPYNAME
 
 followed by a string which provides the *name* of this part. libcurl
