@@ -1751,6 +1751,7 @@ TESTCASES = \
   test1817 \
   test1825 \
   test1827 \
+  test1835 \
   test1847 \
   test1848 \
   test1849 \

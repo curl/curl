@@ -1147,13 +1147,16 @@ static CURLcode follow_parse_url(struct Curl_easy *data, const char *newurl,
                                  CURLUcode *ucp)
 {
   CURLUcode uc;
+  unsigned int flags = CURLU_ALLOW_SPACE;
 
   DEBUGASSERT(data->state.uh);
-  uc = curl_url_set(data->state.uh, CURLUPART_URL, newurl, (unsigned int)
-                    ((type == FOLLOW_FAKE) ? CURLU_NON_SUPPORT_SCHEME :
-                     ((type == FOLLOW_REDIR) ? CURLU_URLENCODE : 0) |
-                     CURLU_ALLOW_SPACE |
-                     (data->set.path_as_is ? CURLU_PATH_AS_IS : 0)));
+  if(type != FOLLOW_RETRY)
+    flags |= CURLU_URLENCODE;
+  if(type == FOLLOW_FAKE)
+    flags |= CURLU_NON_SUPPORT_SCHEME;
+  if(data->set.path_as_is)
+    flags |= CURLU_PATH_AS_IS;
+  uc = curl_url_set(data->state.uh, CURLUPART_URL, newurl, flags);
   *ucp = uc;
   if(uc) {
     if((uc == CURLUE_OUT_OF_MEMORY) || (type != FOLLOW_FAKE)) {
