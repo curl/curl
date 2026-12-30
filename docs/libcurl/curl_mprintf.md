@@ -41,11 +41,11 @@ char *curl_mvaprintf(const char *format, va_list args);
 
 # DESCRIPTION
 
+These functions are deprecated. We discourage users from using any of them.
+
 These functions produce output according to the format string and given
 arguments. They are mostly clones of the well-known C-style functions but
 there are slight differences in behavior.
-
-We discourage users from using any of these functions in new applications.
 
 Functions in the curl_mprintf() family produce output according to a format as
 described below. The functions **curl_mprintf()** and **curl_mvprintf()**
