@@ -24,9 +24,9 @@
 #include "curl_setup.h"
 
 #ifdef HAVE_STRERROR_R
-#  if (!defined(HAVE_POSIX_STRERROR_R) && \
+#  if (!defined(HAVE_STRERROR_R_POSIX) && \
        !defined(HAVE_STRERROR_R_GLIBC)) || \
-      (defined(HAVE_POSIX_STRERROR_R) && defined(HAVE_STRERROR_R_GLIBC))
+      (defined(HAVE_STRERROR_R_POSIX) && defined(HAVE_STRERROR_R_GLIBC))
 #    error "strerror_r MUST be either POSIX, glibc style"
 #  endif
 #endif
@@ -271,7 +271,7 @@ const char *curlx_strerror(int err, char *buf, size_t buflen)
     SNPRINTF(buf, buflen, "Unknown error %d (%#x)", err, (unsigned int)err);
 #else /* !_WIN32 */
 
-#if defined(HAVE_STRERROR_R) && defined(HAVE_POSIX_STRERROR_R)
+#if defined(HAVE_STRERROR_R) && defined(HAVE_STRERROR_R_POSIX)
   /*
    * The POSIX-style strerror_r() may set errno to ERANGE if insufficient
    * storage is supplied via 'strerrbuf' and 'buflen' to hold the generated

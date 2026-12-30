@@ -1895,7 +1895,7 @@ endif()
 curl_internal_test(HAVE_TIME_T_UNSIGNED)
 
 curl_internal_test(HAVE_STRERROR_R_GLIBC)
-curl_internal_test(HAVE_POSIX_STRERROR_R)
+curl_internal_test(HAVE_STRERROR_R_POSIX)
 
 if(NOT WIN32)
   curl_internal_test(HAVE_CLOCK_GETTIME_MONOTONIC)  # Check clock_gettime(CLOCK_MONOTONIC, x) support

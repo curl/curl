@@ -218,11 +218,6 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" OR
 endif()
 set(HAVE_POLL 1)
 set(HAVE_POLL_H 1)
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-  # Depends on C library.
-else()
-  set(HAVE_POSIX_STRERROR_R 1)
-endif()
 set(HAVE_PWD_H 1)
 set(HAVE_REALPATH 1)
 set(HAVE_RECV 1)
@@ -259,6 +254,11 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   # Depends on C library.
 else()
   set(HAVE_STRERROR_R_GLIBC 0)
+endif()
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # Depends on C library.
+else()
+  set(HAVE_STRERROR_R_POSIX 1)
 endif()
 set(HAVE_STRICMP 0)
 set(HAVE_STRINGS_H 1)
