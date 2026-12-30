@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP GET
+--retry
+--retry-max-time
+</keywords>
+</info>
+
+<reply>
+<data crlf="headers" nocheck="yes">
+HTTP/1.1 503 Busy
+Content-Length: 5
+
+wait
+</data>
+</reply>
+
+<client>
+<server>
+http
+</server>
+<name>
+Default retry backoff exceeds --retry-max-time
+</name>
+<command option="no-output,no-include">
+--retry 1 --retry-max-time 0.5 --fail-with-body -w "%{num_retries}" -o %LOGDIR/out%TESTNUMBER http://%HOSTIP:%HTTPPORT/%TESTNUMBER
+</command>
+</client>
+
+<verify>
+<stdout nonewline="yes">
+0
+</stdout>
+<file name="%LOGDIR/out%TESTNUMBER">
+wait
+</file>
+<errorcode>
+22
+</errorcode>
+</verify>
+</testcase>

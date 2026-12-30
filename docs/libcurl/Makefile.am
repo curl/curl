@@ -43,7 +43,7 @@ EXTRA_DIST = $(CURLPAGES) ABI.md symbols-in-versions symbols.pl  \
 
 if BUILD_DOCS
 
-CD2NROFF = $(top_srcdir)/scripts/cd2nroff $< >$@
+CD2NROFF = $(top_srcdir)/scripts/cd2nroff -r $(top_srcdir) $< >$@
 CD2 = $(CD2_$(V))
 CD2_0 = @echo "  RENDER " $@;
 CD2_1 =

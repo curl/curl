@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP PUT
+HTTP/2
+libtest
+multi
+</keywords>
+</info>
+
+<client>
+<features>
+http
+h2c
+</features>
+<name>
+HTTP/2 multiplexed uploads with an early 3xx
+</name>
+</client>
+</testcase>

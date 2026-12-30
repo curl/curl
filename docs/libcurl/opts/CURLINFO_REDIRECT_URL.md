@@ -13,6 +13,8 @@ See-also:
 Protocol:
   - HTTP
 Added-in: 7.18.2
+Example:
+  - getredirect.c
 ---
 
 # NAME

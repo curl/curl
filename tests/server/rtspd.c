@@ -140,16 +140,20 @@ static const char doc404_RTSP[] = "RTSP/1.0 404 Not Found\r\n"
 #define RTP_DATA_SIZE 12
 static const char RTP_DATA[] = "$_1234\n\0Rsdf";
 
+/* server.cmd in the log directory, where the test runner writes it */
+static char rtspd_cmdfilename[256];
+
 /* parse the file on disk that might have a test number for us */
 static int rtspd_cmdfile(struct rtspd_httprequest *req)
 {
-  FILE *f = curlx_fopen(cmdfile, FOPEN_READTEXT);
+  FILE *f = curlx_fopen(rtspd_cmdfilename, FOPEN_READTEXT);
   if(f) {
     int testnum = DOCNUMBER_NOTHING;
     char buf[256];
     while(fgets(buf, sizeof(buf), f)) {
       if(sscanf(buf, "Testnum %d", &testnum) == 1) {
-        logmsg("[%s] cmdfile says testnum %d", cmdfile, testnum);
+        logmsg("[%s] cmdfile says testnum %d", rtspd_cmdfilename,
+               testnum);
         req->testno = testnum;
       }
     }
@@ -1046,6 +1050,8 @@ static int test_rtspd(int argc, const char *argv[])
     }
   }
 
+  snprintf(rtspd_cmdfilename, sizeof(rtspd_cmdfilename), "%s/server.cmd",
+           logdir);
   snprintf(loglockfile, sizeof(loglockfile), "%s/%s/rtsp-%s.lock",
            logdir, SERVERLOGS_LOCKDIR, socket_type);
 

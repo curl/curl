@@ -12,6 +12,8 @@ See-also:
 Protocol:
   - FTP
 Added-in: 7.21.0
+Example:
+  - ftp-wildcard.c
 ---
 
 # NAME
@@ -74,7 +76,7 @@ right bracket and matches exactly one character. Some examples follow:
 **[][-!^]** - special case - matches only '-', ']', '[', '!' or '^'. These
 characters have no special purpose.
 
-**[[]]** - escape syntax. Matches '[', ']' or 'e'.
+**[\\[\\]\\\\]** - escape syntax. Matches '[', ']' or '\\'.
 
 Using the rules above, a filename pattern can be constructed:
 

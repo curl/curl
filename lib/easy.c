@@ -74,6 +74,7 @@
 #include "bufref.h"
 #include "altsvc.h"
 #include "hsts.h"
+#include "headers.h"
 #include "curl_sspi.h" /* Curl_sspi_global_init()/Curl_sspi_global_cleanup() */
 #include "curlx/timeval.h" /* for curlx_now_init() */
 #include "curlx/version_win32.h" /* for curlx_verify_windows_init() */
@@ -1136,7 +1137,7 @@ CURL *curl_easy_duphandle(CURL *curl)
       outcurl->hsts = Curl_hsts_init();
       if(!outcurl->hsts)
         goto fail;
-      outcurl->hsts->flags = data->hsts->flags;
+      outcurl->state.hsts_flags = data->state.hsts_flags;
       str = CURL_EASY_STR(outcurl, STRING_HSTS);
       if(str)
         (void)Curl_hsts_loadfile(outcurl, outcurl->hsts, str);
@@ -1211,10 +1212,11 @@ void curl_easy_reset(CURL *curl)
     /* zero out authentication data: */
     memset(&data->state.authhost, 0, sizeof(struct auth));
     memset(&data->state.authproxy, 0, sizeof(struct auth));
+    Curl_peer_unlink(&data->state.authhost_origin);
+    Curl_peer_unlink(&data->state.authproxy_peer);
 
-#if !defined(CURL_DISABLE_HTTP) && !defined(CURL_DISABLE_DIGEST_AUTH)
+    Curl_headers_cleanup(data);
     Curl_http_auth_cleanup_digest(data);
-#endif
 #ifndef CURL_DISABLE_RTSP
     curlx_safefree(data->state.session_id);
 #endif
@@ -1269,8 +1271,7 @@ CURLcode curl_easy_pause(CURL *curl, int action)
     if(recv_paused != recv_paused_new) {
       changed = TRUE;
       result = Curl_1st_fatal(
-        result, Curl_xfer_pause_recv(data, recv_paused_new,
-                                     !Curl_api_is_in_callback(data)));
+        result, Curl_xfer_pause_recv(data, recv_paused_new));
     }
 
     /* If not completely pausing both directions, run again in any case. */

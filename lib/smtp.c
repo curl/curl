@@ -1749,6 +1749,8 @@ static CURLcode smtp_done(struct Curl_easy *data, CURLcode status,
 
     smtp_state(data, smtpc, SMTP_POSTDATA);
 
+    Curl_pp_activity(data, &smtpc->pp);
+
     /* Run the state-machine */
     result = smtp_block_statemach(data, smtpc);
   }

@@ -460,6 +460,7 @@ CURLcode Curl_pretransfer(struct Curl_easy *data)
   }
 
   data->state.prefer_ascii = data->set.prefer_ascii;
+  data->state.netascii = FALSE;
 #ifdef CURL_LIST_ONLY_PROTOCOL
   data->state.list_only = data->set.list_only;
 #endif
@@ -469,10 +470,12 @@ CURLcode Curl_pretransfer(struct Curl_easy *data)
    * from a previous perform() on this handle. */
   Curl_peer_unlink(&data->state.initial_origin);
   Curl_peer_unlink(&data->state.origin);
+  Curl_netrc_cleanup(&data->state.netrc);
   data->state.requests = 0;
   data->state.still_connecting = FALSE;
   data->state.followlocation = 0; /* reset the location-follow counter */
   data->state.this_is_a_follow = FALSE; /* reset this */
+  data->state.creds_from_initial_url = FALSE;
   data->state.http_ignorecustom = FALSE; /* use custom HTTP method */
   data->state.errorbuf = FALSE; /* no error has occurred */
 #ifndef CURL_DISABLE_HTTP
@@ -483,7 +486,6 @@ CURLcode Curl_pretransfer(struct Curl_easy *data)
   data->state.authproxy.want = data->set.proxyauth;
   curlx_safefree(data->info.wouldredirect);
   curlx_safefree(data->info.effective_url);
-  Curl_data_priority_clear_state(data);
   if(data->set.http_auto_referer)
     Curl_bufref_free(&data->state.referer);
   if(CURL_EASY_STR(data, STRING_SET_REFERER))
@@ -503,10 +505,10 @@ CURLcode Curl_pretransfer(struct Curl_easy *data)
   else
     data->state.infilesize = 0;
 
-  /* If there is a list of cookie files to read, do it now! */
+  /* Read the cookie files not already loaded into the jar */
   result = Curl_cookie_loadfiles(data,
                                  data->set.cookiesession ?
-                                 COOKIE_NOSESSION : 0);
+                                 COOKIE_NOSESSION : 0, FALSE);
   if(!result)
     Curl_cookie_run(data); /* activate */
 
@@ -525,14 +527,6 @@ CURLcode Curl_pretransfer(struct Curl_easy *data)
      * disabled for example when we follow Location: headers to URLs using
      * different ports! */
     data->state.allow_port = TRUE;
-
-#if defined(HAVE_SIGNAL) && defined(SIGPIPE) && !defined(MSG_NOSIGNAL)
-    /*************************************************************
-     * Tell signal handler to ignore SIGPIPE
-     *************************************************************/
-    if(!data->set.no_signal)
-      data->state.prev_signal = signal(SIGPIPE, SIG_IGN);
-#endif
 
     Curl_initinfo(data); /* reset session-specific information "variables" */
     Curl_pgrsResetTransferSizes(data);
@@ -574,7 +568,7 @@ CURLcode Curl_pretransfer(struct Curl_easy *data)
     result = Curl_hsts_loadcb(data, data->hsts);
   }
 
-  data->req.headerbytecount = 0;
+  data->req.resp_all_hds_len = 0;
   /* a previous transfer on this handle may have ended with a rewind request
    * still pending (a follow or auth retry that failed). This is a new
    * transfer, so drop those readers now instead of letting a later upload
@@ -583,6 +577,46 @@ CURLcode Curl_pretransfer(struct Curl_easy *data)
   Curl_client_reset(data);
   Curl_headers_cleanup(data);
   return result;
+}
+
+bool Curl_should_retry_request(struct Curl_easy *data)
+{
+  struct connectdata *conn = data->conn;
+
+  if(!conn || data->set.never_retry)
+    return FALSE;
+
+  if(data->state.upload &&
+     !(conn->scheme->protocol & (PROTO_FAMILY_HTTP | PROTO_FAMILY_RTSP)))
+    return FALSE;
+
+  if(conn->bits.reuse &&
+     (data->req.bytecount + data->req.resp_all_hds_len == 0) &&
+     ((!data->req.no_body && !data->req.done) ||
+      (conn->scheme->protocol & PROTO_FAMILY_HTTP))
+#ifndef CURL_DISABLE_RTSP
+     && (!(conn->scheme->protocol & CURLPROTO_RTSP) ||
+        (data->set.rtspreq != RTSPREQ_RECEIVE))
+#endif
+    )
+    /* We got no data, we attempted to reuse a connection. For HTTP this
+       can be a retry so we try again regardless if we expected a body.
+       For other protocols we only try again only if we expected a body.
+
+       This might happen if the connection was left alive when we were
+       done using it before, but that was closed when we wanted to read from
+       it again. Bad luck. Retry the same request on a fresh connect! */
+    return TRUE;
+  else if(data->req.refused_stream &&
+          (data->req.bytecount + data->req.resp_all_hds_len == 0)) {
+    /* This was sent on a refused stream, safe to rerun. A refused stream
+       error can only happen on multiplexed protoccols (HTTP/2+3).
+       While this *should* imply that the server never processed any
+       of the request data, we only act on this when we have
+       not received any response headers or content bytes. */
+    return TRUE;
+  }
+  return FALSE;
 }
 
 /* Returns CURLE_OK *and* sets '*url' if a request retry is wanted.
@@ -594,43 +628,9 @@ CURLcode Curl_retry_request(struct Curl_easy *data, char **url)
   bool retry = FALSE;
   *url = NULL;
 
-  /* if we are talking upload, we cannot do the checks below, unless the
-     protocol is HTTP as when uploading over HTTP we will still get a
-     response */
-  if(data->state.upload &&
-     !(conn->scheme->protocol & (PROTO_FAMILY_HTTP | CURLPROTO_RTSP)))
-    return CURLE_OK;
-
-  if(data->set.never_retry)
-    return CURLE_OK;
-
-  if(conn->bits.reuse &&
-     (data->req.bytecount + data->req.headerbytecount == 0) &&
-     ((!data->req.no_body && !data->req.done) ||
-      (conn->scheme->protocol & PROTO_FAMILY_HTTP))
-#ifndef CURL_DISABLE_RTSP
-     && (data->set.rtspreq != RTSPREQ_RECEIVE)
-#endif
-    )
-    /* We got no data, we attempted to reuse a connection. For HTTP this
-       can be a retry so we try again regardless if we expected a body.
-       For other protocols we only try again only if we expected a body.
-
-       This might happen if the connection was left alive when we were
-       done using it before, but that was closed when we wanted to read from
-       it again. Bad luck. Retry the same request on a fresh connect! */
-    retry = TRUE;
-  else if(data->req.refused_stream &&
-          (data->req.bytecount + data->req.headerbytecount == 0)) {
-    /* This was sent on a refused stream, safe to rerun. A refused stream
-       error can only happen on multiplexed protoccols (HTTP/2+3).
-       While this *should* imply that the server never processed any
-       of the request data, we only act on this when we have
-       not received any response headers or content bytes. */
-    infof(data, "REFUSED_STREAM, retrying a fresh connect");
-    retry = TRUE;
-  }
+  retry = Curl_should_retry_request(data);
   if(retry) {
+
 #define CONN_MAX_RETRIES 5
     if(data->state.retrycount++ >= CONN_MAX_RETRIES) {
       failf(data, "Connection died, tried %d times before giving up",
@@ -638,8 +638,11 @@ CURLcode Curl_retry_request(struct Curl_easy *data, char **url)
       data->state.retrycount = 0;
       return CURLE_SEND_ERROR;
     }
-    infof(data, "Connection died, retrying a fresh connect (retry count: %d)",
-          data->state.retrycount);
+    if(data->req.refused_stream)
+      infof(data, "REFUSED_STREAM, retrying a fresh connect");
+    else
+      infof(data, "Connection died, retrying a fresh connect "
+            "(retry count: %d)", data->state.retrycount);
     *url = Curl_bufref_dup(&data->state.url);
     if(!*url)
       return CURLE_OUT_OF_MEMORY;
@@ -767,8 +770,12 @@ CURLcode Curl_xfer_write_resp_hd(struct Curl_easy *data,
 
 CURLcode Curl_xfer_write_done(struct Curl_easy *data, bool premature)
 {
-  (void)premature;
-  return Curl_cw_out_done(data);
+  CURLcode result = CURLE_OK;
+  if(!premature && data->req.writer.needs_flush && !data->req.writer.paused)
+    result = Curl_client_flush(data, FALSE);
+  if(!result)
+    result = Curl_cw_out_done(data);
+  return result;
 }
 
 bool Curl_xfer_needs_flush(struct Curl_easy *data)
@@ -861,14 +868,14 @@ CURLcode Curl_xfer_pause_send(struct Curl_easy *data, bool enable)
   return result;
 }
 
-CURLcode Curl_xfer_pause_recv(struct Curl_easy *data, bool enable, bool flush)
+CURLcode Curl_xfer_pause_recv(struct Curl_easy *data, bool enable)
 {
   CURLcode result = CURLE_OK;
   Curl_rlimit_block(&data->progress.dl.rlimit, enable, Curl_pgrs_now(data));
-  if(enable)
-    data->req.writer.paused = TRUE;
-  else if(Curl_cwriter_is_paused(data))
-    result = Curl_cwriter_unpause(data, flush);
+  data->req.writer.paused = enable;
+  data->req.writer.needs_flush = !enable;
+  if(!enable)
+    Curl_multi_mark_dirty(data); /* make it run */
   Curl_conn_ev_data_pause(data, enable);
   Curl_pgrsRecvPause(data, enable);
   return result;

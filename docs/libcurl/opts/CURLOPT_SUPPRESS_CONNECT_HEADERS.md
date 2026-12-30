@@ -11,6 +11,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.54.0
+Example:
+  - proxy-tunnel.c
 ---
 
 # NAME

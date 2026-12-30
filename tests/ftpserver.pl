@@ -2288,7 +2288,7 @@ sub RETR_ftp {
         }
         else {
             my $size = length $content[1];
-            sendcontrol "150 Binary data connection for $testno ($size bytes).\r\n",
+            sendcontrol "150 Binary data connection for $testno ($size bytes).\r\n";
             senddata $content[1];
             close_dataconn(0);
             sendcontrol "226 File transfer complete\r\n";
@@ -2338,8 +2338,17 @@ sub RETR_ftp {
             $rest = 0; # reset REST offset again
         }
         if($retrweirdo) {
-            sendcontrol "150 Binary data connection for $testno () ($size bytes).\r\n",
-            "226 File transfer complete\r\n";
+            my $sz = "($size bytes)";
+            my $done = "File transfer complete";
+            if($retrnosize) {
+                # the size is only in the 226, with a thousands separator
+                (my $num = $size) =~ s/(\d)(?=(\d{3})+$)/$1,/g;
+                $sz = "size?";
+                $done = "Transfer complete. $num bytes transferred.";
+            }
+            # one write, so that both replies arrive at once
+            sendcontrol "150 Binary data connection for $testno () $sz.\r\n" .
+              "226 $done\r\n";
 
             for(@data) {
                 my $send = $_;
@@ -3183,45 +3192,56 @@ while(1) {
         print STDERR "OUT: $welcome";
     }
 
-    my $full = "";
+    my $pending = "";
 
     while(1) {
-        my $i;
+        # A single sockfilt DATA block can contain more than one FTP
+        # command. Process complete lines before reading more data.
+        my $len = 0;
+        if($proto eq 'ftp') {
+            my $end = index($pending, "\r\n");
+            $len = $end + 2 if($end >= 0);
+        }
+        elsif($pending =~ /\r\n$/) {
+            $len = length($pending);
+        }
 
-        # Now we expect to read DATA\n[hex size]\n[prot], where the [prot]
-        # part only is FTP lingo.
+        if(!$len) {
+            my $i;
 
-        # COMMAND
-        sysread_or_die(\*SFREAD, \$i, 5);
+            # Now we expect to read DATA\n[hex size]\n[prot], where the [prot]
+            # part only is FTP lingo.
 
-        if($i !~ /^DATA/) {
-            logmsg "MAIN sockfilt said $i";
-            if($i =~ /^DISC/) {
-                # disconnect
-                printf SFWRITE "ACKD\n";
-                last;
+            # COMMAND
+            sysread_or_die(\*SFREAD, \$i, 5);
+
+            if($i !~ /^DATA/) {
+                logmsg "MAIN sockfilt said $i";
+                if($i =~ /^DISC/) {
+                    # disconnect
+                    printf SFWRITE "ACKD\n";
+                    last;
+                }
+                next;
             }
+
+            # SIZE of data
+            sysread_or_die(\*SFREAD, \$i, 5);
+
+            my $size = 0;
+            if($i =~ /^([0-9a-fA-F]{4})\n/) {
+                $size = hex($1);
+            }
+
+            # data
+            read_mainsockf(\$input, $size);
+
+            ftpmsg $input;
+            $pending .= $input;
             next;
         }
 
-        # SIZE of data
-        sysread_or_die(\*SFREAD, \$i, 5);
-
-        my $size = 0;
-        if($i =~ /^([0-9a-fA-F]{4})\n/) {
-            $size = hex($1);
-        }
-
-        # data
-        read_mainsockf(\$input, $size);
-
-        ftpmsg $input;
-
-        $full .= $input;
-
-        # Loop until command completion
-        next unless($full =~ /\r\n$/);
-
+        my $full = substr($pending, 0, $len, "");
         # Remove trailing CRLF.
         $full =~ s/[\n\r]+$//;
 
@@ -3249,7 +3269,7 @@ while(1) {
             }
             else {
                 sendcontrol "$full BAD Command\r\n";
-                last;
+                next;
             }
         }
         elsif($full =~ /^([A-Z]{3,4})(\s(.*))?$/i) {
@@ -3269,7 +3289,7 @@ while(1) {
             }
             else {
                 sendcontrol "-ERR Unrecognized command\r\n";
-                last;
+                next;
             }
         }
         elsif($proto eq "smtp") {
@@ -3285,12 +3305,12 @@ while(1) {
             }
             else {
                 sendcontrol "500 Unrecognized command\r\n";
-                last;
+                next;
             }
         }
         else {
             sendcontrol "500 Unrecognized command\r\n";
-            last;
+            next; # stay connected to acknowledge DISC
         }
 
         logmsg "< \"$full\"\n";
@@ -3298,8 +3318,6 @@ while(1) {
         if($verbose) {
             print STDERR "IN: $full\n";
         }
-
-        $full = "";
 
         my $delay = $delayreply{$FTPCMD};
         if($delay) {

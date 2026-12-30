@@ -11,6 +11,12 @@ See-also:
 Protocol:
   - All
 Added-in: 7.9.7
+Example:
+  - ftpget.c
+  - getinmemory.c
+  - sepheaders.c
+  - sftpget.c
+  - url2file.c
 ---
 
 # NAME

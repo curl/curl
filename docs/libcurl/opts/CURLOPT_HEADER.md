@@ -15,6 +15,11 @@ See-also:
   - CURLOPT_HEADERFUNCTION (3)
   - CURLOPT_HTTPHEADER (3)
 Added-in: 7.1
+Example:
+  - ftpgetinfo.c
+  - ftpuploadresume.c
+  - persistent.c
+  - sftpuploadresume.c
 ---
 
 # NAME

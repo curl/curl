@@ -50,6 +50,7 @@
 #include "url.h"
 #include "transfer.h"
 #include "sendf.h"
+#include "slist.h"
 #include "curl_trc.h"
 #include "progress.h"
 #include "arpa_telnet.h"
@@ -172,7 +173,7 @@ static void telnet_easy_dtor(const void *key, size_t klen, void *entry)
   struct TELNET *tn = entry;
   (void)key;
   (void)klen;
-  curl_slist_free_all(tn->telnet_vars);
+  Curl_slist_safefree(&tn->telnet_vars);
   curlx_dyn_free(&tn->out);
   curlx_free(tn);
 }
@@ -828,7 +829,6 @@ static bool str_is_nonascii(const char *str)
 static CURLcode check_telnet_options(struct Curl_easy *data,
                                      struct TELNET *tn)
 {
-  struct curl_slist *tvars = NULL;
   CURLcode result = CURLE_OK;
   size_t i;
 
@@ -842,13 +842,10 @@ static CURLcode check_telnet_options(struct Curl_easy *data,
     }
     curl_msnprintf(buffer, sizeof(buffer), "USER,%s",
                    Curl_creds_user(data->conn->creds));
-    tvars = curl_slist_append(tn->telnet_vars, buffer);
-    if(!tvars) {
-      curl_slist_free_all(tn->telnet_vars);
-      tn->telnet_vars = NULL;
+    if(Curl_slist_add(&tn->telnet_vars, buffer)) {
+      Curl_slist_safefree(&tn->telnet_vars);
       return CURLE_OUT_OF_MEMORY;
     }
-    tn->telnet_vars = tvars;
     tn->us_preferred[CURL_TELOPT_NEW_ENVIRON] = CURL_YES;
   }
 
@@ -888,12 +885,10 @@ static CURLcode check_telnet_options(struct Curl_easy *data,
       case 7:
         /* Environment variable */
         if(curl_strnequal(option, "NEW_ENV", 7)) {
-          tvars = curl_slist_append(tn->telnet_vars, arg);
-          if(!tvars) {
+          if(Curl_slist_add(&tn->telnet_vars, arg)) {
             result = CURLE_OUT_OF_MEMORY;
             break;
           }
-          tn->telnet_vars = tvars;
           tn->us_preferred[CURL_TELOPT_NEW_ENVIRON] = CURL_YES;
         }
         else
@@ -949,8 +944,7 @@ static CURLcode check_telnet_options(struct Curl_easy *data,
   }
 
   if(result) {
-    curl_slist_free_all(tn->telnet_vars);
-    tn->telnet_vars = NULL;
+    Curl_slist_safefree(&tn->telnet_vars);
   }
 
   return result;

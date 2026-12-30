@@ -16,6 +16,12 @@ See-also:
 Protocol:
   - All
 Added-in: 7.1
+Example:
+  - ftpget.c
+  - getinmemory.c
+  - http-post.c
+  - https.c
+  - simple.c
 ---
 
 # NAME
@@ -490,6 +496,10 @@ Key identifier for HTTP Message Signatures. See CURLOPT_HTTPSIG_KEYID(3)
 ## CURLOPT_HTTP_CONTENT_DECODING
 
 Disable Content decoding. See CURLOPT_HTTP_CONTENT_DECODING(3)
+
+## CURLOPT_HTTP_PRIO
+
+Signal HTTP request priority. CURLOPT_HTTP_PRIO(3)
 
 ## CURLOPT_HTTP_TRANSFER_DECODING
 
@@ -976,7 +986,8 @@ RTSP request. See CURLOPT_RTSP_REQUEST(3)
 
 ## CURLOPT_RTSP_SERVER_CSEQ
 
-CSEQ number for RTSP Server-\>Client request. See CURLOPT_RTSP_SERVER_CSEQ(3)
+**Deprecated option** Does nothing. See
+CURLOPT_RTSP_SERVER_CSEQ(3)
 
 ## CURLOPT_RTSP_SESSION_ID
 

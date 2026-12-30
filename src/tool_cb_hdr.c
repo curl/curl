@@ -368,6 +368,8 @@ static size_t save_etag(const char *etag_h, const char *endp,
         return CURL_WRITEFUNC_ERROR;
       curlx_free(per->etag);
       per->etag = etag;
+      curl_easy_getinfo(per->curl, CURLINFO_REDIRECT_COUNT,
+                        &per->etag_redirects);
     }
   }
   return 0; /* ok */
@@ -412,9 +414,10 @@ static size_t content_disposition(const char *str, const char *end,
   struct HdrCbData *hdrcbdata = &per->hdrcbdata;
   struct OutStruct *outs = &per->outs;
 
-  if((cb > 9) && checkprefix("Location:", str) && (response/100 == 3)) {
-    /* Get the name off the location header as a temporary measure in case
-       there is no Content-Disposition */
+  if(per->config->followlocation && (cb > 9) &&
+     checkprefix("Location:", str) && (response/100 == 3)) {
+    /* When following redirects, get the name off the location header as a
+       temporary measure in case there is no Content-Disposition */
     const char *p = &str[9];
     curlx_str_passblanks(&p);
     if(p < end) { /* as a precaution */
@@ -441,7 +444,7 @@ static size_t content_disposition(const char *str, const char *end,
       if(p > end - 9)
         break;
 
-      if(memcmp(p, "filename=", 9)) {
+      if(!curl_strnequal(p, "filename=", 9)) {
         /* no match, find next parameter */
         while((p < end) && *p && (*p != ';'))
           p++;
@@ -502,6 +505,7 @@ size_t tool_header_cb(char *ptr, size_t size, size_t nmemb, void *userdata)
   const size_t cb = size * nmemb;
   const char *end = ptr + cb;
   bool cd_checked = FALSE;
+  bool status_line;
 
   if(!per->config)
     return CURL_WRITEFUNC_ERROR;
@@ -528,6 +532,14 @@ size_t tool_header_cb(char *ptr, size_t size, size_t nmemb, void *userdata)
     per->num_headers = 0;
   }
   per->was_last_header_empty = (ptr[0] == '\r' || ptr[0] == '\n');
+
+  /* the status line is not a header, even with a colon in its text */
+  status_line = (cb >= 5) &&
+                (checkprefix("HTTP/", str) || checkprefix("RTSP/", str));
+
+  /* count it here, -J may hold it back below */
+  if(hdrcbdata->config->writeout && !status_line && memchr(ptr, ':', cb))
+    per->num_headers++;
 
   /*
    * Write header data when curl option --dump-header (-D) is given.
@@ -582,12 +594,10 @@ size_t tool_header_cb(char *ptr, size_t size, size_t nmemb, void *userdata)
     }
   }
 
-  if(hdrcbdata->config->writeout && memchr(ptr, ':', cb))
-    per->num_headers++;
-
   if(hdrcbdata->config->show_headers && !outs->out_null &&
      (per->out_scheme == proto_http || per->out_scheme == proto_https ||
-      per->out_scheme == proto_rtsp || per->out_scheme == proto_file)) {
+      per->out_scheme == proto_rtsp || per->out_scheme == proto_rtsps ||
+      per->out_scheme == proto_file)) {
     /* bold headers only for selected protocols */
     const char *value = NULL;
 
@@ -602,7 +612,7 @@ size_t tool_header_cb(char *ptr, size_t size, size_t nmemb, void *userdata)
     if(!outs->stream && !tool_create_output_file(outs, per->config))
       return CURL_WRITEFUNC_ERROR;
 
-    if(global->isatty &&
+    if(!status_line && global->isatty &&
 #ifdef _WIN32
        tool_term_has_bold &&
 #endif

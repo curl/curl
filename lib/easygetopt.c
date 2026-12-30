@@ -27,38 +27,46 @@
 
 #ifndef CURL_DISABLE_GETOPTIONS
 
-/* Lookups easy options at runtime */
-static const struct curl_easyoption *lookup(const char *name, CURLoption id)
+#include "strcase.h"
+
+static int opt_name_cmp(const void *p1, const void *p2)
 {
-  DEBUGASSERT(name || id);
-  DEBUGASSERT(!Curl_easyopts_check());
-  if(name || id) {
-    const struct curl_easyoption *o = &Curl_easyopts[0];
-    do {
-      if(name) {
-        if(curl_strequal(o->name, name))
-          return o;
-      }
-      else {
-        if((o->id == id) && !(o->flags & CURLOT_FLAG_ALIAS))
-          /* do not match alias options */
-          return o;
-      }
-      o++;
-    } while(o->name);
+  const char *n1 = p1;
+  const struct curl_easyoption *o2 = p2;
+  const char *n2 = o2->name;
+
+  while(*n1 && *n2) {
+    unsigned char c1 = (unsigned char)Curl_raw_toupper(*n1++);
+    /* Curl_easyopts[] names are always uppercase ASCII */
+    unsigned char c2 = (unsigned char)*n2++;
+    if(c1 != c2)
+      return (int)c1 - (int)c2;
   }
-  return NULL;
+  return (int)(unsigned char)*n1 - (int)(unsigned char)*n2;
 }
 
 const struct curl_easyoption *curl_easy_option_by_name(const char *name)
 {
-  /* when name is used, the id argument is ignored */
-  return lookup(name, CURLOPT_LASTENTRY);
+  DEBUGASSERT(!Curl_easyopts_check());
+  if(!name)
+    return NULL;
+  return bsearch(name, Curl_easyopts, Curl_easyopts_count,
+                 sizeof(Curl_easyopts[0]), opt_name_cmp);
 }
 
 const struct curl_easyoption *curl_easy_option_by_id(CURLoption id)
 {
-  return lookup(NULL, id);
+  DEBUGASSERT(!Curl_easyopts_check());
+  if((int)id > 0) {
+    unsigned int num = (unsigned int)id % 10000;
+    if(num && (num <= Curl_easyopts_by_id_count)) {
+      const struct curl_easyoption *o =
+        &Curl_easyopts[Curl_easyopts_by_id[num - 1]];
+      if(o->id == id)
+        return o;
+    }
+  }
+  return NULL;
 }
 
 /* Iterates over available options */

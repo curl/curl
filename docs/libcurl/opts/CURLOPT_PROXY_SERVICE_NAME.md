@@ -11,6 +11,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.43.0
+Example:
+  - proxy-auth.c
 ---
 
 # NAME

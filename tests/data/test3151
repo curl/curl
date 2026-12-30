@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP FORMPOST
+FILE
+--parallel
+</keywords>
+</info>
+
+<reply>
+<data1 crlf="headers" nocheck="yes">
+HTTP/1.1 200 OK
+Content-Length: 3
+
+ok
+</data1>
+<data3 crlf="headers" nocheck="yes">
+HTTP/1.1 200 OK
+Content-Length: 3
+
+ok
+</data3>
+<data4 crlf="headers" nocheck="yes">
+HTTP/1.1 200 OK
+Content-Length: 5
+
+done
+</data4>
+</reply>
+
+<client>
+<features>
+Mime
+file
+</features>
+<server>
+http
+</server>
+<name>
+parallel transfers drop only a transfer that fails setup
+</name>
+# The third transfer posts the file that the second one creates. The third is
+# set up when the second is started: the file does not exist then, so the
+# setup fails. curl must drop only the third transfer, finish the second and
+# fourth, and exit with the setup error code.
+<command option="no-output,no-include">
+--parallel --parallel-max 1 -o %LOGDIR/out%TESTNUMBER http://%HOSTIP:%HTTPPORT/%TESTNUMBER0001 --next -o %LOGDIR/form%TESTNUMBER file://localhost%FILE_PWD/%LOGDIR/test%TESTNUMBER.txt --next -F file=@%LOGDIR/form%TESTNUMBER http://%HOSTIP:%HTTPPORT/%TESTNUMBER0003 --next -o %LOGDIR/out4-%TESTNUMBER http://%HOSTIP:%HTTPPORT/%TESTNUMBER0004
+</command>
+<file name="%LOGDIR/test%TESTNUMBER.txt">
+data
+</file>
+</client>
+
+<verify>
+<errorcode>
+26
+</errorcode>
+<protocol crlf="headers">
+GET /%TESTNUMBER0001 HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+User-Agent: curl/%VERSION
+Accept: */*
+
+GET /%TESTNUMBER0004 HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+User-Agent: curl/%VERSION
+Accept: */*
+
+</protocol>
+<file1 name="%LOGDIR/out%TESTNUMBER">
+ok
+</file1>
+<file2 name="%LOGDIR/form%TESTNUMBER">
+data
+</file2>
+<file3 name="%LOGDIR/out4-%TESTNUMBER">
+done
+</file3>
+</verify>
+</testcase>

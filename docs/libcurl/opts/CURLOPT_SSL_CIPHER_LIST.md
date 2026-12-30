@@ -20,6 +20,8 @@ TLS-backend:
   - Rustls
   - GnuTLS
 Added-in: 7.9
+Example:
+  - tls-ciphers.c
 ---
 
 # NAME

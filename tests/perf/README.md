@@ -46,6 +46,14 @@ Runs through 180+ date strings and parses them (converts them to epoch time)
 
     ./perf dateparser [loops]
 
+## `findeasyopt`
+
+This test measures `curl_easy_option_by_name()` (uppercase hits, lowercase
+hits and misses) and `curl_easy_option_by_id()` (hits and misses) across all
+known easy options in a deterministic shuffled order, `loops` number of times:
+
+    ./perf findeasyopt [loops]
+
 ## `maprintf`
 
 This test repeatedly formats a request header block with `curl_maprintf()`,
@@ -54,6 +62,15 @@ allocating output path and a `curl_off_t` conversion, which the `snprintf`
 test does not:
 
     ./perf maprintf [loops]
+
+## `mimeenc`
+
+This test runs HTTP/1.1 MIME POST transfers over a local socket pair, with no
+server involved, exercising `curl_mime_encoder()` with `"base64"` (64 KiB
+binary payload) and `"quoted-printable"` (64 KiB text and 64 KiB binary
+payloads):
+
+    ./perf mimeenc [loops]
 
 ## `numparser`
 

@@ -271,9 +271,6 @@ jobs:
       matrix:
         image: [ubuntu-26.04-arm, macos-latest, windows-2022]
     steps:
-      - uses: $/.github/actions/macos-fix-certs
-        if: ${{ contains(runner.os, 'macos') }}
-
       - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
         if: ${{ contains(matrix.image, 'windows') }}
         with:
@@ -283,7 +280,7 @@ jobs:
           cache: false
           path-type: inherit
           install: >-
-            perl mingw-w64-ucrt-x86_64-zlib mingw-w64-ucrt-x86_64-zstd mingw-w64-ucrt-x86_64-libpsl
+            perl unzip mingw-w64-ucrt-x86_64-zlib mingw-w64-ucrt-x86_64-zstd mingw-w64-ucrt-x86_64-libpsl
             mingw-w64-ucrt-x86_64-libssh2 mingw-w64-ucrt-x86_64-nghttp2 mingw-w64-ucrt-x86_64-openssl
 
       - name: 'install prereqs'

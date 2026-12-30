@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+IMAP
+SASL
+SASL AUTH SCRAM-SHA-256
+RFC7677
+</keywords>
+</info>
+
+<reply>
+<servercmd>
+AUTH SCRAM-SHA-256
+CAPA SASL-IR
+REPLY AUTHENTICATE + %b64[r=nonce%00,s=c2FsdA==,i=1000001]b64%
+</servercmd>
+</reply>
+
+<client>
+<server>
+imap
+</server>
+<features>
+gsasl
+</features>
+<name>
+IMAP SCRAM-SHA-256 with iteration count after a null byte
+</name>
+<command>
+'imap://%HOSTIP:%IMAPPORT/%TESTNUMBER/;MAILINDEX=1' -u user:secret
+</command>
+</client>
+
+<verify>
+# 94 - CURLE_AUTH_ERROR
+<errorcode>
+94
+</errorcode>
+# the initial response holds a random nonce
+<strippart>
+s/^(A002 AUTHENTICATE SCRAM-SHA-256) \S+/$1/
+</strippart>
+<protocol crlf="yes">
+A001 CAPABILITY
+A002 AUTHENTICATE SCRAM-SHA-256
+</protocol>
+</verify>
+</testcase>

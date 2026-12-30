@@ -3,7 +3,8 @@
 <info>
 <keywords>
 FTP
-STOR
+APPE
+Resume
 libtest
 </keywords>
 </info>
@@ -17,7 +18,7 @@ ftp
 </server>
 
 <name>
-FTP upload with rename after transfer
+FTP resumed upload without seek callback and rename after transfer
 </name>
 <command>
 ftp://%HOSTIP:%FTPPORT/%TESTNUMBER %LOGDIR/upload%TESTNUMBER
@@ -37,7 +38,6 @@ works?
 
 <verify>
 <upload>
-Contents
 of
 a file
 to verify
@@ -53,7 +53,7 @@ PASS ftp@example.com
 PWD
 EPSV
 TYPE I
-STOR %TESTNUMBER
+APPE %TESTNUMBER
 RNFR %TESTNUMBER
 RNTO %TESTNUMBER-forreal
 </protocol>

@@ -138,7 +138,6 @@ uint8_t Curl_resolv_dns_queries(struct Curl_easy *data, uint8_t ip_version)
   }
 }
 
-#ifdef CURLVERBOSE
 const char *Curl_resolv_query_str(uint8_t dns_queries)
 {
   switch(dns_queries) {
@@ -163,7 +162,6 @@ const char *Curl_resolv_query_str(uint8_t dns_queries)
     return "???";
   }
 }
-#endif
 
 /*
  * Curl_printable_address() stores a printable version of the 1st address
@@ -224,7 +222,7 @@ static struct Curl_addrinfo *get_localhost6(uint16_t port, const char *name)
   sa6.sin6_family = AF_INET6;
   sa6.sin6_port = htons(port16);
 
-  (void)curlx_inet_pton(AF_INET6, "::1", ipv6);
+  (void)curlx_inet_pton(PTON_V6, "::1", ipv6);
   memcpy(&sa6.sin6_addr, ipv6, sizeof(ipv6));
 
   ca->ai_flags     = 0;
@@ -258,7 +256,7 @@ static struct Curl_addrinfo *get_localhost(uint16_t port, const char *name)
   memset(&sa, 0, sizeof(sa));
   sa.sin_family = AF_INET;
   sa.sin_port = htons(port16);
-  if(curlx_inet_pton(AF_INET, "127.0.0.1", (char *)&ipv4) < 1)
+  if(!curlx_inet_pton(PTON_V4, "127.0.0.1", (char *)&ipv4))
     return NULL;
   memcpy(&sa.sin_addr, &ipv4, sizeof(ipv4));
 
@@ -313,25 +311,14 @@ static bool ipv6works(struct Curl_easy *data)
 }
 #endif /* USE_IPV6 */
 
-/*
- * Curl_host_is_ipnum() returns TRUE if the given string is a numerical IPv4
- * (or IPv6 if supported) address.
- */
-bool Curl_host_is_ipnum(const char *hostname)
+/* return true if the given address is a numerical address, either IPv4 or
+   IPv6, also works on IPv6-disabled builds */
+bool Curl_is_ipaddr(const char *address)
 {
-  struct in_addr in;
-#ifdef USE_IPV6
-  struct in6_addr in6;
-#endif
-  if(!hostname || !*hostname)
-    return FALSE;
-  if(curlx_inet_pton(AF_INET, hostname, &in) > 0
-#ifdef USE_IPV6
-     || curlx_inet_pton(AF_INET6, hostname, &in6) > 0
-#endif
-    )
-    return TRUE;
-  return FALSE;
+  char unused[16];
+  return address && address[0] &&
+    (curlx_inet_pton(PTON_V4, address, unused) ||
+     curlx_inet_pton(PTON_V6, address, unused));
 }
 
 /* return TRUE if 'part' is a case insensitive tail of 'full' */
@@ -469,16 +456,6 @@ static CURLcode hostip_resolv_take_result(struct Curl_easy *data,
   }
 
   return result;
-}
-
-timediff_t Curl_resolv_elapsed_ms(struct Curl_easy *data,
-                                  uint32_t resolv_id,
-                                  const struct curltime *pnow)
-{
-  struct Curl_resolv_async *async = Curl_async_get(data, resolv_id);
-  if(!async)
-    return CURL_TIMEOUT_RESOLVE_MS;
-  return curlx_ptimediff_ms(pnow, &async->start);
 }
 
 bool Curl_resolv_has_answers(struct Curl_easy *data,

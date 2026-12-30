@@ -12,6 +12,8 @@ Protocol:
   - SMTP
   - IMAP
 Added-in: 7.31.0
+Example:
+  - smtp-auth.c
 ---
 
 # NAME

@@ -33,6 +33,8 @@
 
 #include "urldata.h"
 #include "url.h"
+#include "sendf.h"
+#include "cfilters.h"
 #include "progress.h"
 #include "content_encoding.h"
 #include "strcase.h"
@@ -42,11 +44,12 @@
 #include "setopt.h"
 #include "altsvc.h"
 #include "hsts.h"
+#include "slist.h"
 #include "tftp.h"
 #include "curlx/strdup.h"
 #include "escape.h"
 #include "bufref.h"
-#include "vauth/vauth.h"
+#include "http_digest.h"
 
 static CURLcode setopt_set_timeout_sec(timediff_t *ptimeout_ms, long secs)
 {
@@ -949,7 +952,7 @@ static CURLcode setopt_long_ssl(struct Curl_easy *data, CURLoption option,
 #ifndef CURL_DISABLE_PROXY
 static void changeproxy(struct Curl_easy *data)
 {
-  Curl_auth_digest_cleanup(&data->state.proxydigest);
+  Curl_http_auth_cleanup_digest_one(data, TRUE);
   memset(&data->state.authproxy, 0, sizeof(data->state.authproxy));
 }
 
@@ -1044,14 +1047,28 @@ static CURLcode setopt_long_http(struct Curl_easy *data, CURLoption option,
       s->expect_100_timeout = (unsigned short)arg;
     break;
   case CURLOPT_STREAM_WEIGHT:
-#if defined(USE_HTTP2) || defined(USE_HTTP3)
-    if((arg >= 1) && (arg <= 256))
-      s->weight = (int)arg;
+#ifdef USE_HTTP2
+    if((arg >= 1) && (arg <= 256)) {
+      s->priority.rfc7540 = (uint16_t)arg;
+      Curl_conn_ev_prio_changed(data);
+    }
     break;
 #else
     result = CURLE_NOT_BUILT_IN;
     break;
 #endif
+  case CURLOPT_HTTP_PRIO:
+    if(arg & CURL_HTTP_PRIO_NONE) {
+      if(arg & ~CURL_HTTP_PRIO_NONE)
+        return CURLE_BAD_FUNCTION_ARGUMENT;
+      s->priority.rfc9218 = CURL_HTTP_PRIO_U3;
+    }
+    else if(arg & ~(CURL_HTTP_PRIO_U7 | CURL_HTTP_PRIO_I))
+      return CURLE_BAD_FUNCTION_ARGUMENT;
+    else
+      s->priority.rfc9218 = (uint8_t)arg;
+    Curl_conn_ev_prio_changed(data);
+    break;
 #ifndef CURL_DISABLE_HTTPSIG
   case CURLOPT_HTTPSIG_ALGORITHM:
     if(arg != CURLHTTPSIG_NONE &&
@@ -1144,9 +1161,6 @@ static CURLcode setopt_long_proto(struct Curl_easy *data, CURLoption option,
       data->state.rtsp_next_client_CSeq = (uint32_t)arg;
     break;
   case CURLOPT_RTSP_SERVER_CSEQ:
-    result = value_range(&arg, 0, 0, INT_MAX);
-    if(!result)
-      data->state.rtsp_next_server_CSeq = (uint32_t)arg;
     break;
 #endif
 #ifdef USE_SSH
@@ -1227,17 +1241,20 @@ static CURLcode setopt_long_misc(struct Curl_easy *data, CURLoption option,
         if(!data->hsts)
           return CURLE_OUT_OF_MEMORY;
       }
-      data->hsts->flags = (unsigned int)arg;
+      data->state.hsts_flags =
+        (uint8_t)(arg & (CURLHSTS_ENABLE | CURLHSTS_READONLYFILE));
     }
-    else if(!data->share || !data->share->hsts) {
-      /* throw away the HSTS cache unless shared */
-      Curl_hsts_cleanup(&data->hsts);
+    else {
+      if(!data->share || !data->share->hsts)
+        /* throw away the HSTS cache unless shared */
+        Curl_hsts_cleanup(&data->hsts);
+      else
+        /* detach from shared HSTS cache without freeing it */
+        data->hsts = NULL;
       /* flush all the entries */
       Curl_frzn_strs_safefree(&data->set.a.hsts_files);
+      data->state.hsts_flags = 0;
     }
-    else
-      /* detach from shared HSTS cache without freeing it */
-      data->hsts = NULL;
     break;
 #endif
 #ifndef CURL_DISABLE_ALTSVC
@@ -1445,10 +1462,28 @@ static CURLcode setopt_share(struct Curl_easy *data, struct Curl_share *set)
   }
   else {
     /* disconnect from old share, if any and possible */
-    result = Curl_share_easy_unlink(data);
-    if(!result)
-      /* use new share if it set */
-      result = Curl_share_easy_link(data, set);
+    Curl_share_easy_unlink(data);
+
+    /* use new share if it set */
+    result = Curl_share_easy_link(data, set);
+#ifndef CURL_DISABLE_HSTS
+    if(!data->hsts && data->state.hsts_flags) {
+      CURLcode hres;
+      /* HSTS is enabled on this handle and it no longer uses a shared cache:
+         give it a cache of its own again */
+      data->hsts = Curl_hsts_init();
+      if(!data->hsts)
+        return result ? result : CURLE_OUT_OF_MEMORY;
+      /* load the files now, as closing the handle before its next transfer
+         would otherwise save an empty cache over the file */
+      hres = Curl_hsts_loadfiles(data, data->set.a.hsts_files);
+      if(hres) {
+        Curl_hsts_cleanup(&data->hsts);
+        if(!result)
+          result = hres;
+      }
+    }
+#endif
   }
   return result;
 }
@@ -1536,7 +1571,7 @@ static CURLcode cookielist(struct Curl_easy *data, const char *ptr)
     /* reload cookies from file */
     return Curl_cookie_loadfiles(data, COOKIE_NOPSL |
                                  (data->set.cookiesession ?
-                                  COOKIE_NOSESSION : 0));
+                                  COOKIE_NOSESSION : 0), TRUE);
   }
   else {
     if(!data->cookies) {
@@ -1577,24 +1612,17 @@ static CURLcode cookiefile(struct Curl_easy *data, const char *ptr)
    * Set cookie file to read and parse. Can be used multiple times.
    */
   if(ptr) {
-    struct curl_slist *cl;
     /* general protection against mistakes and abuse */
     if(strlen(ptr) > CURL_MAX_INPUT_LENGTH)
       return CURLE_BAD_FUNCTION_ARGUMENT;
     /* append the cookie filename to the list of filenames, and deal with
        them later */
-    cl = curl_slist_append(data->state.cookielist, ptr);
-    if(!cl) {
-      curl_slist_free_all(data->state.cookielist);
-      data->state.cookielist = NULL;
+    if(Curl_slist_add(&data->state.cookielist, ptr))
       return CURLE_OUT_OF_MEMORY;
-    }
-    data->state.cookielist = cl; /* store the list for later use */
   }
   else {
     /* clear the list of cookie files */
-    curl_slist_free_all(data->state.cookielist);
-    data->state.cookielist = NULL;
+    Curl_slist_safefree(&data->state.cookielist);
 
     if(!data->share || !data->share->cookies) {
       /* throw away all existing cookies if this is not a shared cookie
@@ -1604,6 +1632,7 @@ static CURLcode cookiefile(struct Curl_easy *data, const char *ptr)
     }
     /* disable the cookie engine */
     data->cookies = NULL;
+    data->state.cookie_engine = FALSE;
   }
   return CURLE_OK;
 }
@@ -1819,14 +1848,18 @@ static CURLcode setopt_copypostfields(const char *ptr, struct UserDefined *s)
   if(s->postfieldsize < -1)
     return CURLE_BAD_FUNCTION_ARGUMENT;
   if(!ptr || s->postfieldsize == -1) {
-    if(ptr && (strlen(ptr) > CURL_MAX_INPUT_LENGTH))
-      return CURLE_BAD_FUNCTION_ARGUMENT;
-    curlx_safefree(s->a.str_copypostfields);
+    char *p = NULL;
     if(ptr) {
-      s->a.str_copypostfields = curlx_strdup(ptr);
-      if(!s->a.str_copypostfields)
+      if(strlen(ptr) > CURL_MAX_INPUT_LENGTH)
+        return CURLE_BAD_FUNCTION_ARGUMENT;
+      /* duplicate first, so that a failure keeps the previous copy that
+         s->postfields still points to */
+      p = curlx_strdup(ptr);
+      if(!p)
         return CURLE_OUT_OF_MEMORY;
     }
+    curlx_free(s->a.str_copypostfields);
+    s->a.str_copypostfields = p;
   }
   else {
     size_t pflen = curlx_sotouz_range(s->postfieldsize, 0, SIZE_MAX);
@@ -2469,11 +2502,11 @@ static CURLcode setopt_cptr_misc(struct Curl_easy *data, CURLoption option,
       if(!data->hsts)
         return CURLE_OUT_OF_MEMORY;
     }
+    result = Curl_setstropt(data, STRING_HSTS, ptr);
+    if(result)
+      return result;
     if(ptr) {
       struct Curl_frzn_strs *nfiles;
-      result = Curl_setstropt(data, STRING_HSTS, ptr);
-      if(result)
-        return result;
       /* this needs to build a list of filenames to read from, so that it can
          read them later, as we might get a shared HSTS handle to load them
          into */
@@ -2484,12 +2517,12 @@ static CURLcode setopt_cptr_misc(struct Curl_easy *data, CURLoption option,
       data->set.a.hsts_files = nfiles;
     }
     else {
-      /* clear the list of HSTS files */
+      /* clear the list of HSTS files, leave the cache untouched */
       Curl_frzn_strs_safefree(&data->set.a.hsts_files);
       if(!data->share || !data->share->hsts)
-        /* throw away the HSTS cache unless shared */
-        Curl_hsts_cleanup(&data->hsts);
+        curlx_safefree(data->hsts->filename);
     }
+    data->state.hsts_flags |= CURLHSTS_ENABLE;
     break;
 #endif /* !CURL_DISABLE_HSTS */
 #ifndef CURL_DISABLE_ALTSVC
@@ -2597,15 +2630,8 @@ static CURLcode setopt_func(struct Curl_easy *data, CURLoption option,
      */
     s->fwrite_func = va_arg(param, curl_write_callback);
     if(!s->fwrite_func)
-#if defined(__clang__) && __clang_major__ >= 16
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wcast-function-type-strict"
-#endif
       /* When set to NULL, reset to our internal default function */
-      s->fwrite_func = (curl_write_callback)fwrite;
-#if defined(__clang__) && __clang_major__ >= 16
-#pragma clang diagnostic pop
-#endif
+      s->fwrite_func = Curl_default_fwrite;
     break;
   case CURLOPT_READFUNCTION:
     /*
@@ -2614,15 +2640,8 @@ static CURLcode setopt_func(struct Curl_easy *data, CURLoption option,
     s->fread_func_set = va_arg(param, curl_read_callback);
     if(!s->fread_func_set) {
       s->is_fread_set = 0;
-#if defined(__clang__) && __clang_major__ >= 16
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wcast-function-type-strict"
-#endif
       /* When set to NULL, reset to our internal default function */
-      s->fread_func_set = (curl_read_callback)fread;
-#if defined(__clang__) && __clang_major__ >= 16
-#pragma clang diagnostic pop
-#endif
+      s->fread_func_set = Curl_default_fread;
     }
     else
       s->is_fread_set = 1;

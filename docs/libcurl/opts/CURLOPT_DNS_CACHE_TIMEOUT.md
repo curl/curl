@@ -15,6 +15,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.9.3
+Example:
+  - dns-servers.c
 ---
 
 # NAME

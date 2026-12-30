@@ -10,6 +10,8 @@ See-also:
   - CURLOPT_PASSWORD (3)
   - CURLOPT_USERNAME (3)
 Added-in: 7.13.0
+Example:
+  - ftp-ssl-auth.c
 ---
 
 # NAME

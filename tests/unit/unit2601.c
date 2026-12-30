@@ -75,6 +75,55 @@ static void dump_bufq(struct bufq *q, const char *msg)
   curl_mfprintf(stderr, "- spares: %zu\n", n);
 }
 
+static CURLcode dummy_reader(void *ctx, uint8_t *buf, size_t len,
+                             size_t *pnread)
+{
+  struct bufq *q = ctx;
+  if(q)
+    q->chunk_size = SIZE_MAX;
+  memset(buf, 'a', len);
+  *pnread = len;
+  return CURLE_OK;
+}
+
+static void check_sipn_soft_limit_oom(void)
+{
+  struct bufq q;
+  unsigned char data[16];
+  size_t n = 0;
+  CURLcode result;
+
+  memset(data, 'x', sizeof(data));
+
+  /* Case 1: Curl_bufq_sipn() on full SOFT_LIMIT bufq when alloc fails */
+  Curl_bufq_init2(&q, 16, 1, BUFQ_OPT_SOFT_LIMIT);
+  result = Curl_bufq_write(&q, data, sizeof(data), &n);
+  fail_unless(result == CURLE_OK && n == sizeof(data), "oom1: fill failed");
+  q.chunk_size = SIZE_MAX;
+  result = Curl_bufq_sipn(&q, 16, dummy_reader, NULL, &n);
+  q.chunk_size = 16;
+  fail_unless(result == CURLE_OUT_OF_MEMORY,
+              "sipn OOM under SOFT_LIMIT must return CURLE_OUT_OF_MEMORY");
+  Curl_bufq_free(&q);
+
+  /* Case 2: Curl_bufq_slurp() after first chunk read when 2nd alloc fails */
+  Curl_bufq_init2(&q, 16, 1, BUFQ_OPT_SOFT_LIMIT);
+  result = Curl_bufq_slurp(&q, dummy_reader, &q, &n);
+  q.chunk_size = 16;
+  fail_unless(result == CURLE_OUT_OF_MEMORY,
+              "slurp OOM under SOFT_LIMIT must return CURLE_OUT_OF_MEMORY");
+  Curl_bufq_free(&q);
+
+  /* Case 3: without SOFT_LIMIT, full bufq still returns CURLE_AGAIN */
+  Curl_bufq_init2(&q, 16, 1, BUFQ_OPT_NONE);
+  result = Curl_bufq_write(&q, data, sizeof(data), &n);
+  fail_unless(result == CURLE_OK && n == sizeof(data), "oom3: fill failed");
+  result = Curl_bufq_sipn(&q, 16, dummy_reader, NULL, &n);
+  fail_unless(result == CURLE_AGAIN,
+              "sipn on full non-SOFT_LIMIT bufq must return CURLE_AGAIN");
+  Curl_bufq_free(&q);
+}
+
 static void check_bufq(size_t pool_spares,
                        size_t chunk_size, size_t max_chunks,
                        size_t wsize, size_t rsize, int opts)
@@ -234,6 +283,8 @@ static CURLcode test_unit2601(const char *arg)
   check_bufq(8, 1024, 4, 128, 128, BUFQ_OPT_NONE);
   check_bufq(8, 8000, 10, 1234, 1234, BUFQ_OPT_NONE);
   check_bufq(8, 1024, 4, 129, 127, BUFQ_OPT_NO_SPARES);
+
+  check_sipn_soft_limit_oom();
 
   UNITTEST_END_SIMPLE
 }

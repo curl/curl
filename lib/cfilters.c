@@ -172,6 +172,7 @@ void Curl_cfchain_trc(struct Curl_easy *data,
 }
 #endif /* CURLVERBOSE */
 
+/* @unittest 2608 */
 void Curl_conn_cf_discard_chain(struct Curl_cfilter **pcf,
                                 struct Curl_easy *data)
 {
@@ -345,6 +346,8 @@ void Curl_cfchain_reset(struct Curl_cfchain *chain,
   chain->sock = CURL_SOCKET_BAD;
   chain->shutdown_start_ms = -1;
   chain->ipv6 = FALSE;
+  if(!chain->parent && chain->conn)
+    chain->conn->connect_start_ms = -1;
 }
 
 /* @unittest 2606 */
@@ -978,6 +981,12 @@ CURLcode Curl_conn_ev_data_pause(struct Curl_easy *data, bool do_pause)
 {
   return cf_cntrl_all(data->conn, data, FALSE,
                       CF_CTRL_DATA_PAUSE, do_pause, NULL);
+}
+
+void Curl_conn_ev_prio_changed(struct Curl_easy *data)
+{
+  if(data->conn)
+    cf_cntrl_all(data->conn, data, TRUE, CF_CTRL_DATA_PRIO_CHANGED, 0, NULL);
 }
 
 bool Curl_conn_is_alive(struct Curl_easy *data, struct connectdata *conn,

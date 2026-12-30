@@ -37,14 +37,17 @@ struct per_transfer {
   struct OperationConfig *config; /* for this transfer */
   const struct curl_certinfo *certinfo;
   CURL *curl;
+  curl_mime *mimepost;
   /* NULL or malloced */
   char *uploadfile;
   long retry_remaining;
+  CURLcode retry_result; /* result of the attempt before a delayed retry */
   long num_retries; /* counts the performed retries */
   struct curltime start; /* start of this transfer */
   struct curltime retrystart;
   char *url;
   curl_off_t urlnum; /* the index of the given URL */
+  curl_off_t resume_from; /* resume offset for this transfer */
   char *outfile;
   const char *out_scheme; /* scheme of current header output */
   int infd;
@@ -53,6 +56,7 @@ struct per_transfer {
   struct OutStruct heads;
   struct OutStruct etag_save;
   char *etag;
+  long etag_redirects; /* redirect count when the ETag was received */
   struct HdrCbData hdrcbdata;
   long num_headers;
   struct curltime retry_start; /* when doing parallel transfers, a retry
@@ -72,6 +76,7 @@ struct per_transfer {
   BIT(infdopen); /* TRUE if infd needs closing */
   BIT(readtimedout); /* input wait reached --max-time */
   BIT(noprogress);
+  BIT(terminal_binary_ok);
   BIT(was_last_header_empty);
 
   BIT(added); /* set TRUE when added to the multi handle */

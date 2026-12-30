@@ -5,6 +5,7 @@
 HTTP
 HTTP GET
 compressed
+chunked Transfer-Encoding
 </keywords>
 </info>
 <reply>
@@ -22,6 +23,36 @@ Content-Length: 1287
 %hex[%53%0e%e2%0f%6a%8c%31%80%c8%17%22%e4%34%93%70%44%8a%60%a0%4e%87%d7%a6%12%06%a5%4f%c3%f5%5c%ed%e5%e0%82%2c%71%1e%cb%89%6d%1a%4b%18%d4%7f%5e%1d%60%19%94%3d%d8%79%68%56%27%a5%ad%d6%8b%3d%b1%5b%ac%46%6c%cd%12%f2%b6%10%2c%60%ca%4b%15%75%78%da%26%43%eb%d6%02%8d%a6%5c%bd%1c%2e%07%60%ad%a4%68%8d%c8%e2%c5%3b%5c%04%c0%5a%44%d1%1a%91%17%9a%1d%2e%02%60%2d%a2%68%8d%48%b8%86%3d%46%62%b6%3a%5c%aa%a6%68%c1%46%a2%91%e5%59%72%b8%20%80%b5%94%a2%35%22%11%59%1c%2e%02%60%2d%a2%68%8d%08%13%4f%87%8b%00%58%8b%28%9a%51%2f%11%a9%f3%f2%07%6a%56%12%aa%ba%69%ba%b1%cc%73%0e%69%13%24%d0%eb%b7%ea%1a%85%d9%88%1f%28%c9%46%54%c5%d8%08%43%44%dd%1c%0e%57%51%68%2d%53%10%1b%9d%84%72%ce%f8%e1%4a%25%5e%6b%69%b2%59%d7%84%05%55%ad%a0%59%7a%62]hex%
 %hex[%87%1c%a4%e0%cb%cd%cc%fe%1b%9d%c3%e9%01%29%a3%79%82%6e%4b%c7%c4%ae%10%1a%af%be%a7%e4%9c%93%98%d4%99%6b%99%e7%fa%fe%16%9c%58%ae%67%c1%05%e9%0d%f7%1b%6c%75%af%3a%39%76%fc%51%8b%58%5d%b0%da%1c%75%2f%da%7d%71%da%05%2c%e7%62%ef%9a%cc%04%ce%51%02%13%5e%33%39%97%6b%f8%aa%86%9c%b5%4c%25%12%e7%12%6e%32%a2%0e%a9%ec%57%dd%da%a0%4f%60%9c%52%12%a3%a9%24%29%7c%c3%af%26%b6%e9%6c%51%a0%4a%bb%eb%fe%ef%02%af%22%a2%8a%6c%20%5b%74%ce%62%12%dc%3d%a6%84%d7%b8%c2%54%45%6a%9b%a1%56%bd%6a%09%ab%2f%78%4e%13%9a%62%69%ce%4e%72%b8%21%14%b5%81%82%d6%9d%96%d7%f3%8e%f7%b9%07%7b%b9%fb%9c%ae%ef%ef%e5%ba%7b%c7%85%a5%b1%3f%ea%bd%6e%f7%78%b8%cf%3d%de%4b%f6%c7%7b%bd%ce%5e%b7%3b%fa%4e%dc%df%09%6c%7f%64%83%d6%d8%e5%fd%6e%bb%fc%b0%26%32%78%32%c1%43%0c%ae%a3%b5%4e%6d%7c%46%f2%39%23%67%5d%4e%42%78%1d%28%9b%7a%49%d5%8b%b2%c1%99%1b%d9%51%43%ed%72%ec%24%ea%7b%0b%b8%4f%86%aa%18%3b%5d%3b%99%c6%e3%ac%45%dd%7e%b8%bd%c5%95%54%aa%0d%05%76%b8%b3%a3%5f%f5%6d%ea%b7%9d%5a%25%b6%de%69%0d%e2%ed%bc%b1%e2%de%86%e3%ff%2f%69%ce%4f%67%6c%38%78%67%c6%d4%fb%ea%e3%27%ca%f5%06%23%f7%1d%99%7a%81%a7%d8%c7%cf%d2%c0%73%86%27%ef%c8%d2%35%a1%49%84%e3%8f%9f%a8%e1%70%34%f0%de%91%a8%b0%0f%4f%7d%f1%33%79%32%2c%fa%ac%af%ff%2b%14%74%ea%66%f3%df%b1%ff%00]hex%
 </data>
+# raw deflate with its first byte in a chunk of its own
+<data2>
+HTTP/1.1 200 OK%CR
+Content-Encoding: deflate%CR
+Transfer-Encoding: chunked%CR
+%CR
+1%CR
+%hex[%2b]hex%%CR
+26%CR
+%hex[%4a%2c%57%48%49%4d%cb%49%2c%49%d5%51%48%cb%2c%2a%2e%51%48%ce%28%cd%cb%56%c8%2c%56%c8%cf%4b%55%48%aa%2c%49%e5%02%00]hex%%CR
+0%CR
+%CR
+</data2>
+# a valid zlib header and a broken block: not retried as raw deflate, which
+# would decode the same bytes as a stored block with "A" and a last block
+<data3 crlf="headers" nonewline="yes">
+HTTP/1.1 200 OK
+Content-Encoding: deflate
+Content-Length: 8
+
+%hex[%78%01%00%fe%ff%41%03%00]hex%
+</data3>
+# the body ends inside the two zlib header bytes
+<data4 crlf="headers" nonewline="yes">
+HTTP/1.1 200 OK
+Content-Encoding: deflate
+Content-Length: 1
+
+%hex[%78]hex%
+</data4>
 
 <datacheck>
 HTTP/1.1 200 OK%CR
@@ -45,10 +76,10 @@ libz
 http
 </server>
 <name>
-HTTP GET deflate raw-compressed content
+HTTP GET deflate raw-compressed content, split and broken
 </name>
-<command>
-http://%HOSTIP:%HTTPPORT/%TESTNUMBER --compressed
+<command option="force-output">
+http://%HOSTIP:%HTTPPORT/%TESTNUMBER http://%HOSTIP:%HTTPPORT/%TESTNUMBER0002 http://%HOSTIP:%HTTPPORT/%TESTNUMBER0003 http://%HOSTIP:%HTTPPORT/%TESTNUMBER0004 --compressed
 </command>
 </client>
 
@@ -63,6 +94,42 @@ User-Agent: curl/%VERSION
 Accept: */*
 Accept-Encoding: xxx
 
+GET /%TESTNUMBER0002 HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+User-Agent: curl/%VERSION
+Accept: */*
+Accept-Encoding: xxx
+
+GET /%TESTNUMBER0003 HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+User-Agent: curl/%VERSION
+Accept: */*
+Accept-Encoding: xxx
+
+GET /%TESTNUMBER0004 HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+User-Agent: curl/%VERSION
+Accept: */*
+Accept-Encoding: xxx
+
 </protocol>
+<stdout crlf="headers">
+HTTP/1.1 200 OK
+Content-Encoding: deflate
+Transfer-Encoding: chunked
+
+raw deflate, first chunk is one byte
+HTTP/1.1 200 OK
+Content-Encoding: deflate
+Content-Length: 8
+
+HTTP/1.1 200 OK
+Content-Encoding: deflate
+Content-Length: 1
+
+</stdout>
+<errorcode>
+61
+</errorcode>
 </verify>
 </testcase>

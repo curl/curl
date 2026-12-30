@@ -16,31 +16,17 @@ Connection: close%CR
 Content-Length: 100%CR
 Content-Type: text/plain%CR
 %CR
+%for c 1:10
 012345678
-012345678
-012345678
-012345678
-012345678
-012345678
-012345678
-012345678
-012345678
-012345678
+%endfor
 </data>
 
 # The file data that exists at the start of the test must be included in
 # the verification.
 <datacheck>
+%for c 1:10
 012345678
-012345678
-012345678
-012345678
-012345678
-012345678
-012345678
-012345678
-012345678
-012345678
+%endfor
 HTTP/1.1 200 OK%CR
 Connection: close%CR
 Content-Length: 100%CR
@@ -60,16 +46,9 @@ HTTP GET resume at exactly the existing file size is fine
 http://%HOSTIP:%HTTPPORT/%TESTNUMBER -C 100
 </command>
 <file name="%LOGDIR/curl%TESTNUMBER.out">
+%for c 1:10
 012345678
-012345678
-012345678
-012345678
-012345678
-012345678
-012345678
-012345678
-012345678
-012345678
+%endfor
 </file>
 </client>
 

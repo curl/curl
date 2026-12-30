@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+--ssl-sessions
+</keywords>
+</info>
+
+<reply>
+<data crlf="headers">
+HTTP/1.1 200 OK
+Content-Length: 0
+
+</data>
+</reply>
+
+<client>
+<server>
+http
+</server>
+<features>
+ssl-sessions
+</features>
+<name>
+--ssl-sessions with trailing whitespace in the file
+</name>
+<command>
+http://%HOSTIP:%HTTPPORT/%TESTNUMBER --no-progress-meter --ssl-sessions "%LOGDIR/sessions"
+</command>
+<file name="%LOGDIR/sessions">
+# Your SSL session cache. https://curl.se/docs/ssl-sessions.html
+%b64[this is a funny test]b64%:%b64[second sequence]b64%%SP%SP
+%b64[also a funny test]b64%:%b64[second different sequence]b64%%TAB
+</file>
+</client>
+
+<verify>
+<stderr mode="text">
+Warning: import of session from line 2 rejected(26)
+Warning: import of session from line 3 rejected(26)
+</stderr>
+</verify>
+</testcase>

@@ -13,7 +13,7 @@ See-also:
   - proxy
 Example:
   - --proxy-pinnedpubkey keyfile $URL
-  - --proxy-pinnedpubkey 'sha256//ce118b51897f4452dc' $URL
+  - --proxy https://proxy.example --proxy-pinnedpubkey sha256//YhKJKSzoTt2b5FP18fvpHo7fJYqQCjAa3HWY3tvRMwE=
 ---
 
 # `--proxy-pinnedpubkey`

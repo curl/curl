@@ -380,6 +380,16 @@ static CURLcode ssh_knownhost(struct Curl_easy *data,
             (keycheck <= LIBSSH2_KNOWNHOST_CHECK_MISMATCH) ?
             host->key : "<none>");
 
+      if(sshc->kh_partial && (keycheck == LIBSSH2_KNOWNHOST_CHECK_NOTFOUND)) {
+        /* the host might be listed in the part of the file that was not
+           read, so it cannot be told to be missing */
+        failf(data, "SSH: host not found in the part of known hosts file %s "
+              "that could be parsed",
+              CURL_EASY_STR(data, STRING_SSH_KNOWNHOSTS));
+        myssh_to(data, sshc, SSH_SESSION_FREE);
+        return CURLE_PEER_FAILED_VERIFICATION;
+      }
+
       /* setup 'knownkey' */
       if(keycheck <= LIBSSH2_KNOWNHOST_CHECK_MISMATCH) {
         knownkey.key = host->key;
@@ -454,6 +464,10 @@ static CURLcode ssh_knownhost(struct Curl_easy *data,
                                        keybit, NULL);
         if(addrc)
           infof(data, "WARNING: adding the known host %s failed", hostbuf);
+        else if(sshc->kh_partial && (rc != CURLKHSTAT_FINE))
+          /* writing the list would remove the unread hosts from the file */
+          infof(data, "WARNING: not writing %s, it was not read to its end",
+                CURL_EASY_STR(data, STRING_SSH_KNOWNHOSTS));
         else if(rc == CURLKHSTAT_FINE_ADD_TO_FILE ||
                 rc == CURLKHSTAT_FINE_REPLACE) {
           /* now we write the entire in-memory list of known hosts to the
@@ -1052,7 +1066,7 @@ static CURLcode sftp_upload_init(struct Curl_easy *data,
   /* If we have a restart point then we need to seek to the correct
      Skip if in explicit remote append mode. */
   if(data->state.resume_from > 0 && !data->set.remote_append) {
-    int seekerr = CURL_SEEKFUNC_OK;
+    int seekerr = CURL_SEEKFUNC_CANTSEEK;
     /* Let's read off the proper amount of bytes from the input. */
     if(data->set.seek_func) {
       struct Curl_mapi_guard guard;
@@ -1186,7 +1200,7 @@ static CURLcode sftp_quote_stat(struct Curl_easy *data,
   if(!strncmp(cmd, "chgrp", 5)) {
     const char *p = sshc->quote_path1;
     curl_off_t gid;
-    if(!curlx_str_number(&p, &gid, ULONG_MAX)) {
+    if(!curlx_str_number(&p, &gid, UINT_MAX)) {
       sshp->quote_attrs.gid = (unsigned long)gid;
       sshp->quote_attrs.flags = LIBSSH2_SFTP_ATTR_UIDGID;
     }
@@ -1210,7 +1224,7 @@ static CURLcode sftp_quote_stat(struct Curl_easy *data,
   else if(!strncmp(cmd, "chown", 5)) {
     const char *p = sshc->quote_path1;
     curl_off_t uid;
-    if(!curlx_str_number(&p, &uid, ULONG_MAX)) {
+    if(!curlx_str_number(&p, &uid, UINT_MAX)) {
       sshp->quote_attrs.uid = (unsigned long)uid;
       sshp->quote_attrs.flags = LIBSSH2_SFTP_ATTR_UIDGID;
     }
@@ -3289,6 +3303,13 @@ static CURLcode ssh_block_statemach(struct Curl_easy *data,
     }
   }
 
+  /* If graceful disconnect stopped early, end socket I/O before freeing
+     the session. Otherwise the nonblocking cleanup can still need a peer
+     reply and return EAGAIN with the session allocated. */
+  if(disconnect && sshc->ssh_session &&
+     data->conn->chain.sock != CURL_SOCKET_BAD)
+    (void)shutdown(data->conn->chain.sock, SHUT_RDWR);
+
   return result;
 }
 
@@ -3559,9 +3580,16 @@ static CURLcode ssh_connect(struct Curl_easy *data, bool *done)
     rc = libssh2_knownhost_readfile(
       sshc->kh, CURL_EASY_STR(data, STRING_SSH_KNOWNHOSTS),
       LIBSSH2_KNOWNHOST_FILE_OPENSSH);
-    if(rc < 0)
+    if(rc == LIBSSH2_ERROR_FILE)
       infof(data, "SSH: failed to read known hosts from %s",
             CURL_EASY_STR(data, STRING_SSH_KNOWNHOSTS));
+    else if(rc < 0) {
+      /* libssh2 stops at the first line it cannot parse and leaves the
+         hosts listed after it unread */
+      infof(data, "SSH: failed to parse known hosts from %s",
+            CURL_EASY_STR(data, STRING_SSH_KNOWNHOSTS));
+      sshc->kh_partial = TRUE;
+    }
   }
 
 #ifdef CURL_LIBSSH2_DEBUG

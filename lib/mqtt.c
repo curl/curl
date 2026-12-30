@@ -38,11 +38,12 @@
 #include "rand.h"
 #include "cfilters.h"
 #include "connect.h"
+#include "multiif.h"
 
 /* first byte is command.
    second byte is for flags. */
 #define MQTT_MSG_CONNECT    0x10
-/* #define MQTT_MSG_CONNACK    0x20 */
+#define MQTT_MSG_CONNACK    0x20
 #define MQTT_MSG_PUBLISH    0x30
 #define MQTT_MSG_SUBSCRIBE  0x82
 #define MQTT_MSG_SUBACK     0x90
@@ -88,7 +89,7 @@ struct MQTT {
   size_t npacket; /* byte counter */
   size_t remaining_length;
   unsigned char pkt_hd[4]; /* for decoding the arriving packet length */
-  struct curltime lastTime; /* last time we sent or received data */
+  struct curltime lastTime; /* last time we sent data */
   unsigned char firstbyte;
   BIT(pingsent); /* 1 while we wait for ping response */
 };
@@ -393,7 +394,11 @@ static CURLcode mqtt_recv_atleast(struct Curl_easy *data, size_t nbytes)
     unsigned char readbuf[1024];
     size_t nread;
 
+    /* the assert catches the programming error in debug builds, the
+       runtime check protects release builds where DEBUGASSERT is a no-op */
     DEBUGASSERT(nbytes - rlen < sizeof(readbuf));
+    if(nbytes - rlen > sizeof(readbuf))
+      return CURLE_TOO_LARGE;
     result = Curl_xfer_recv(data, (char *)readbuf, nbytes - rlen, &nread);
     if(result)
       return result;
@@ -428,6 +433,10 @@ static CURLcode mqtt_verify_connack(struct Curl_easy *data)
   DEBUGASSERT(mq);
   if(!mq)
     return CURLE_FAILED_INIT;
+  if(mq->firstbyte != MQTT_MSG_CONNACK) {
+    failf(data, "Expected CONNACK (0x20) but got 0x%02x", mq->firstbyte);
+    return CURLE_WEIRD_SERVER_REPLY;
+  }
   if(mq->remaining_length != 2) {
     failf(data, "CONNACK expected Remaining Length 2, got %zu",
           mq->remaining_length);
@@ -769,9 +778,6 @@ MQTT_SUBACK_COMING:
       goto end;
     }
 
-    /* we received something */
-    mq->lastTime = *Curl_pgrs_now(data);
-
     /* if QoS is set, message contains packet id */
     result = Curl_client_write(data, CLIENTWRITE_BODY, buffer, nread);
     if(result)
@@ -825,24 +831,30 @@ static CURLcode mqtt_done(struct Curl_easy *data,
   return CURLE_OK;
 }
 
+#ifdef UNITTESTS
+/* @unittest 4998 */
+UNITTEST void mqtt_expire_keepalive(struct Curl_easy *data);
+UNITTEST void mqtt_expire_keepalive(struct Curl_easy *data)
+{
+  struct MQTT *mq = Curl_meta_get(data, CURL_META_MQTT_EASY);
+  mq->lastTime.tv_sec -= (time_t)(data->set.upkeep_interval_ms / 1000 + 1);
+}
+#endif
+
 /* we ping regularly to avoid being disconnected by the server */
 static CURLcode mqtt_ping(struct Curl_easy *data)
 {
   struct MQTT *mq = Curl_meta_get(data, CURL_META_MQTT_EASY);
   CURLcode result = CURLE_OK;
-  struct connectdata *conn = data->conn;
-  struct mqtt_conn *mqtt = Curl_conn_meta_get(conn, CURL_META_MQTT_CONN);
 
-  if(!mqtt || !mq)
+  if(!mq)
     return CURLE_FAILED_INIT;
 
-  if(mqtt->state == MQTT_FIRST &&
-     !mq->pingsent &&
-     data->set.upkeep_interval_ms > 0) {
+  if(!mq->pingsent && data->set.upkeep_interval_ms > 0) {
     struct curltime t = *Curl_pgrs_now(data);
     timediff_t diff = curlx_ptimediff_ms(&t, &mq->lastTime);
 
-    if(diff > data->set.upkeep_interval_ms) {
+    if(diff >= data->set.upkeep_interval_ms) {
       /* 0xC0 is PINGREQ, and 0x00 is remaining length */
       unsigned char packet[2] = { 0xC0, 0x00 };
       size_t packetlen = sizeof(packet);
@@ -853,6 +865,9 @@ static CURLcode mqtt_ping(struct Curl_easy *data)
       }
       infof(data, "mqtt_ping: sent ping request.");
     }
+    else /* wake up when the ping is due, also without any traffic */
+      Curl_expire_set(data, EXPIRE_MQTT_PING, data->set.upkeep_interval_ms,
+                      &mq->lastTime);
   }
   return result;
 }
@@ -881,10 +896,10 @@ static CURLcode mqtt_doing(struct Curl_easy *data, bool *done)
       return result;
   }
 
-  result = mqtt_ping(data);
-  /* Packet processing may send more output, so finish PINGREQ first. */
-  if(result || curlx_dyn_len(&mq->sendbuf))
-    return result;
+  /* Do not read or ping while receiving is paused. Unpausing makes the
+     transfer run again. */
+  if(mqtt->state < MQTT_POST_DRAIN && Curl_xfer_recv_is_paused(data))
+    return CURLE_OK;
 
   infof(data, "mqtt_doing: state [%d]", (int)mqtt->state);
   switch(mqtt->state) {
@@ -900,9 +915,6 @@ static CURLcode mqtt_doing(struct Curl_easy *data, bool *done)
       break;
     }
     Curl_debug(data, CURLINFO_HEADER_IN, (const char *)&mq->firstbyte, 1);
-
-    /* we received something */
-    mq->lastTime = *Curl_pgrs_now(data);
 
     /* remember the first byte */
     mq->npacket = 0;
@@ -949,18 +961,22 @@ static CURLcode mqtt_doing(struct Curl_easy *data, bool *done)
       mqstate(data, mqtt->nextstate, MQTT_NOSTATE);
       break;
     }
-    mqstate(data, MQTT_FIRST, MQTT_FIRST);
-
     if(mq->firstbyte == MQTT_MSG_DISCONNECT) {
       infof(data, "Got DISCONNECT");
+      mqstate(data, MQTT_FIRST, MQTT_FIRST);
       *done = TRUE;
     }
-
-    /* ping response */
-    if(mq->firstbyte == MQTT_MSG_PINGRESP) {
+    else if(mq->firstbyte == MQTT_MSG_PINGRESP) {
+      /* ping response */
       infof(data, "Received ping response.");
       mq->pingsent = FALSE;
-      mqstate(data, MQTT_FIRST, MQTT_PUBWAIT);
+      mqstate(data, MQTT_FIRST, mqtt->nextstate);
+    }
+    else {
+      failf(data,
+            "Broker sent unexpected zero-length packet (header byte=0x%02x)",
+            mq->firstbyte);
+      result = CURLE_WEIRD_SERVER_REPLY;
     }
     break;
   case MQTT_CONNACK:
@@ -1010,6 +1026,11 @@ static CURLcode mqtt_doing(struct Curl_easy *data, bool *done)
 
   if(result == CURLE_AGAIN)
     result = CURLE_OK;
+  /* A queued packet tail has to go out before a PINGREQ. The write callback
+     might have paused the transfer. */
+  if(!result && !*done && !curlx_dyn_len(&mq->sendbuf) &&
+     !Curl_xfer_recv_is_paused(data))
+    result = mqtt_ping(data);
   return result;
 }
 

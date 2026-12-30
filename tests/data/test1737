@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP GET
+cookies
+verbose logs
+</keywords>
+</info>
+
+<reply>
+<data crlf="headers">
+HTTP/1.1 200 OK
+Content-Length: 6
+Set-Cookie: a=1; domain=example.com; path=/
+
+-foo-
+</data>
+</reply>
+
+<client>
+<server>
+http
+</server>
+<name>
+HTTP cookie with a domain not matching the host in the verbose log
+</name>
+<command>
+-v http://%HOSTIP:%HTTPPORT/%TESTNUMBER -c %LOGDIR/jar%TESTNUMBER
+</command>
+<features>
+cookies
+verbose-strings
+</features>
+</client>
+
+<verify>
+<protocol crlf="headers">
+GET /%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+User-Agent: curl/%VERSION
+Accept: */*
+
+</protocol>
+<file name="%LOGDIR/stderr%TESTNUMBER" mode="text">
+* skipped cookie with bad tailmatch domain: example.com
+</file>
+<stripfile>
+$_ = '' if($_ !~ /^\* skipped cookie /)
+</stripfile>
+</verify>
+</testcase>

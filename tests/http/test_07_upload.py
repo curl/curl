@@ -29,7 +29,6 @@ import os
 import re
 import string
 import sys
-from typing import List, Union
 
 import pytest
 from testenv import CurlClient, Env, ExecResult, LocalClient
@@ -194,6 +193,26 @@ class TestUpload:
         ])
         r.check_exit_code(0)
         self.check_downloads(client, r, ["x" * upload_size], count)
+
+    # upload parallel, abort each after n bytes, none fails from another abort
+    @pytest.mark.parametrize("proto", Env.http_mplx_protos())
+    def test_07_18_hx_put_abort(self, env: Env, httpd, nghttpx, proto):
+        count = 20
+        upload_size = 1024 * 1024
+        abort_offset = 100 * 1024
+        url = f'https://localhost:{env.https_port}/curltest/put'
+        client = LocalClient(name='cli_hx_upload', env=env)
+        if not client.exists():
+            pytest.skip(f'example client not built: {client.name}')
+        r = client.run(args=[
+             '-n', f'{count}', '-m', f'{count}', '-S', f'{upload_size}',
+             '-A', f'{abort_offset}', '-V', proto, url
+        ])
+        r.check_exit_code(0)
+        results = [int(m.group(1)) for line in r.trace_lines
+                   if (m := re.match(r'^\[t-\d+] FINISHED, result=(\d+)', line))]
+        # all CURLE_ABORTED_BY_CALLBACK
+        assert results == [42] * count, f'{results}\n{r.dump_logs()}'
 
     # upload data parallel, check that they were echoed
     @pytest.mark.parametrize("proto", Env.http_mplx_protos())
@@ -464,7 +483,7 @@ class TestUpload:
             respdata = fr.readlines()
         assert respdata == indata
 
-    def check_download(self, r: ExecResult, count: int, srcfile: Union[str, os.PathLike], curl: CurlClient):
+    def check_download(self, r: ExecResult, count: int, srcfile: str | os.PathLike, curl: CurlClient):
         for i in range(count):
             dfile = curl.download_file(i)
             assert os.path.exists(dfile), f'download {dfile} missing\n{r.dump_logs()}'
@@ -556,6 +575,30 @@ class TestUpload:
             assert results[0] == 65, f'{r}'  # could not rewind input
         else:
             assert httpcodes[0] == httpcode, f'{r}'
+
+    # PUT a file to a resource that, on h2, RSTs the stream with
+    # HTTP_1_1_REQUIRED. The upload is rewound and sent again on HTTP/1.1.
+    @pytest.mark.skipif(condition=not Env.have_h2_curl(), reason="curl without h2")
+    def test_07_45_put_1_1_required(self, env: Env, httpd, nghttpx):
+        proto = 'h2'
+        fdata = os.path.join(env.gen_dir, 'data-100k')
+        curl = CurlClient(env=env)
+        url = f'https://{env.authority_for(env.domain1, proto)}/curltest/1_1'
+        r = curl.http_put(urls=[url], fdata=fdata, alpn_proto=proto,
+                          with_headers=True)
+        r.check_stats(count=1, http_status=200, exitcode=0)
+        assert r.stats[0]['http_version'] == '1.1', r.dump_logs()
+        assert r.responses[0]['header']['received-length'] == f'{100 * 1024}', f'{r.responses[0]}'
+
+    # Same from stdin, which cannot be rewound
+    @pytest.mark.skipif(condition=not Env.have_h2_curl(), reason="curl without h2")
+    def test_07_46_put_stdin_1_1_required(self, env: Env, httpd, nghttpx):
+        proto = 'h2'
+        curl = CurlClient(env=env)
+        url = f'https://{env.authority_for(env.domain1, proto)}/curltest/1_1'
+        r = curl.http_put(urls=[url], data='not seekable', alpn_proto=proto)
+        r.check_stats(count=1, exitcode=65)
+        assert re.search(r'rewind|seek', r.stats[0]['errormsg']), r.dump_logs()
 
     # speed limited on put handler
     @pytest.mark.parametrize("proto", Env.http_protos())
@@ -713,7 +756,7 @@ class TestUpload:
         # we might send less before the server handshakes.
         assert 0 < earlydata[1] <= (upload_size + 1024), f'{earlydata}\n{r.dump_logs()}'
 
-    def check_downloads(self, client, r, source: List[str], count: int,
+    def check_downloads(self, client, r, source: list[str], count: int,
                         complete: bool = True):
         for i in range(count):
             dfile = client.download_file(i)

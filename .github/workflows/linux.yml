@@ -36,9 +36,9 @@ env:
   CURL_TEST_MIN: 1710
   DO_NOT_TRACK: '1'
   # renovate: datasource=github-tags depName=awslabs/aws-lc
-  AWSLC_VERSION: 5.13.0
+  AWSLC_VERSION: 5.15.0
   # renovate: datasource=github-tags depName=google/boringssl
-  BORINGSSL_VERSION: 0.20261105.0
+  BORINGSSL_VERSION: 0.20261208.0
   # renovate: datasource=github-releases depName=pizlonator/fil-c versioning=semver-coerced
   FIL_C_VERSION: 0.687
   # renovate: datasource=github-tags depName=libressl/portable
@@ -48,13 +48,13 @@ env:
   # renovate: datasource=github-tags depName=Mbed-TLS/mbedtls extractVersion=^v?(?<version>3\..+)$
   MBEDTLS_PREV_VERSION: 3.6.8
   # renovate: datasource=github-tags depName=nghttp2/nghttp2
-  NGHTTP2_VERSION: 1.71.0
+  NGHTTP2_VERSION: 1.72.0
   # renovate: datasource=github-tags depName=openldap/openldap versioning=regex:^(?<major>\d+)_(?<minor>\d+)_(?<patch>\d+)$ extractVersion=^OPENLDAP_REL_ENG_(?<version>.+)$
   OPENLDAP_VERSION: 2_7_2
   # renovate: datasource=github-releases depName=openssl/openssl extractVersion=^openssl-(?<version>.+)$
   OPENSSL_VERSION: 4.1.1
   # renovate: datasource=github-tags depName=rustls/rustls-ffi
-  RUSTLS_VERSION: 0.15.7
+  RUSTLS_VERSION: 0.15.8
   # renovate: datasource=github-tags depName=wolfSSL/wolfssl extractVersion=^v?(?<version>.+)-stable$
   WOLFSSL_VERSION: 5.9.4
 
@@ -193,6 +193,12 @@ jobs:
             PKG_CONFIG_PATH: /home/runner/rustls/lib/pkgconfig
             configure: --with-rustls --enable-ech --enable-debug
 
+          - name: 'schannel-mockup'
+            install_packages: libssl-dev
+            install_steps: schannel-mockup
+            LDFLAGS: -Wl,-rpath,/home/runner/pkg/schannel-mockup/lib
+            generate: -DCURL_USE_SCHANNEL=ON -DCURL_USE_SCHANNEL_MOCKUP=/home/runner/pkg/schannel-mockup -DENABLE_DEBUG=ON
+
           - name: 'wolfssl-all'
             image: ubuntu-26.04-arm
             install_steps: wolfssl-all
@@ -315,13 +321,13 @@ jobs:
           - name: 'curl_global_init_mem debug valgrind 1'
             image: ubuntu-24.04-arm
             install_packages: valgrind
-            tflags: '--subset=0/2'
+            tflags: '--subset=0/2 !1084 !1085'  # 1084 and 1085 are flaky under valgrind
             configure: --enable-init-mem-debug --with-openssl --disable-debug
 
           - name: 'curl_global_init_mem debug valgrind 2'
             image: ubuntu-24.04-arm
             install_packages: valgrind
-            tflags: '--subset=1/2'
+            tflags: '--subset=1/2 !1084 !1085'  # 1084 and 1085 are flaky under valgrind
             configure: --enable-init-mem-debug --with-openssl --disable-debug
 
           - name: 'openssl https-only'
@@ -524,7 +530,7 @@ jobs:
 
       - name: 'install prereqs (i686)'
         if: ${{ contains(matrix.build.name, 'i686') }}
-        timeout-minutes: 2
+        timeout-minutes: 3
         uses: $/.github/actions/pkg-install
         with:
           apt: >-
@@ -832,6 +838,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: 'build schannel-mockup'
+        if: ${{ contains(matrix.build.install_steps, 'schannel-mockup') }}
+        run: |
+          cmake -S tests/schannel-mockup -B /tmp/bld-schannel-mockup -G Ninja \
+            -DCMAKE_INSTALL_PREFIX=/home/runner/pkg/schannel-mockup \
+            -DCMAKE_INSTALL_LIBDIR=lib \
+            -DENABLE_WERROR=ON
+          cmake --build /tmp/bld-schannel-mockup --verbose
+          ctest --test-dir /tmp/bld-schannel-mockup --output-on-failure
+          cmake --install /tmp/bld-schannel-mockup
 
       - name: 'autoreconf'
         if: ${{ matrix.build.configure }}

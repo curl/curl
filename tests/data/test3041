@@ -4,9 +4,12 @@
 <keywords>
 HTTP
 HTTP GET
+ETag
 followlocation
 -O
 -J
+--etag-compare
+--etag-save
 --output-dir
 --remote-time
 </keywords>
@@ -18,6 +21,7 @@ HTTP/1.1 302 Found swsbounce
 Date: Tue, 09 Nov 2010 14:49:00 GMT
 Server: test-server/fake
 Last-Modified: Tue, 13 Jun 2000 12:10:00 GMT
+ETag: "redirect"
 Location: /existing%TESTNUMBER
 Content-Length: 0
 
@@ -36,13 +40,17 @@ Connection: close
 http
 </server>
 <name>
--O -J -L -R must not change timestamp of existing file on 304
+-O -J -L -R and --etag-save preserve file timestamp and ETag on 304
 </name>
 <file name="%LOGDIR/existing%TESTNUMBER">
 keep-me
 </file>
+<file1 name="%LOGDIR/etag%TESTNUMBER">
+"original"
+</file1>
 <command option="no-output,no-include">
 http://%HOSTIP:%HTTPPORT/%TESTNUMBER -O -J -L -R --output-dir %LOGDIR
+--etag-compare %LOGDIR/etag%TESTNUMBER --etag-save %LOGDIR/etag%TESTNUMBER
 </command>
 </client>
 
@@ -52,16 +60,21 @@ GET /%TESTNUMBER HTTP/1.1
 Host: %HOSTIP:%HTTPPORT
 User-Agent: curl/%VERSION
 Accept: */*
+If-None-Match: "original"
 
 GET /existing%TESTNUMBER HTTP/1.1
 Host: %HOSTIP:%HTTPPORT
 User-Agent: curl/%VERSION
 Accept: */*
+If-None-Match: "original"
 
 </protocol>
 <file name="%LOGDIR/existing%TESTNUMBER">
 keep-me
 </file>
+<file1 name="%LOGDIR/etag%TESTNUMBER">
+"original"
+</file1>
 <postcheck>
 %PERL -e 'exit((stat("%LOGDIR/existing%TESTNUMBER"))[9] == 960898200)'
 </postcheck>

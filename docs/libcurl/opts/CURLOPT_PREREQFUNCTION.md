@@ -11,6 +11,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.80.0
+Example:
+  - prereq.c
 ---
 
 # NAME
@@ -42,10 +44,13 @@ Pass a pointer to your callback function, which should match the prototype
 shown above.
 
 This function gets called by libcurl after a connection has been established
-or a connection has been reused (including any SSL handshaking), but before any
-request is actually made on the connection. For example, for HTTP, this
+or a connection has been reused (including any SSL handshaking), but before
+any request is actually made on the connection. For example, for HTTP, this
 callback is called once a connection has been established to the server, but
 before a GET/HEAD/POST/etc request has been sent.
+
+Note that for some protocols (like FTP, IMAP, POP3, SMTP, SFTP, SCP and LDAP),
+this callback gets called after the authentication process has completed.
 
 This function may be called multiple times if redirections are enabled and are
 being followed (see CURLOPT_FOLLOWLOCATION(3)).
@@ -112,6 +117,7 @@ int main(void)
   CURL *curl = curl_easy_init();
   if(curl) {
     CURLcode result;
+    curl_easy_setopt(curl, CURLOPT_URL, "https://example.com");
     curl_easy_setopt(curl, CURLOPT_PREREQFUNCTION, prereq_callback);
     curl_easy_setopt(curl, CURLOPT_PREREQDATA, &prereq_data);
     result = curl_easy_perform(curl);

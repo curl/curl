@@ -105,7 +105,6 @@
 #  define USE_RESOLV_THREADED 1
 #endif
 
-#define HAVE_LDAP_SSL 1
 #define USE_WIN32_LDAP 1
 #define USE_UNIX_SOCKETS 1
 

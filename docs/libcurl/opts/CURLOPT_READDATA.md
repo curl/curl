@@ -12,6 +12,12 @@ See-also:
 Protocol:
   - All
 Added-in: 7.9.7
+Example:
+  - anyauthput.c
+  - fileupload.c
+  - ftpupload.c
+  - post-callback.c
+  - smtp-mail.c
 ---
 
 # NAME
@@ -48,24 +54,39 @@ stdin
 # EXAMPLE
 
 ~~~c
-struct MyData {
-  void *custom;
-};
-
-int main(void)
+static size_t read_callback(char *ptr, size_t size, size_t nmemb,
+                            void *userdata)
 {
-  CURL *curl = curl_easy_init();
-  struct MyData my_data;
-  if(curl) {
-    CURLcode result;
-    curl_easy_setopt(curl, CURLOPT_URL, "https://example.com");
+  FILE *readhere = (FILE *)userdata;
+  curl_off_t nread;
 
-    /* pass pointer that gets passed in to the
-       CURLOPT_READFUNCTION callback */
-    curl_easy_setopt(curl, CURLOPT_READDATA, &my_data);
+  /* copy as much data as possible into the 'ptr' buffer, but no more than
+     'size' * 'nmemb' bytes. */
+  size_t retcode = fread(ptr, size, nmemb, readhere);
+
+  nread = (curl_off_t)retcode;
+
+  fprintf(stderr, "*** We read %" CURL_FORMAT_CURL_OFF_T
+          " bytes from file\n", nread);
+  return retcode;
+}
+
+int main(int argc, char *argv[])
+{
+  FILE *file = fopen(argv[1], "rb");
+  CURLcode result;
+
+  CURL *curl = curl_easy_init();
+  if(curl) {
+    curl_easy_setopt(curl, CURLOPT_URL, "https://example.com");
+    curl_easy_setopt(curl, CURLOPT_UPLOAD, 1L);
+    /* set callback to use */
+    curl_easy_setopt(curl, CURLOPT_READFUNCTION, read_callback);
+
+    /* pass in suitable argument to callback */
+    curl_easy_setopt(curl, CURLOPT_READDATA, (void *)file);
 
     result = curl_easy_perform(curl);
-    curl_easy_cleanup(curl);
   }
 }
 ~~~

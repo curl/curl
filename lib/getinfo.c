@@ -62,7 +62,6 @@ void Curl_initinfo(struct Curl_easy *data)
   info->httpauthpicked = 0;
   info->numconnects = 0;
 
-  curlx_safefree(info->contenttype);
   curlx_safefree(info->wouldredirect);
   curlx_safefree(info->effective_url);
 
@@ -127,7 +126,8 @@ static CURLcode getinfo_char(struct Curl_easy *data, CURLINFO info,
   case CURLINFO_EFFECTIVE_URL:
     return effective_url(data, param_charp);
   case CURLINFO_EFFECTIVE_METHOD: {
-    const char *m = CURL_EASY_STR(data, STRING_CUSTOMREQUEST);
+    const char *m = data->state.http_ignorecustom ? NULL :
+      CURL_EASY_STR(data, STRING_CUSTOMREQUEST);
     if(!m) {
       if(data->set.opt_no_body)
         m = "HEAD";
@@ -156,9 +156,32 @@ static CURLcode getinfo_char(struct Curl_easy *data, CURLINFO info,
     *param_charp = m;
   }
     break;
-  case CURLINFO_CONTENT_TYPE:
-    *param_charp = data->info.contenttype;
+  case CURLINFO_CONTENT_TYPE: {
+    struct curl_header *head;
+    CURLHcode hcode;
+    *param_charp = NULL;
+    hcode = curl_easy_header(data, "Content-Type", 0, CURLH_HEADER, -1,
+                             &head);
+    if(!hcode) {
+      size_t n = head->amount;
+      /* if more than one header is present, get the last that isn't blank */
+      while(n > 1) {
+        hcode = curl_easy_header(data, "Content-Type", n - 1,
+                                 CURLH_HEADER, -1, &head);
+        if(hcode)
+          return CURLE_OUT_OF_MEMORY;
+        if(head->value && head->value[0]) {
+          /* only return non-blank strings */
+          break;
+        }
+        n--;
+      }
+
+      if(head->value && head->value[0])
+        *param_charp = head->value;
+    }
     break;
+  }
   case CURLINFO_PRIVATE:
     *param_charp = (const char *)data->set.private_data;
     break;
@@ -364,7 +387,7 @@ static CURLcode getinfo_long(struct Curl_easy *data, CURLINFO info,
     *param_longp = data->state.rtsp_next_client_CSeq;
     break;
   case CURLINFO_RTSP_SERVER_CSEQ:
-    *param_longp = data->state.rtsp_next_server_CSeq;
+    *param_longp = 0;
     break;
   case CURLINFO_RTSP_CSEQ_RECV:
     *param_longp = data->state.rtsp_CSeq_recv;

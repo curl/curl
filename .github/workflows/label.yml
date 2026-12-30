@@ -27,7 +27,7 @@ jobs:
     name: 'Labeler'
     runs-on: ubuntu-24.04-firewall
     permissions:
-      contents: read        # To comply with https://github.com/actions/labeler documentation
+      contents: read        # To comply with https://github.com/actions/labeler documentation, also to read .github/egress-firewall.yaml
       pull-requests: write  # To edit labels on PRs
 
     steps:

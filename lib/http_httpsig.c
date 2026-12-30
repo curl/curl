@@ -123,43 +123,50 @@ static CURLcode decode_hex_key(struct Curl_easy *data,
   return CURLE_OK;
 }
 
-/* @authority matches the Host header field-value when available (RFC 9421).
-   data->state.http_host is produced by http_set_aptr_host() before auth. */
+/* @authority is the host and port from the URL, normalized as RFC 9421
+   section 2.2.3 says: lowercase, without the default port. A custom Host
+   header is not used. */
 static CURLcode httpsig_authority(struct Curl_easy *data,
-                                  struct connectdata *conn,
                                   struct dynbuf *authority_buf)
 {
-  const char *h = data->state.http_host;
+  const struct Curl_peer *origin = data->state.origin;
+  CURLcode result;
 
-  if(h && curl_strnequal(h, "host:", 5)) {
-    const char *value = h + 5;
-    const char *end;
-
-    while(ISBLANK(*value))
-      value++;
-    if(*value) {
-      CURLcode result;
-
-      end = value;
-      while(*end && !ISNEWLINE(*end))
-        end++;
-      while(end > value && ISBLANK(end[-1]))
-        end--;
-      result = curlx_dyn_addn(authority_buf, value, (size_t)(end - value));
-      if(result)
-        return result;
-      return CURLE_OK;
-    }
+  if(origin->ipv6)
+    result = curlx_dyn_addf(authority_buf, "[%s]", origin->hostname);
+  else
+    result = curlx_dyn_add(authority_buf, origin->hostname);
+  if(!result && (origin->port != origin->scheme->defport))
+    result = curlx_dyn_addf(authority_buf, ":%u", origin->port);
+  if(!result) {
+    char *p = curlx_dyn_ptr(authority_buf);
+    Curl_strntolower(p, p, curlx_dyn_len(authority_buf));
   }
+  return result;
+}
 
-  {
-    const char *hostname = conn->origin->hostname;
-    uint16_t port = conn->origin->port;
+/* @path and @query are from the request target, as in the request line:
+   CURLOPT_REQUEST_TARGET when set, otherwise the URL. */
+static CURLcode httpsig_path(struct Curl_easy *data, struct dynbuf *path_buf,
+                             const char **queryp)
+{
+  const char *path = data->state.up.path;
+  const char *target = CURL_EASY_STR(data, STRING_TARGET);
+  size_t len;
 
-    if((conn->origin->scheme->defport != port) && port)
-      return curlx_dyn_addf(authority_buf, "%s:%u", hostname, port);
-    return curlx_dyn_add(authority_buf, hostname);
+  *queryp = data->state.up.query;
+  if(target) {
+    const char *q = strchr(target, '?');
+    path = target;
+    len = q ? (size_t)(q - target) : strlen(target);
+    *queryp = q ? q + 1 : NULL;
   }
+  else
+    len = path ? strlen(path) : 0;
+
+  if(!len)
+    return curlx_dyn_add(path_buf, "/");
+  return curlx_dyn_addn(path_buf, path, len);
 }
 
 static CURLcode sf_append_quoted(struct dynbuf *buf, const char *str)
@@ -168,7 +175,8 @@ static CURLcode sf_append_quoted(struct dynbuf *buf, const char *str)
   if(result)
     return result;
   while(*str) {
-    if(ISCNTRL(*str))
+    /* RFC 8941 Section 3.3.3: printable ASCII only */
+    if(!ISPRINT(*str))
       return CURLE_BAD_FUNCTION_ARGUMENT;
     if(*str == '\\' || *str == '"') {
       result = curlx_dyn_addn(buf, "\\", 1);
@@ -205,7 +213,8 @@ static CURLcode sf_encode_byte_seq(const unsigned char *raw, size_t rawlen,
   return result;
 }
 
-static CURLcode build_sig_params(struct dynbuf *params,
+static CURLcode build_sig_params(struct Curl_easy *data,
+                                 struct dynbuf *params,
                                  const char **components, size_t count,
                                  time_t created, const char *keyid,
                                  enum httpsig_alg alg)
@@ -224,8 +233,11 @@ static CURLcode build_sig_params(struct dynbuf *params,
         return result;
     }
     result = sf_append_quoted(params, components[i]);
-    if(result)
+    if(result) {
+      if(result == CURLE_BAD_FUNCTION_ARGUMENT)
+        failf(data, "httpsig: component name must be printable ASCII");
       return result;
+    }
   }
 
   result = curlx_dyn_addn(params, ")", 1);
@@ -241,8 +253,11 @@ static CURLcode build_sig_params(struct dynbuf *params,
     if(result)
       return result;
     result = sf_append_quoted(params, keyid);
-    if(result)
+    if(result) {
+      if(result == CURLE_BAD_FUNCTION_ARGUMENT)
+        failf(data, "httpsig: keyid must be printable ASCII");
       return result;
+    }
   }
 
   result = curlx_dyn_addf(params, ";alg=\"%s\"", alg_to_str(alg));
@@ -527,7 +542,6 @@ static CURLcode httpsig_sign_base(struct Curl_easy *data,
 CURLcode Curl_output_httpsig(struct Curl_easy *data)
 {
   CURLcode result = CURLE_OUT_OF_MEMORY;
-  struct connectdata *conn = data->conn;
   const char *path;
   const char *query;
   Curl_HttpReq httpreq;
@@ -541,6 +555,7 @@ CURLcode Curl_output_httpsig(struct Curl_easy *data)
   struct dynbuf sig_hdr;
   struct dynbuf input_hdr;
   struct dynbuf authority_buf;
+  struct dynbuf path_buf;
   const char *authority;
   const char *components[HTTPSIG_MAX_COMPONENTS];
   size_t ncomp = 0;
@@ -572,6 +587,7 @@ CURLcode Curl_output_httpsig(struct Curl_easy *data)
   curlx_dyn_init(&sig_hdr, CURL_MAX_HTTP_HEADER);
   curlx_dyn_init(&input_hdr, CURL_MAX_HTTP_HEADER);
   curlx_dyn_init(&authority_buf, CURL_MAX_HTTP_HEADER);
+  curlx_dyn_init(&path_buf, CURL_MAX_HTTP_HEADER);
   curlx_dyn_init(&query_dyn, CURL_MAX_HTTP_HEADER);
 
   if(Curl_checkheaders(data, STRCONST("Signature")) ||
@@ -593,13 +609,12 @@ CURLcode Curl_output_httpsig(struct Curl_easy *data)
 
   Curl_http_method(data, &method, &httpreq);
 
-  path = data->state.up.path;
-  if(!path || !*path)
-    path = "/";
+  result = httpsig_path(data, &path_buf, &query);
+  if(result)
+    goto fail;
+  path = curlx_dyn_ptr(&path_buf);
 
-  query = data->state.up.query;
-
-  result = httpsig_authority(data, conn, &authority_buf);
+  result = httpsig_authority(data, &authority_buf);
   if(result)
     goto fail;
   authority = curlx_dyn_ptr(&authority_buf);
@@ -618,7 +633,7 @@ CURLcode Curl_output_httpsig(struct Curl_easy *data)
 
   created = httpsig_get_created();
 
-  result = build_sig_params(&sig_params, components, ncomp,
+  result = build_sig_params(data, &sig_params, components, ncomp,
                             created, keyid, alg);
   if(result)
     goto fail;
@@ -657,8 +672,10 @@ CURLcode Curl_output_httpsig(struct Curl_easy *data)
                                "Signature: %s\r\n",
                                curlx_dyn_ptr(&input_hdr),
                                curlx_dyn_ptr(&sig_hdr));
-  if(!auth_headers)
+  if(!auth_headers) {
+    result = CURLE_OUT_OF_MEMORY;
     goto fail;
+  }
 
   infof(data, "httpsig: Signature-Input: %s", curlx_dyn_ptr(&input_hdr));
   infof(data, "httpsig: Signature: %s", curlx_dyn_ptr(&sig_hdr));
@@ -680,6 +697,7 @@ fail:
   curlx_dyn_free(&sig_hdr);
   curlx_dyn_free(&input_hdr);
   curlx_dyn_free(&authority_buf);
+  curlx_dyn_free(&path_buf);
   curlx_dyn_free(&query_dyn);
   return result;
 }

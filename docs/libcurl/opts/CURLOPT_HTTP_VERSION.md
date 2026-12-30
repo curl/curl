@@ -12,6 +12,12 @@ See-also:
   - CURLOPT_HTTP200ALIASES (3)
   - CURLOPT_SSLVERSION (3)
 Added-in: 7.9.1
+Example:
+  - http-stream-weight.c
+  - http2-download.c
+  - http2-upload.c
+  - http3.c
+  - trailer.c
 ---
 
 # NAME
@@ -52,6 +58,10 @@ Enforce HTTP 1.1 requests.
 
 Attempt HTTP 2 requests. libcurl falls back to HTTP 1.1 if HTTP 2 cannot be
 negotiated with the server.
+
+For clear text HTTP, libcurl asks the server to upgrade to HTTP 2 with an
+Upgrade: request header. It does not do this for requests sent to an HTTP
+proxy without tunneling through it (CURLOPT_HTTPPROXYTUNNEL(3)).
 
 When libcurl uses HTTP/2 over HTTPS, it does not itself insist on TLS 1.2 or
 higher even though that is required by the specification. A user can add this

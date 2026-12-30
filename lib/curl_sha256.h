@@ -79,7 +79,8 @@
 #define CURL_HAVE_SHA256
 #endif
 
-#if !defined(CURL_HAVE_SHA256) && defined(_WIN32)
+#if !defined(CURL_HAVE_SHA256) && \
+  (defined(_WIN32) || defined(USE_SCHANNEL_MOCKUP))
 #define USE_WIN32_SHA256
 #define CURL_HAVE_SHA256
 #endif

@@ -11,6 +11,12 @@ See-also:
 Protocol:
   - All
 Added-in: 7.1
+Example:
+  - fileupload.c
+  - ftpupload.c
+  - http2-upload.c
+  - httpput.c
+  - smtp-mail.c
 ---
 
 # NAME

@@ -1144,7 +1144,7 @@ static int myssh_in_UPLOAD_INIT(struct Curl_easy *data,
   /* If we have a restart point then we need to seek to the correct
      position. Skip if in explicit remote append mode. */
   if(data->state.resume_from > 0 && !data->set.remote_append) {
-    int seekerr = CURL_SEEKFUNC_OK;
+    int seekerr = CURL_SEEKFUNC_CANTSEEK;
     /* Let's read off the proper amount of bytes from the input. */
     if(data->set.seek_func) {
       struct Curl_mapi_guard guard;
@@ -1619,7 +1619,6 @@ static int myssh_in_SFTP_QUOTE(struct Curl_easy *data,
     }
     if(*cp)
       return quote_error(data, sshc);
-    sshc->quote_attrs = NULL;
     myssh_to(data, sshc, SSH_SFTP_QUOTE_STAT);
     return SSH_NO_ERROR;
   }
@@ -1747,7 +1746,8 @@ static int myssh_in_SFTP_QUOTE_STAT(struct Curl_easy *data,
 
   /* We read the file attributes, store them in sshc->quote_attrs
    * and modify them accordingly to command. Then we switch to
-   * QUOTE_SETSTAT state to write new ones.
+   * QUOTE_SETSTAT state to write the new ones. Only the attribute the
+   * command changes is sent to the server.
    */
 
   if(sshc->quote_attrs)
@@ -1770,7 +1770,7 @@ static int myssh_in_SFTP_QUOTE_STAT(struct Curl_easy *data,
       return SSH_NO_ERROR;
     }
     sshc->quote_attrs->gid = (uint32_t)gid;
-    sshc->quote_attrs->flags |= SSH_FILEXFER_ATTR_UIDGID;
+    sshc->quote_attrs->flags = SSH_FILEXFER_ATTR_UIDGID;
   }
   else if(!strncmp(cmd, "chmod", 5)) {
     curl_off_t perms;
@@ -1781,7 +1781,7 @@ static int myssh_in_SFTP_QUOTE_STAT(struct Curl_easy *data,
       return SSH_NO_ERROR;
     }
     sshc->quote_attrs->permissions = (mode_t)perms;
-    sshc->quote_attrs->flags |= SSH_FILEXFER_ATTR_PERMISSIONS;
+    sshc->quote_attrs->flags = SSH_FILEXFER_ATTR_PERMISSIONS;
   }
   else if(!strncmp(cmd, "chown", 5)) {
     const char *p = sshc->quote_path1;
@@ -1792,7 +1792,7 @@ static int myssh_in_SFTP_QUOTE_STAT(struct Curl_easy *data,
       return SSH_NO_ERROR;
     }
     sshc->quote_attrs->uid = (uint32_t)uid;
-    sshc->quote_attrs->flags |= SSH_FILEXFER_ATTR_UIDGID;
+    sshc->quote_attrs->flags = SSH_FILEXFER_ATTR_UIDGID;
   }
   else if(!strncmp(cmd, "atime", 5) ||
           !strncmp(cmd, "mtime", 5)) {
@@ -1817,7 +1817,7 @@ static int myssh_in_SFTP_QUOTE_STAT(struct Curl_easy *data,
     else /* mtime */
       sshc->quote_attrs->mtime = (uint32_t)date;
 
-    sshc->quote_attrs->flags |= SSH_FILEXFER_ATTR_ACMODTIME;
+    sshc->quote_attrs->flags = SSH_FILEXFER_ATTR_ACMODTIME;
   }
 
   /* Now send the completed structure... */
@@ -3045,6 +3045,11 @@ static CURLcode sftp_done(struct Curl_easy *data, CURLcode status,
 
   if(!sshc)
     return CURLE_FAILED_INIT;
+  if(sshc->sftp_dir) {
+    /* a directory listing that stopped before SSH_SFTP_READDIR_DONE */
+    sftp_closedir(sshc->sftp_dir);
+    sshc->sftp_dir = NULL;
+  }
   if(!status) {
     /* Post quote commands are executed after the SFTP_CLOSE state to avoid
        errors that could happen due to open file handles during POSTQUOTE

@@ -168,6 +168,7 @@ UNITTEST CURLcode pgrs_speedcheck(struct Curl_easy *data,
   return CURLE_OK;
 }
 
+/* @unittest 2608 */
 const struct curltime *Curl_pgrs_now(struct Curl_easy *data)
 {
   curlx_pnow(&data->progress.now);
@@ -345,6 +346,8 @@ void Curl_pgrsTimeWas(struct Curl_easy *data, timerid timer,
 /*
  * Curl_pgrsTime(). Store the current time at the given label. This fetches a
  * fresh "now" and returns it.
+ *
+ * @unittest 2608
  */
 void Curl_pgrsTime(struct Curl_easy *data, timerid timer)
 {
@@ -468,6 +471,11 @@ static bool progress_calc(struct Curl_easy *data,
   /* The time spent so far (from the start) in microseconds */
   elapsed_us = curlx_ptimediff_us(pnow, &p->start);
   p->total.spent_us = elapsed_us;
+
+  /* Before entering PERFORMING, speed checks make no sense */
+  if(data->mstate < MSTATE_PERFORMING)
+    return FALSE;
+
   p->dl.speed = trspeed(p->dl.cur_size, p->total.spent_us);
   p->ul.speed = trspeed(p->ul.cur_size, p->total.spent_us);
 
@@ -742,9 +750,10 @@ CURLcode Curl_pgrsCheck(struct Curl_easy *data)
 /*
  * Update all progress, do not do progress meter/callbacks.
  */
-void Curl_pgrsUpdate_nometer(struct Curl_easy *data)
+void Curl_pgrsUpdate_nometer(struct Curl_easy *data,
+                             const struct curltime *pnow)
 {
-  (void)progress_calc(data, Curl_pgrs_now(data));
+  (void)progress_calc(data, pnow);
 }
 
 void Curl_pgrsCompleted(struct Curl_easy *data)

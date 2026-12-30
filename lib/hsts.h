@@ -42,6 +42,7 @@ extern time_t deltatime;
 struct stsentry {
   struct Curl_llist_node node;
   curl_off_t expires; /* the timestamp of this entry's expiry */
+  size_t hostlen;    /* cached strlen(host) */
   BIT(includeSubDomains);
   char host[1];
 };
@@ -50,7 +51,6 @@ struct stsentry {
 struct hsts {
   struct Curl_llist list;
   char *filename;
-  unsigned int flags;
 };
 
 struct hsts *Curl_hsts_init(void);

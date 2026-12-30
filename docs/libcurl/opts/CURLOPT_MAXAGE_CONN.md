@@ -12,6 +12,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.65.0
+Example:
+  - conn-reuse.c
 ---
 
 # NAME

@@ -176,6 +176,18 @@ static CURLcode test_unit2603(const char *arg)
     T7_INPUT, NULL, "IN SANE", "IN SANE", NULL, NULL, "/path", 1, 0
   };
 
+  /* a method that "CONNECT" starts with is not a CONNECT */
+  static const char * const T8_INPUT[] = {
+    "CON /path HTTP/1.1\r\nHost: test.curl.se\r\n\r\n",
+    NULL,
+  };
+  static const struct tcase TEST8a = {
+    T8_INPUT, NULL, NULL, "CON", NULL, NULL, "/path", 1, 0
+  };
+  static const struct tcase TEST8b = {
+    T8_INPUT, NULL, "CON", "CON", NULL, NULL, "/path", 1, 0
+  };
+
   parse_success(&TEST1a);
   parse_success(&TEST1b);
   parse_success(&TEST2);
@@ -184,6 +196,8 @@ static CURLcode test_unit2603(const char *arg)
   parse_success(&TEST6a);
   parse_success(&TEST7a);
   parse_success(&TEST7b);
+  parse_success(&TEST8a);
+  parse_success(&TEST8b);
 #endif
 
   UNITTEST_END_SIMPLE

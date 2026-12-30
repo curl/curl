@@ -663,7 +663,10 @@ static int curltest_1_1_required(request_rec *r)
   apr_bucket_brigade *bb;
   apr_bucket *b;
   apr_status_t rv;
+  char buffer[16 * 1024];
   const char *ct;
+  apr_off_t rbody_len = 0;
+  long l;
 
   if(strcmp(r->handler, "curltest-1_1-required")) {
     return DECLINED;
@@ -687,6 +690,16 @@ static int curltest_1_1_required(request_rec *r)
 
   ct = apr_table_get(r->headers_in, "content-type");
   ap_set_content_type(r, ct ? ct : "text/plain");
+
+  rv = ap_setup_client_block(r, REQUEST_CHUNKED_DECHUNK);
+  if(rv)
+    goto cleanup;
+  if(ap_should_client_block(r)) {
+    while(0 < (l = ap_get_client_block(r, &buffer[0], sizeof(buffer))))
+      rbody_len += l;
+  }
+  apr_table_setn(r->headers_out, "Received-Length",
+                 apr_psprintf(r->pool, "%" APR_OFF_T_FMT, rbody_len));
 
   bb = apr_brigade_create(r->pool, c->bucket_alloc);
   /* flush response */

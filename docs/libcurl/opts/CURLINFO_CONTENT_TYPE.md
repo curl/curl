@@ -12,6 +12,9 @@ See-also:
 Protocol:
   - HTTP
 Added-in: 7.9.4
+Example:
+  - crawler.c
+  - getinfo.c
 ---
 
 # NAME
@@ -36,6 +39,12 @@ protocol used does not support this.
 The **ct** pointer is NULL or points to private memory. You **must not** free
 it. It gets freed automatically when you call curl_easy_cleanup(3) on the
 corresponding curl handle.
+
+Copy the data before calling any other libcurl function since they might clear
+or otherwise corrupt the data.
+
+This data is not guaranteed to follow when an easy handle is duplicated with
+curl_easy_duphandle(3).
 
 The modern way to get this header from a response is to instead use the
 curl_easy_header(3) function.

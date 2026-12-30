@@ -10,6 +10,8 @@ See-also:
 Protocol:
   - HTTP
 Added-in: 7.67.0
+Example:
+  - multi-options.c
 ---
 
 # NAME

@@ -137,28 +137,8 @@ typedef CURLcode (Curl_recv)(struct Curl_easy *data,   /* transfer */
 #include "curl_sspi.h"
 #endif
 
-#ifndef CURL_DISABLE_DIGEST_AUTH
-/* Struct used for Digest challenge-response authentication */
-struct digestdata {
-  struct Curl_creds *creds;
-  struct Curl_peer *origin;
-#ifdef USE_WINDOWS_SSPI
-  BYTE *input_token;
-  size_t input_token_len;
-  CtxtHandle *http_context;
-#else
-  char *nonce;
-  char *cnonce;
-  char *realm;
-  char *opaque;
-  char *qop;
-  char *algorithm;
-  int nc; /* nonce count */
-  uint8_t algo;
-  BIT(stale); /* set true for re-negotiation */
-  BIT(userhash);
-#endif
-};
+#if !defined(CURL_DISABLE_HTTP) && !defined(CURL_DISABLE_DIGEST_AUTH)
+struct digestdata;
 #endif
 
 #define CURL_NEGO_AUTH_NONE   0U
@@ -380,7 +360,6 @@ struct PureInfo {
                       time was unretrievable. */
   curl_off_t request_size; /* the amount of bytes sent in the request(s) */
   curl_off_t numconnects; /* how many new connections libcurl created */
-  char *contenttype; /* the content type of the object */
   char *wouldredirect; /* URL this would have been redirected to if asked to */
   char *effective_url; /* when needed */
   curl_off_t retry_after; /* info from Retry-After: header */
@@ -460,13 +439,6 @@ struct auth {
                      auth multipass negotiation */
 };
 
-#ifdef USE_NGHTTP2
-struct Curl_data_prio_node {
-  struct Curl_data_prio_node *next;
-  struct Curl_easy *data;
-};
-#endif
-
 /* Timers */
 typedef enum {
   EXPIRE_100_TIMEOUT,
@@ -482,6 +454,7 @@ typedef enum {
   EXPIRE_ALPN_EYEBALLS,
   EXPIRE_SHUTDOWN,
   EXPIRE_SERVER_RESPONSE,
+  EXPIRE_MQTT_PING,
   EXPIRE_LAST /* not an actual timer, used as a marker only */
 } expire_id;
 
@@ -518,13 +491,19 @@ struct UrlState {
   /* storage for the previous bag^H^H^HSIGPIPE signal handler :-) */
   void (*prev_signal)(int sig);
 #endif
-#ifndef CURL_DISABLE_DIGEST_AUTH
+#if !defined(CURL_DISABLE_HTTP) && !defined(CURL_DISABLE_DIGEST_AUTH)
+#ifndef CURL_DISABLE_PROXY
   char *envproxy; /* last proxy string used for proxy-related state */
-  struct digestdata digest;      /* state data for host Digest auth */
-  struct digestdata proxydigest; /* state data for proxy Digest auth */
+  struct digestdata *proxydigest; /* state data for proxy Digest auth */
+#endif
+  struct digestdata *digest;      /* state data for host Digest auth */
 #endif
   struct auth authhost;  /* auth details for host */
   struct auth authproxy; /* auth details for proxy */
+  struct Curl_peer *authhost_origin; /* origin the authhost methods were
+                                        offered by and picked for */
+  struct Curl_peer *authproxy_peer;  /* proxy the authproxy methods were
+                                        offered by and picked for */
 
 #ifdef USE_CURL_ASYNC
   struct Curl_resolv_async *async;  /* asynchronous name resolver data */
@@ -586,7 +565,6 @@ struct UrlState {
   uint8_t rtp_channel_mask[32]; /* for the correctness checking of the
                                          interleaved data */
   uint32_t rtsp_next_client_CSeq; /* the session's next client CSeq */
-  uint32_t rtsp_next_server_CSeq; /* the session's next server CSeq */
   uint32_t rtsp_CSeq_recv; /* most recent CSeq received */
 #endif
 
@@ -601,9 +579,12 @@ struct UrlState {
                                CONN_MAX_RETRIES */
   uint8_t httpreq; /* Curl_HttpReq; what kind of HTTP request (if any)
                             is this */
-
+#ifndef CURL_DISABLE_HSTS
+  uint8_t hsts_flags; /* CURLHSTS_* bits for this handle */
+#endif
   BIT(really_alive); /* transfer is really alive in multi, passed INIT */
   BIT(this_is_a_follow); /* this is a followed Location: request */
+  BIT(creds_from_initial_url); /* URL userinfo carried from the initial URL */
   BIT(errorbuf); /* Set to TRUE if the error buffer is already filled in.
                     This must be set to FALSE every time _easy_perform() is
                     called. */
@@ -623,6 +604,7 @@ struct UrlState {
   BIT(cookie_engine);
 #endif
   BIT(prefer_ascii);   /* ASCII rather than binary */
+  BIT(netascii);       /* ASCII uploads use TFTP netascii line ends */
 #ifdef CURL_LIST_ONLY_PROTOCOL
   BIT(list_only);      /* list directory contents */
 #endif
@@ -972,6 +954,9 @@ struct UserDefined {
 #ifndef CURL_DISABLE_TFTP
   uint16_t tftp_blksize;    /* in bytes, 0 means use default */
 #endif
+#ifndef CURL_DISABLE_HTTP
+  struct http_priority priority;
+#endif
 #ifndef CURL_DISABLE_RTSP
   uint8_t rtspreq; /* RTSP request type */
 #endif
@@ -1203,8 +1188,9 @@ struct Curl_easy {
   struct curl_tlssessioninfo tsi; /* Information about the TLS session, only
                                      valid after a client has asked for it */
   uint32_t master_mid; /* if set, this transfer belongs to a master */
-  uint8_t mstate;  /* the handle's state (CURLMstate) */
-  uint8_t done;  /* previous result (CURLcode), passed on to multi_done() */
+  uint8_t mstate;  /* the handle's multi state (CURLMstate) */
+  uint8_t mstate_prev;  /* the handle's previous multi state (CURLMstate) */
+  uint8_t mstate_result;  /* previous result of mstate (CURLcode) */
 };
 
 #define CURL_EASY_STR(d, id) \

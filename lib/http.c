@@ -323,11 +323,14 @@ static CURLcode http_output_bearer(struct Curl_easy *data)
 static bool pickoneauth(struct auth *pick, unsigned long mask,
                         struct Curl_creds *creds)
 {
-  bool have_user_pass = Curl_creds_has_user_or_pass(creds);
-  bool picked;
+  bool picked = TRUE;
   /* only deal with authentication we want */
   unsigned long avail = pick->avail & pick->want & mask;
-  picked = TRUE;
+#if !defined(CURL_DISABLE_DIGEST_AUTH) || !defined(CURL_DISABLE_BASIC_AUTH)
+  bool have_user_pass = Curl_creds_has_user_or_pass(creds);
+#elif defined(CURL_DISABLE_BEARER_AUTH)
+  (void)creds;
+#endif
 
   /* The order of these checks is highly relevant, as this will be the order
      of preference in case of the existence of multiple accepted types. */
@@ -703,10 +706,27 @@ static CURLcode output_auth_headers(struct Curl_easy *data,
     (void)method;
     (void)path;
 #endif
+    (void)hd_len;
     break;
   } /* end of switch */
 
   return result;
+}
+
+/* The methods a peer offered and the one picked among them apply to that
+   peer only. Forget them when the request goes to another peer, unless told
+   to keep them, so that the new peer is asked first when more than one
+   method is allowed. */
+static void auth_tie_to_peer(struct auth *auth, struct Curl_peer **pauth_peer,
+                             struct Curl_peer *peer, bool keep)
+{
+  if(!Curl_peer_equal(*pauth_peer, peer)) {
+    if(!keep) {
+      auth->picked = CURLAUTH_NONE;
+      auth->avail = CURLAUTH_NONE;
+    }
+    Curl_peer_link(pauth_peer, peer);
+  }
 }
 
 CURLcode Curl_http_output_auth(struct Curl_easy *data,
@@ -727,6 +747,17 @@ CURLcode Curl_http_output_auth(struct Curl_easy *data,
   DEBUGASSERT(data);
   authhost = &data->state.authhost;
   authproxy = &data->state.authproxy;
+
+  /* With CURLOPT_UNRESTRICTED_AUTH, the method picked for an origin keeps
+     getting used for the origins it redirects to. */
+  auth_tie_to_peer(authhost, &data->state.authhost_origin, data->state.origin,
+                   data->set.allow_auth_to_other_hosts &&
+                   data->state.this_is_a_follow);
+#ifndef CURL_DISABLE_PROXY
+  if(conn->http_proxy.peer)
+    auth_tie_to_peer(authproxy, &data->state.authproxy_peer,
+                     conn->http_proxy.peer, FALSE);
+#endif
 
   if(
 #ifndef CURL_DISABLE_PROXY
@@ -1152,15 +1183,10 @@ static CURLcode follow_parse_url(struct Curl_easy *data, const char *newurl,
     }
 
 #ifndef CURL_DISABLE_DIGEST_AUTH
-    {
-      bool same_origin = Curl_url_same_origin(u, data->state.uh);
-      curl_url_cleanup(u);
-      if(!same_origin)
-        Curl_auth_digest_cleanup(&data->state.digest);
-    }
-#else
-    curl_url_cleanup(u);
+    if(data->state.digest && !Curl_url_same_origin(u, data->state.uh))
+      Curl_http_auth_cleanup_digest_one(data, FALSE);
 #endif
+    curl_url_cleanup(u);
   }
   return CURLE_OK;
 }
@@ -1312,11 +1338,10 @@ CURLcode Curl_http_follow(struct Curl_easy *data, const char *newurl,
     }
   }
 
-  if((type != FOLLOW_RETRY) &&
-     (data->req.httpcode != 401) && (data->req.httpcode != 407) &&
+  if((type != FOLLOW_RETRY) && (data->req.httpcode / 100 == 3) &&
      Curl_is_absolute_url(newurl, NULL, 0, FALSE)) {
-    /* If this is not redirect due to a 401 or 407 response and an absolute
-       URL: do not allow a custom port number */
+    /* If this is a redirect to an absolute URL: do not allow a custom port
+       number. Other responses only make us request the same URL again. */
     disallowport = TRUE;
   }
 
@@ -1349,6 +1374,7 @@ CURLcode Curl_http_follow(struct Curl_easy *data, const char *newurl,
   if(rewind_result && !switch_to_get)
     return rewind_result;
 
+  data->info.filetime = -1; /* the next resource has its own timestamp */
   Curl_pgrsTime(data, TIMER_REDIRECT);
   Curl_pgrsResetTransferSizes(data);
 
@@ -1592,28 +1618,11 @@ CURLcode Curl_http_perform_pollset(struct Curl_easy *data,
 static CURLcode http_write_header(struct Curl_easy *data,
                                   const char *hd, size_t hdlen)
 {
-  CURLcode result;
-  int writetype;
-
-  /* now, only output this if the header AND body are requested:
-   */
-  Curl_debug(data, CURLINFO_HEADER_IN, hd, hdlen);
-
-  writetype = CLIENTWRITE_HEADER |
+  int writetype = CLIENTWRITE_HEADER |
     ((data->req.httpcode / 100 == 1) ? CLIENTWRITE_1XX : 0);
 
-  result = Curl_client_write(data, writetype, hd, hdlen);
-  if(result)
-    return result;
-
-  result = Curl_bump_headersize(data, hdlen, FALSE);
-  if(result)
-    return result;
-
-  data->req.deductheadercount = (100 <= data->req.httpcode &&
-                                 199 >= data->req.httpcode) ?
-    data->req.headerbytecount : 0;
-  return result;
+  Curl_debug(data, CURLINFO_HEADER_IN, hd, hdlen);
+  return Curl_client_write(data, writetype, hd, hdlen);
 }
 
 /*
@@ -1645,8 +1654,8 @@ CURLcode Curl_http_done(struct Curl_easy *data,
      !conn->bits.retry &&
      !data->set.connect_only &&
      (data->req.bytecount +
-      data->req.headerbytecount -
-      data->req.deductheadercount) <= 0) {
+      data->req.resp_all_hds_len -
+      data->req.resp_1xx_hds_len) <= 0) {
     /* If this connection is not closed to be retried, AND nothing was
        read from the HTTP server (that counts), this cannot be right so we
        return an error here */
@@ -1850,12 +1859,13 @@ CURLcode Curl_add_timecondition(struct Curl_easy *data,
 
   /* format: "Tue, 15 Nov 1994 12:45:26 GMT" */
   curl_msnprintf(datestr, sizeof(datestr),
-                 "%s: %s, %02d %s %4d %02d:%02d:%02d GMT\r\n",
+                 "%s: %s, %02d %s %4" FMT_OFF_T " %02d:%02d:%02d GMT\r\n",
                  condp,
                  Curl_wkday[tm->tm_wday ? tm->tm_wday - 1 : 6],
                  tm->tm_mday,
                  Curl_month[tm->tm_mon],
-                 tm->tm_year + 1900,
+                 /* for ridiculous CURLOPT_TIMEVALUE_LARGE values */
+                 (curl_off_t)tm->tm_year + 1900,
                  tm->tm_hour,
                  tm->tm_min,
                  tm->tm_sec);
@@ -2453,7 +2463,6 @@ static CURLcode http_cookies(struct Curl_easy *data,
 {
   CURLcode result = CURLE_OK;
   const char *addcookies = NULL;
-  bool linecap = FALSE;
   if(CURL_EASY_STR(data, STRING_COOKIE) &&
      !Curl_checkheaders(data, STRCONST("Cookie")) &&
      Curl_auth_allowed_to_host(data))
@@ -2467,34 +2476,26 @@ static CURLcode http_cookies(struct Curl_easy *data,
       bool okay;
       const char *host = data->req.cookiehost ?
         data->req.cookiehost : data->state.origin->hostname;
+      size_t addlen = addcookies ? strlen(addcookies) + 2 : 0;
       Curl_share_lock(data, CURL_LOCK_DATA_COOKIE, CURL_LOCK_ACCESS_SINGLE);
-      result = Curl_cookie_getlist(data, &okay, host, &list);
+      result = Curl_cookie_getlist(data, &okay, host, addlen, &list);
       if(!result && okay) {
         struct Curl_llist_node *n;
-        size_t clen = 8; /* hold the size of the generated Cookie: header */
 
-        /* loop through all cookies that matched */
+        /* loop through all cookies that matched, the list holds no more than
+           what fits within the limits for a request */
         for(n = Curl_llist_head(&list); n; n = Curl_node_next(n)) {
           struct Cookie *co = Curl_node_elem(n);
           if(co->value) {
-            size_t add;
             if(!count) {
               result = curlx_dyn_addn(r, STRCONST("Cookie: "));
               if(result)
                 break;
             }
-            add = strlen(co->name) + strlen(co->value) + 1;
-            if(clen + add >= MAX_COOKIE_HEADER_LEN) {
-              infof(data, "Restricted outgoing cookies due to header size, "
-                    "'%s' not sent", co->name);
-              linecap = TRUE;
-              break;
-            }
             result = curlx_dyn_addf(r, "%s%s=%s", count ? "; " : "",
                                     co->name, co->value);
             if(result)
               break;
-            clen += add + (count ? 2 : 0);
             count++;
           }
         }
@@ -2502,7 +2503,7 @@ static CURLcode http_cookies(struct Curl_easy *data,
       }
       Curl_share_unlock(data, CURL_LOCK_DATA_COOKIE);
     }
-    if(addcookies && !result && !linecap) {
+    if(addcookies && !result) {
       if(!count)
         result = curlx_dyn_addn(r, STRCONST("Cookie: "));
       if(!result) {
@@ -2531,6 +2532,9 @@ static CURLcode http_range(struct Curl_easy *data,
      * or uploading and we always let customized headers override our internal
      * ones if any such are specified.
      */
+    /* drop any range line left over from an earlier request on this handle,
+       such as when curl_easy_reset() was called since then */
+    curlx_safefree(data->state.rangeline);
     if(((httpreq == HTTPREQ_GET) || (httpreq == HTTPREQ_HEAD)) &&
        !Curl_checkheaders(data, STRCONST("Range"))) {
       /* if a line like this was already allocated, free the previous one */
@@ -2587,6 +2591,8 @@ static CURLcode http_firstwrite(struct Curl_easy *data)
   struct SingleRequest *k = &data->req;
 
   if(data->req.newurl) {
+    /* the body of this response is not for the application */
+    k->ignorebody = TRUE;
     if(conn->bits.close) {
       /* Abort after the headers if "follow Location" is set
          and we are set to close anyway. */
@@ -2596,16 +2602,16 @@ static CURLcode http_firstwrite(struct Curl_easy *data)
     }
     /* We have a new URL to load, but since we want to be able to reuse this
        connection properly, we read the full response in "ignore more" */
-    k->ignorebody = TRUE;
     infof(data, "Ignoring the response-body");
   }
   if(data->state.resume_from && !k->content_range &&
      (data->state.httpreq == HTTPREQ_GET) &&
      !k->ignorebody) {
 
-    if(k->size == data->state.resume_from) {
+    if((k->httpcode != 206) && (k->size == data->state.resume_from)) {
       /* The resume point is at the end of file, consider this fine even if it
-         does not allow resume from here. */
+         does not allow resume from here. A 206 carries only a part of the
+         file, so its size says nothing about the file size. */
       infof(data, "The entire document is already downloaded");
       streamclose(conn);
       /* Abort download */
@@ -2714,6 +2720,7 @@ typedef enum {
   H1_HD_TE,
   H1_HD_ACCEPT_ENCODING,
   H1_HD_REFERER,
+  H1_HD_PRIORITY,
 #ifndef CURL_DISABLE_PROXY
   H1_HD_PROXY_CONNECTION,
 #endif
@@ -2814,6 +2821,15 @@ static CURLcode http_add_hd(struct Curl_easy *data,
                               Curl_bufref_ptr(&data->state.referer));
     break;
 
+  case H1_HD_PRIORITY:
+    if((data->set.priority.rfc9218 != CURL_HTTP_PRIO_U3) &&
+       !Curl_checkheaders(data, STRCONST("Priority"))) {
+      char buf[128];
+      Curl_http_prio_hd_val(&data->set.priority, buf, sizeof(buf));
+      result = curlx_dyn_addf(req, "Priority: %s\r\n", buf);
+    }
+    break;
+
 #ifndef CURL_DISABLE_PROXY
   case H1_HD_PROXY_CONNECTION:
     if(conn->bits.origin_is_proxy &&
@@ -2838,6 +2854,10 @@ static CURLcode http_add_hd(struct Curl_easy *data,
 
   case H1_HD_UPGRADE:
     if(!Curl_conn_is_ssl(conn) && (httpversion < 20) &&
+#ifndef CURL_DISABLE_PROXY
+       /* not via a forwarding HTTP proxy */
+       !conn->bits.origin_is_proxy &&
+#endif
        (data->state.http_neg.wanted & CURL_HTTP_V2x) &&
        data->state.http_neg.h2_upgrade) {
       /* append HTTP2 upgrade magic stuff to the HTTP request if it is not done
@@ -3021,7 +3041,7 @@ static statusline checkprotoprefix(struct Curl_easy *data,
                                    const char *s, size_t len)
 {
 #ifndef CURL_DISABLE_RTSP
-  if(conn->scheme->protocol & CURLPROTO_RTSP)
+  if(conn->scheme->protocol & PROTO_FAMILY_RTSP)
     return checkrtspprefix(data, s, len);
 #else
   (void)conn;
@@ -3030,12 +3050,18 @@ static statusline checkprotoprefix(struct Curl_easy *data,
   return checkhttpprefix(data, s, len);
 }
 
-/* HTTP header has field name `n` (a string constant) */
+/* HTTP header has field name `n` (a string constant, including the
+   trailing colon). The colon position test rejects most non-matching
+   candidates, which often share a long prefix with the name checked
+   for, like the Content-* family, without scanning that prefix. It is
+   a necessary condition only: a colon in the value at that position
+   still falls through to the full comparison. */
 #define HD_IS(hd, hdlen, n) \
-  (((hdlen) >= (sizeof(n) - 1)) && curl_strnequal(n, hd, sizeof(n) - 1))
+  (((hdlen) >= (sizeof(n) - 1)) && ((hd)[sizeof(n) - 2] == ':') && \
+   curl_strnequal(n, hd, sizeof(n) - 1))
 
 #define HD_VAL(hd, hdlen, n) \
-  ((((hdlen) >= (sizeof(n) - 1)) && (hd) && \
+  ((((hdlen) >= (sizeof(n) - 1)) && (hd) && ((hd)[sizeof(n) - 2] == ':') && \
     curl_strnequal(n, hd, sizeof(n) - 1)) ? ((hd) + (sizeof(n) - 1)) : NULL)
 
 /* HTTP header has field name `n` (a string constant) and contains `v`
@@ -3143,22 +3169,7 @@ static CURLcode http_header_c(struct Curl_easy *data,
      */
     return Curl_build_unencoding_stack(data, v, FALSE);
   }
-  /* check for Content-Type: header lines to get the MIME-type */
-  v = HD_VAL(hd, hdlen, "Content-Type:");
-  if(v && (k->httpcode/100 >= 2)) {
-    char *contenttype = Curl_copy_header_value(hd);
-    if(!contenttype)
-      return CURLE_OUT_OF_MEMORY;
-    if(!*contenttype)
-      /* ignore empty data */
-      curlx_free(contenttype);
-    else {
-      curlx_free(data->info.contenttype);
-      data->info.contenttype = contenttype;
-    }
-    return CURLE_OK;
-  }
-  if((k->httpversion < 20) &&
+  if((k->httpcode/100 >= 2) && (k->httpversion < 20) &&
      HD_IS_AND_SAYS(hd, hdlen, "Connection:", "close")) {
     /*
      * [RFC 2616, section 8.1.2.1]
@@ -3169,7 +3180,7 @@ static CURLcode http_header_c(struct Curl_easy *data,
     connclose(conn);
     return CURLE_OK;
   }
-  if((k->httpversion == 10) &&
+  if((k->httpcode/100 >= 2) && (k->httpversion == 10) &&
      HD_IS_AND_SAYS(hd, hdlen, "Connection:", "keep-alive")) {
     /*
      * An HTTP/1.0 reply with the 'Connection: keep-alive' line
@@ -3440,8 +3451,11 @@ static CURLcode http_header_s(struct Curl_easy *data,
 #endif
          )
     ) ? HD_VAL(hd, hdlen, "Strict-Transport-Security:") : NULL;
-  if(v) {
-    CURLcode result = Curl_hsts_parse(
+  if(v && !data->req.hsts_header_seen) {
+    CURLcode result;
+    /* RFC 6797 section 8.1: process only the first STS header field. */
+    data->req.hsts_header_seen = TRUE;
+    result = Curl_hsts_parse(
       data->hsts, data->state.origin->hostname, v);
     if(result) {
       if(result == CURLE_OUT_OF_MEMORY)
@@ -3572,7 +3586,7 @@ static CURLcode http_header(struct Curl_easy *data,
 
   if(!result) {
     struct connectdata *conn = data->conn;
-    if(conn->scheme->protocol & CURLPROTO_RTSP)
+    if(conn->scheme->protocol & PROTO_FAMILY_RTSP)
       result = Curl_rtsp_parseheader(data, hd);
   }
   return result;
@@ -3612,6 +3626,7 @@ static CURLcode http_statusline(struct Curl_easy *data,
 
   data->info.httpcode = k->httpcode;
   data->info.httpversion = k->httpversion;
+  data->info.retry_after = 0;
   conn->httpversion_seen = k->httpversion;
 
   if(!data->state.http_neg.rcvd_min ||
@@ -3695,13 +3710,14 @@ static CURLcode http_size(struct Curl_easy *data)
 }
 
 CURLcode Curl_verify_header(struct Curl_easy *data,
-                            const char *hd, size_t hdlen)
+                            const char *hd, size_t hdlen,
+                            size_t headerline)
 {
-  struct SingleRequest *k = &data->req;
   const char *nul = memchr(hd, '\0', hdlen);
   const char *cr = memchr(hd, '\r', nul ? (size_t)(nul - hd) : hdlen);
   /* CR may only precede the LF, nothing else */
-  if(cr && ((size_t)(cr - hd) < hdlen - 2)) {
+  if(cr && ((hdlen < 2) || ((size_t)(cr - hd) != hdlen - 2) ||
+            (hd[hdlen - 1] != '\n'))) {
     failf(data, "Carriage return found in header");
     return CURLE_WEIRD_SERVER_REPLY;
   }
@@ -3710,43 +3726,16 @@ CURLcode Curl_verify_header(struct Curl_easy *data,
     failf(data, "NUL byte in header");
     return CURLE_WEIRD_SERVER_REPLY;
   }
-  if(k->headerline < 2)
+  if(headerline < 2)
     /* the first "header" is the status-line and it has no colon */
     return CURLE_OK;
-  if(((hd[0] == ' ') || (hd[0] == '\t')) && k->headerline > 2)
+  if(hdlen && ((hd[0] == ' ') || (hd[0] == '\t')) && headerline > 2)
     /* line folding, cannot happen on line 2 */
     ;
   else if(!memchr(hd, ':', hdlen)) {
     /* this is bad, bail out */
     failf(data, "Header without colon");
     return CURLE_WEIRD_SERVER_REPLY;
-  }
-  return CURLE_OK;
-}
-
-CURLcode Curl_bump_headersize(struct Curl_easy *data,
-                              size_t delta,
-                              bool connect_only)
-{
-  size_t bad = 0;
-  unsigned int max = MAX_HTTP_RESP_HEADER_SIZE;
-  if(delta < MAX_HTTP_RESP_HEADER_SIZE) {
-    data->info.header_size += (unsigned int)delta;
-    data->req.allheadercount += (unsigned int)delta;
-    if(!connect_only)
-      data->req.headerbytecount += (unsigned int)delta;
-    if(data->req.allheadercount > max)
-      bad = data->req.allheadercount;
-    else if(data->info.header_size > (max * 20)) {
-      bad = data->info.header_size;
-      max *= 20;
-    }
-  }
-  else
-    bad = data->req.allheadercount + delta;
-  if(bad) {
-    failf(data, "Too large response headers: %zu > %u", bad, max);
-    return CURLE_RECV_ERROR;
   }
   return CURLE_OK;
 }
@@ -3888,8 +3877,12 @@ static CURLcode http_handle_send_error(struct Curl_easy *data)
   struct connectdata *conn = data->conn;
   struct SingleRequest *k = &data->req;
   CURLcode result = CURLE_OK;
+  /* No resend if the application set the Expect header, since the new request
+     would send it again. */
+  bool resend = (k->httpcode == 417) && http_exp100_is_selected(data) &&
+                !Curl_checkheaders(data, STRCONST("Expect"));
 
-  if(!data->req.authneg && !conn->bits.close &&
+  if(!data->req.authneg && (!conn->bits.close || resend) &&
      !Curl_creader_will_rewind(data)) {
     /*
      * General treatment of errors when about to send data.
@@ -3899,7 +3892,8 @@ static CURLcode http_handle_send_error(struct Curl_easy *data)
      * The check for close above is done because if something
      * else has already deemed the connection to get closed then
      * something else should have considered the big picture and
-     * we avoid this check.
+     * we avoid this check. The resend after a 417 uses a new
+     * connection anyway.
      */
 
     switch(data->state.httpreq) {
@@ -3912,15 +3906,17 @@ static CURLcode http_handle_send_error(struct Curl_easy *data)
        * mark the connection for closure after we have read the
        * entire response. */
       if(!Curl_req_done_sending(data)) {
-        if((k->httpcode == 417) && http_exp100_is_selected(data)) {
-          /* 417 Expectation Failed - try again without the
-             Expect header */
+        if(resend) {
+          /* 417 Expectation Failed - try again without the Expect header. The
+             announced request body has not been (completely) sent and the
+             server may still expect it on this connection, so it cannot be
+             reused for the retry. */
+          streamclose(conn);
           if(!k->writebytecount && http_exp100_is_waiting(data)) {
             infof(data, "Got HTTP failure 417 while waiting for a 100");
           }
           else {
             infof(data, "Got HTTP failure 417 while sending data");
-            streamclose(conn);
             result = http_perhapsrewind(data, conn);
             if(result)
               return result;
@@ -4007,7 +4003,7 @@ static CURLcode http_on_response(struct Curl_easy *data,
 
   if((k->size == -1) && !k->chunk && !conn->bits.close &&
      (k->httpversion == 11) &&
-     !(conn->scheme->protocol & CURLPROTO_RTSP) &&
+     !(conn->scheme->protocol & PROTO_FAMILY_RTSP) &&
      data->state.httpreq != HTTPREQ_HEAD) {
     /* On HTTP 1.1, when connection is not to get closed, but no
        Content-Length nor Transfer-Encoding chunked have been received,
@@ -4065,7 +4061,7 @@ static CURLcode http_on_response(struct Curl_easy *data,
      with Content-Length (RFC 2326 section 12.14). Read it instead of
      treating it as excess data, unless the application asked for no body
      with CURLOPT_NOBODY. */
-  if((conn->scheme->protocol & CURLPROTO_RTSP) && data->req.no_body &&
+  if((conn->scheme->protocol & PROTO_FAMILY_RTSP) && data->req.no_body &&
      !data->set.opt_no_body && (k->size > 0))
     data->req.no_body = FALSE;
 #endif
@@ -4144,6 +4140,7 @@ static CURLcode http_rw_hd(struct Curl_easy *data,
        or else we consider this to be the body right away! */
     bool fine_statusline = FALSE;
 
+    k->hsts_header_seen = FALSE;
     k->httpversion = 0; /* Do not know yet */
     if(data->conn->scheme->protocol & PROTO_FAMILY_HTTP) {
       /*
@@ -4211,7 +4208,7 @@ static CURLcode http_rw_hd(struct Curl_easy *data,
         }
       }
     }
-    else if(data->conn->scheme->protocol & CURLPROTO_RTSP) {
+    else if(data->conn->scheme->protocol & PROTO_FAMILY_RTSP) {
       const char *p = hd;
       struct Curl_str ver;
       curl_off_t status;
@@ -4243,7 +4240,7 @@ static CURLcode http_rw_hd(struct Curl_easy *data,
     }
   }
 
-  result = Curl_verify_header(data, hd, hdlen);
+  result = Curl_verify_header(data, hd, hdlen, (size_t)k->headerline);
   if(result)
     return result;
 
@@ -4258,15 +4255,7 @@ static CURLcode http_rw_hd(struct Curl_easy *data,
 
   if(k->httpcode / 100 == 1)
     writetype |= CLIENTWRITE_1XX;
-  result = Curl_client_write(data, writetype, hd, hdlen);
-  if(result)
-    return result;
-
-  result = Curl_bump_headersize(data, hdlen, FALSE);
-  if(result)
-    return result;
-
-  return CURLE_OK;
+  return Curl_client_write(data, writetype, hd, hdlen);
 }
 
 /* remove trailing CRLF then all trailing whitespace */
@@ -4959,6 +4948,24 @@ CURLcode Curl_http_setup_filters(struct Curl_easy *data,
       CURL_TRC_CF(data, cf, "using HTTP/1.x");
   }
   return CURLE_OK;
+}
+
+void Curl_http_prio_init(struct http_priority *prio)
+{
+  memset(prio, 0, sizeof(*prio));
+#ifdef USE_HTTP2
+  prio->rfc7540 = 16; /* NGHTTP2_DEFAULT_WEIGHT */
+#endif
+  prio->rfc9218 = CURL_HTTP_PRIO_U3;
+}
+
+size_t Curl_http_prio_hd_val(struct http_priority *prio,
+                           char *buf, size_t buflen)
+{
+  int i = curl_msnprintf(buf, buflen, "u=%u%s",
+                        (prio->rfc9218 & 0x07U),
+                        (prio->rfc9218 & CURL_HTTP_PRIO_I) ? ", i" : "");
+  return (i < 0) ? 0 : (size_t)i;
 }
 
 /*

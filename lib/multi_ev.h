@@ -38,7 +38,7 @@ struct curl_multi_ev {
 };
 
 /* Setup/teardown of multi event book-keeping. */
-void Curl_multi_ev_init(struct Curl_multi *multi, size_t hashsize);
+void Curl_multi_ev_init(struct Curl_multi *multi, uint16_t hashsize);
 void Curl_multi_ev_cleanup(struct Curl_multi *multi);
 
 /* Assign a 'user_data' to be passed to the socket callback when

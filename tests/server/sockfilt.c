@@ -170,10 +170,6 @@ static ssize_t write_wincon(int fd, const void *buf, size_t count)
 #define SOCKFILT_write write
 #endif
 
-/* On Windows, we sometimes get this for a broken pipe, seemingly
- * when the client closed stdin? */
-#define CURL_WIN32_EPIPE 109
-
 /*
  * fullread is a wrapper around the read() function. This repeats the call
  * to read() until it actually has read the complete number of bytes indicated
@@ -185,7 +181,7 @@ static ssize_t fullread(int filedes, void *buffer, size_t nbytes)
   int error;
   ssize_t nread = 0;
 
-  do {
+  while((size_t)nread < nbytes) {
     ssize_t rc = SOCKFILT_read(filedes,
                                (unsigned char *)buffer + nread,
                                nbytes - nread);
@@ -201,11 +197,15 @@ static ssize_t fullread(int filedes, void *buffer, size_t nbytes)
       /* !checksrc! disable ERRNOVAR 1 */
       if((error == EINTR) || (error == EAGAIN))
         continue;
-      if(error == CURL_WIN32_EPIPE) {
+#ifdef _WIN32
+      /* On Windows, we sometimes get this for a broken pipe, seemingly
+         when the client closed stdin? */
+      if(error == ERROR_BROKEN_PIPE) {
         logmsg("got Windows ERROR_BROKEN_PIPE on fd=%d, treating as close",
                filedes);
         return 0;
       }
+#endif
       logmsg("reading from file descriptor: %d,", filedes);
       logmsg("unrecoverable read() failure (%d) %s",
              error, curlx_strerror(error, errbuf, sizeof(errbuf)));
@@ -218,8 +218,7 @@ static ssize_t fullread(int filedes, void *buffer, size_t nbytes)
     }
 
     nread += rc;
-
-  } while((size_t)nread < nbytes);
+  }
 
   if(verbose)
     logmsg("read %ld bytes", (long)nread);
@@ -238,7 +237,7 @@ static ssize_t fullwrite(int filedes, const void *buffer, size_t nbytes)
   int error;
   ssize_t nwrite = 0;
 
-  do {
+  while((size_t)nwrite < nbytes) {
     ssize_t wc = SOCKFILT_write(filedes,
                                 (const unsigned char *)buffer + nwrite,
                                 nbytes - nwrite);
@@ -266,8 +265,7 @@ static ssize_t fullwrite(int filedes, const void *buffer, size_t nbytes)
     }
 
     nwrite += wc;
-
-  } while((size_t)nwrite < nbytes);
+  }
 
   if(verbose)
     logmsg("wrote %ld bytes", (long)nwrite);
@@ -508,9 +506,10 @@ static DWORD WINAPI select_ws_wait_thread(void *lpParameter)
       /* peek into the pipe and retrieve the amount of data available */
       length = 0;
       if(PeekNamedPipe(handle, NULL, 0, NULL, &length, NULL)) {
-        /* if there is no data available, sleep and continue waiting */
         if(length == 0) {
-          SleepEx(0, FALSE);
+          /* Avoid spinning on an idle pipe. Wake immediately on abort. */
+          if(WaitForSingleObjectEx(handles[0], 1, FALSE) != WAIT_TIMEOUT)
+            break;
           continue;
         }
         else {
@@ -1305,7 +1304,7 @@ static int test_sockfilt(int argc, const char *argv[])
       me.sa4.sin_addr.s_addr = INADDR_ANY;
       if(!addr)
         addr = "127.0.0.1";
-      curlx_inet_pton(AF_INET, addr, &me.sa4.sin_addr);
+      curlx_inet_pton(PTON_V4, addr, &me.sa4.sin_addr);
 
       rc = connect(sock, &me.sa, sizeof(me.sa4));
       break;
@@ -1316,7 +1315,7 @@ static int test_sockfilt(int argc, const char *argv[])
       me.sa6.sin6_port = htons(server_connectport);
       if(!addr)
         addr = "::1";
-      curlx_inet_pton(AF_INET6, addr, &me.sa6.sin6_addr);
+      curlx_inet_pton(PTON_V6, addr, &me.sa6.sin6_addr);
 
       rc = connect(sock, &me.sa, sizeof(me.sa6));
       break;

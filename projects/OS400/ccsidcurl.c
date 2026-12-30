@@ -1223,7 +1223,7 @@ CURLcode curl_easy_setopt_ccsid(CURL *curl, CURLoption tag, ...)
        copying them. */
     result = curl_easy_setopt(curl, CURLOPT_POSTFIELDS, s);
     if(!result) {
-      data->set.str_copypostfields = CURL_UNCONST(s); /* Adopt. */
+      data->set.a.str_copypostfields = CURL_UNCONST(s); /* Adopt. */
       if(pfsize != -1)
         data->set.postfieldsize = len;
     }

@@ -44,6 +44,9 @@
 #ifdef USE_OPENSSL
 #include <openssl/opensslconf.h> /* for OPENSSL_NO_OCSP */
 #endif
+#ifdef USE_WOLFSSL
+#include <wolfssl/options.h> /* for HAVE_CRL */
+#endif
 
 static const char * const disabled[] = {
   "bindlocal: "
@@ -286,8 +289,30 @@ static const char * const disabled[] = {
   "OFF"
 #endif
   ,
+  "crlfile: "
+#if defined(USE_OPENSSL) || defined(USE_GNUTLS) || defined(USE_MBEDTLS) || \
+  defined(USE_RUSTLS) || (defined(USE_WOLFSSL) && defined(HAVE_CRL))
+  "ON"
+#else
+  "OFF"
+#endif
+  ,
   "getrlimit: "
 #ifdef HAVE_GETRLIMIT
+  "ON"
+#else
+  "OFF"
+#endif
+  ,
+  "openldap: "
+#if !defined(CURL_DISABLE_LDAP) && defined(USE_OPENLDAP)
+  "ON"
+#else
+  "OFF"
+#endif
+  ,
+  "winldap: "
+#if !defined(CURL_DISABLE_LDAP) && defined(USE_WIN32_LDAP)
   "ON"
 #else
   "OFF"

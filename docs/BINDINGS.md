@@ -106,6 +106,8 @@ Bailiff and Bálint Szilakszi,
 
 [Python](https://pypi.org/project/pymcurl/) mcurl by Ganesh Viswanathan
 
+Python: [RedC](https://github.com/AYMENJD/redc) is a high-performance asynchronous HTTP client built on libcurl.
+
 [Q](https://q-lang.sourceforge.net/) The libcurl module is part of the default install
 
 [R](https://cran.r-project.org/package=curl)
@@ -132,6 +134,8 @@ Ruby: [curb](https://github.com/taf2/curb) written by Ross Bamford,
 [SP-Forth](https://sourceforge.net/p/spf/spf/ci/master/tree/devel/~ac/lib/lin/curl/) Written by Andrey Cherezov
 
 [SPL](https://web.archive.org/web/20210203022158/www.clifford.at/spl/spldoc/curl.html) Written by Clifford Wolf
+
+[Swift](https://github.com/sjapi/Gabriel) Gabriel by Arsenio Zolotarini
 
 [Tcl](https://web.archive.org/web/20160826011806/mirror.yellow5.com/tclcurl/) Tclcurl by Andrés García
 

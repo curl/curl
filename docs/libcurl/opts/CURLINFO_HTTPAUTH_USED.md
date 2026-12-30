@@ -11,6 +11,8 @@ See-also:
 Protocol:
   - HTTP
 Added-in: 8.12.0
+Example:
+  - getinfo-auth.c
 ---
 
 # NAME

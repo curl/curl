@@ -10,6 +10,8 @@ See-also:
 Protocol:
   - All
 Added-in: 8.16.0
+Example:
+ - multi-info.c
 ---
 
 # NAME

@@ -245,7 +245,7 @@ static void cpool_discard_conn(struct cpool *cpool,
 
 void Curl_cpool_init(struct cpool *cpool,
                      struct Curl_share *share,
-                     size_t size)
+                     uint16_t size)
 {
   Curl_uint32_tbl_init(&cpool->conns);
   Curl_uint32_bset_init(&cpool->idles);
@@ -284,6 +284,7 @@ void Curl_cpool_destroy(struct cpool *cpool, struct Curl_easy *admin)
     Curl_hash_destroy(&cpool->dest2bundle);
     Curl_uint32_bset_destroy(&cpool->idles);
     Curl_uint32_tbl_destroy(&cpool->conns);
+    cpool->initialized = FALSE;
   }
 }
 

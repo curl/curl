@@ -28,6 +28,10 @@
 #define CURL_NO_OLDIES
 #endif
 
+/* prevent warnings for using curl_mprintf() and family, which is marked as
+   deprecated */
+#define CURL_DISABLE_DEPRECATION
+
 /* Set default _WIN32_WINNT */
 #ifdef __MINGW32__
 #include <_mingw.h>
@@ -54,6 +58,10 @@
 #endif
 
 #ifdef __APPLE__
+#if !defined(__APPLE_USE_RFC_3542) && !defined(__APPLE_USE_RFC_2292)
+/* This enables IPV6_DONTFRAG, useful for QUIC */
+#define __APPLE_USE_RFC_3542
+#endif
 #include <sys/types.h>
 #include <TargetConditionals.h>
 /* Fixup faulty target macro initialization in macOS SDK since 14.4 (as of
@@ -661,6 +669,15 @@
 #  undef HAVE_FREEADDRINFO
 #else
 #  define CURLRES_SYNCH
+#endif
+
+#if defined(USE_HTTPSRR) && \
+  !defined(USE_RESOLV_THREADED) && !defined(USE_RESOLV_ARES)
+#error "HTTPS-RR requires threaded resolver or c-ares."
+#endif
+
+#if defined(CURLRES_ASYNCH) || !defined(CURL_DISABLE_DOH)
+#define USE_CURL_ASYNC
 #endif
 
 /* ---------------------------------------------------------------- */

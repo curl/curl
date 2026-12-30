@@ -326,9 +326,6 @@ static void cf_h3_write_field(struct Curl_cfilter *cf,
       Curl_client_write(data, CLIENTWRITE_HEADER | CLIENTWRITE_TRAILER,
                         curlx_dyn_ptr(&ctx->scratch),
                         curlx_dyn_len(&ctx->scratch));
-    if(!stream->xfer_result)
-      stream->xfer_result =
-        Curl_bump_headersize(data, curlx_dyn_len(&ctx->scratch), FALSE);
   }
   else
     h3_xfer_write_resp_hd(cf, data, stream, curlx_dyn_ptr(&ctx->scratch),
@@ -429,6 +426,34 @@ static int cb_h3_stop_sending(nghttp3_conn *conn, int64_t stream_id,
   return 0;
 }
 
+static int cb_h3_end_stream(nghttp3_conn *conn, int64_t stream_id,
+                            void *user_data, void *stream_user_data)
+{
+  struct Curl_cfilter *cf = user_data;
+  struct cf_ngtcp2_ctx *ctx = cf->ctx;
+  struct h3_stream_ctx *stream;
+  struct Curl_easy *data =
+    Curl_cf_ngtcp2_get_xfer(cf, stream_user_data, &stream);
+  int rv;
+  (void)conn;
+
+  if(data && stream && !stream->send_closed &&
+     (stream->status_code >= 300)) {
+    /* The response is complete, but the stream only closes once our side
+     * has ended as well. Use H3_NO_ERROR: ngtcp2 before 1.25.0 reports our
+     * own code in the stream close callback. */
+    rv = Curl_ngtcp2_conn_shutdown_stream_write(&ctx->qconn, 0, stream_id,
+                                                NGHTTP3_H3_NO_ERROR);
+    CURL_TRC_CF(data, cf, "[%" PRId64 "] end of response, reset "
+                "unfinished upload -> %d", stream_id, rv);
+    if(rv && rv != NGTCP2_ERR_STREAM_NOT_FOUND) {
+      return NGHTTP3_ERR_CALLBACK_FAILURE;
+    }
+  }
+
+  return 0;
+}
+
 static int cb_h3_reset_stream(nghttp3_conn *conn, int64_t stream_id,
                               uint64_t app_error_code, void *user_data,
                               void *stream_user_data)
@@ -466,7 +491,7 @@ static nghttp3_callbacks ngh3_callbacks = {
   cb_h3_recv_trailer,
   NULL, /* end_trailers */
   cb_h3_stop_sending,
-  NULL, /* end_stream */
+  cb_h3_end_stream,
   cb_h3_reset_stream,
   NULL, /* shutdown */
   NULL, /* recv_settings (deprecated) */
@@ -698,7 +723,6 @@ static nghttp3_ssize cb_h3_read_req_body(nghttp3_conn *conn, int64_t stream_id,
   if(stream->sendbuf_eos &&
      (stream->tx_in_flight_size == Curl_bufq_len(&stream->sendbuf))) {
     *pflags = NGHTTP3_DATA_FLAG_EOF;
-    stream->send_closed = TRUE;
   }
   else if(!nwritten) {
     /* Not EOF, and nothing to give, we signal WOULDBLOCK. */
@@ -825,6 +849,7 @@ static CURLcode h3_stream_open(struct Curl_cfilter *cf,
   }
 
   cf_ngtcp2_upd_rx_win(cf, data, stream);
+  stream->rfc9218prio = data->set.priority.rfc9218;
 
   if(Curl_trc_is_verbose(data)) {
     infof(data, "[HTTP/3] [%" PRId64 "] OPENED stream for %s",
@@ -984,6 +1009,38 @@ static CURLcode h3_data_pause(struct Curl_cfilter *cf,
   return CURLE_OK;
 }
 
+static CURLcode cf_ngtcp2_prio_changed(struct Curl_cfilter *cf,
+                                       struct Curl_easy *data)
+{
+  struct cf_ngtcp2_ctx *ctx = cf->ctx;
+  struct h3_stream_ctx *stream = H3_STREAM_CTX(ctx, data);
+
+  if(!ctx->h3conn || !stream || (stream->id < 0))
+    return CURLE_OK;
+
+  if(data->set.priority.rfc9218 != stream->rfc9218prio) {
+    char buf[128];
+    size_t len;
+    int rv = 0;
+
+    stream->rfc9218prio = data->set.priority.rfc9218;
+    len = Curl_http_prio_hd_val(&data->set.priority, buf, sizeof(buf));
+    rv = nghttp3_conn_set_client_stream_priority(
+      ctx->h3conn, stream->id, (const uint8_t *)buf, len);
+    if(rv) {
+      CURL_TRC_CF(data, cf, "h3sid[%" PRId64 "] failed to set priority -> "
+              "%d (%s)", stream->id, rv, nghttp3_strerror(rv));
+      return CURLE_SEND_ERROR;
+    }
+    CURL_TRC_CF(data, cf, "[%" PRId64 "] PRIORITY_UPDATE '%.*s'",
+                stream->id, (int)len, buf);
+    Curl_multi_mark_dirty(data);
+    if(data->multi && Curl_update_timer(data->multi))
+      return CURLE_ABORTED_BY_CALLBACK;
+  }
+  return CURLE_OK;
+}
+
 static CURLcode cf_ngtcp2_cntrl(struct Curl_cfilter *cf,
                                 struct Curl_easy *data,
                                 int event, int arg1, void *arg2)
@@ -1004,6 +1061,9 @@ static CURLcode cf_ngtcp2_cntrl(struct Curl_cfilter *cf,
   case CF_CTRL_CONN_INFO_UPDATE:
     if(cf->connected)
       Curl_conn_set_multiplex(cf->chain, 30);
+    break;
+  case CF_CTRL_DATA_PRIO_CHANGED:
+    result = cf_ngtcp2_prio_changed(cf, data);
     break;
   default:
     result = Curl_cf_ngtcp2_cmn_cntrl(cf, data, event, arg1, arg2);

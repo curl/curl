@@ -322,55 +322,6 @@ AC_DEFUN([CURL_CHECK_HEADER_LDAP], [
 ])
 
 
-dnl CURL_CHECK_HEADER_LDAP_SSL
-dnl -------------------------------------------------
-dnl Check for compilable and valid ldap_ssl.h header
-
-AC_DEFUN([CURL_CHECK_HEADER_LDAP_SSL], [
-  AC_REQUIRE([CURL_CHECK_HEADER_LDAP])
-  AC_CACHE_CHECK([for ldap_ssl.h], [curl_cv_header_ldap_ssl_h], [
-    AC_COMPILE_IFELSE([
-      AC_LANG_PROGRAM([[
-        #undef inline
-        #ifdef _WIN32
-        #ifndef WIN32_LEAN_AND_MEAN
-        #define WIN32_LEAN_AND_MEAN
-        #endif
-        #include <windows.h>
-        #else
-        #ifdef HAVE_SYS_TYPES_H
-        #include <sys/types.h>
-        #endif
-        #endif
-        #ifndef LDAP_DEPRECATED
-        #define LDAP_DEPRECATED 1
-        #endif
-        #ifdef NEED_LBER_H
-        #include <lber.h>
-        #endif
-        #ifdef HAVE_LDAP_H
-        #include <ldap.h>
-        #endif
-        #include <ldap_ssl.h>
-      ]],[[
-        LDAP *ldp = ldapssl_init("0.0.0.0", LDAPS_PORT, 1);
-        (void)ldp;
-      ]])
-    ],[
-      curl_cv_header_ldap_ssl_h="yes"
-    ],[
-      curl_cv_header_ldap_ssl_h="no"
-    ])
-  ])
-  case "$curl_cv_header_ldap_ssl_h" in
-    yes)
-      AC_DEFINE_UNQUOTED(HAVE_LDAP_SSL_H, 1,
-        [Define to 1 if you have the ldap_ssl.h header file.])
-      ;;
-  esac
-])
-
-
 dnl CURL_CHECK_LIBS_WINLDAP
 dnl -------------------------------------------------
 dnl Check for libraries needed for WINLDAP support,

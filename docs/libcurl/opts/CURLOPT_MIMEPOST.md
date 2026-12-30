@@ -14,6 +14,12 @@ Protocol:
   - SMTP
   - IMAP
 Added-in: 7.56.0
+Example:
+  - mime-cb.c
+  - mime-options.c
+  - multi-post.c
+  - postit2.c
+  - smtp-mime.c
 ---
 
 # NAME
@@ -40,9 +46,9 @@ SMTP and IMAP protocols to provide the email data to send/upload.
 This option is the preferred way of posting an HTTP form, replacing and
 extending the CURLOPT_HTTPPOST(3) option.
 
-When setting CURLOPT_MIMEPOST(3) to NULL, libcurl resets the request
-type for HTTP to the default to disable the POST. Typically that would mean it
-is reset to GET. Instead you should set a desired request method explicitly.
+When setting CURLOPT_MIMEPOST(3) to NULL, libcurl clears the data to send but
+still sets the request method to POST. To make another kind of request, set the
+desired request method explicitly.
 
 # %PROTOCOLS%
 
@@ -67,6 +73,7 @@ int main(void)
       curl_mime_filedata(part, "curl.png");
 
       /* Set the form info */
+      curl_easy_setopt(curl, CURLOPT_URL, "https://example.com");
       curl_easy_setopt(curl, CURLOPT_MIMEPOST, multipart);
 
       result = curl_easy_perform(curl); /* post away */

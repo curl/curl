@@ -11,6 +11,8 @@ See-also:
 Protocol:
   - HTTP
 Added-in: 7.51.0
+Example:
+  - http-keep-sending.c
 ---
 
 # NAME
@@ -31,6 +33,8 @@ CURLcode curl_easy_setopt(CURL *handle, CURLOPT_KEEP_SENDING_ON_ERROR,
 A long parameter set to 1 tells the library to keep sending the request body
 if the HTTP code returned is equal to or larger than 300. The default action
 would be to stop sending and close the stream or connection.
+
+This option only applies to HTTP/1.x.
 
 Most applications do not need this option.
 

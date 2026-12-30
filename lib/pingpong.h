@@ -104,6 +104,8 @@ struct pingpong {
     (pp)->endofresp = e;         \
   } while(0)
 
+void Curl_pp_activity(struct Curl_easy *data, struct pingpong *pp);
+
 /* Set the callbacks to use for I/O.
  * Setting a callback to NULL makes pingpong use the transfer's
  * connection directly. */

@@ -11,7 +11,7 @@ globbing
 more cmdline options than URLs and --next
 </name>
 <command>
--no1 -no2 --url "Qttp://internal.dxample.lol/status" -: --url "http"
+-no1 -no2 --url "Qttp://internal.dxample.lol/status" -: --url "Qttp://internal.dxample.lol/next"
 </command>
 </client>
 

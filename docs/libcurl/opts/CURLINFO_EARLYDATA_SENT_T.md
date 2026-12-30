@@ -12,6 +12,8 @@ Protocol:
 TLS-backend:
   - GnuTLS
 Added-in: 8.11.0
+Example:
+  - getinfo-tls.c
 ---
 
 # NAME

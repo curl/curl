@@ -24,15 +24,12 @@
 #
 import logging
 import os
-import socket
 import subprocess
 import time
-from datetime import datetime, timedelta, timezone
-from typing import Dict, List, Optional
+from datetime import UTC, datetime, timedelta
 
 from . import CurlClient
 from .env import Env
-from .ports import alloc_ports_and_do
 
 log = logging.getLogger(__name__)
 
@@ -45,15 +42,13 @@ class Dnsd:
         self._port = 0
         self.name = 'dnsd'
         self._port_skey = 'dnsd'
-        self._port_specs = {
-            'dnsd': socket.SOCK_DGRAM,
-        }
         self._dnsd_dir = os.path.join(env.gen_dir, self.name)
         self._log_dir = self._dnsd_dir
         self._lock_dir = os.path.join(self._dnsd_dir, 'lock')
         self._tmp_dir = os.path.join(self._dnsd_dir, 'tmp')
         self._log_file = os.path.join(self._log_dir, 'dnsd.log')
         self._conf_file = os.path.join(self._log_dir, 'dnsd.cmd')
+        self._port_file = os.path.join(self._log_dir, 'dnsd.port')
         self._pid_file = os.path.join(self._log_dir, 'dnsd.pid')
         self._error_log = os.path.join(self._log_dir, 'dnsd.err.log')
         self._error_fd = None
@@ -105,42 +100,46 @@ class Dnsd:
     def initial_start(self):
         self._mkpath(self._lock_dir)
         self._mkpath(self._tmp_dir)
-
-        def startup(ports: Dict[str, int]) -> bool:
-            self._port = ports[self._port_skey]
-            if self.start():
-                self.env.update_ports(ports)
-                return True
-            self.stop()
-            self._port = 0
+        if not self.start(wait_live=False):
+          return False
+        try_until = datetime.now(UTC) + timedelta(seconds=Env.SERVER_TIMEOUT)
+        while not os.path.exists(self._port_file):
+            if datetime.now(UTC) >= try_until:
+                break
+            time.sleep(.1)
+        with open(self._port_file) as pf:
+            self._port = int(pf.read())
+        if self._port <= 0:
             return False
-
-        return alloc_ports_and_do(self._port_specs, startup,
-                                  self.env.gen_root, max_tries=3)
+        self.env.update_ports({'dnsd': self._port})
+        return True
 
     def start(self, wait_live=True):
-        assert self._port > 0
         if self._process:
             self.stop()
         self.set_answers()  # empty answers by default
         self._rmf(self._log_file)
+        self._rmf(self._port_file)
         args = [
             self._cmd, 'dnsd',
             '--port', str(self._port),
             '--logdir', f'{self._log_dir}',
             '--logfile', f'{self._log_file}',
             '--pidfile', f'{self._pid_file}',
+            '--portfile', f'{self._port_file}',
         ]
         self._error_fd = open(self._error_log, 'a')  # noqa: SIM115
         self._process = subprocess.Popen(args=args, stderr=self._error_fd)
         if self._process.returncode is not None:
             return False
-        return self.wait_live(timeout=timedelta(seconds=Env.SERVER_TIMEOUT))
+        if wait_live:
+          return self.wait_live(timeout=timedelta(seconds=Env.SERVER_TIMEOUT))
+        return True
 
     def wait_dead(self, timeout: timedelta):
         curl = CurlClient(env=self.env, run_dir=self._tmp_dir)
-        try_until = datetime.now(timezone.utc) + timeout
-        while datetime.now(timezone.utc) < try_until:
+        try_until = datetime.now(UTC) + timeout
+        while datetime.now(UTC) < try_until:
             r = curl.http_get(url=f'http://127.0.0.1:{self._port}/')
             if r.exit_code != 0:
                 return True
@@ -151,12 +150,12 @@ class Dnsd:
     def wait_live(self, timeout: timedelta):
         curl = CurlClient(env=self.env, run_dir=self._tmp_dir,
                           timeout=timeout.total_seconds())
-        try_until = datetime.now(timezone.utc) + timeout
-        while datetime.now(timezone.utc) < try_until:
+        try_until = datetime.now(UTC) + timeout
+        while datetime.now(UTC) < try_until:
             r = curl.http_get(url=f'http://127.0.0.1:{self._port}/')
             if r.exit_code == 0:
                 return True
-            time.sleep(.1)
+            time.sleep(.5)
         log.error(f"Server still not responding after {timeout}")
         return False
 
@@ -168,9 +167,9 @@ class Dnsd:
         if not os.path.exists(path):
             os.makedirs(path)
 
-    def set_answers(self, addr_a: Optional[List[str]] = None,
-                    addr_aaaa: Optional[List[str]] = None,
-                    https: Optional[List[str]] = None,
+    def set_answers(self, addr_a: list[str] | None = None,
+                    addr_aaaa: list[str] | None = None,
+                    https: list[str] | None = None,
                     delay_a_ms: int = 0,
                     delay_aaaa_ms: int = 0,
                     delay_https_ms: int = 0,

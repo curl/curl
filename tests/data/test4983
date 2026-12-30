@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+DICT
+</keywords>
+</info>
+
+<reply>
+</reply>
+
+<client>
+<server>
+dict
+</server>
+<features>
+dict
+</features>
+<name>
+DICT MATCH database and strategy with spaces are escaped
+</name>
+<command>
+dict://%HOSTIP:%DICTPORT/MATCH:word:db%20INJECTED:strat%22%20INJECTED
+</command>
+</client>
+
+<verify>
+<strip>
+^CLIENT libcurl .*
+</strip>
+<protocol crlf="yes">
+MATCH db\ INJECTED strat\"\ INJECTED word
+QUIT
+</protocol>
+</verify>
+</testcase>

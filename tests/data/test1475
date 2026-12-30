@@ -23,16 +23,9 @@ Content-Range: */100%CR
 # The file data that exists at the start of the test must be included in
 # the verification.
 <datacheck>
+%for c 1:10
 012345678
-012345678
-012345678
-012345678
-012345678
-012345678
-012345678
-012345678
-012345678
-012345678
+%endfor
 HTTP/1.1 416 Invalid range%CR
 Connection: close%CR
 Content-Length: 0%CR
@@ -56,16 +49,9 @@ http
 http://%HOSTIP:%HTTPPORT/%TESTNUMBER -C - -f
 </command>
 <file name="%LOGDIR/curl%TESTNUMBER.out">
+%for c 1:10
 012345678
-012345678
-012345678
-012345678
-012345678
-012345678
-012345678
-012345678
-012345678
-012345678
+%endfor
 </file>
 </client>
 

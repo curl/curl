@@ -40,7 +40,11 @@ CURLcode Curl_output_digest(struct Curl_easy *data,
                             const unsigned char *uripath);
 
 void Curl_http_auth_cleanup_digest(struct Curl_easy *data);
+void Curl_http_auth_cleanup_digest_one(struct Curl_easy *data, bool proxy);
 
+#else
+#define Curl_http_auth_cleanup_digest(x)        Curl_nop_stmt
+#define Curl_http_auth_cleanup_digest_one(x, y) Curl_nop_stmt
 #endif /* !CURL_DISABLE_HTTP && !CURL_DISABLE_DIGEST_AUTH */
 
 #endif /* HEADER_CURL_HTTP_DIGEST_H */

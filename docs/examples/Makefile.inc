@@ -36,17 +36,35 @@ check_PROGRAMS = \
   chkspeed \
   clientcert-blob \
   conditional \
+  conditional-large \
+  conn-reuse \
   connect-to \
   cookie \
   cookiejar \
   cookie_interface \
+  cookiesession \
   debug \
   default-scheme \
+  disallow-username \
+  dns-bind \
+  dns-servers \
   doh \
+  doh-ssl \
+  easy-duphandle \
+  easy-escape \
+  easy-options \
+  easy-pause \
+  ech \
   externalsocket \
   fileupload \
+  forbid-reuse \
+  ftp-ascii \
   ftp-delete \
+  ftp-fnmatch \
   ftp-listonly \
+  ftp-mode \
+  ftp-quote \
+  ftp-ssl-auth \
   ftp-wildcard \
   ftpget \
   ftpgetinfo \
@@ -55,14 +73,38 @@ check_PROGRAMS = \
   ftpupload \
   ftpuploadfrommem \
   ftpuploadresume \
+  getdate \
   getinfo \
+  getinfo-auth \
+  getinfo-conn \
+  getinfo-ftp \
+  getinfo-http \
+  getinfo-proxy \
+  getinfo-rtsp \
+  getinfo-sizes \
+  getinfo-timings \
+  getinfo-timings-us \
+  getinfo-tls \
   getinmemory \
   getredirect \
   getreferrer \
+  global-init-mem \
+  gssapi-delegation \
+  happy-eyeballs \
+  haproxy \
+  haproxy-protocol \
   headerapi \
+  hsts \
   hsts-preload \
+  http-200aliases \
+  http-decoding \
+  http-get \
+  http-keep-sending \
   http-options \
   http-post \
+  http-prio \
+  http-stream-weight \
+  http-transfer-encoding \
   http2-download \
   http2-pushinmemory \
   http2-serverpush \
@@ -89,6 +131,7 @@ check_PROGRAMS = \
   imap-ssl \
   imap-store \
   imap-tls \
+  imap-upload-flags \
   interface \
   ipv6 \
   keepalive \
@@ -96,18 +139,28 @@ check_PROGRAMS = \
   localport \
   log_failed_transfers \
   maxconnects \
+  maxfilesize \
+  mime-cb \
+  mime-options \
   multi-app \
   multi-debugcallback \
   multi-double \
   multi-formadd \
+  multi-handles \
+  multi-info \
   multi-legacy \
+  multi-network-changed \
+  multi-notify \
+  multi-options \
   multi-post \
   multi-single \
+  multi-waitfds \
   nagle \
   netrc \
   parseurl \
   path-as-is \
   persistent \
+  pinnedpublickey \
   pop3-authzid \
   pop3-dele \
   pop3-list \
@@ -123,19 +176,40 @@ check_PROGRAMS = \
   postinmemory \
   postit2 \
   postit2-formadd \
+  postredir \
+  prereq \
   progressfunc \
   protofeats \
+  proxy-auth \
+  proxy-ftp \
+  proxy-preproxy \
+  proxy-tls-blob \
+  proxy-tls-ciphers \
+  proxy-tls-clientcert \
+  proxy-tls-verify \
+  proxy-tunnel \
   range \
   resolve \
+  resolver-start \
+  resume \
+  resume-offset \
+  rtsp-interleave \
   rtsp-options \
+  rtsp-stream \
   sendrecv \
   sepheaders \
+  sftp-hostkey \
+  sftp-hostkey-hash \
+  sftp-keyauth \
+  sftp-knownhosts \
   sftpget \
   sftpuploadresume \
+  share \
   shared-connection-cache \
   simple \
   simplepost \
   simplessl \
+  smtp-auth \
   smtp-authzid \
   smtp-expn \
   smtp-mail \
@@ -144,15 +218,28 @@ check_PROGRAMS = \
   smtp-ssl \
   smtp-tls \
   smtp-vrfy \
+  sockopt \
+  ssl-ctx-data \
   sslbackend \
+  ssls-export \
+  stderr-file \
   synctime \
+  telnet \
+  tftp \
+  tls-ciphers \
+  tls-issuercert-blob \
+  tls-opts \
+  tls-verify \
   trailer \
   unixsocket \
+  url-dup \
   url2file \
   urlapi \
   websocket \
   websocket-cb \
-  websocket-updown
+  websocket-raw \
+  websocket-updown \
+  xoauth2-bearer
 
 # These examples require external dependencies that may be available during
 # the build.

@@ -10,6 +10,8 @@ See-also:
 Protocol:
   - FTP
 Added-in: 7.21.0
+Example:
+  - ftp-wildcard.c
 ---
 
 # NAME
@@ -81,6 +83,11 @@ Return *CURL_CHUNK_BGN_FUNC_OK* if everything is fine,
 *CURL_CHUNK_BGN_FUNC_SKIP* if you want to skip the concrete chunk or
 *CURL_CHUNK_BGN_FUNC_FAIL* to tell libcurl to stop if some error occurred.
 
+The `filename` delivered to this function comes from the server's directory
+listing and is not sanitized for use as a local path. An application should
+validate it before opening a local file, because a broken or malicious server
+can supply surprising names.
+
 # DEFAULT
 
 NULL
@@ -123,6 +130,7 @@ static long file_is_coming(struct curl_fileinfo *finfo,
       return CURL_CHUNK_BGN_FUNC_SKIP;
     }
 
+    /* this blindly trusts the server is benign, which is dangerous */
     data->output = fopen(finfo->filename, "wb");
     if(!data->output) {
       return CURL_CHUNK_BGN_FUNC_FAIL;

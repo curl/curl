@@ -320,6 +320,7 @@ static const char * const Curl_trc_timer_names[] = {
   "ALPN_EYEBALLS",
   "SHUTDOWN",
   "SERVER_RESPONSE",
+  "MQTT_PING",
 };
 
 static const char *trc_timer_name(int tid)
@@ -357,29 +358,10 @@ void Curl_trc_easy_timers(struct Curl_easy *data)
   }
 }
 
-static const char * const Curl_trc_mstate_names[] = {
-  "INIT",
-  "PENDING",
-  "SETUP",
-  "CONNECT",
-  "CONNECTING",
-  "PROTOCONNECT",
-  "PROTOCONNECTING",
-  "DO",
-  "DOING",
-  "DOING_MORE",
-  "DID",
-  "PERFORMING",
-  "RATELIMITING",
-  "DONE",
-  "COMPLETED",
-  "MSGSENT",
-};
-
 const char *Curl_trc_mstate_name(int state)
 {
-  if((state >= 0) && ((size_t)state < CURL_ARRAYSIZE(Curl_trc_mstate_names)))
-    return Curl_trc_mstate_names[(size_t)state];
+  if((state >= 0) && ((size_t)state < CURL_ARRAYSIZE(mxfer_state)))
+    return mxfer_state[(size_t)state].name;
   return "?";
 }
 
@@ -446,6 +428,24 @@ void Curl_trc_ftp(struct Curl_easy *data, const char *fmt, ...)
   }
 }
 #endif /* !CURL_DISABLE_FTP */
+
+#ifndef CURL_DISABLE_LDAP
+struct curl_trc_feat Curl_trc_feat_ldap = {
+  "LDAP",
+  CURL_LOG_LVL_NONE,
+};
+
+void Curl_trc_ldap(struct Curl_easy *data, const char *fmt, ...)
+{
+  DEBUGASSERT(!strchr(fmt, '\n'));
+  if(Curl_trc_ft_is_verbose(data, &Curl_trc_feat_ldap)) {
+    va_list ap;
+    va_start(ap, fmt);
+    trc_infof(data, &Curl_trc_feat_ldap, NULL, 0, fmt, ap);
+    va_end(ap);
+  }
+}
+#endif /* !CURL_DISABLE_LDAP */
 
 #ifndef CURL_DISABLE_SMTP
 struct curl_trc_feat Curl_trc_feat_smtp = {
@@ -545,6 +545,9 @@ static struct trc_feat_def trc_feats[] = {
 #endif
 #ifndef CURL_DISABLE_FTP
   { &Curl_trc_feat_ftp,       TRC_CT_PROTOCOL },
+#endif
+#ifndef CURL_DISABLE_LDAP
+  { &Curl_trc_feat_ldap,      TRC_CT_PROTOCOL },
 #endif
 #ifndef CURL_DISABLE_SMTP
   { &Curl_trc_feat_smtp,      TRC_CT_PROTOCOL },
@@ -751,6 +754,13 @@ void Curl_trc_read(struct Curl_easy *data, const char *fmt, ...)
 
 #ifndef CURL_DISABLE_FTP
 void Curl_trc_ftp(struct Curl_easy *data, const char *fmt, ...)
+{
+  (void)data;
+  (void)fmt;
+}
+#endif
+#ifndef CURL_DISABLE_LDAP
+void Curl_trc_ldap(struct Curl_easy *data, const char *fmt, ...)
 {
   (void)data;
   (void)fmt;

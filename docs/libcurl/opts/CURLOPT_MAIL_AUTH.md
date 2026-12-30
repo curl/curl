@@ -10,6 +10,8 @@ See-also:
 Protocol:
   - SMTP
 Added-in: 7.25.0
+Example:
+  - smtp-auth.c
 ---
 
 # NAME

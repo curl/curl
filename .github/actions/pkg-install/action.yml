@@ -38,6 +38,10 @@ runs:
         cat /etc/apt/apt-mirrors.txt
         [[ "${PACKAGES}" = *':i386'* ]] && sudo dpkg --add-architecture i386
         sudo apt-get -o Dpkg::Use-Pty=0 update
+        # Prevent restarting services. It was seen taking 1.5 minutes in some cases (2026-12)
+        if [ -d /etc/needrestart/conf.d ]; then
+          echo "\$nrconf{restart} = 'l';" | sudo tee /etc/needrestart/conf.d/99-no-auto-restart.conf >/dev/null
+        fi
         sudo apt-get -o Dpkg::Use-Pty=0 install ${PACKAGES}
 
     - name: 'install (brew)'

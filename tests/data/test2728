@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+WebSockets
+libtest
+</keywords>
+</info>
+
+# The server writes 20 bytes at a time. The headers are 20 bytes, so that the
+# PING and CLOSE frames arrive together, one delay after the upgrade.
+<reply>
+<data nocheck="yes" nonewline="yes">
+HTTP/1.1 101 to ws
+
+%hex[%89%04ping]hex%%hex[%88%02%03%e8]hex%
+</data>
+<servercmd>
+upgrade
+writedelay: 1500
+</servercmd>
+</reply>
+
+<client>
+<name>
+ws: PING and CLOSE while the last upload data is still unsent
+</name>
+<features>
+Debug
+ws
+</features>
+<server>
+http
+</server>
+<tool>
+lib2727
+</tool>
+<command>
+ws://%HOSTIP:%HTTPPORT/%TESTNUMBER
+</command>
+<setenv>
+CURL_WS_FORCE_ZERO_MASK=1
+</setenv>
+</client>
+
+<verify>
+<protocol nonewline="yes">
+%hex[%82%8f%00%00%00%00getting it done%8a%84%00%00%00%00ping]hex%
+</protocol>
+<stdout>
+close
+</stdout>
+<strip>
+^GET /.*
+^(Host|User-Agent|Accept|Upgrade|Connection|Sec-WebSocket-(Version|Key)): .*
+^\s*$
+</strip>
+</verify>
+</testcase>

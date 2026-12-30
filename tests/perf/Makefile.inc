@@ -48,7 +48,9 @@ TESTS_C = \
   base64enc.c \
   cookierecv.c \
   dateparser.c \
+  findeasyopt.c \
   maprintf.c \
+  mimeenc.c \
   numparser.c \
   respheaders.c \
   simpleformat.c \

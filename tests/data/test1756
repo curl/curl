@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP POST
+CURLOPT_COPYPOSTFIELDS
+libtest
+</keywords>
+</info>
+
+<reply>
+<data crlf="headers">
+HTTP/1.1 200 OK
+Content-Length: 3
+
+OK
+</data>
+</reply>
+
+<client>
+<server>
+http
+</server>
+<name>
+CURLOPT_COPYPOSTFIELDS allocation failure keeps the previous data
+</name>
+<command option="no-memdebug">
+http://%HOSTIP:%HTTPPORT/%TESTNUMBER
+</command>
+</client>
+
+<verify>
+<protocol crlf="headers" nonewline="yes">
+POST /%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+Accept: */*
+Content-Length: 5
+Content-Type: application/x-www-form-urlencoded
+
+first
+</protocol>
+</verify>
+</testcase>

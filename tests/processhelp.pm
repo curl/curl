@@ -39,6 +39,8 @@ BEGIN {
     use base qw(Exporter);
 
     our @EXPORT = qw(
+        our_getpid
+        write_pidfile
         pidfromfile
         pidexists
         pidwait
@@ -73,6 +75,31 @@ use serverhelp qw(
 use globalconfig qw(
     $dev_null
     );
+
+#######################################################################
+# our_getpid returns the current process PID, offset by 4194304 on
+# MSWin32 to avoid conflicts with Cygwin/MSYS PIDs (matching
+# tests/server/util.c our_getpid()).
+#
+sub our_getpid {
+    my $pid = $$;
+    $pid += 4194304 if($^O eq 'MSWin32');
+    return $pid;
+}
+
+#######################################################################
+# write_pidfile writes our_getpid() to the given pidfile.
+# Returns 1 on success, 0 on failure.
+#
+sub write_pidfile {
+    my ($pidfile) = @_;
+    if(open(my $pfh, ">", $pidfile)) {
+        print $pfh our_getpid() . "\n";
+        close($pfh);
+        return 1;
+    }
+    return 0;
+}
 
 #######################################################################
 # pidfromfile returns the pid stored in the given pidfile.  The value

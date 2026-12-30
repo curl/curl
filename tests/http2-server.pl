@@ -28,6 +28,7 @@ use warnings;
 
 # This script invokes nghttpx properly to have it serve HTTP/2 for us.
 # nghttpx runs as a proxy in front of our "actual" HTTP/1 server.
+
 use Cwd;
 use Cwd 'abs_path';
 use File::Basename;
@@ -41,8 +42,8 @@ my $nghttpx = "nghttpx";
 my $listenport = 9015;
 my $listenport2 = 9016;
 my $connect = "127.0.0.1,8990";
-my $conf = "nghttpx.conf";
 my $cert = "test-localhost";
+my $conf = dirname(__FILE__) . '/nghttpx.conf';
 my $dev_null = File::Spec->devnull();
 
 #***************************************************************************
@@ -116,8 +117,8 @@ my $cmdline = "$nghttpx --backend=$connect " .
     "--frontend=\"*,$listenport2\" " .
     "--log-level=INFO " .
     "--pid-file=$pidfile " .
-    "--conf=$conf " .
     "--errorlog-file=$logfile " .
+    "--conf=$conf " .
     "$keyfile $certfile";
 print "RUN: $cmdline\n" if($verbose);
 exec("exec $cmdline 2>$dev_null");

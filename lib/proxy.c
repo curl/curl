@@ -32,7 +32,7 @@
 #include "http_proxy.h"
 #include "strcase.h"
 #include "url.h"
-#include "vauth/vauth.h"
+#include "http_digest.h"
 #include "curlx/inet_pton.h"
 #include "curlx/strparse.h"
 
@@ -66,9 +66,9 @@ UNITTEST bool cidr4_match(const char *ipv4,    /* 1.2.3.4 address */
     /* strange input */
     return FALSE;
 
-  if(curlx_inet_pton(AF_INET, ipv4, &address) != 1)
+  if(!curlx_inet_pton(PTON_V4, ipv4, &address))
     return FALSE;
-  if(curlx_inet_pton(AF_INET, network, &check) != 1)
+  if(!curlx_inet_pton(PTON_V4, network, &check))
     return FALSE;
 
   if((bits > 0) && (bits != 32)) {
@@ -118,9 +118,9 @@ UNITTEST bool cidr6_match(const char *ipv6, const char *network,
   rest = bits & 0x07;
   if((bytes > 16) || ((bytes == 16) && rest))
     return FALSE;
-  if(curlx_inet_pton(AF_INET6, ipv6, address) != 1)
+  if(!curlx_inet_pton(PTON_V6, ipv6, address))
     return FALSE;
-  if(curlx_inet_pton(AF_INET6, network, check) != 1)
+  if(!curlx_inet_pton(PTON_V6, network, check))
     return FALSE;
   if(bytes && memcmp(address, check, bytes))
     return FALSE;
@@ -234,10 +234,10 @@ UNITTEST bool proxy_check_noproxy(const char *name, const char *no_proxy)
 
     /* Check if name is an IP address; if not, assume it being a hostname. */
     namelen = strlen(name);
-    if(curlx_inet_pton(AF_INET, name, &address) == 1)
+    if(curlx_inet_pton(PTON_V4, name, &address))
       type = TYPE_IPV4;
 #ifdef USE_IPV6
-    else if(curlx_inet_pton(AF_INET6, name, &address) == 1)
+    else if(curlx_inet_pton(PTON_V6, name, &address))
       type = TYPE_IPV6;
 #endif
     else {
@@ -675,7 +675,7 @@ CURLcode Curl_proxy_init_conn(struct Curl_easy *data,
 #ifndef CURL_DISABLE_DIGEST_AUTH
     if(!Curl_safecmp(data->state.envproxy, proxy)) {
       /* proxy changed */
-      Curl_auth_digest_cleanup(&data->state.proxydigest);
+      Curl_http_auth_cleanup_digest_one(data, TRUE);
       curlx_free(data->state.envproxy);
       data->state.envproxy = curlx_strdup(proxy);
     }

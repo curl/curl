@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+cookies
+--resolve
+</keywords>
+</info>
+
+<reply>
+<data>
+HTTP/1.1 200 OK
+Date: Tue, 09 Nov 2010 14:49:00 GMT
+Server: test-server/fake
+Content-Length: 6
+
+-foo-
+</data>
+</reply>
+
+<client>
+<server>
+http
+</server>
+<name>
+Capped Cookie: header keeps the host's cookie and the -b string
+</name>
+<command>
+http://api.example.test:%HTTPPORT/account/%TESTNUMBER -b %LOGDIR/cookie%TESTNUMBER -b token=app-secret --resolve api.example.test:%HTTPPORT:%HOSTIP
+</command>
+<file name="%LOGDIR/cookie%TESTNUMBER" mode="text">
+api.example.test	FALSE	/	FALSE	0	sid	server-session
+example.test	TRUE	/account	FALSE	0	a	%repeat[4000 x x]%
+example.test	TRUE	/account	FALSE	0	b	%repeat[4000 x x]%
+example.test	TRUE	/account	FALSE	0	c	%repeat[4000 x x]%
+</file>
+<features>
+cookies
+</features>
+</client>
+
+<verify>
+<protocol crlf="headers">
+GET /account/%TESTNUMBER HTTP/1.1
+Host: api.example.test:%HTTPPORT
+User-Agent: curl/%VERSION
+Accept: */*
+Cookie: c=%repeat[4000 x x]%; b=%repeat[4000 x x]%; sid=server-session; token=app-secret
+
+</protocol>
+</verify>
+</testcase>

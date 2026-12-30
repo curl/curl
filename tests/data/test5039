@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+httpsig
+RFC9421
+error
+</keywords>
+</info>
+
+<reply>
+<data nocheck="yes">
+HTTP/1.1 200 OK
+Date: Tue, 09 Nov 2010 14:49:00 GMT
+Server: test-server/fake
+Content-Length: 0
+
+</data>
+</reply>
+
+<client>
+<server>
+http
+</server>
+<features>
+Debug
+httpsig
+sha256
+!win32
+</features>
+<name>
+httpsig: error - non-ASCII --httpsig-keyid
+</name>
+<command>
+"http://example.com:6000/%TESTNUMBER/resource" --httpsig-algo "ed25519" --httpsig-key @%SRCDIR/data/data-httpsig-ed25519.key --httpsig-keyid "k%hex[%c3%a9]hex%y" --no-progress-meter --connect-to example.com:6000:%HOSTIP:%HTTPPORT
+</command>
+</client>
+
+<verify>
+<errorcode>
+43
+</errorcode>
+<stderr mode="text">
+curl: (43) httpsig: keyid must be printable ASCII
+</stderr>
+<protocol nonewline="yes">
+
+</protocol>
+</verify>
+</testcase>

@@ -25,7 +25,7 @@ file
 --proto-default file
 </name>
 <command option="no-include">
---proto-default file %PWD/%LOGDIR/test%TESTNUMBER.txt
+--silent --proto-default file %PWD/%LOGDIR/test%TESTNUMBER.txt -w '%{stderr}%{url.scheme}\n'
 </command>
 <file name="%LOGDIR/test%TESTNUMBER.txt">
 foo
@@ -37,6 +37,9 @@ moo
 </client>
 
 <verify>
+<stderr mode="text">
+file
+</stderr>
 <errorcode>
 0
 </errorcode>

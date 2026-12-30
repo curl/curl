@@ -10,6 +10,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.16.0
+Example:
+  - sockopt.c
 ---
 
 # NAME

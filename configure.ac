@@ -185,7 +185,6 @@ curl_unix_sockets_msg="no       (--enable-unix-sockets)"
      curl_verbose_msg="enabled  (--disable-verbose)"
         curl_sspi_msg="no       (--enable-sspi)"
         curl_ldap_msg="no       (--enable-ldap / --with-ldap-lib / --with-lber-lib)"
-       curl_ldaps_msg="no       (--enable-ldaps)"
         curl_ipfs_msg="no       (--enable-ipfs)"
         curl_rtsp_msg="no       (--enable-rtsp)"
          curl_psl_msg="no       (--with-libpsl)"
@@ -304,6 +303,38 @@ AS_HELP_STRING([--with-rustls=PATH],[where to look for Rustls, PATH points to th
     experimental="$experimental Rustls"
   fi
 ])
+
+AC_ARG_WITH(schannel-mockup,
+  AS_HELP_STRING([--with-schannel-mockup=PATH],
+                 [Use Schannel mockup library]),
+  [OPT_SCHANNEL_MOCKUP=$withval], [OPT_SCHANNEL_MOCKUP=no])
+
+if test "x$OPT_SCHANNEL_MOCKUP" != "xno"; then
+  AC_MSG_CHECKING([for Schannel mockup library])
+  if test "x$OPT_SCHANNEL_MOCKUP" = "xyes"; then
+    MOCKUP_DIR="${srcdir}/tests/schannel-mockup"
+  else
+    MOCKUP_DIR="$OPT_SCHANNEL_MOCKUP"
+  fi
+
+  MOCKUP_CPPFLAGS="-I${MOCKUP_DIR}/include"
+  MOCKUP_LIBS="-L${MOCKUP_DIR}/lib -lschannelmockup"
+
+  CPPFLAGS="$CPPFLAGS $MOCKUP_CPPFLAGS"
+  LIBS="$MOCKUP_LIBS $LIBS"
+
+  AC_DEFINE(USE_SCHANNEL, 1, [to enable Schannel support via mockup])
+  AC_DEFINE(USE_WINDOWS_SSPI, 1, [to enable SSPI support via mockup])
+  AC_DEFINE(USE_SCHANNEL_MOCKUP, 1, [built with schannel-mockup])
+
+  SCHANNEL_MOCKUP=1
+  SCHANNEL_ENABLED=1
+  USE_WINDOWS_SSPI=1
+  curl_ssl_msg="Schannel (Mockup)"
+  test "schannel" != "$DEFAULT_SSL_BACKEND" || VALID_DEFAULT_SSL_BACKEND=yes
+  AC_MSG_RESULT([yes ($MOCKUP_DIR)])
+  TLSCHOICE="Schannel (Mockup)"
+fi
 
 OPT_APPLE_SECTRUST=no
 AC_ARG_WITH(apple-sectrust,
@@ -888,39 +919,6 @@ AS_HELP_STRING([--disable-ldap],[Disable LDAP support]),
   esac ],[
     AC_MSG_RESULT(yes) ]
 )
-AC_MSG_CHECKING([whether to support ldaps])
-AC_ARG_ENABLE(ldaps,
-AS_HELP_STRING([--enable-ldaps],[Enable LDAPS support])
-AS_HELP_STRING([--disable-ldaps],[Disable LDAPS support]),
-[ case "$enableval" in
-  no)
-    AC_MSG_RESULT(no)
-    AC_DEFINE(CURL_DISABLE_LDAPS, 1, [to disable LDAPS])
-    CURL_DISABLE_LDAPS=1
-    ;;
-  *)
-    if test "$CURL_DISABLE_LDAP" = "1"; then
-      AC_MSG_RESULT(LDAP needs to be enabled to support LDAPS)
-      AC_DEFINE(CURL_DISABLE_LDAPS, 1, [to disable LDAPS])
-      CURL_DISABLE_LDAPS=1
-    else
-      AC_MSG_RESULT(yes)
-      AC_DEFINE(HAVE_LDAP_SSL, 1, [Use LDAPS implementation])
-      HAVE_LDAP_SSL=1
-    fi
-    ;;
-  esac ],[
-    if test "$CURL_DISABLE_LDAP" = "1"; then
-      AC_MSG_RESULT(no)
-      AC_DEFINE(CURL_DISABLE_LDAPS, 1, [to disable LDAPS])
-      CURL_DISABLE_LDAPS=1
-    else
-      AC_MSG_RESULT(yes)
-      AC_DEFINE(HAVE_LDAP_SSL, 1, [Use LDAPS implementation])
-      HAVE_LDAP_SSL=1
-    fi ]
-)
-
 AC_MSG_CHECKING([whether to support rtsp])
 AC_ARG_ENABLE(rtsp,
 AS_HELP_STRING([--enable-rtsp],[Enable RTSP support])
@@ -2649,7 +2647,6 @@ if test "$CURL_DISABLE_LDAP" != "1" && test "$want_ldap" != "no"; then
 
   CURL_CHECK_HEADER_LBER
   CURL_CHECK_HEADER_LDAP
-  CURL_CHECK_HEADER_LDAP_SSL
 
   dnl Default to failure; AC_CHECK_LIB success paths set this to yes.
   ldap_lib_ok="no"
@@ -2690,8 +2687,6 @@ if test "$CURL_DISABLE_LDAP" != "1" && test "$want_ldap" != "no"; then
       AC_MSG_WARN(["$LDAPLIBNAME" is not an LDAP library: LDAP disabled])
       AC_DEFINE(CURL_DISABLE_LDAP, 1, [to disable LDAP])
       CURL_DISABLE_LDAP=1
-      AC_DEFINE(CURL_DISABLE_LDAPS, 1, [to disable LDAPS])
-      CURL_DISABLE_LDAPS=1
       dnl restore original flags
       CPPFLAGS=$clean_LDAP_CPPFLAGS
       LDFLAGS=$clean_LDAP_LDFLAGS
@@ -2708,8 +2703,6 @@ if test "$CURL_DISABLE_LDAP" != "1" && test "$want_ldap" != "no"; then
         AC_MSG_WARN([Cannot find libraries for LDAP support: LDAP disabled])
         AC_DEFINE(CURL_DISABLE_LDAP, 1, [to disable LDAP])
         CURL_DISABLE_LDAP=1
-        AC_DEFINE(CURL_DISABLE_LDAPS, 1, [to disable LDAPS])
-        CURL_DISABLE_LDAPS=1
         dnl restore original flags
         CPPFLAGS=$clean_LDAP_CPPFLAGS
         LDFLAGS=$clean_LDAP_LDFLAGS
@@ -2743,8 +2736,6 @@ if test "$CURL_DISABLE_LDAP" != "1"; then
         AC_MSG_WARN(["$LBERLIBNAME" is not an LBER library: LDAP disabled])
         AC_DEFINE(CURL_DISABLE_LDAP, 1, [to disable LDAP])
         CURL_DISABLE_LDAP=1
-        AC_DEFINE(CURL_DISABLE_LDAPS, 1, [to disable LDAPS])
-        CURL_DISABLE_LDAPS=1
         dnl restore original flags
         CPPFLAGS=$clean_LDAP_CPPFLAGS
         LDFLAGS=$clean_LDAP_LDFLAGS
@@ -2771,10 +2762,6 @@ if test "$CURL_DISABLE_LDAP" != "1"; then
       curl_ldap_msg="enabled (ancient OpenLDAP)"
     fi
   fi
-fi
-
-if test "$CURL_DISABLE_LDAPS" != "1"; then
-  curl_ldaps_msg="enabled"
 fi
 
 dnl **********************************************************************
@@ -4452,7 +4439,9 @@ AS_HELP_STRING([--disable-sspi],[Disable SSPI]),
   )
 
   if test "$USE_WINDOWS_SSPI" = "1"; then
-    LIBS="-lsecur32 $LIBS"
+    if test "$SCHANNEL_MOCKUP" != "1"; then
+      LIBS="-lsecur32 $LIBS"
+    fi
   fi
 fi
 
@@ -5018,6 +5007,9 @@ dnl *************************************************************
 dnl check whether HTTPSRR support if desired
 dnl
 if test "$want_httpsrr" != "no"; then
+  if test "$want_threaded_resolver" != "yes" && test "$USE_ARES" != "1"; then
+    AC_MSG_ERROR([HTTPS-RR and ECH require threaded resolver or c-ares.])
+  fi
   AC_MSG_RESULT([yes])
   AC_DEFINE(USE_HTTPSRR, 1, [enable HTTPS RR support])
   experimental="$experimental HTTPSRR"
@@ -5387,11 +5379,8 @@ if test "$CURL_DISABLE_TELNET" != "1"; then
 fi
 if test "$CURL_DISABLE_LDAP" != "1"; then
   SUPPORT_PROTOCOLS="$SUPPORT_PROTOCOLS LDAP"
-  if test "$CURL_DISABLE_LDAPS" != "1"; then
-    if (test "$USE_OPENLDAP" = "1" && test "$SSL_ENABLED" = "1") ||
-       (test "$USE_OPENLDAP" != "1" && test "$HAVE_LDAP_SSL" = "1"); then
-      SUPPORT_PROTOCOLS="$SUPPORT_PROTOCOLS LDAPS"
-    fi
+  if test "$SSL_ENABLED" = "1"; then
+    SUPPORT_PROTOCOLS="$SUPPORT_PROTOCOLS LDAPS"
   fi
 fi
 if test "$CURL_DISABLE_DICT" != "1"; then
@@ -5443,6 +5432,9 @@ if test "$CURL_DISABLE_IPFS" != "1"; then
 fi
 if test "$CURL_DISABLE_RTSP" != "1"; then
   SUPPORT_PROTOCOLS="$SUPPORT_PROTOCOLS RTSP"
+  if test "$SSL_ENABLED" = "1"; then
+    SUPPORT_PROTOCOLS="$SUPPORT_PROTOCOLS RTSPS"
+  fi
 fi
 if test "$CURL_DISABLE_WEBSOCKETS" != "1"; then
   SUPPORT_PROTOCOLS="$SUPPORT_PROTOCOLS WS"
@@ -5555,7 +5547,6 @@ AC_MSG_NOTICE([Configured to build curl/libcurl:
   CA cert embed:    ${CURL_CA_EMBED_msg}
   CA fallback:      ${with_ca_fallback}
   LDAP:             ${curl_ldap_msg}
-  LDAPS:            ${curl_ldaps_msg}
   IPFS/IPNS:        ${curl_ipfs_msg}
   RTSP:             ${curl_rtsp_msg}
   PSL:              ${curl_psl_msg}

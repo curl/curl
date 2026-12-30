@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+FTP
+post-quote
+</keywords>
+</info>
+<reply>
+<data>
+data
+</data>
+<servercmd>
+REPLY NOOP 200 first\r\n200 early one\r\n200 early two
+</servercmd>
+</reply>
+
+<client>
+<features>
+Debug
+</features>
+<server>
+ftp
+</server>
+<name>
+FTP post-quote commands with partial writes and early replies
+</name>
+<setenv>
+CURL_DBG_SOCK_WPARTIAL=50
+</setenv>
+<command>
+ftp://%HOSTIP:%FTPPORT/%TESTNUMBER -Q "-NOOP" -Q "-SITE AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" -Q "-NOOP"
+</command>
+</client>
+
+<verify>
+<protocol crlf="yes">
+USER anonymous
+PASS ftp@example.com
+PWD
+EPSV
+TYPE I
+SIZE %TESTNUMBER
+RETR %TESTNUMBER
+NOOP
+SITE AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+NOOP
+</protocol>
+</verify>
+</testcase>

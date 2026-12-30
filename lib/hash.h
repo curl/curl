@@ -48,8 +48,8 @@ struct Curl_hash {
   struct Curl_hash_element **table;
   /* General element destructor, unless element itself carries one */
   Curl_hash_dtor dtor;
-  size_t slots;
   size_t size;
+  uint16_t slots;
   uint8_t type; /* Curl_hash_type */
 #ifdef DEBUGBUILD
   int init;
@@ -68,7 +68,7 @@ struct Curl_hash_iterator {
 CURLcode Curl_hash_global_init(void);
 
 void Curl_hash_init(struct Curl_hash *h,
-                    size_t slots,
+                    uint16_t slots,
                     Curl_hash_type type,
                     Curl_hash_dtor dtor);
 

@@ -142,6 +142,16 @@ class TestDownload:
                                with_stats=True, extra_args=[
                                    '--parallel', '--parallel-max', '200'
                                ])
+        assert len(r.stats) == count, f"{r.dump_logs()}"
+        # in CI, we sometimes get a 502, pbly because we use a reverse
+        # proxy for h3 and that does not always manage its backend
+        # correctly when reaching stream limits
+        for idx, stat in enumerate(r.stats):
+            assert stat['http_code'] in [200, 502], \
+              f'response #{idx} http_code: {stat["http_code"]}\n' \
+              '{self.dump_stat(x)}'
+        assert len([x for x in r.stats if x['http_code'] == 502]) <= 2, \
+              f'too many 502 responses, {r.dump_logs()}'
         r.check_response(http_status=200, count=count)
         # should have used at most 2 connections only (test servers allow 100 req/conn)
         # it may be 1 on slow systems where request are answered faster than

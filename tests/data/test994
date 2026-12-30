@@ -15,10 +15,10 @@ HTTP GET
 http
 </server>
 <name>
---skip-existing with globbing
+--skip-existing with globbing and -C -
 </name>
 <command option="no-output">
--o "%LOGDIR/#1" "http://%HOSTIP:%HTTPPORT/%TESTNUMBER/{hey,ho}" --skip-existing
+-o "%LOGDIR/#1" "http://%HOSTIP:%HTTPPORT/%TESTNUMBER/{hey,ho}" --skip-existing -C -
 </command>
 <file name="%LOGDIR/hey">
 content

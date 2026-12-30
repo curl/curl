@@ -12,6 +12,8 @@ See-also:
 Protocol:
   - HTTP
 Added-in: 7.75.0
+Example:
+  - aws-sigv4.c
 ---
 
 # NAME

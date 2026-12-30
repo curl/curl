@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+SFTP
+known_hosts
+CURLOPT_SSH_KEYFUNCTION
+libssh2
+libtest
+</keywords>
+</info>
+<client>
+<server>
+sftp
+</server>
+<features>
+sftp
+libssh2
+</features>
+<name>
+SFTP known_hosts, host listed after a line that cannot be parsed
+</name>
+<command>
+sftp://%HOSTIP:%SSHPORT%SFTP_PWD/%LOGDIR/file%TESTNUMBER.txt %LOGDIR/known%TESTNUMBER %USER: %LOGDIR/server/curl_client_key %LOGDIR/server/curl_client_key.pub
+</command>
+<file name="%LOGDIR/file%TESTNUMBER.txt">
+Test data
+</file>
+# the key of the first entry is cut short, the second entry lists the host
+# with a key that is not the one the server uses
+<file1 name="%LOGDIR/known%TESTNUMBER">
+cut.example ssh-rsa AAAA
+[%HOSTIP]:%SSHPORT ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAqmXRY8k+W9GtpWxYru6ELAXYHdXqjf33ziITGTiJUN
+</file1>
+</client>
+<verify>
+# 60 == CURLE_PEER_FAILED_VERIFICATION
+<errorcode>
+60
+</errorcode>
+# the host is not missing from the file: the callback is not asked to add it
+<stdout>
+%EMPTY
+</stdout>
+# and the file is left as it was
+<file1 name="%LOGDIR/known%TESTNUMBER">
+cut.example ssh-rsa AAAA
+[%HOSTIP]:%SSHPORT ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAqmXRY8k+W9GtpWxYru6ELAXYHdXqjf33ziITGTiJUN
+</file1>
+</verify>
+</testcase>

@@ -11,6 +11,8 @@ See-also:
   - CURLOPT_HSTS_CTRL (3)
   - CURLOPT_RESOLVE (3)
 Added-in: 7.74.0
+Example:
+  - hsts.c
 ---
 
 # NAME

@@ -11,6 +11,12 @@ See-also:
 Protocol:
   - All
 Added-in: 7.8
+Example:
+  - getinmemory.c
+  - http-post.c
+  - https.c
+  - multi-single.c
+  - simple.c
 ---
 
 # NAME

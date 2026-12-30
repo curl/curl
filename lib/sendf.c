@@ -35,6 +35,7 @@
 #include "connect.h"
 #include "cw-out.h"
 #include "cw-pause.h"
+#include "http.h"
 #include "multiif.h"
 #include "progress.h"
 
@@ -48,6 +49,7 @@ static void cl_reset_writer(struct Curl_easy *data)
     writer = data->req.writer.stack;
   }
   data->req.writer.paused = FALSE;
+  data->req.writer.needs_flush = FALSE;
 }
 
 static void cl_reset_reader(struct Curl_easy *data)
@@ -161,7 +163,54 @@ struct cw_download_ctx {
   struct Curl_cwriter super;
   BIT(started_response);
   BIT(started_body);
+  BIT(limit_hds);
 };
+
+static CURLcode cw_download_init(struct Curl_easy *data,
+                                 struct Curl_cwriter *writer)
+{
+  struct cw_download_ctx *ctx = writer->ctx;
+  ctx->limit_hds = data->conn && data->conn->scheme &&
+    (data->conn->scheme->protocol & (PROTO_FAMILY_HTTP|PROTO_FAMILY_RTSP));
+  return CURLE_OK;
+}
+
+#ifndef CURL_DISABLE_HTTP
+static CURLcode cw_download_limit_hds(struct Curl_easy *data,
+                                      int type,
+                                      size_t add_len,
+                                      bool connect_only)
+{
+  const unsigned int max = MAX_HTTP_RESP_HEADER_SIZE;
+
+  if(add_len > max) {
+    failf(data, "Too large, single response header: %zu > %u", add_len, max);
+    return CURLE_RECV_ERROR;
+  }
+
+  data->info.header_size += (unsigned int)add_len;
+  if(connect_only)
+    data->req.connect_hds_len += (unsigned int)add_len;
+  else {
+    data->req.resp_all_hds_len += (unsigned int)add_len;
+    /* Track header lengths from 1xx responses, so we can
+     * see if headers for a "real" response arrived */
+    if(type & CLIENTWRITE_1XX)
+      data->req.resp_1xx_hds_len += (unsigned int)add_len;
+  }
+  if((data->req.connect_hds_len + data->req.resp_all_hds_len) > max) {
+    failf(data, "Too large response headers: %u > %u",
+          data->req.connect_hds_len + data->req.resp_all_hds_len, max);
+    return CURLE_RECV_ERROR;
+  }
+  else if(data->info.header_size > (max * 20)) {
+    failf(data, "Too large response headers: %u > %u",
+          data->info.header_size, max * 20);
+    return CURLE_RECV_ERROR;
+  }
+  return CURLE_OK;
+}
+#endif
 
 /* Download client writer in phase CURL_CW_PROTOCOL that
  * sees the "real" download body data. */
@@ -172,7 +221,7 @@ static CURLcode cw_download_write(struct Curl_easy *data,
   struct cw_download_ctx *ctx = writer->ctx;
   CURLcode result;
   size_t nwrite, excess_len = 0;
-  bool is_connect = !!(type & CLIENTWRITE_CONNECT);
+  bool is_connect = (type & CLIENTWRITE_CONNECT);
 
   if(!ctx->started_response &&
      !(type & CLIENTWRITE_CONNECT) &&
@@ -182,6 +231,13 @@ static CURLcode cw_download_write(struct Curl_easy *data,
   }
 
   if(!(type & CLIENTWRITE_BODY)) {
+#ifndef CURL_DISABLE_HTTP
+    if((type & CLIENTWRITE_HEADER) && (ctx->limit_hds || is_connect)) {
+      result = cw_download_limit_hds(data, type, nbytes, is_connect);
+      if(result)
+        return result;
+    }
+#endif
     if(is_connect && data->set.suppress_connect_headers)
       return CURLE_OK;
 #ifdef DEBUGBUILD
@@ -293,7 +349,7 @@ static const struct Curl_cwtype cw_download = {
   "protocol",
   NULL,
   0,
-  Curl_cwriter_def_init,
+  cw_download_init,
   cw_download_write,
   Curl_cwriter_def_flush,
   Curl_cwriter_def_close,
@@ -364,6 +420,8 @@ static CURLcode do_init_writer_stack(struct Curl_easy *data)
 
    The bit pattern defines to what "streams" to write to. Body and/or header.
    The defines are in sendf.h of course.
+
+   @unittest 3309
  */
 CURLcode Curl_client_write(struct Curl_easy *data, int type, const char *buf,
                            size_t len)
@@ -393,6 +451,7 @@ CURLcode Curl_client_write(struct Curl_easy *data, int type, const char *buf,
   return result;
 }
 
+/* @unittest 3309 */
 CURLcode Curl_client_flush(struct Curl_easy *data, bool eos)
 {
   CURLcode result;
@@ -404,6 +463,7 @@ CURLcode Curl_client_flush(struct Curl_easy *data, bool eos)
     DEBUGASSERT(data->req.writer.stack);
   }
 
+  data->req.writer.needs_flush = FALSE;
   result = Curl_cwriter_flush(data, data->req.writer.stack, eos);
   CURL_TRC_WRITE(data, "client_flush(eos=%d) -> %d", eos, (int)result);
   return result;
@@ -518,13 +578,6 @@ struct Curl_cwriter *Curl_cwriter_get_by_type(struct Curl_easy *data,
       return writer;
   }
   return NULL;
-}
-
-CURLcode Curl_cwriter_unpause(struct Curl_easy *data, bool flush)
-{
-  data->req.writer.paused = FALSE;
-  return (flush && data->req.writer.stack) ?
-    Curl_cwriter_flush(data, data->req.writer.stack, FALSE) : CURLE_OK;
 }
 
 /* @unittest 3307 */
@@ -692,7 +745,8 @@ static CURLcode cr_in_read(struct Curl_easy *data,
     CURL_CBAPI_START(&guard, data, easy_cr_in_read);
     nread = ctx->read_cb(buf, 1, blen, ctx->cb_user_data);
     CURL_CBAPI_END(&guard);
-    ctx->has_used_cb = TRUE;
+    if(nread != CURL_READFUNC_PAUSE)
+      ctx->has_used_cb = TRUE;
     if(ctx->use_fread && ferror((FILE *)ctx->cb_user_data)) {
       failf(data, "Error reading upload data");
       ctx->errored = TRUE;
@@ -893,7 +947,8 @@ static CURLcode cr_in_rewind(struct Curl_easy *data,
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wcast-function-type-strict"
 #endif
-    if(data->state.fread_func == (curl_read_callback)fread) {
+    if(data->state.fread_func == Curl_default_fread ||
+       data->state.fread_func == (curl_read_callback)fread) {
 #if defined(__clang__) && __clang_major__ >= 16
 #pragma clang diagnostic pop
 #endif
@@ -997,13 +1052,14 @@ struct cr_lc_ctx {
   BIT(read_eos);  /* we read an EOS from the next reader */
   BIT(eos);       /* we have returned an EOS */
   BIT(prev_cr);   /* the last byte was a CR */
+  BIT(netascii);  /* LF to CRLF and CR to CR NUL, see RFC 764 */
 };
 
 static CURLcode cr_lc_init(struct Curl_easy *data, struct Curl_creader *reader)
 {
   struct cr_lc_ctx *ctx = reader->ctx;
-  (void)data;
   Curl_bufq_init2(&ctx->buf, (16 * 1024), 1, BUFQ_OPT_SOFT_LIMIT);
+  ctx->netascii = data->state.netascii;
   return CURLE_OK;
 }
 
@@ -1044,7 +1100,8 @@ static CURLcode cr_lc_read(struct Curl_easy *data,
       return result;
     ctx->read_eos = eos;
 
-    if(!nread || !memchr(buf, '\n', nread)) {
+    if(!nread || (!memchr(buf, '\n', nread) &&
+                  !(ctx->netascii && memchr(buf, '\r', nread)))) {
       /* nothing to convert, return this right away */
       if(nread)
         ctx->prev_cr = (buf[nread - 1] == '\r');
@@ -1057,17 +1114,30 @@ static CURLcode cr_lc_read(struct Curl_easy *data,
 
     /* at least one \n might need conversion to '\r\n', place into ctx->buf */
     for(i = start = 0; i < nread; ++i) {
+      const char *rep;
+      if(ctx->netascii) {
+        /* every line end and every CR is converted, an existing CRLF
+           becomes CR NUL CR LF */
+        if(buf[i] == '\n')
+          rep = "\r\n";
+        else if(buf[i] == '\r')
+          rep = "\r\0";
+        else
+          continue;
+      }
       /* if this byte is not an LF character, or if the preceding character is
          a CR (meaning this already is a CRLF pair), go to next */
-      if((buf[i] != '\n') || ctx->prev_cr) {
+      else if((buf[i] != '\n') || ctx->prev_cr) {
         ctx->prev_cr = (buf[i] == '\r');
         continue;
       }
+      else
+        rep = "\r\n";
       ctx->prev_cr = FALSE;
       /* on a soft limit bufq, we do not need to check length */
       result = Curl_bufq_cwrite(&ctx->buf, buf + start, i - start, &n);
       if(!result)
-        result = Curl_bufq_cwrite(&ctx->buf, STRCONST("\r\n"), &n);
+        result = Curl_bufq_cwrite(&ctx->buf, rep, 2, &n);
       if(result)
         return result;
       start = i + 1;
@@ -1507,4 +1577,16 @@ struct Curl_creader *Curl_creader_get_by_type(struct Curl_easy *data,
       return r;
   }
   return NULL;
+}
+
+size_t Curl_default_fwrite(char *buffer, size_t size, size_t nitems,
+                           void *outstream)
+{
+  return fwrite(buffer, size, nitems, (FILE *)outstream);
+}
+
+size_t Curl_default_fread(char *buffer, size_t size, size_t nitems,
+                          void *instream)
+{
+  return fread(buffer, size, nitems, (FILE *)instream);
 }

@@ -195,11 +195,6 @@ struct Curl_cwriter *Curl_cwriter_get_by_name(struct Curl_easy *data,
 #define Curl_cwriter_is_paused(d)     ((bool)(d)->req.writer.paused)
 
 /**
- * Unpause client writer and flush any buffered date to the client.
- */
-CURLcode Curl_cwriter_unpause(struct Curl_easy *data, bool flush);
-
-/**
  * Default implementations for do_init, do_write, do_close that
  * do nothing and pass the data through.
  */
@@ -414,5 +409,13 @@ CURLcode Curl_creader_set_fread(struct Curl_easy *data, curl_off_t len);
  */
 CURLcode Curl_creader_set_buf(struct Curl_easy *data,
                               const char *buf, size_t blen);
+
+/**
+ * Default write and read callbacks, calling fwrite() and fread().
+ */
+size_t Curl_default_fwrite(char *buffer, size_t size, size_t nitems,
+                           void *outstream);
+size_t Curl_default_fread(char *buffer, size_t size, size_t nitems,
+                          void *instream);
 
 #endif /* HEADER_CURL_SENDF_H */

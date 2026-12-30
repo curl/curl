@@ -21,6 +21,7 @@ curl_easy_option_by_name() and curl_easy_option_by_id()
 
 <verify>
 <stdout>
+%EMPTY
 </stdout>
 </verify>
 </testcase>

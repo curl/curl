@@ -11,6 +11,8 @@ See-also:
   - CURLOPT_LOW_SPEED_LIMIT (3)
   - CURLOPT_TIMEOUT (3)
 Added-in: 7.59.0
+Example:
+  - happy-eyeballs.c
 ---
 
 # NAME

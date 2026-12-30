@@ -485,7 +485,7 @@ static void read_instructions(void)
         int rc;
         *p = 0;
         if(!strncmp("A: ", buf, 3)) {
-          rc = curlx_inet_pton(AF_INET, &buf[3], ipv4_pref);
+          rc = curlx_inet_pton(PTON_V4, &buf[3], ipv4_pref);
           ancount_a = (rc == 1);
           rtype = "A";
         }
@@ -497,7 +497,7 @@ static void read_instructions(void)
               *pt = 0;
             p6++;
           }
-          rc = curlx_inet_pton(AF_INET6, p6, ipv6_pref);
+          rc = curlx_inet_pton(PTON_V6, p6, ipv6_pref);
           ancount_aaaa = (rc == 1);
           rtype = "AAAA";
         }
@@ -925,12 +925,13 @@ static void doh_conn_close(size_t i)
 {
   if(i >= MAX_DOH_CONNS)
     return;
-  if(doh_conns[i].sock != CURL_SOCKET_BAD)
+  if(doh_conns[i].sock != CURL_SOCKET_BAD) {
     sclose(doh_conns[i].sock);
+    logmsg("[x-%d-DOH] connection closed", (int)i);
+  }
   doh_conns[i].sock = CURL_SOCKET_BAD;
   doh_conns[i].want_recv = FALSE;
   doh_conns[i].want_send = FALSE;
-  logmsg("[x-%d-DOH] connection closed", (int)i);
 }
 
 static void doh_conns_close_all(void)
@@ -1431,11 +1432,11 @@ static int test_dnsd(int argc, const char **argv)
            logdir, SERVERLOGS_LOCKDIR, socket_type);
 
   install_signal_handlers(FALSE);
+  doh_conns_init();
 
   result = open_stream_sock(&sock_tcp_listen, &server_port);
   if(result)
     goto dnsd_cleanup;
-  doh_conns_init();
 
   result = open_udp_sock(&sock_udp, &server_port);
   if(result)

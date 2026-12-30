@@ -12,7 +12,7 @@ See-also:
   - hostpubsha256
 Example:
   - --pinnedpubkey keyfile $URL
-  - --pinnedpubkey 'sha256//ce118b51897f4452dc' $URL
+  - --pinnedpubkey sha256//YhKJKSzoTt2b5FP18fvpHo7fJYqQCjAa3HWY3tvRMwE= $URL
 ---
 
 # `--pinnedpubkey`

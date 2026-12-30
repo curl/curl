@@ -171,6 +171,16 @@ static CURLcode test_unit1660(const char *arg)
   result = Curl_hsts_parse(h, "long.example", "max-age=0");
   fail_if(result, "failed to remove HSTS test entry");
 
+  /* the cached hostname length must exclude a stripped trailing dot */
+  result = Curl_hsts_parse(h, "dot.example.", "max-age=60");
+  fail_if(result, "failed to parse HSTS header");
+  e = hsts_check(h, "dot.example", strlen("dot.example"), FALSE);
+  fail_if(!e, "missing trailing-dot entry");
+  if(e)
+    fail_if(e->hostlen != strlen("dot.example"), "wrong cached length");
+  result = Curl_hsts_parse(h, "dot.example", "max-age=0");
+  fail_if(result, "failed to remove HSTS test entry");
+
   /* Verify that copying HSTS entries merges duplicate hosts. */
   {
     struct hsts *src = Curl_hsts_init();

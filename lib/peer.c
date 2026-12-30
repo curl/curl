@@ -76,6 +76,7 @@
 #include "url.h"
 #include "urlapi-int.h"
 #include "vtls/vtls.h"
+#include "curlx/inet_pton.h"
 
 struct peer_parse {
   const struct Curl_scheme *scheme;
@@ -164,13 +165,23 @@ static CURLcode peer_create(struct peer_parse *pp,
           peer->scopeid = (uint32_t)idx;
         }
         else {
-          /* Do we want to return an error here? */
+          /* This seems to be an unknown interface. Not an error
+           * at this point. Connecting to this peer needs to fail
+           * when the scopeid is actually needed. */
         }
       }
 #endif /* HAVE_IF_NAMETOINDEX */
     }
 #endif /* USE_IPV6 */
   }
+
+#ifdef USE_IPV6
+  if(peer->ipv6) {
+    struct in6_addr in6;
+    peer->ipv6_linklocal = curlx_inet_pton(PTON_V6, peer->hostname, &in6) &&
+                           IN6_IS_ADDR_LINKLOCAL(&in6);
+  }
+#endif
 
 out:
   if(!result)
@@ -344,6 +355,7 @@ static bool peer_same_hostname(struct Curl_peer *p1, struct Curl_peer *p2)
   return (p1->unix_socket == p2->unix_socket) &&
          (p1->abstract_uds == p2->abstract_uds) &&
          (p1->ipv6 == p2->ipv6) &&
+         (p1->ipv6_linklocal == p2->ipv6_linklocal) &&
          /* unix_socket paths are case-sensitive, hostnames are not.
           * Do strcmp() first on both, since we do a lot of matches
           * on the same names and platform strcmp is way faster. */

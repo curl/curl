@@ -9,6 +9,9 @@ See-also:
 Protocol:
   - All
 Added-in: 7.10
+Example:
+  - http3-present.c
+  - protofeats.c
 ---
 
 # NAME
@@ -263,8 +266,8 @@ supports IPv6
 
 *features* mask bit: CURL_VERSION_KERBEROS5
 
-supports Kerberos V5 authentication for FTP, IMAP, LDAP, POP3, SMTP and
-SOCKSv5 proxy.
+supports Kerberos V5 authentication for IMAP, LDAP, POP3, SMTP and SOCKSv5
+proxy.
 
 ## `Largefile`
 

@@ -26,6 +26,7 @@
 #include "curl_setup.h"
 
 struct Curl_easy;
+struct Curl_cfilter;
 struct connectdata;
 struct Curl_cfchain;
 struct Curl_dns_entry;

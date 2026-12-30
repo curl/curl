@@ -56,7 +56,7 @@ password-protected) to authenticate:
 Get a file from an SSH server using SCP using a private key
 (password-protected) to authenticate:
 
-    curl -u username: --key ~/.ssh/id_rsa --pass private_key_password
+    curl -u username: --key ~/.ssh/id_rsa --pass private_key_password \
       scp://example.com/~/file.txt
 
 Get the main page from an IPv6 web server:
@@ -175,8 +175,8 @@ curl supports the `-u`, `-Q` and `--ftp-account` options that can be used to
 set up transfers through many FTP proxies. For example, a file can be uploaded
 to a remote FTP server using a Blue Coat FTP proxy with the options:
 
-    curl -u "username@ftp.server.example Proxy-Username:Remote-Pass"
-      --ftp-account Proxy-Password --upload-file local-file
+    curl -u "username@ftp.server.example Proxy-Username:Remote-Pass" \
+      --ftp-account Proxy-Password --upload-file local-file \
       ftp://my-ftp.proxy.example:21/remote/upload/path/
 
 See the manual for your FTP proxy to determine the form it expects to set up
@@ -187,7 +187,7 @@ transfers, and curl's `-v` option to see exactly what curl is sending.
 Get a key file and install it as a trusted one (when on a system that uses
 `apt` for package management):
 
-    curl -L https://apt.example.org/llvm-snapshot.gpg.key | sudo tee
+    curl -L https://apt.example.org/llvm-snapshot.gpg.key | sudo tee \
       /etc/apt/trusted.gpg.d/llvm-snapshot.asc >/dev/null
 
 The '|' pipes the output to stdin. `tee` reads from stdin.
@@ -299,8 +299,8 @@ Post a simple `name` and `phone` guestbook.
 
 Or automatically [URL encode the data](https://everything.curl.dev/http/post/url-encode.html).
 
-    curl --data-urlencode "name=Rafael Sagula&phone=3320780"
-      https://www.example.com/guest.cgi
+    curl --data-urlencode "name=Rafael Sagula" \
+      --data-urlencode "phone=3320780" https://www.example.com/guest.cgi
 
 How to post a form with curl, lesson #1:
 
@@ -334,7 +334,7 @@ We want to enter user `foobar` with password `12345`.
 
 To post to this, you would enter a curl command line like:
 
-    curl -d "user=foobar&pass=12345&id=blablabla&ding=submit"
+    curl -d "user=foobar&pass=12345&id=blablabla&ding=submit" \
       https://example.com/post.cgi
 
 While `-d` uses the application/x-www-form-urlencoded mime-type, generally
@@ -348,7 +348,7 @@ filename. You can also post the contents of several files in one field.  For
 example, the field name `coolfiles` is used to send three files, with
 different content types using the following syntax:
 
-    curl -F "coolfiles=@fil1.gif;type=image/gif,fil2.txt,fil3.html"
+    curl -F "coolfiles=@fil1.gif;type=image/gif,fil2.txt,fil3.html" \
       https://www.example.com/postit.cgi
 
 If the content-type is not specified, curl tries to guess from the file
@@ -364,8 +364,8 @@ favorite browser, you have to read the HTML source of the form page and find
 the names of the input fields. In our example, the input field names are
 `file`, `yourname` and `filedescription`.
 
-    curl -F "file=@cooltext.txt" -F "yourname=Daniel"
-      -F "filedescription=Cool text file with cool text inside"
+    curl -F "file=@cooltext.txt" -F "yourname=Daniel" \
+      -F "filedescription=Cool text file with cool text inside" \
       https://www.example.com/postit.cgi
 
 To send two files in one post you can do it in two ways:
@@ -430,7 +430,7 @@ headers that looks like `Set-Cookie: <data>` where the data part then
 typically contains a set of `NAME=VALUE` pairs (separated by semicolons `;`
 like `NAME1=VALUE1; NAME2=VALUE2;`). The server can also specify for what path
 the cookie should be used for (by specifying `path=value`), when the cookie
-should expire (`expire=DATE`), for what domain to use it (`domain=NAME`) and
+should expire (`expires=DATE`), for what domain to use it (`domain=NAME`) and
 if it should be used on secure connections only (`secure`).
 
 If you have received a page from a server that contains a header like:
@@ -450,7 +450,7 @@ curl also has the ability to use previously received cookies in following
 sessions. If you get cookies from a server and store them in a file in a
 manner similar to:
 
-    curl --dump-header headers www.example.com
+    curl --dump-header headers.txt www.example.com
 
 ... you can then in a second connect to that (or another) site, use the
 cookies from the `headers.txt` file like:
@@ -709,9 +709,9 @@ for the correct password before any data can be received.
 
 Many older HTTPS servers have problems with specific SSL or TLS versions,
 which newer versions of OpenSSL etc use, therefore it is sometimes useful to
-specify what TLS version curl should use.:
+specify what TLS version curl should use:
 
-    curl --tlv1.0 https://secure.example.com/
+    curl --tlsv1.0 https://secure.example.com/
 
 Otherwise, curl attempts to use a sensible TLS default version.
 
@@ -828,13 +828,14 @@ set in (only an asterisk, `*` matches all hosts)
 
 If the hostname matches one of these strings, or the host is within the domain
 of one of these strings, transactions with that node is not done over the
-proxy. When a domain is used, it needs to start with a period. A user can
+proxy. A leading period in a domain is optional. A user can
 specify that both www.example.com and foo.example.com should not use a proxy
 by setting `NO_PROXY` to `.example.com`. By including the full name you can
 exclude specific hostnames, so to make `www.example.com` not use a proxy but
 still have `foo.example.com` do it, set `NO_PROXY` to `www.example.com`.
 
-The usage of the `-x`/`--proxy` flag overrides the environment variables.
+The `-x`/`--proxy` flag overrides the proxy address set in the environment,
+but `NO_PROXY` still applies.
 
 ## Netrc
 
@@ -863,19 +864,6 @@ To display the amount of bytes downloaded together with some text and an
 ending newline:
 
     curl -w 'We downloaded %{size_download} bytes\n' www.example.com
-
-## Kerberos FTP Transfer
-
-curl supports kerberos4 and kerberos5/GSSAPI for FTP transfers. You need the
-kerberos package installed and used at curl build time for it to be available.
-
-First, get the krb-ticket the normal way, like with the `kinit`/`kauth` tool.
-Then use curl in way similar to:
-
-    curl --krb private ftp://krb4site.example.com -u username:fakepwd
-
-There is no use for a password on the `-u` switch, but a blank one makes curl
-ask for one and you already entered the real password to `kinit`/`kauth`.
 
 ## TELNET
 
@@ -949,8 +937,8 @@ addresses can also be specified directly in URLs using the syntax:
 
     https://[2001:1890:1112:1::20]/overview.html
 
-When this style is used, the `-g` option must be given to stop curl from
-interpreting the square brackets as special globbing characters. Link local
+When this style is used, curl does not interpret the square brackets as
+special globbing characters, so the `-g` option is not needed. Link local
 and site local addresses including a scope identifier, such as `fe80::1234%1`,
 may also be used, but the scope portion must be numeric or match an existing
 network interface on Linux and the percent character must be URL escaped. The

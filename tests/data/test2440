@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP proxy
+IPv6
+--connect-to
+</keywords>
+</info>
+
+<client>
+<features>
+IPv6
+http
+proxy
+</features>
+<name>
+IPv6 link-local address with a zone name that does not exist
+</name>
+
+<command>
+-g -sS http://[fe80::1%25nosuchif%TESTNUMBER]:%NOLISTENPORT/%TESTNUMBER
+</command>
+</client>
+
+<verify>
+<errorcode>
+7
+</errorcode>
+<stderr mode="text">
+curl: (7) IPv6 zone 'nosuchif%TESTNUMBER' not found for link-local address fe80::1
+</stderr>
+</verify>
+</testcase>

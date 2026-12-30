@@ -11,6 +11,11 @@ See-also:
 Protocol:
   - HTTP
 Added-in: 7.1
+Example:
+  - cookie_interface.c
+  - cookiejar.c
+  - cookiesession.c
+  - crawler.c
 ---
 
 # NAME
@@ -61,10 +66,12 @@ libcurl ignores filenames which do not exist or point to a directory.
 
 # SECURITY CONCERNS
 
-This document previously mentioned how specifying a non-existing file can also
-enable the cookie engine. While true, we strongly advise against using that
-method as it is too hard to be sure that files that stay that way in the long
-run.
+Passing a nonexistent filename also enables the cookie engine, as this
+document previously noted. We strongly advise against relying on this
+behavior, because it is hard to ensure the file remains nonexistent over time:
+if a file is later created at that path, libcurl reads cookies from it. Pass
+an empty string ("") instead to enable the cookie engine without reading a
+cookie file.
 
 # DEFAULT
 

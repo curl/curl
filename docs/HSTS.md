@@ -19,6 +19,10 @@ libcurl features an in-memory cache for HSTS hosts, so that subsequent
 HTTP-only requests to a hostname present in the cache gets internally
 "redirected" to the HTTPS version.
 
+If an HTTPS response contains multiple `Strict-Transport-Security` fields,
+libcurl processes only the first one. If that field is invalid, libcurl
+leaves the cached policy unchanged.
+
 Since curl 8.20.0, libcurl keeps no more than the most recently added 10,000
 unique HSTS hostnames.
 

@@ -25,7 +25,8 @@ clean option state, except for the options that are global. Global options
 retain their values and meaning even after --next.
 
 If the long option name ends with an equals sign (`=`), the argument is the
-text following on its right side. (Added in 8.16.0)
+text following on its right side. (Added in 8.16.0) It is an error to
+use this with an option that takes no argument.
 
 The first argument that is exactly two dashes (`--`), marks the end of
 options; any argument after the end of options is interpreted as a URL

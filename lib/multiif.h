@@ -55,9 +55,9 @@ CURLMcode Curl_multi_remove_handle(struct Curl_multi *multi,
 /* Internal version of curl_multi_init() accepts size parameters for the
    socket, connection and dns hashes */
 struct Curl_multi *Curl_multi_handle(uint32_t xfer_table_size,
-                                     size_t ev_hashsize,
-                                     size_t chashsize,
-                                     size_t dnssize,
+                                     uint16_t ev_hashsize,
+                                     uint16_t chashsize,
+                                     uint16_t dnssize,
                                      size_t sesssize);
 
 /**

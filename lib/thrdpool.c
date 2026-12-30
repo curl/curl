@@ -354,6 +354,20 @@ out:
   return result;
 }
 
+/* TRUE if there are threads that are idle or have not started working yet.
+ * They end without delay in an aborted pool. */
+static bool thrdpool_has_unoccupied(struct curl_thrdpool *tpool)
+{
+  struct Curl_llist_node *e;
+  for(e = Curl_llist_head(&tpool->slots); e; e = Curl_node_next(e)) {
+    struct thrdslot *tslot = Curl_node_elem(e);
+    if(tslot->idle ||
+       (!tslot->starttime.tv_sec && !tslot->starttime.tv_usec))
+      return TRUE;
+  }
+  return FALSE;
+}
+
 /* @unittest 3300 */
 void Curl_thrdpool_destroy(struct curl_thrdpool *tpool, bool join)
 {
@@ -361,7 +375,10 @@ void Curl_thrdpool_destroy(struct curl_thrdpool *tpool, bool join)
 
   tpool->aborted = TRUE;
 
-  while(join && Curl_llist_count(&tpool->slots)) {
+  /* Always wait for threads that are not processing an item, they end right
+   * away. Only threads busy with an item may take long and get detached. */
+  while(join ? Curl_llist_count(&tpool->slots) :
+        thrdpool_has_unoccupied(tpool)) {
     thrdpool_wake_all(tpool);
     Curl_cond_wait(&tpool->await, &tpool->lock);
   }

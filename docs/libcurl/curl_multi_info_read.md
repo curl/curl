@@ -11,6 +11,12 @@ See-also:
 Protocol:
   - All
 Added-in: 7.9.6
+Example:
+  - 10-at-a-time.c
+  - http2-serverpush.c
+  - multi-app.c
+  - multi-double.c
+  - multi-notify.c
 ---
 
 # NAME

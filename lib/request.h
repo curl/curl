@@ -82,15 +82,11 @@ struct SingleRequest {
                                    Content-Range: header */
 
   struct curltime start;         /* transfer started at this time */
-  unsigned int headerbytecount;  /* received server headers (not CONNECT
-                                    headers) */
-  unsigned int allheadercount;   /* all received headers (server + CONNECT) */
-  unsigned int deductheadercount; /* this amount of bytes does not count when
-                                     we check if anything has been transferred
-                                     at the end of a connection. We use this
-                                     counter to make only a 100 reply (without
-                                     a following second response code) result
-                                     in a CURLE_GOT_NOTHING error code */
+  unsigned int connect_hds_len;   /* headers length from CONNECT responses */
+  unsigned int resp_all_hds_len; /* headers length from all responses
+                                     (not CONNECT) */
+  unsigned int resp_1xx_hds_len; /* headers from 1xx responses
+                                     (not CONNECT) */
   int headerline;               /* counts header lines to better track the
                                    first one */
   int httpcode;                 /* error code from the 'HTTP/1.? XXX' or
@@ -105,6 +101,7 @@ struct SingleRequest {
   struct {
     struct Curl_cwriter *stack;
     BIT(paused);
+    BIT(needs_flush);
   } writer;
   /* Client Reader stack, handles transfer- and content-encodings, protocol
    * checks, pausing by client callbacks. */
@@ -147,6 +144,7 @@ struct SingleRequest {
                          204 or 304 */
   BIT(chunk);         /* if set, this is a chunked transfer-encoding */
   BIT(resp_trailer);  /* response carried 'Trailer:' header field */
+  BIT(hsts_header_seen); /* first STS header in this response was seen */
   BIT(ignore_cl);     /* ignore content-length */
   BIT(upload_chunky); /* set TRUE if we are doing chunked transfer-encoding
                          on upload */

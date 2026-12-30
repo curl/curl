@@ -492,7 +492,6 @@ static int proxy_h2_on_frame_recv(nghttp2_session *session,
 
   if(!stream_id) {
     /* stream ID zero is for connection-oriented stuff */
-    DEBUGASSERT(data);
     switch(frame->hd.type) {
     case NGHTTP2_SETTINGS:
       /* Since the initial stream window is 64K, a request might be on HOLD,
@@ -500,7 +499,7 @@ static int proxy_h2_on_frame_recv(nghttp2_session *session,
        * window and *assume* that we treat this like a WINDOW_UPDATE. Some
        * servers send an explicit WINDOW_UPDATE, but not all seem to do that.
        * To be safe, we UNHOLD a stream in order not to stall. */
-      if(CURL_REQ_WANT_SEND(data)) {
+      if(data && CURL_REQ_WANT_SEND(data)) {
         drain_tunnel(cf, data, &ctx->tunnel);
       }
       break;

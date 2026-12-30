@@ -12,6 +12,8 @@ See-also:
 Protocol:
   - HTTP
 Added-in: 7.64.1
+Example:
+  - altsvc.c
 ---
 <!-- markdown-link-check-disable -->
 # NAME
@@ -28,9 +30,9 @@ CURLcode curl_easy_setopt(CURL *handle, CURLOPT_ALTSVC, char *filename);
 
 # DESCRIPTION
 
-Pass in a pointer to a *filename* to instruct libcurl to use that file as
-the Alt-Svc cache to read existing cache contents from and possibly also write
-it back to after a transfer, unless **CURLALTSVC_READONLYFILE** is set in
+Pass in a pointer to a *filename* to instruct libcurl to use that file as the
+Alt-Svc cache to read existing cache contents from and possibly also write it
+back to after a transfer, unless **CURLALTSVC_READONLYFILE** is set in
 CURLOPT_ALTSVC_CTRL(3).
 
 Specify a blank filename ("") to make libcurl not load from a file at all.
@@ -51,6 +53,11 @@ libcurl creates the file to store the alt-svc cache in using default file
 permissions, meaning that on *nix systems you may need to restrict your umask
 to prevent other users on the same system to access the file.
 
+If libcurl encounters errors while reading alt-svc information from the
+provided file, it may abort the operation prematurely without parsing all the
+data. Consequently, if libcurl later saves updated data back to that same
+file, previously stored entries may be lost.
+
 # DEFAULT
 
 NULL. The alt-svc cache is not read nor written to file.
@@ -65,6 +72,7 @@ int main(void)
   CURL *curl = curl_easy_init();
   if(curl) {
     CURLcode result;
+    curl_easy_setopt(curl, CURLOPT_URL, "https://example.com");
     curl_easy_setopt(curl, CURLOPT_ALTSVC_CTRL, CURLALTSVC_H1);
     curl_easy_setopt(curl, CURLOPT_ALTSVC, "altsvc-cache.txt");
     result = curl_easy_perform(curl);

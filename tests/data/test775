@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP PUT
+Expect: 100-continue
+CURLOPT_PORT
+libtest
+</keywords>
+</info>
+
+<reply>
+<data crlf="headers" nocheck="yes">
+HTTP/1.1 417 BAD swsbounce
+Date: Tue, 09 Nov 2010 14:49:00 GMT
+Server: test-server/fake
+Content-Length: 0
+
+</data>
+<data1 crlf="headers" nocheck="yes">
+HTTP/1.1 200 OK
+Date: Tue, 09 Nov 2010 14:49:00 GMT
+Server: test-server/fake
+Content-Length: 6
+
+-foo-
+</data1>
+<servercmd>
+no-expect
+</servercmd>
+</reply>
+
+<client>
+<server>
+http
+</server>
+<features>
+!torture
+</features>
+<name>
+HTTP PUT with CURLOPT_PORT and 417 response to Expect: 100-continue
+</name>
+<command>
+http://%HOSTIP:%NOLISTENPORT/%TESTNUMBER %HTTPPORT
+</command>
+</client>
+
+<verify>
+<protocol nonewline="yes" crlf="headers">
+PUT /%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+Accept: */*
+Content-Length: 1053700
+Expect: 100-continue
+
+PUT /%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+Accept: */*
+Content-Length: 1053700
+
+%repeat[1053700 x x]%
+</protocol>
+<stdout crlf="headers">
+HTTP/1.1 417 BAD swsbounce
+Date: Tue, 09 Nov 2010 14:49:00 GMT
+Server: test-server/fake
+Content-Length: 0
+
+HTTP/1.1 200 OK
+Date: Tue, 09 Nov 2010 14:49:00 GMT
+Server: test-server/fake
+Content-Length: 6
+
+-foo-
+</stdout>
+</verify>
+</testcase>

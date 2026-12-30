@@ -1839,7 +1839,8 @@ typedef enum {
   CURLOPT(CURLOPT_RTSP_CLIENT_CSEQ, CURLOPTTYPE_LONG, 193),
 
   /* Manually initialize the server RTSP CSeq for this handle */
-  CURLOPT(CURLOPT_RTSP_SERVER_CSEQ, CURLOPTTYPE_LONG, 194),
+  CURLOPTDEPRECATED(CURLOPT_RTSP_SERVER_CSEQ, CURLOPTTYPE_LONG, 194,
+                    8.25.0, "it never did anything"),
 
   /* The stream to pass to INTERLEAVEFUNCTION. */
   CURLOPT(CURLOPT_INTERLEAVEDATA, CURLOPTTYPE_CBPOINT, 195),
@@ -2288,6 +2289,9 @@ typedef enum {
   /* Space-separated list of components to sign for HTTP Message Signatures */
   CURLOPT(CURLOPT_HTTPSIG_HEADERS, CURLOPTTYPE_STRINGPOINT, 332),
 
+  /* HTTP priorities, RFC 9218 */
+  CURLOPT(CURLOPT_HTTP_PRIO, CURLOPTTYPE_LONG, 333),
+
   CURLOPT_LASTENTRY /* the last unused */
 } CURLoption;
 
@@ -2358,6 +2362,21 @@ typedef enum {
    not 2.0. The 2_0 version of the enum name was set while the version was
    still planned to be 2.0 and we stick to it for compatibility. */
 #define CURL_HTTP_VERSION_2 CURL_HTTP_VERSION_2_0
+
+/* Values for CURLOPT_HTTP_PRIO
+ * Urgency: defined in RFC 9218 ch. 4.1: */
+#define CURL_HTTP_PRIO_U0          0L
+#define CURL_HTTP_PRIO_U1          1L
+#define CURL_HTTP_PRIO_U2          2L
+#define CURL_HTTP_PRIO_U3          3L
+#define CURL_HTTP_PRIO_U4          4L
+#define CURL_HTTP_PRIO_U5          5L
+#define CURL_HTTP_PRIO_U6          6L
+#define CURL_HTTP_PRIO_U7          7L
+/* Incremental: defined in RFC 9218 ch. 4.2: */
+#define CURL_HTTP_PRIO_I           (1L << 3)
+
+#define CURL_HTTP_PRIO_NONE        (1L << 4)
 
 /*
  * Public API enums for RTSP requests
@@ -2986,7 +3005,8 @@ typedef enum {
   CURLINFO_CONDITION_UNMET  = CURLINFO_LONG   + 35,
   CURLINFO_RTSP_SESSION_ID  = CURLINFO_STRING + 36,
   CURLINFO_RTSP_CLIENT_CSEQ = CURLINFO_LONG   + 37,
-  CURLINFO_RTSP_SERVER_CSEQ = CURLINFO_LONG   + 38,
+  CURLINFO_RTSP_SERVER_CSEQ CURL_DEPRECATED(8.25.0, "This always returns zero")
+                            = CURLINFO_LONG   + 38,
   CURLINFO_RTSP_CSEQ_RECV   = CURLINFO_LONG   + 39,
   CURLINFO_PRIMARY_PORT     = CURLINFO_LONG   + 40,
   CURLINFO_LOCAL_IP         = CURLINFO_STRING + 41,

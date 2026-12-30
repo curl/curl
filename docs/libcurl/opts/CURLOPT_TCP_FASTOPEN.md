@@ -9,6 +9,8 @@ See-also:
 Protocol:
   - TCP
 Added-in: 7.49.0
+Example:
+  - happy-eyeballs.c
 ---
 
 # NAME

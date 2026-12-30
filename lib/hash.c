@@ -251,7 +251,7 @@ void Curl_hash_print(struct Curl_hash *h, void (*func)(void *))
  * @unittest 1603
  */
 void Curl_hash_init(struct Curl_hash *h,
-                    size_t slots,
+                    uint16_t slots,
                     Curl_hash_type type,
                     Curl_hash_dtor dtor)
 {
@@ -446,6 +446,7 @@ void *Curl_hash_pick(struct Curl_hash *h, const void *key, size_t key_len)
  * @unittest 1602
  * @unittest 1603
  * @unittest 4998
+ * @unittest 4999
  */
 void Curl_hash_destroy(struct Curl_hash *h)
 {

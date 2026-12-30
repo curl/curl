@@ -45,7 +45,7 @@ if(-f '/usr/local/ssl/bin/openssl') {
 my $SRCDIR = dirname(__FILE__);
 my $fh;
 
-my $KEYSIZE = 'prime256v1';
+my $KEYSIZE = 'secp384r1';
 my $DURATION;
 my $PREFIX;
 

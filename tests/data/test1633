@@ -37,17 +37,6 @@ Retry-After: 1
 Content-Length: 0
 Connection: close
 
-HTTP/1.1 301 OK
-Accept-Ranges: bytes
-Content-Length: 0
-Connection: close
-Location: /%TESTNUMBER0002
-
-HTTP/1.1 429 too many requests
-Retry-After: 1
-Content-Length: 0
-Connection: close
-
 </datacheck>
 </reply>
 

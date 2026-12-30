@@ -286,9 +286,6 @@ ParameterError str2unummax(long *val, const char *str, long max)
  * milliseconds that corresponds in the given address. Return PARAM_OK on
  * success, otherwise a parameter error enum. ONLY ACCEPTS POSITIVE NUMBERS!
  *
- * The 'max' argument is the maximum value allowed, as the numbers are often
- * multiplied when later used.
- *
  * Since this function gets called with the 'nextarg' pointer from within the
  * getparameter a lot, we must check it for NULL before accessing the str
  * data.
@@ -298,37 +295,21 @@ ParameterError str2unummax(long *val, const char *str, long max)
 
 ParameterError secs2ms(long *val, const char *str)
 {
-  curl_off_t secs;
-  long ms = 0;
-  static const unsigned int digs[] = {
-    1,
-    10,
-    100,
-    1000,
-    10000,
-    100000,
-    1000000,
-    10000000,
-    100000000
-  };
-  if(!str || curlx_str_number(&str, &secs, LONG_MAX / 1000 - 1))
+  curl_off_t secs = 0;
+  int ms = 0;
+  /* the whole seconds can be left out, as in ".5" */
+  if(!str ||
+     (*str != '.' && curlx_str_number(&str, &secs, LONG_MAX / 1000 - 1)))
     return PARAM_BAD_NUMERIC;
   if(!curlx_str_single(&str, '.')) {
-    curl_off_t fracs;
-    const char *s = str;
-    size_t len;
-    int rc = curlx_str_number(&str, &fracs, CURL_OFF_T_MAX);
-    if(rc == STRE_OVERFLOW)
-      return PARAM_NUMBER_TOO_LARGE;
-    else if(rc)
+    int place = 100;
+    if(!ISDIGIT(*str))
       return PARAM_BAD_NUMERIC;
-    /* how many milliseconds are in fracs ? */
-    len = (str - s);
-    while((len > CURL_ARRAYSIZE(digs) || (fracs > LONG_MAX / 100))) {
-      fracs /= 10;
-      len--;
-    }
-    ms = ((long)fracs * 100) / digs[len - 1];
+    /* Digits after the third are below millisecond resolution. */
+    do {
+      ms += (*str++ - '0') * place;
+      place /= 10;
+    } while(ISDIGIT(*str));
   }
   if(curlx_str_single(&str, '\0'))
     return PARAM_BAD_NUMERIC; /* trailing garbage */
@@ -382,6 +363,25 @@ static void protoset_clear(const char **protoset, const char *proto)
       protoset[m] = NULL;
     }
   }
+}
+
+/* Return TRUE for a protocol curl supports or used to support, even if it is
+   not built in. */
+static bool known_proto(const char *proto)
+{
+  static const char * const known[] = {
+    "dict", "file", "ftp", "ftps", "gopher", "gophers", "http", "https",
+    "imap", "imaps", "ldap", "ldaps", "mqtt", "mqtts", "pop3", "pop3s",
+    "rtmp", "rtmpe", "rtmps", "rtmpt", "rtmpte", "rtmpts", "rtsp", "rtsps",
+    "scp", "sftp", "smb", "smbs", "smtp", "smtps", "telnet", "tftp",
+    "ws", "wss"
+  };
+  size_t i;
+
+  for(i = 0; i < CURL_ARRAYSIZE(known); i++)
+    if(curl_strequal(known[i], proto))
+      return TRUE;
+  return FALSE;
 }
 
 /*
@@ -485,13 +485,16 @@ ParameterError proto2num(const char * const *val, char **ostr, const char *str)
           protoset_set(protoset, p);
           break;
         }
-      else { /* unknown protocol */
+      else { /* unknown or not built-in protocol */
         /* If they have specified only this protocol, we say treat it as
            if no protocols are allowed */
         if(action == set)
           protoset[0] = NULL;
-        errorf("unrecognized protocol '%s'", buffer);
-        return PARAM_BAD_USE;
+        if(!known_proto(buffer)) {
+          errorf("unrecognized protocol '%s'", buffer);
+          return PARAM_BAD_USE;
+        }
+        warnf("protocol '%s' is not supported", buffer);
       }
     }
     if(next)

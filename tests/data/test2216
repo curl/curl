@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP GET
+HTTP proxy
+HTTP Basic auth
+followlocation
+</keywords>
+</info>
+
+<reply>
+<data crlf="headers" nocheck="yes">
+HTTP/1.1 302 go go go
+Content-Length: 0
+Location: http://user:pass@other.example/%TESTNUMBER0002
+
+</data>
+<data2 crlf="headers" nocheck="yes">
+HTTP/1.1 302 go go go
+Content-Length: 0
+Location: http://other.example/%TESTNUMBER0003
+
+</data2>
+<data3 crlf="headers">
+HTTP/1.1 200 OK
+Content-Length: 6
+
+final
+</data3>
+</reply>
+
+<client>
+<features>
+proxy
+</features>
+<server>
+http
+</server>
+<name>
+Redirect-supplied URL userinfo on non-initial origin not reused
+</name>
+<command>
+-x http://%HOSTIP:%HTTPPORT http://initial.example/%TESTNUMBER -L
+</command>
+</client>
+
+<verify>
+<protocol crlf="headers">
+GET http://initial.example/%TESTNUMBER HTTP/1.1
+Host: initial.example
+User-Agent: curl/%VERSION
+Accept: */*
+Proxy-Connection: Keep-Alive
+
+GET http://other.example/%TESTNUMBER0002 HTTP/1.1
+Host: other.example
+Authorization: Basic %b64[user:pass]b64%
+User-Agent: curl/%VERSION
+Accept: */*
+Proxy-Connection: Keep-Alive
+
+GET http://other.example/%TESTNUMBER0003 HTTP/1.1
+Host: other.example
+User-Agent: curl/%VERSION
+Accept: */*
+Proxy-Connection: Keep-Alive
+
+</protocol>
+</verify>
+</testcase>

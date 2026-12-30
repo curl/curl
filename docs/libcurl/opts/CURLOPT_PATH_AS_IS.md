@@ -12,6 +12,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.42.0
+Example:
+  - path-as-is.c
 ---
 
 # NAME

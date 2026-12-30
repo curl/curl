@@ -18,6 +18,8 @@ TLS-backend:
   - Schannel
   - wolfSSL
 Added-in: 7.52.0
+Example:
+  - proxy-tls-clientcert.c
 ---
 
 # NAME

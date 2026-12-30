@@ -9,14 +9,14 @@ Expect: 100-continue
 </info>
 <reply>
 # 417 means the server did not like the Expect header
-<data>
+<data nocheck="yes">
 HTTP/1.1 417 BAD swsbounce
 Date: Tue, 09 Nov 2010 14:49:00 GMT
 Server: test-server/fake
 Content-Length: 0
 
 </data>
-<data1>
+<data1 nocheck="yes">
 HTTP/1.1 200 OK
 Date: Tue, 09 Nov 2010 14:49:00 GMT
 Server: test-server/fake
@@ -24,19 +24,6 @@ Content-Length: 10
 
 blablabla
 </data1>
-<datacheck>
-HTTP/1.1 417 BAD swsbounce
-Date: Tue, 09 Nov 2010 14:49:00 GMT
-Server: test-server/fake
-Content-Length: 0
-
-HTTP/1.1 200 OK
-Date: Tue, 09 Nov 2010 14:49:00 GMT
-Server: test-server/fake
-Content-Length: 10
-
-blablabla
-</datacheck>
 <servercmd>
 no-expect
 </servercmd>
@@ -53,7 +40,7 @@ http
 HTTP PUT with Expect: 100-continue and 417 response
 </name>
 <command>
-http://%HOSTIP:%HTTPPORT/we/want/%TESTNUMBER -T %LOGDIR/test%TESTNUMBER.txt --expect100-timeout 99
+http://%HOSTIP:%HTTPPORT/we/want/%TESTNUMBER -T %LOGDIR/test%TESTNUMBER.txt --expect100-timeout 99 -w "%{num_connects}\n"
 </command>
 # 1053700 x 'x', large enough to invoke the 100-continue behaviour
 <file name="%LOGDIR/test%TESTNUMBER.txt">
@@ -78,5 +65,21 @@ Content-Length: 1053701
 
 %repeat[1053700 x x]%
 </protocol>
+# The body announced in the first request is never sent, so the retry must
+# not reuse that connection: expect two connects.
+<stdout>
+HTTP/1.1 417 BAD swsbounce
+Date: Tue, 09 Nov 2010 14:49:00 GMT
+Server: test-server/fake
+Content-Length: 0
+
+HTTP/1.1 200 OK
+Date: Tue, 09 Nov 2010 14:49:00 GMT
+Server: test-server/fake
+Content-Length: 10
+
+blablabla
+2
+</stdout>
 </verify>
 </testcase>

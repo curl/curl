@@ -11,6 +11,8 @@ See-also:
   - CURLOPT_PROTOCOLS_STR (3)
   - CURLOPT_USE_SSL (3)
 Added-in: 7.16.1
+Example:
+  - ftp-ssl-auth.c
 ---
 
 # NAME

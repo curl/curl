@@ -11,6 +11,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.80.0
+Example:
+  - prereq.c
 ---
 
 # NAME
@@ -59,6 +61,7 @@ int main(void)
   CURL *curl = curl_easy_init();
   if(curl) {
     CURLcode result;
+    curl_easy_setopt(curl, CURLOPT_URL, "https://example.com");
     curl_easy_setopt(curl, CURLOPT_PREREQFUNCTION, prereq_callback);
     curl_easy_setopt(curl, CURLOPT_PREREQDATA, &prereq_data);
     result = curl_easy_perform(curl);

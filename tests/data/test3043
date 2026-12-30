@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP GET
+FILE
+Resume
+retry
+--parallel
+</keywords>
+</info>
+
+<reply>
+# Close before the last two bytes to trigger a resumed retry.
+<data crlf="headers" nocheck="yes" nonewline="yes">
+HTTP/1.1 206 Partial Content swsbounce swsclose
+Content-Length: 4
+Content-Range: bytes 2-5/6
+
+cd
+</data>
+<data1 crlf="headers" nocheck="yes" nonewline="yes">
+HTTP/1.1 206 Partial Content swsclose
+Content-Length: 2
+Content-Range: bytes 4-5/6
+
+ef
+</data1>
+</reply>
+
+<client>
+<server>
+http
+file
+</server>
+<name>
+Auto-resume a file while downloading to stdout in parallel
+</name>
+<file name="%LOGDIR/out%TESTNUMBER" nonewline="yes">
+ab
+</file>
+<file1 name="%LOGDIR/in%TESTNUMBER" nonewline="yes">
+012345
+</file1>
+<command option="no-output,no-include">
+--parallel -C - --retry 1 --retry-all-errors -o %LOGDIR/out%TESTNUMBER http://%HOSTIP:%HTTPPORT/%TESTNUMBER -o - file://localhost%FILE_PWD/%LOGDIR/in%TESTNUMBER
+</command>
+</client>
+
+<verify>
+<protocol crlf="headers">
+GET /%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+Range: bytes=2-
+User-Agent: curl/%VERSION
+Accept: */*
+
+GET /%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+Range: bytes=4-
+User-Agent: curl/%VERSION
+Accept: */*
+
+</protocol>
+<file name="%LOGDIR/out%TESTNUMBER" nonewline="yes">
+abcdef
+</file>
+<stdout nonewline="yes">
+012345
+</stdout>
+</verify>
+</testcase>

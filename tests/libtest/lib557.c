@@ -941,6 +941,14 @@ static int test_width_precision(void)
      strspn(&larger[10], "0") != 398 || strcmp(&larger[408], "ab"))
     errors++;
 
+  /* a precision given as only a period means precision zero */
+  curl_msnprintf(larger, sizeof(larger), "%.f", 9.1);
+  errors += string_check(larger, "9");
+  curl_msnprintf(larger, sizeof(larger), "%.s|", "foo");
+  errors += string_check(larger, "|");
+  curl_msnprintf(larger, sizeof(larger), "%5.x", 0xab);
+  errors += string_check(larger, "   ab");
+
   return errors;
 }
 

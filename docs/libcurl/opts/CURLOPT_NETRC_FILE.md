@@ -11,6 +11,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.11.0
+Example:
+  - netrc.c
 ---
 
 # NAME

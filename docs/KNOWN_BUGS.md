@@ -25,10 +25,6 @@ instead seems to trigger a crash.
 
 See [curl issue 17626](https://github.com/curl/curl/issues/17626)
 
-## Client cert (MTLS) issues with Schannel
-
-See [curl issue 3145](https://github.com/curl/curl/issues/3145)
-
 ## Schannel TLS 1.2 handshake bug in old Windows versions
 
 In old versions of Windows such as 7 and 8.1 the Schannel TLS 1.2 handshake
@@ -36,10 +32,6 @@ implementation likely has a bug that can rarely cause the key exchange to
 fail, resulting in error SEC_E_BUFFER_TOO_SMALL or SEC_E_MESSAGE_ALTERED.
 
 [curl issue 5488](https://github.com/curl/curl/issues/5488)
-
-## mbedTLS and CURLE_AGAIN handling
-
-[curl issue 15801](https://github.com/curl/curl/issues/15801)
 
 ## Native CA roots incomplete on Windows with OpenSSL (or fork)
 
@@ -241,17 +233,6 @@ When doing an operation over FTP that requires the `ACCT` command (but not when
 logging in), the operation fails since libcurl does not detect this and thus
 fails to issue the correct command: https://curl.se/bug/view.cgi?id=635
 
-## FTPS server compatibility on Windows with Schannel
-
-FTPS is not widely used with the Schannel TLS backend and so there may be more
-bugs compared to other TLS backends such as OpenSSL. In the past users have
-reported hanging and failed connections. It is likely some changes to curl
-since then fixed the issues. None of the reported issues can be reproduced any
-longer.
-
-If you encounter an issue connecting to your server via FTPS with the latest
-curl and Schannel then please search for open issues or file a new issue.
-
 # SFTP and SCP
 
 ## SFTP does not do `CURLOPT_POSTQUOTE` correct
@@ -262,13 +243,6 @@ and instead the connection is canceled (the operation is considered done)
 prematurely. There is a half-baked (busy-looping) patch provided in the bug
 report but it cannot be accepted as-is. See
 https://curl.se/bug/view.cgi?id=748
-
-## Remote recursive folder creation with SFTP
-
-On this servers, the curl fails to create directories on the remote server
-even when the `CURLOPT_FTP_CREATE_MISSING_DIRS` option is set.
-
-See [curl issue 5204](https://github.com/curl/curl/issues/5204)
 
 ## libssh blocking and infinite loop problem
 
@@ -292,22 +266,6 @@ Running SCP and SFTP tests on Cygwin makes this warning message appear.
 [curl issue 11244](https://github.com/curl/curl/issues/11244)
 
 # Connection
-
-## `--interface` with link-scoped IPv6 address
-
-When you give the `--interface` option telling curl to use a specific
-interface for its outgoing traffic in combination with an IPv6 address in the
-URL that uses a link-local scope, curl might pick the wrong address from the
-named interface and the subsequent transfer fails.
-
-Example command line:
-
-    curl --interface eth0 'http://[fe80:928d:xxff:fexx:xxxx]/'
-
-The fact that the given IP address is link-scoped should probably be used as
-input to somehow make curl make a better choice for this.
-
-[curl issue 14782](https://github.com/curl/curl/issues/14782)
 
 ## Does not acknowledge getaddrinfo sorting policy
 
@@ -337,12 +295,6 @@ communication.
 See [curl issue 19825](https://github.com/curl/curl/issues/19825)
 
 # Internals
-
-## GSSAPI library name + version is missing in `curl_version_info()`
-
-The struct needs to be expanded and code added to store this info.
-
-See [curl issue 13492](https://github.com/curl/curl/issues/13492)
 
 ## HTTP test server 'connection-monitor' problems
 
@@ -387,36 +339,6 @@ See [curl issue 15472](https://github.com/curl/curl/issues/15472)
 
 # LDAP
 
-## OpenLDAP hangs after returning results
-
-By configuration defaults, OpenLDAP automatically chase referrals on secondary
-socket descriptors. The OpenLDAP backend is asynchronous and thus should
-monitor all socket descriptors involved. Currently, these secondary
-descriptors are not monitored, causing OpenLDAP library to never receive data
-from them.
-
-As a temporary workaround, disable referrals chasing by configuration.
-
-The fix is not easy: proper automatic referrals chasing requires a synchronous
-bind callback and monitoring an arbitrary number of socket descriptors for a
-single easy handle (currently limited to 5).
-
-Generic LDAP is synchronous: OK.
-
-See [curl issue 622](https://github.com/curl/curl/issues/622) and
-https://curl.se/mail/lib-2016-01/0101.html
-
-## LDAP on Windows does authentication wrong?
-
-[curl issue 3116](https://github.com/curl/curl/issues/3116)
-
-## LDAP on Windows does not work
-
-A simple curl command line getting `ldap://ldap.forumsys.com` returns an error
-that says `no memory` !
-
-[curl issue 4261](https://github.com/curl/curl/issues/4261)
-
 ## LDAPS requests to Active Directory server hang
 
 [curl issue 9580](https://github.com/curl/curl/issues/9580)
@@ -427,14 +349,6 @@ that says `no memory` !
 
 It probably does not happen too easily because of how slow and infrequent
 sends are normally performed.
-
-## Trying local ports fails on Windows
-
-This makes `--local-port [range]` to not work since curl cannot properly
-detect if a port is already in use, so it tries the first port, uses that and
-then subsequently fails anyway if that was actually in use.
-
-[curl issue 8112](https://github.com/curl/curl/issues/8112)
 
 # HTTP/2
 

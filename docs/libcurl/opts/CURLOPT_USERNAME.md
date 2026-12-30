@@ -12,6 +12,12 @@ See-also:
 Protocol:
   - All
 Added-in: 7.19.1
+Example:
+  - imap-fetch.c
+  - imap-tls.c
+  - pop3-retr.c
+  - smtp-ssl.c
+  - smtp-tls.c
 ---
 
 # NAME
@@ -42,7 +48,7 @@ Kerberos Ticket. If you do not then the initial part of the authentication
 handshake may fail.
 
 To include the domain name use either Down-Level Logon Name or UPN (User
-Principal Name) formats. For example, **EXAMPLE\user** and
+Principal Name) formats. For example, **EXAMPLE\\user** and
 **user@example.com** respectively.
 
 Some HTTP servers (on Windows) support inclusion of the domain for Basic

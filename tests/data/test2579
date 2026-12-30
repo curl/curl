@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+SMTP
+MIME
+libtest
+slow
+</keywords>
+</info>
+
+<reply>
+</reply>
+
+<client>
+<features>
+Mime
+</features>
+<server>
+smtp
+</server>
+
+<name>
+SMTP slow upload with short response timeout
+</name>
+<command>
+smtp://%HOSTIP:%SMTPPORT/%TESTNUMBER
+</command>
+</client>
+
+<verify>
+<protocol crlf="yes">
+EHLO %TESTNUMBER
+MAIL FROM:%LTsomebody@example.com%GT
+RCPT TO:%LTsomeone@example.com%GT
+DATA
+QUIT
+</protocol>
+<limits>
+Maximum allocated: 1150000
+</limits>
+</verify>
+</testcase>

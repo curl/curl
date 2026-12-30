@@ -156,6 +156,26 @@ static void get_categories_list(unsigned int width)
 
 #ifdef USE_MANUAL
 
+static const struct LongShort *findhelpopt(const char *name)
+{
+  static const struct {
+    const char *alias;
+    const char *documented;
+  } names[] = {
+    { "eprt", "disable-eprt" },
+    { "epsv", "disable-epsv" },
+    { "ftp-ssl", "ssl" },
+    { "ftp-ssl-reqd", "ssl-reqd" },
+    { "include", "show-headers" }
+  };
+  size_t i;
+  for(i = 0; i < CURL_ARRAYSIZE(names); i++) {
+    if(!strcmp(name, names[i].alias))
+      return findlongopt(names[i].documented);
+  }
+  return findlongopt(name);
+}
+
 void inithelpscan(struct scan_ctx *ctx,
                   const char *trigger,
                   const char *arg,
@@ -263,7 +283,7 @@ void tool_help(const char *category)
         lookup += 3;
         noflagged = TRUE;
       }
-      a = findlongopt(lookup);
+      a = findhelpopt(lookup);
       if(a && noflagged && (ARGTYPE(a->desc) != ARG_BOOL))
         /* a --no- prefix for a non-boolean is not specifying a proper
            option */
@@ -279,10 +299,11 @@ void tool_help(const char *category)
       char cmdbuf[80];
       if(a->letter != ' ')
         curl_msnprintf(cmdbuf, sizeof(cmdbuf), "\n    -%c, --", a->letter);
-      else if(a->desc & ARG_NO)
-        curl_msnprintf(cmdbuf, sizeof(cmdbuf), "\n    --no-%s", a->lname);
+      else if(ARGTYPE(a->desc) == ARG_BOOL)
+        curl_msnprintf(cmdbuf, sizeof(cmdbuf), "\n    --%s%s\n",
+                       (a->desc & ARG_NO) ? "no-" : "", a->lname);
       else
-        curl_msnprintf(cmdbuf, sizeof(cmdbuf), "\n    %s", category);
+        curl_msnprintf(cmdbuf, sizeof(cmdbuf), "\n    --%s", a->lname);
       if(a->cmd == C_XATTR)
         /* this is the last option, which then ends when FILES starts */
         showhelp("\nALL OPTIONS\n", cmdbuf, "\nFILES");

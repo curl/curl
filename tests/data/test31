@@ -18,9 +18,11 @@ Server: test-server/fake%CR
 Content-Length: 4%CR
 Content-Type: text/html%CR
 Funny-head: yesyes%CR
+Set-Cookie: badpath=yes; path=slashless
 Set-Cookie:
 Set-Cookie: ;
 Set-Cookie: blankdomain%TAB=sure; domain=; path=/
+Set-Cookie: invalid=max; max-age=bb;
 Set-Cookie: foobar=name; domain=anything.com; path=/ ; secure%CR
 Set-Cookie:ismatch=this  ; domain=test31.curl; path=/silly/%CR
 Set-Cookie:ISMATCH=this  ; domain=test31.curl; path=/silly/%CR
@@ -63,6 +65,8 @@ Set-Cookie: novalue; domain=reallysilly%CR
 Set-Cookie: test=yes; domain=foo.com; expires=Sat Feb 2 11:56:27 GMT 2030%CR
 Set-Cookie: test2=yes; domain=se; expires=Sat Feb 2 11:56:27 GMT 2030%CR
 %endif
+Set-Cookie: lastexp=yes; expires=Thu, 01 Jan 1970 00:00:10 GMT; expires=Fri Feb 13 11:56:27 GMT 2037; expires=bad%CR
+Set-Cookie: maxagewins=yes; max-age=99999999; expires=Thu, 01 Jan 1970 00:00:10 GMT%CR
 Set-Cookie: magic=yessir; path=/silly/; HttpOnly%CR
 Set-Cookie: blexp=yesyes; domain=test31.curl; domain=test31.curl; expiry=totally bad;%CR
 Set-Cookie: partialip=nono; domain=.0.0.1;%CR
@@ -118,6 +122,8 @@ test31.curl	FALSE	/we/want	FALSE	0	withspaces2	before equals
 test31.curl	FALSE	/we/want	FALSE	0	withspaces	yes  within and around
 .test31.curl	TRUE	/we/want	FALSE	0	blexp	yesyes
 #HttpOnly_test31.curl	FALSE	/silly	FALSE	0	magic	yessir
+test31.curl	FALSE	/we/want	FALSE	%days[400]	maxagewins	yes
+test31.curl	FALSE	/we/want	FALSE	%days[400]	lastexp	yes
 test31.curl	FALSE	/we/want	FALSE	%days[400]	nodomain	value
 .test31.curl	TRUE	/	FALSE	0	partmatch	present
 #HttpOnly_.test31.curl	TRUE	/p4	FALSE	0	httponly	myvalue1
@@ -128,7 +134,9 @@ test31.curl	FALSE	/we/want	FALSE	%days[400]	nodomain	value
 .test31.curl	TRUE	/overwrite	FALSE	0	overwrite	this2
 .test31.curl	TRUE	/silly	FALSE	0	ISMATCH	this
 .test31.curl	TRUE	/silly	FALSE	0	ismatch	this
+test31.curl	FALSE	/we/want	FALSE	0	invalid	max
 test31.curl	FALSE	/	FALSE	0	blankdomain	sure
+test31.curl	FALSE	/we/want	FALSE	0	badpath	yes
 </file>
 </verify>
 </testcase>

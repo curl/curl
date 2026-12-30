@@ -191,7 +191,7 @@ DICT:
       - changed-files:
           - any-glob-to-all-files: "{\
               lib/dict.*,\
-              tests/dictserver.py\
+              tests/dictserver.pl\
               }"
 
 documentation:

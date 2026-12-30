@@ -12,12 +12,17 @@ mark the beginning and the end of all sections, and each label must be written
 in its own line. Comments are either XML-style (enclosed with `<!--` and
 `-->`) or shell script style (beginning with `#`) and must appear on their own
 lines and not alongside actual test data. Test data files are syntactically
-valid XML; lack of support for character entities is a big difference but macros
-like %CR fill that particular role here.
+valid XML; lack of support for character entities is a big difference but
+macros like `%CR` fill that particular role here.
 
 Each test case source exists as a file matching the format
 `tests/data/testNUM`, where `NUM` is the unique test number, and must begin
 with a `testcase` tag, which encompasses the remainder of the file.
+
+When creating a new test, pick a random number to reduce the risk of anyone
+else using the same test number at the same time. We offer the
+`./scripts/testnum` script to help with this. This script can also optionally
+provide a set of available consecutive numbers.
 
 # Preprocessing
 
@@ -148,6 +153,22 @@ like:
 
 Nested conditions are supported.
 
+## For loop
+
+In order to repeat a section multiple times, `%for` can be used. It iterates
+from the start number to the end number (inclusive), counting down if the
+start number is greater than the end number. The provided variable name
+(letters, digits, and underscores, starting with a letter or underscore) can
+be used as `%name` within the block to get replaced by the loop number
+whenever it is not immediately followed by a word character (`[A-Za-z0-9_]`).
+Nested `%for` loops are not supported.
+
+Example of a loop from 5 to 100 that offers `%name` for the counter:
+
+    %for name 5:100
+    repeat this %name
+    %endfor
+
 # Variables
 
 When the test is preprocessed, a range of "variables" in the test file is
@@ -167,6 +188,7 @@ Available substitute variables include:
 - `%FTPSPORT` - Port number of the FTPS server
 - `%FTPTIME2` - Timeout in seconds that should be sufficient to receive a
   response from the test FTP server
+- `%GID` - Numeric group ID of the user running the test
 - `%GOPHER6PORT` - IPv6 port number of the Gopher server
 - `%GOPHERPORT` - Port number of the Gopher server
 - `%GOPHERSPORT` - Port number of the Gophers server
@@ -182,6 +204,9 @@ Available substitute variables include:
 - `%HTTPUNIXPATH` - Path to the Unix socket of the HTTP server
 - `%IMAP6PORT` - IPv6 port number of the IMAP server
 - `%IMAPPORT` - Port number of the IMAP server
+- `%LDAP6PORT` - IPv6 port number of the LDAP server
+- `%LDAPPORT` - Port number of the LDAP server
+- `%LDAPSPORT` - Port number of the LDAPS server
 - `%LOGDIR` - Log directory relative to %PWD
 - `%MQTTPORT` - Port number of the MQTT server
 - `%MQTTSPORT` - Port number of the MQTTS server
@@ -193,6 +218,7 @@ Available substitute variables include:
 - `%RESOLVE` - server/resolve command
 - `%RTSP6PORT` - IPv6 port number of the RTSP server
 - `%RTSPPORT` - Port number of the RTSP server
+- `%RTSPSPORT` - Port number of the RTSPS server
 - `%SMTP6PORT` - IPv6 port number of the SMTP server
 - `%SMTPPORT` - Port number of the SMTP server
 - `%SOCKSPORT` - Port number of the SOCKS4/5 server
@@ -208,6 +234,7 @@ Available substitute variables include:
 - `%TESTNUMBER` - Number of the test case
 - `%TFTP6PORT` - IPv6 port number of the TFTP server
 - `%TFTPPORT` - Port number of the TFTP server
+- `%UID` - Numeric user ID of the user running the test
 - `%USER` - Login ID of the user running the test
 - `%VERNUM` - the version number of the tested curl (without -DEV)
 - `%VERSION` - the full version number of the tested curl
@@ -375,7 +402,8 @@ issue.
 - `DELAY [command] [secs]` - Delay responding to this command for the given
   time
 - `RETRWEIRDO` - Enable the "weirdo" RETR case when multiple response lines
-   appear at once when a file is transferred
+   appear at once when a file is transferred. With `RETRNOSIZE`, the size is
+   only in the 226 response, as in "1,234 bytes transferred"
 - `RETRNOSIZE` - Make sure the RETR response does not contain the size of the
   file
 - `RETRSIZE [size]` - Force RETR response to contain the specified size
@@ -449,6 +477,9 @@ What server(s) this test case requires/uses. Available servers:
 - `https-mtls`
 - `http-unix`
 - `imap`
+- `ldap`
+- `ldap-ipv6`
+- `ldaps`
 - `mqtt`
 - `pop3`
 - `rtsp`
@@ -488,6 +519,7 @@ Features testable here are:
 - `CharConv`
 - `codeset-utf8` - if the running codeset is UTF-8 capable.
 - `cookies`
+- `crlfile` - the TLS backend supports certificate revocation list files
 - `crypto`
 - `cygwin`
 - `Debug`
@@ -495,6 +527,7 @@ Features testable here are:
 - `DoH`
 - `getrlimit`
 - `GnuTLS`
+- `gsasl` - libgsasl is used
 - `GSS-API`
 - `h2c`
 - `headers-api`

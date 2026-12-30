@@ -852,6 +852,7 @@ static CURLcode auth_create_digest_http_message(
   }
 
   result = hash(hashbuf, hashthis, strlen(hashthis));
+  curlx_strzero(hashthis);
   curlx_free(hashthis);
   if(result)
     goto oom;
@@ -866,6 +867,7 @@ static CURLcode auth_create_digest_http_message(
     }
 
     result = hash(hashbuf, tmp, strlen(tmp));
+    curlx_strzero(tmp);
     curlx_free(tmp);
     if(result)
       goto oom;
@@ -925,7 +927,7 @@ static CURLcode auth_create_digest_http_message(
 
   if(digest->qop)
     hashthis = curl_maprintf("%s:%s:%08x:%s:%s:%s", ha1, digest->nonce,
-                             (unsigned int)digest->nc, digest->cnonce,
+                             digest->nc, digest->cnonce,
                              digest->qop, ha2);
   else
     hashthis = curl_maprintf("%s:%s:%s", ha1, digest->nonce, ha2);
@@ -936,6 +938,7 @@ static CURLcode auth_create_digest_http_message(
   }
 
   result = hash(hashbuf, hashthis, strlen(hashthis));
+  curlx_strzero(hashthis);
   curlx_free(hashthis);
   if(result)
     goto oom;
@@ -991,7 +994,7 @@ static CURLcode auth_create_digest_http_message(
                             nonce_quoted,
                             uri_quoted,
                             digest->cnonce,
-                            (unsigned int)digest->nc,
+                            digest->nc,
                             digest->qop,
                             request_digest);
 
@@ -1047,6 +1050,8 @@ static CURLcode auth_create_digest_http_message(
   result = CURLE_OK;
 
 oom:
+  curlx_memzero(hashbuf, sizeof(hashbuf));
+  curlx_memzero(ha1, sizeof(ha1));
   curlx_free(nonce_quoted);
   curlx_free(realm_quoted);
   curlx_free(uri_quoted);
@@ -1136,6 +1141,8 @@ CURLcode Curl_auth_create_digest_http_message(struct Curl_easy *data,
  */
 void Curl_auth_digest_cleanup(struct digestdata *digest)
 {
+  if(!digest)
+    return;
   Curl_peer_unlink(&digest->origin);
   Curl_creds_unlink(&digest->creds);
   curlx_safefree(digest->nonce);

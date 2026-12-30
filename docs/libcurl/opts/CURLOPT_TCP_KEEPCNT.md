@@ -11,6 +11,8 @@ See-also:
 Protocol:
   - TCP
 Added-in: 8.9.0
+Example:
+  - keepalive.c
 ---
 
 # NAME

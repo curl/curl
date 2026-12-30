@@ -251,12 +251,6 @@ $then
 $   write cvh "#ifdef CURL_DISABLE_LDAP"
 $   write cvh "#undef CURL_DISABLE_LDAP"
 $   write cvh "#endif"
-$   if .not. nossl
-$   then
-$       write cvh "#ifdef CURL_DISABLE_LDAPS"
-$       write cvh "#undef CURL_DISABLE_LDAPS"
-$       write cvh "#endif"
-$   endif
 $endif
 $write cvh "#ifdef CURL_DISABLE_LIBCURL_OPTION"
 $write cvh "#undef CURL_DISABLE_LIBCURL_OPTION"

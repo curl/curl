@@ -27,7 +27,7 @@ import logging
 import os
 import re
 from dataclasses import dataclass
-from typing import ClassVar, Dict, List
+from typing import ClassVar
 
 import pytest
 from testenv import CurlClient, Env, LocalClient
@@ -37,14 +37,14 @@ log = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class TLSDefs:
-    TLS_VERSIONS: ClassVar[List[str]] = ['TLSv1', 'TLSv1.1', 'TLSv1.2', 'TLSv1.3']
-    TLS_VERSION_IDS: ClassVar[Dict[str, int]] = {
+    TLS_VERSIONS: ClassVar[list[str]] = ['TLSv1', 'TLSv1.1', 'TLSv1.2', 'TLSv1.3']
+    TLS_VERSION_IDS: ClassVar[dict[str, int]] = {
         'TLSv1': 0x301,
         'TLSv1.1': 0x302,
         'TLSv1.2': 0x303,
         'TLSv1.3': 0x304
     }
-    CURL_ARG_MIN_VERSION_ID: ClassVar[Dict[str, int]] = {
+    CURL_ARG_MIN_VERSION_ID: ClassVar[dict[str, int]] = {
         'none': 0x0,
         'tlsv1': 0x301,
         'tlsv1.0': 0x301,
@@ -52,7 +52,7 @@ class TLSDefs:
         'tlsv1.2': 0x303,
         'tlsv1.3': 0x304,
     }
-    CURL_ARG_MAX_VERSION_ID: ClassVar[Dict[str, int]] = {
+    CURL_ARG_MAX_VERSION_ID: ClassVar[dict[str, int]] = {
         'none': 0x0,
         '1.0': 0x301,
         '1.1': 0x302,
@@ -411,6 +411,27 @@ class TestSSLUse:
                 reused_session = True
         assert reused_session, f'{r}\n{r.dump_logs()}'
 
+    # all session tickets of a QUIC connection get stored
+    @pytest.mark.skipif(condition=not Env.curl_is_debug(), reason="needs curl debug")
+    @pytest.mark.skipif(condition=not Env.curl_is_verbose(), reason="needs curl verbose strings")
+    def test_17_10b_h3_session_tickets(self, env: Env, httpd, nghttpx):
+        if not env.have_h3():
+            pytest.skip("h3 not supported")
+        if not env.curl_uses_lib('ngtcp2') or \
+           (not env.curl_uses_lib('quictls') and
+            not env.curl_uses_lib('openssl')):
+            pytest.skip("test is for ngtcp2 with OpenSSL")
+        curl = CurlClient(env=env)
+        url = f'https://{env.authority_for(env.domain1, "h3")}/data.json'
+        r = curl.http_download(urls=[url], alpn_proto='h3', extra_args=[
+            '--trace-config', 'ssls'
+        ])
+        r.check_response(count=1, http_status=200)
+        # server sends 2 tickets by default
+        added = [line for line in r.trace_lines
+                 if re.match(r'.*\[SSLS\] added session for .*h3.*', line)]
+        assert len(added) >= 2, f'{r.dump_logs()}'
+
     # use hostname server has no certificate for
     @pytest.mark.parametrize("proto", Env.http_protos())
     def test_17_11_wrong_host(self, env: Env, proto, httpd, nghttpx):
@@ -652,3 +673,29 @@ class TestSSLUse:
         r = curl.http_get(url=url, alpn_proto=proto)
         # CURLE_PEER_FAILED_VERIFICATION
         assert r.exit_code == 60, f'{r.dump_logs()}'
+
+    # The server asks for a client certificate on one location only. For
+    # TLSv1.2 it does that with a renegotiation after it has read the
+    # request. Both OpenSSL and GnuTLS disable renegotiation and refuse it.
+    def test_17_26_tls12_renegotiate(self, env: Env, httpd, configures_httpd):
+        if not env.curl_uses_any_libs(['openssl', 'gnutls']):
+            pytest.skip("renegotiation test only for OpenSSL and GnuTLS")
+        httpd.reset_config()
+        httpd.set_extra_config(env.domain1, lines=[
+            '<Location /data.json>',
+            '  SSLVerifyClient optional_no_ca',
+            '</Location>',
+        ])
+        httpd.reload_if_config_changed()
+        curl = CurlClient(env=env)
+        url = f'https://{env.authority_for(env.domain1, "http/1.1")}/data.json'
+        r = curl.http_get(url=url, alpn_proto='http/1.1',
+                          extra_args=['--tls-max', '1.2'])
+        if env.curl_uses_lib('gnutls'):
+            # CURLE_RECV_ERROR: GnuTLS disables TLS renegotiation
+            assert r.exit_code == 56, f'{r.dump_logs()}'
+        else:
+            # OpenSSL sends a no_renegotiation alert and refuses to renegotiate
+            assert r.exit_code == 56 or (
+                r.exit_code == 0 and r.response['status'] == 403
+            ), f'{r.dump_logs()}'

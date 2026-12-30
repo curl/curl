@@ -22,33 +22,6 @@ We estimate that barely any libcurl users still use this feature.
 
 HTTP/2 Server Push gets removed in March 2027.
 
-## Common Name support in TLS certificates for OpenSSL
-
-The Common Name, (`CN`) field is deprecated since RFC 2818. It was downgraded
-to a SHOULD in RFC 6125 and finally removed in RFC 9525. Browsers have not
-supported this field since 2012.
-
-In the release after 8.23.0 curl removes support for this field in code we
-control - which primarily means in the OpenSSL (and forks) backend. The other
-TLS libraries provide their own functions for verification.
-
-Pending PR: https://github.com/curl/curl/pull/22845
-
-## mbedTLS
-
-The mbedTLS team has
-[announced](https://lists.trustedfirmware.org/archives/list/mbed-tls@lists.trustedfirmware.org/thread/YPIGCB7WN6GCHOGEGKOJXUYAP7OK527W/)
-they plan to cease their involvement in development and maintenance from April
-2027.
-
-Maintaining and developing a TLS library is a major undertaking, and there are
-many existing and capable alternatives already. We do not expect there to
-appear a new maintainer team for mbedTLS when this time comes, so come April
-2027 anything building with and relying on mbedTLS starts to deteriorate.
-
-Provided there is not a believable maintainer team at that point, we drop
-support for mbedTLS from curl in May 2027.
-
 ## Past removals
 
 - axTLS (removed in 7.63.0)
@@ -81,3 +54,4 @@ support for mbedTLS from curl in May 2027.
 - SMB support (removed in 8.23.0)
 - NTLM (removed in 8.24.0)
 - Local crypto implementations (removed in 8.24.0)
+- Common Name support in TLS certificates for OpenSSL (8.24.0)

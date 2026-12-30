@@ -129,6 +129,7 @@ struct h2_stream_ctx {
   curl_off_t xfer_id;  /* transfer `id` owning this stream */
   curl_off_t nrcvd_data;  /* number of DATA bytes received */
 
+  struct http_priority prio; /* priority information */
   char **push_headers;       /* allocated array */
   size_t push_headers_used;  /* number of entries filled in */
   size_t push_headers_alloc; /* number of entries allocated */
@@ -276,6 +277,7 @@ static struct h2_stream_ctx *h2_stream_ctx_create(struct cf_h2_ctx *ctx,
   Curl_h1_req_parse_init(&stream->h1, H1_PARSE_DEFAULT_MAX_LINE_LEN);
   Curl_dynhds_init(&stream->resp_trailers,
                    MAX_HTTP_RESP_HEADER_COUNT, DYN_HTTP_REQUEST);
+  Curl_http_prio_init(&stream->prio);
   stream->bodystarted = FALSE;
   stream->status_code = -1;
   stream->closed = FALSE;
@@ -331,6 +333,9 @@ static CURLcode cf_h2_update_local_win(struct Curl_cfilter *cf,
   struct cf_h2_ctx *ctx = cf->ctx;
   int32_t dwsize;
   int rv;
+
+  if(stream->id <= 0 || stream->closed)
+    return CURLE_OK;
 
   dwsize = (stream->write_paused || stream->xfer_result) ?
            0 : cf_h2_get_desired_local_win(cf, data);
@@ -465,7 +470,7 @@ static void http2_data_done(struct Curl_cfilter *cf, struct Curl_easy *data)
       flush_egress = TRUE;
     }
 
-    if(flush_egress) {
+    if(flush_egress && !Curl_ngh2_in_session(&ctx->ngh2)) {
       (void)Curl_ngh2_session_send(&ctx->ngh2);
       (void)nw_out_flush(cf, data);
     }
@@ -733,6 +738,7 @@ static struct Curl_easy *h2_duphandle(struct Curl_cfilter *cf,
     http2_data_setup(cf, second, &second_stream);
     second->state.weight = data->state.weight;
     Curl_peer_link(&second->state.initial_origin, data->state.initial_origin);
+    Curl_peer_link(&second->state.origin, data->state.origin);
     if(data->share)
       (void)Curl_share_easy_link(second, data->share);
     /* Never retry this request should it fail */
@@ -975,7 +981,7 @@ static void h2_xfer_write_resp(struct Curl_cfilter *cf,
                 "RST-ing stream",
                 stream->id, (int)stream->xfer_result, blen);
     Curl_ngh2_submit_rst_stream(
-      &ctx->ngh2, 0, stream->id, (uint32_t)NGHTTP2_ERR_CALLBACK_FAILURE);
+      &ctx->ngh2, 0, stream->id, NGHTTP2_PROTOCOL_ERROR);
   }
   else if(!stream->write_paused && Curl_xfer_write_is_paused(data)) {
     CURL_TRC_CF(data, cf, "[%d] stream output paused", stream->id);
@@ -1071,11 +1077,11 @@ static CURLcode on_stream_frame(struct Curl_cfilter *cf,
     Curl_multi_mark_dirty(data);
     break;
   case NGHTTP2_WINDOW_UPDATE:
-    if(CURL_REQ_WANT_SEND(data) && Curl_bufq_is_empty(&stream->sendbuf)) {
-      /* need more data, force processing of transfer */
+    if(Curl_req_want_send(data)) {
+      /* need more data or a flush, force processing of transfer */
       Curl_multi_mark_dirty(data);
     }
-    else if(!Curl_bufq_is_empty(&stream->sendbuf)) {
+    if(!Curl_bufq_is_empty(&stream->sendbuf)) {
       /* resume the potentially suspended stream */
       if(Curl_ngh2_is_fatal(&ctx->ngh2,
            Curl_ngh2_session_resume_data(&ctx->ngh2, stream->id)))
@@ -1087,8 +1093,9 @@ static CURLcode on_stream_frame(struct Curl_cfilter *cf,
   }
 
   if(frame->hd.flags & NGHTTP2_FLAG_END_STREAM) {
-    if(!stream->closed && !stream->body_eos &&
-       ((stream->status_code >= 400) || (stream->status_code < 200))) {
+    if(!stream->closed &&
+       ((stream->status_code >= 300) || (stream->status_code < 200)) &&
+       !Curl_ngh2_session_get_stream_local_close(&ctx->ngh2, stream->id)) {
       /* The server did not give us a positive response and we are not
        * done uploading the request body. We need to stop doing that and
        * also inform the server that we aborted our side. */
@@ -1203,6 +1210,18 @@ static int on_frame_send(nghttp2_session *session, const nghttp2_frame *frame,
 }
 #endif /* CURLVERBOSE */
 
+static bool h2_wake_upload(uint32_t mid, void *ptr, void *userp)
+{
+  struct Curl_cfilter *cf = userp;
+  struct h2_stream_ctx *stream = ptr;
+  struct Curl_easy *data = cf_h2_get_stream_xfer(cf, stream->id, NULL);
+
+  (void)mid;
+  if(data && Curl_req_want_send(data))
+    Curl_multi_mark_dirty(data);
+  return TRUE;
+}
+
 static int on_frame_recv(nghttp2_session *session, const nghttp2_frame *frame,
                          void *userp)
 {
@@ -1265,6 +1284,12 @@ static int on_frame_recv(nghttp2_session *session, const nghttp2_frame *frame,
               ctx->goaway_error, ctx->remote_max_sid);
         Curl_multi_connchanged(data->multi);
       }
+      break;
+    case NGHTTP2_WINDOW_UPDATE:
+      /* It was used up, so none of the uploads were polling for writes */
+      if(Curl_ngh2_session_get_remote_window_size(&ctx->ngh2) ==
+         frame->window_update.window_size_increment)
+        Curl_u32_ptrset_visit(&ctx->streams, h2_wake_upload, cf);
       break;
     default:
       break;
@@ -1386,6 +1411,9 @@ static int on_stream_close(nghttp2_session *session, int32_t stream_id,
     return NGHTTP2_ERR_CALLBACK_FAILURE;
   }
 
+  /* Our own RST after a complete response must not fail the transfer */
+  if(stream->closed && !stream->reset && !stream->reset_by_server)
+    error_code = NGHTTP2_NO_ERROR;
   stream->closed = TRUE;
   stream->error = error_code;
   if(stream->error) {
@@ -1778,9 +1806,6 @@ static CURLcode http2_handle_stream_close(struct Curl_cfilter *cf,
                                  curlx_dyn_ptr(&dbuf), curlx_dyn_len(&dbuf));
       if(result)
         break;
-      result = Curl_bump_headersize(data, curlx_dyn_len(&dbuf), FALSE);
-      if(result)
-        break;
     }
     curlx_dyn_free(&dbuf);
     if(result)
@@ -1795,34 +1820,6 @@ out:
   return result;
 }
 
-static int sweight_wanted(const struct Curl_easy *data)
-{
-  /* 0 weight is not set by user and we take the nghttp2 default one */
-  return data->set.weight ?
-    data->set.weight : NGHTTP2_DEFAULT_WEIGHT;
-}
-
-static int sweight_in_effect(const struct Curl_easy *data)
-{
-  /* 0 weight is not set by user and we take the nghttp2 default one */
-  return data->state.weight ?
-    data->state.weight : NGHTTP2_DEFAULT_WEIGHT;
-}
-
-/*
- * h2_pri_spec() fills in the pri_spec struct, used by nghttp2 to send weight
- * and dependency to the peer. It also stores the updated values in the state
- * struct.
- */
-
-static void h2_pri_spec(struct Curl_easy *data,
-                        nghttp2_priority_spec *pri_spec)
-{
-  int prio = data->set.weight;
-  nghttp2_priority_spec_init(pri_spec, 0, sweight_wanted(data), FALSE);
-  data->state.weight = prio;
-}
-
 /*
  * Check if there is been an update in the priority /
  * dependency settings and if so it submits a PRIORITY frame with the updated
@@ -1835,29 +1832,11 @@ static CURLcode h2_progress_egress(struct Curl_cfilter *cf,
   struct cf_h2_ctx *ctx = cf->ctx;
   int rv = 0;
 
-  if(sweight_wanted(data) != sweight_in_effect(data)) {
-    struct h2_stream_ctx *stream = H2_STREAM_CTX(ctx, data);
-    if(stream && stream->id > 0 &&
-       (sweight_wanted(data) != sweight_in_effect(data))) {
-      /* send new weight and/or dependency */
-      nghttp2_priority_spec pri_spec;
-
-      h2_pri_spec(data, &pri_spec);
-      CURL_TRC_CF(data, cf, "[%d] Queuing PRIORITY", stream->id);
-      DEBUGASSERT(stream->id != -1);
-      rv = Curl_ngh2_submit_priority(
-        &ctx->ngh2, NGHTTP2_FLAG_NONE, stream->id, &pri_spec);
-      if(rv)
-        goto out;
-    }
-  }
-
   ctx->nw_out_blocked = 0;
   while(!rv && !ctx->nw_out_blocked &&
         Curl_ngh2_session_want_write(&ctx->ngh2))
     rv = Curl_ngh2_session_send(&ctx->ngh2);
 
-out:
   if(Curl_ngh2_is_fatal(&ctx->ngh2, rv)) {
     VERBOSE(rv = Curl_ngh2_fatal(&ctx->ngh2));
     CURL_TRC_CF(data, cf, "nghttp2_session_send error (%s)%d",
@@ -2044,7 +2023,7 @@ out:
     /* pending data to send, need to be called again. Ideally, we
      * monitor the socket for POLLOUT, but when not SENDING
      * any more, we force processing of the transfer. */
-    if(!CURL_REQ_WANT_SEND(data))
+    if(!Curl_req_want_send(data))
       Curl_multi_mark_dirty(data);
   }
   else if(r2 && (result == CURLE_AGAIN)) {
@@ -2116,6 +2095,65 @@ static CURLcode cf_h2_body_send(struct Curl_cfilter *cf,
   return CURLE_OK;
 }
 
+static CURLcode cf_h2_prio_changed(struct Curl_cfilter *cf,
+                                   struct Curl_easy *data)
+{
+  struct cf_h2_ctx *ctx = cf->ctx;
+  struct h2_stream_ctx *stream = H2_STREAM_CTX(ctx, data);
+  int rv = 0;
+  bool changed = FALSE;
+
+  if(!Curl_ngh2_valid(&ctx->ngh2) || !stream || (stream->id <= 0))
+    /* Someone may change the priority of a stream we no longer have or
+     * never had. */
+    return CURLE_OK;
+
+  if(data->set.priority.rfc7540 != stream->prio.rfc7540) {
+    nghttp2_priority_spec pri_spec;
+
+    changed = TRUE;
+    stream->prio.rfc7540 = data->set.priority.rfc7540;
+    nghttp2_priority_spec_init(&pri_spec, 0, stream->prio.rfc7540, FALSE);
+
+    rv = Curl_ngh2_submit_priority(&ctx->ngh2, NGHTTP2_FLAG_NONE,
+                                   stream->id, &pri_spec);
+    if(rv) {
+      CURL_TRC_CF(data, cf, "submit_priority() failed: %s(%d)",
+                  nghttp2_strerror(rv), rv);
+      return CURLE_SEND_ERROR;
+    }
+    CURL_TRC_CF(data, cf, "[%d] sending PRIORITY, rfc7540 weight=%u",
+                stream->id, stream->prio.rfc7540);
+  }
+
+#if NGHTTP2_HAS_PRIORITY_UPDATE
+  if(data->set.priority.rfc9218 != stream->prio.rfc9218) {
+    char buf[128];
+    size_t len;
+
+    changed = TRUE;
+    stream->prio.rfc9218 = data->set.priority.rfc9218;
+    len = Curl_http_prio_hd_val(&stream->prio, buf, sizeof(buf));
+    rv = Curl_ngh2_submit_priority_update(&ctx->ngh2, NGHTTP2_FLAG_NONE,
+                                          stream->id,
+                                          (const uint8_t *)buf, len);
+    if(rv) {
+      CURL_TRC_CF(data, cf, "submit_priority_update() failed: %s(%d)",
+                  nghttp2_strerror(rv), rv);
+      return CURLE_SEND_ERROR;
+    }
+    CURL_TRC_CF(data, cf, "[%d] sending PRIORITY, '%.*s'",
+                stream->id, (int)len, buf);
+  }
+#endif
+  if(changed) {
+    Curl_multi_mark_dirty(data);
+    if(data->multi && Curl_update_timer(data->multi))
+      return CURLE_ABORTED_BY_CALLBACK;
+  }
+  return CURLE_OK;
+}
+
 static CURLcode h2_submit(struct h2_stream_ctx **pstream,
                           struct Curl_cfilter *cf, struct Curl_easy *data,
                           const uint8_t *buf, size_t len,
@@ -2167,7 +2205,6 @@ static CURLcode h2_submit(struct h2_stream_ctx **pstream,
     goto out;
   }
 
-  h2_pri_spec(data, &pri_spec);
   if(!Curl_ngh2_session_check_request_allowed(&ctx->ngh2))
     CURL_TRC_CF(data, cf, "send request NOT allowed (via nghttp2)");
 
@@ -2179,6 +2216,8 @@ static CURLcode h2_submit(struct h2_stream_ctx **pstream,
     if(result)
       goto out;
   }
+  stream->prio.rfc7540 = data->set.priority.rfc7540;
+  nghttp2_priority_spec_init(&pri_spec, 0, stream->prio.rfc7540, FALSE);
 
   switch(data->state.httpreq) {
   case HTTPREQ_POST:
@@ -2229,6 +2268,10 @@ static CURLcode h2_submit(struct h2_stream_ctx **pstream,
 
   body = (const char *)buf + *pnwritten;
   bodylen = len - *pnwritten;
+
+  result = cf_h2_prio_changed(cf, data);
+  if(result)
+    goto out;
 
   if(bodylen || eos) {
     size_t n;
@@ -2400,17 +2443,16 @@ static CURLcode cf_h2_adjust_pollset(struct Curl_cfilter *cf,
   Curl_pollset_check(data, ps, sock, &want_recv, &want_send);
   if(want_recv || want_send) {
     struct h2_stream_ctx *stream = H2_STREAM_CTX(ctx, data);
-    bool c_exhaust, s_exhaust;
+    bool exhausted;
 
     CF_DATA_SAVE(save, cf, data);
-    c_exhaust = want_send &&
-                !Curl_ngh2_session_get_remote_window_size(&ctx->ngh2);
-    s_exhaust = want_send && stream && stream->id >= 0 &&
-                !Curl_ngh2_session_get_stream_remote_window_size(
-                  &ctx->ngh2, stream->id);
-    want_recv = (want_recv || c_exhaust || s_exhaust);
-    want_send = (!s_exhaust && want_send) ||
-                (!c_exhaust && Curl_ngh2_session_want_write(&ctx->ngh2)) ||
+    exhausted = want_send && stream && stream->id >= 0 && !stream->closed &&
+                (!Curl_ngh2_session_get_remote_window_size(&ctx->ngh2) ||
+                 !Curl_ngh2_session_get_stream_remote_window_size(
+                   &ctx->ngh2, stream->id));
+    want_recv = want_recv || exhausted;
+    want_send = (want_send && !exhausted) ||
+                Curl_ngh2_session_want_write(&ctx->ngh2) ||
                 !Curl_bufq_is_empty(&ctx->outbufq);
 
     result = Curl_pollset_set(data, ps, sock, want_recv, want_send);
@@ -2509,8 +2551,13 @@ static CURLcode cf_h2_ctx_open(struct Curl_cfilter *cf,
     if(rc) {
       infof(data, "http/2: failed to set user_data for stream %d",
             stream->id);
-      DEBUGASSERT(0);
+      result = CURLE_FAILED_INIT;
+      goto out;
     }
+
+    result = cf_h2_prio_changed(cf, data);
+    if(result)
+      goto out;
     CURL_TRC_CF(data, cf, "created session via Upgrade");
   }
   else {
@@ -2679,8 +2726,11 @@ static CURLcode http2_data_pause(struct Curl_cfilter *cf,
     if(result)
       return result;
 
-    /* attempt to send the window update */
-    (void)h2_progress_egress(cf, data);
+    /* Attempt to send the window update, unless we are currently inside
+     * nghttp2 processing (e.g. a callback invoked curl_easy_pause()), in
+     * which case egress will run once the active nghttp2 call returns. */
+    if(!Curl_ngh2_in_session(&ctx->ngh2))
+      (void)h2_progress_egress(cf, data);
 
     if(!pause) {
       /* Unpausing a h2 transfer, requires it to be run again. The server
@@ -2721,6 +2771,9 @@ static CURLcode cf_h2_cntrl(struct Curl_cfilter *cf,
   case CF_CTRL_CONN_INFO_UPDATE:
     if(cf->connected)
       Curl_conn_set_multiplex(cf->chain, 20);
+    break;
+  case CF_CTRL_DATA_PRIO_CHANGED:
+    result = cf_h2_prio_changed(cf, data);
     break;
   default:
     break;

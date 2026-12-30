@@ -11,6 +11,12 @@ See-also:
 Protocol:
   - All
 Added-in: 7.10.3
+Example:
+  - 10-at-a-time.c
+  - crawler.c
+  - ephiperfifo.c
+  - multi-event.c
+  - multi-uv.c
 ---
 
 # NAME

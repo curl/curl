@@ -22,6 +22,8 @@ HTTP/1.1 200 OK
 Date: Tue, 09 Nov 2010 14:49:00 GMT
 Content-Type: text/html
 Content-Length: 0
+Strict-Transport-Security: max-age=abc
+Strict-Transport-Security: max-age=100
 
 </data>
 </reply>
@@ -73,6 +75,8 @@ HTTP/1.1 200 OK
 Date: Tue, 09 Nov 2010 14:49:00 GMT
 Content-Type: text/html
 Content-Length: 0
+Strict-Transport-Security: max-age=abc
+Strict-Transport-Security: max-age=100
 
 </stdout>
 

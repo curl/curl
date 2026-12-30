@@ -23,7 +23,6 @@
 ###########################################################################
 #
 import logging
-from typing import Dict, List, Tuple
 
 import pytest
 from testenv import CurlClient, Env
@@ -106,7 +105,7 @@ class TestStuttered:
         if t_max < (5 * t_min):
             log.warning(f'avg time of transfer: {t_avg} [{i_min}={t_min}, {i_max}={t_max}]')
 
-    def stats_spread(self, stats: List[Dict], key: str) -> Tuple[float, int, float, int, float]:
+    def stats_spread(self, stats: list[dict], key: str) -> tuple[float, int, float, int, float]:
         stotals = 0.0
         s_min = 100.0
         i_min = -1

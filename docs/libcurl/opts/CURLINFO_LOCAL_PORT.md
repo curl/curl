@@ -13,6 +13,8 @@ See-also:
   - curl_easy_getinfo (3)
   - curl_easy_setopt (3)
 Added-in: 7.21.0
+Example:
+  - getinfo-conn.c
 ---
 
 # NAME

@@ -650,7 +650,7 @@ static CURLcode getftpresponse(struct Curl_easy *data,
   curl_socket_t sockfd = conn->chain.sock;
   CURLcode result = CURLE_OK;
   struct cf_ftp_ctx *ftpc = ftp_get_cf_ctx(data->conn);
-  struct pingpong *pp = &ftpc->pp;
+  struct pingpong *pp;
   size_t nread;
   int cache_skip = 0;
   DEBUGASSERT(ftpcodep);
@@ -661,6 +661,7 @@ static CURLcode getftpresponse(struct Curl_easy *data,
 
   if(!ftpc)
     return CURLE_FAILED_INIT;
+  pp = &ftpc->pp;
 
   while(!*ftpcodep && !result) {
     /* check and reset timeout value every lap */
@@ -690,7 +691,8 @@ static CURLcode getftpresponse(struct Curl_easy *data,
      *
      */
 
-    if(curlx_dyn_len(&pp->recvbuf) && (cache_skip < 2)) {
+    if(curlx_dyn_len(&pp->recvbuf) && (cache_skip < 2) &&
+       !Curl_pp_needs_flush(data, pp)) {
       /*
        * There is a cache left since before. We then skipping the wait for
        * socket action, unless this is the same cache like the previous round
@@ -698,10 +700,24 @@ static CURLcode getftpresponse(struct Curl_easy *data,
        * wait for more data anyway.
        */
     }
-    else if(!Curl_conn_data_pending(data)) {
-      curl_socket_t wsock = Curl_pp_needs_flush(data, pp) ?
-        sockfd : CURL_SOCKET_BAD;
-      int ev = Curl_socket_check(sockfd, wsock, interval_ms);
+    else if(Curl_pp_needs_flush(data, pp) || !Curl_conn_data_pending(data)) {
+      int ev;
+      if(Curl_pp_needs_flush(data, pp)) {
+        /* Ignore early FTP replies, but let the control filters request
+           input when a TLS write needs it. */
+        struct Curl_cfilter *cf = pp->io_user_data;
+        struct easy_pollset ps;
+        Curl_pollset_init(&ps);
+        result = Curl_pp_pollset(data, pp, &ps);
+        if(!result)
+          result = Curl_conn_cf_adjust_pollset(cf->next, data, &ps);
+        ev = result ? -1 : Curl_pollset_poll(data, &ps, interval_ms);
+        Curl_pollset_cleanup(&ps);
+        if(result)
+          return result;
+      }
+      else
+        ev = SOCKET_READABLE(sockfd, interval_ms);
       if(ev < 0) {
         failf(data, "FTP response aborted due to select/poll error: %d",
               SOCKERRNO);
@@ -717,6 +733,8 @@ static CURLcode getftpresponse(struct Curl_easy *data,
       result = Curl_pp_flushsend(data, pp);
       if(result)
         break;
+      if(Curl_pp_needs_flush(data, pp))
+        continue; /* do not read a reply before the command is sent */
     }
 
     result = ftp_readresp(data, ftpc, pp, ftpcodep, &nread);
@@ -901,7 +919,7 @@ static CURLcode ftp_port_parse_string(struct Curl_easy *data,
         /* either IPv6 or (ipv4|domain|interface):port(-range) */
         addrlen = ip_end - string_ftpport;
 #ifdef USE_IPV6
-        if(curlx_inet_pton(AF_INET6, string_ftpport, &sa6->sin6_addr) == 1) {
+        if(curlx_inet_pton(PTON_V6, string_ftpport, &sa6->sin6_addr)) {
           /* IPv6 */
           addrlen = strlen(string_ftpport);
           ip_end = NULL; /* this got no port ! */
@@ -1661,7 +1679,7 @@ static CURLcode ftp_state_ul_setup(struct Curl_easy *data,
        3. pass file-size number of bytes in the source file
        4. lower the infilesize counter */
     /* => transfer as usual */
-    int seekerr = CURL_SEEKFUNC_OK;
+    int seekerr = CURL_SEEKFUNC_CANTSEEK;
 
     if(data->state.resume_from < 0) {
       /* Got no given size to start from, figure it out */
@@ -1669,6 +1687,12 @@ static CURLcode ftp_state_ul_setup(struct Curl_easy *data,
       if(!result)
         ftp_state(data, ftpc, FTP_STOR_SIZE);
       return result;
+    }
+
+    if(data->state.infilesize != -1 &&
+       data->state.resume_from > data->state.infilesize) {
+      failf(data, "Resume point beyond source size");
+      return CURLE_BAD_DOWNLOAD_RESUME;
     }
 
     /* enable append */
@@ -2323,8 +2347,10 @@ static CURLcode ftp_do_more(struct Curl_easy *data, domore *more)
       }
 
       result = ftp_statemach(data, ftpc, &complete);
-      if(complete)
-        *more = DOMORE_DONE;
+      /* As for the upload: this may be complete while still waiting on the
+       * data connection. */
+      *more = (!ftpc->wait_data_conn && complete) ?
+        DOMORE_DONE : DOMORE_INCOMPLETE;
     }
     return result;
   }
@@ -2790,8 +2816,9 @@ static CURLcode ftp_state_get_resp(struct Curl_easy *data,
        * of data is not the same as this line tells, why using this number in
        * those cases only confuses us.
        *
-       * Example D above makes this parsing a little tricky */
-      size_t len = curlx_dyn_len(&ftpc->pp.recvbuf);
+       * Example D above makes this parsing a little tricky. Only scan the
+       * 150/125 line, the buffer may also hold the following reply. */
+      size_t len = ftpc->pp.nfinal;
       if(len >= 7) { /* "1 bytes" is 7 characters */
         size_t i;
         for(i = 0; i < len - 7; i++) {
@@ -3749,8 +3776,10 @@ static CURLcode ftp_done(struct Curl_easy *data, CURLcode status,
 
   result = ftp_done_status(data, ftpc, status, premature);
 
-  ftp_done_wildcard(data, ftpc);
+  /* remember the path before the wildcard handling frees it */
   ftp_done_path(data, ftpc, result);
+  ftp_done_wildcard(data, ftpc);
+
   result = ftp_done_secondary_socket(data, ftpc, result);
   result = ftp_done_control_reply(data, ftpc, ftp, result, premature);
   result = ftp_done_check_partial(data, ftpc, ftp, result, premature);
@@ -3760,8 +3789,11 @@ static CURLcode ftp_done(struct Curl_easy *data, CURLcode status,
   ftpc->dont_check = FALSE;
 
   /* Send any post-transfer QUOTE strings? */
-  if(!status && !result && !premature && data->set.a.postquote)
+  if(!status && !result && !premature && data->set.a.postquote) {
     result = ftp_sendquote(data, ftpc, data->set.a.postquote);
+    if(result && Curl_pp_needs_flush(data, &ftpc->pp))
+      connclose(data->conn); /* a command is left partly sent */
+  }
   CURL_TRC_FTP(data, "[%s] done, result=%d", FTP_CSTATE(ftpc), (int)result);
   return result;
 }
@@ -4460,13 +4492,16 @@ static CURLcode cf_ftp_adjust_pollset(struct Curl_cfilter *cf,
 {
   struct cf_ftp_ctx *ftpc = cf->ctx;
   CURLcode result = CURLE_OK;
-  bool want_recv, want_send;
+  bool want_recv, want_send, transferring;
 
   if(!ftpc)
     return CURLE_OK;
 
+  transferring = (ftpc->state == FTP_STOP) &&
+                 Curl_cfchain_is_connected(&ftpc->chain_data);
+
   if(ftpc->chain_data.cf) {
-    if(ftpc->chain_data.cf->connected) {
+    if(transferring) {
       Curl_pollset_check(data, ps, cf->chain->sock, &want_recv, &want_send);
       if(ftpc->chain_data.sock != CURL_SOCKET_BAD) {
         if(want_send)
@@ -4487,6 +4522,12 @@ static CURLcode cf_ftp_adjust_pollset(struct Curl_cfilter *cf,
   else if(ftpc->pp.sendleft)
     return Curl_pollset_change(data, ps, cf->chain->sock,
       CURL_POLL_IN | CURL_POLL_OUT, 0);
+  else if(transferring) {
+    /* Nothing reads CONTROL during a transfer. Polling it would busy
+     * loop once the server sends a response there. */
+    Curl_pollset_remove(ps, cf->chain->sock);
+    return CURLE_OK;
+  }
   else
     return Curl_pollset_set_in_only(data, ps, cf->chain->sock);
 }
@@ -4721,8 +4762,9 @@ bool Curl_ftp_conn_matches(struct Curl_easy *data,
   switch(data->set.use_ssl) {
   case CURLUSESSL_TRY:
     /* A transfer that only "tries" SSL, is compatible with a connection
-     * of similar or stricter SSL use setting. */
-    return (cftpc->use_ssl != CURLUSESSL_NONE);
+     * that tried or required it for both control and data. */
+    return (cftpc->use_ssl == CURLUSESSL_TRY) ||
+           (cftpc->use_ssl == CURLUSESSL_ALL);
   default:
     return (data->set.use_ssl == cftpc->use_ssl);
   }

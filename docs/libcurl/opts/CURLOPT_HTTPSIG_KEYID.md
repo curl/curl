@@ -10,6 +10,8 @@ See-also:
 Protocol:
   - HTTP
 Added-in: 8.22.0
+Example:
+  - httpsig.c
 ---
 
 # NAME
@@ -33,6 +35,9 @@ Pass a null-terminated string that identifies the key used for RFC 9421 HTTP
 Message Signatures. This value is included as the `keyid` parameter in the
 `Signature-Input` header, allowing the server to look up the corresponding
 verification key.
+
+The string may only contain printable ASCII characters. Other characters make
+the transfer fail with CURLE_BAD_FUNCTION_ARGUMENT.
 
 The application does not have to keep the string around after setting this
 option.

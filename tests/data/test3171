@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+SMTP
+MIME
+libtest
+</keywords>
+</info>
+
+<reply>
+</reply>
+
+<client>
+<features>
+Debug
+Mime
+</features>
+<server>
+smtp
+</server>
+<name>
+SMTP MIME data of unknown size, end seen on a small read
+</name>
+<setenv>
+# short sends keep the upload buffer from draining between the reads
+CURL_SMALLREQSEND=1000
+</setenv>
+<command>
+smtp://%HOSTIP:%SMTPPORT/%TESTNUMBER
+</command>
+</client>
+
+<verify>
+<strippart>
+s/^--------------------------[A-Za-z0-9]*/------------------------------/
+s/boundary=------------------------[A-Za-z0-9]*/boundary=----------------------------/
+</strippart>
+<protocol crlf="yes">
+EHLO %TESTNUMBER
+MAIL FROM:%LTsomebody@example.com%GT
+RCPT TO:%LTsomeone@example.com%GT
+DATA
+QUIT
+</protocol>
+<upload crlf="yes">
+Content-Type: multipart/mixed; boundary=----------------------------
+Mime-Version: 1.0
+
+------------------------------
+
+%repeat[16167 x a]%
+--------------------------------
+.
+</upload>
+</verify>
+</testcase>

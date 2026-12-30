@@ -232,7 +232,7 @@ static void unload_file(gnutls_datum_t data)
   curlx_free(data.data);
 }
 
-/* this function does an SSL/TLS (re-)handshake */
+/* this function does an SSL/TLS handshake */
 static CURLcode cf_gtls_handshake(struct Curl_cfilter *cf,
                                   struct Curl_easy *data)
 {
@@ -314,12 +314,6 @@ static gnutls_x509_crt_fmt_t gnutls_do_file_type(const char *type)
 #define GNUTLS_CIPHERS "NORMAL:%PROFILE_MEDIUM:-ARCFOUR-128:" \
   "-CTYPE-ALL:+CTYPE-X509"
 
-#define QUIC_PRIORITY \
-  "NORMAL:%PROFILE_MEDIUM:-VERS-ALL:+VERS-TLS1.3:-CIPHER-ALL:+AES-128-GCM:" \
-  "+AES-256-GCM:+CHACHA20-POLY1305:+AES-128-CCM:-GROUP-ALL:" \
-  "+GROUP-SECP256R1:+GROUP-X25519:+GROUP-SECP384R1:+GROUP-SECP521R1:" \
-  "%DISABLE_TLS13_COMPAT_MODE"
-
 static CURLcode gnutls_set_ssl_version_min_max(
   struct Curl_easy *data,
   struct ssl_peer *peer,
@@ -343,7 +337,13 @@ static CURLcode gnutls_set_ssl_version_min_max(
       failf(data, "QUIC needs at least TLS version 1.3");
       return CURLE_SSL_CONNECT_ERROR;
     }
-    *prioritylist = QUIC_PRIORITY;
+    /* Set TLSv1.3 only, no compat mode allowed, remove and re-add
+     * secp256r1 to put it at the end of the group list, e.g.
+     * as last resort. */
+    *prioritylist = GNUTLS_CIPHERS ":-VERS-SSL3.0:-VERS-TLS-ALL:"
+      "+VERS-TLS1.3:%DISABLE_TLS13_COMPAT_MODE:"
+      "-CIPHER-ALL:+AES-128-GCM:+AES-256-GCM:+CHACHA20-POLY1305:"
+      "+AES-128-CCM:-GROUP-SECP256R1:+GROUP-SECP256R1";
     return CURLE_OK;
   }
 
@@ -908,14 +908,22 @@ static CURLcode gtls_client_init(struct Curl_cfilter *cf,
   /* Initialize TLS session as a client */
   init_flags = GNUTLS_CLIENT;
 #ifdef CURL_GNUTLS_EARLY_DATA
-  if(peer->transport == TRNSPRT_QUIC && earlydata_max > 0)
-    init_flags |= GNUTLS_ENABLE_EARLY_DATA | GNUTLS_NO_END_OF_EARLY_DATA;
-  else if(earlydata_max > 0 && earlydata_max != 0xFFFFFFFFUL)
-    /* See https://gitlab.com/gnutls/gnutls/-/issues/1619
-     * We cannot differentiate between a session announcing no earldata
-     * and one announcing 0xFFFFFFFFUL. On TCP+TLS, this is unlikely, but
-     * on QUIC this is common. */
-    init_flags |= GNUTLS_ENABLE_EARLY_DATA;
+  if(config->earlydata) {
+    /* Only when early data was asked for: with the flag set, GnuTLS prepares
+     * early data for every resumed TLS 1.3 session, also when it then finds
+     * the session ticket expired and leaves it out, and the handshake fails
+     * with GNUTLS_E_INVALID_REQUEST.
+     */
+    if(peer->transport == TRNSPRT_QUIC && earlydata_max > 0)
+      init_flags |= GNUTLS_ENABLE_EARLY_DATA | GNUTLS_NO_END_OF_EARLY_DATA;
+    else if(earlydata_max > 0 && earlydata_max != 0xFFFFFFFFUL)
+      /*
+       * See https://gitlab.com/gnutls/gnutls/-/issues/1619 We cannot
+       * differentiate between a session announcing no early data and one
+       * announcing 0xFFFFFFFFUL. On TCP+TLS, this is unlikely, but on QUIC
+       * this is common. */
+      init_flags |= GNUTLS_ENABLE_EARLY_DATA;
+  }
 #endif
 
 #ifdef GNUTLS_FORCE_CLIENT_CERT
@@ -1319,14 +1327,18 @@ void Curl_gtls_report_handshake(struct Curl_easy *data, struct gtls_ctx *gctx)
   if(Curl_trc_is_verbose(data)) {
     const char *ptr;
     gnutls_protocol_t version = gnutls_protocol_get_version(gctx->session);
+    gnutls_group_t group = gnutls_group_get(gctx->session);
+    int sign_algo = gnutls_sign_algorithm_get(gctx->session);
 
     /* the name of the cipher suite used, e.g. ECDHE_RSA_AES_256_GCM_SHA384. */
     ptr = gnutls_cipher_suite_get_name(gnutls_kx_get(gctx->session),
                                        gnutls_cipher_get(gctx->session),
                                        gnutls_mac_get(gctx->session));
 
-    infof(data, "SSL connection using %s / %s",
-          gnutls_protocol_get_name(version), ptr);
+    infof(data, "SSL connection using %s / %s / %s / %s",
+          gnutls_protocol_get_name(version), ptr,
+          gnutls_group_get_name(group),
+          gnutls_sign_algorithm_get_name(sign_algo));
   }
 #else
   (void)data;
@@ -2115,7 +2127,10 @@ static CURLcode gtls_shutdown(struct Curl_cfilter *cf,
     /* do this only once */
     backend->gtls.sent_shutdown = TRUE;
     if(send_shutdown) {
-      int ret = gnutls_bye(backend->gtls.session, GNUTLS_SHUT_RDWR);
+      /* Only send our close notify. With GNUTLS_SHUT_RDWR, gnutls_bye()
+       * also reads until the peer's close notify arrives and stores all
+       * application data it receives on the way, without any limit. */
+      int ret = gnutls_bye(backend->gtls.session, GNUTLS_SHUT_WR);
       if((ret == GNUTLS_E_AGAIN) || (ret == GNUTLS_E_INTERRUPTED)) {
         CURL_TRC_CF(data, cf, "SSL shutdown, gnutls_bye EAGAIN");
         connssl->io_need = gnutls_record_get_direction(backend->gtls.session) ?
@@ -2141,7 +2156,8 @@ static CURLcode gtls_shutdown(struct Curl_cfilter *cf,
       break;
   }
   if(nread > 0) {
-    /* still data coming in? */
+    /* still data coming in, look for the close notify again later */
+    connssl->io_need = CURL_SSL_IO_NEED_RECV;
   }
   else if(nread == 0) {
     /* We got the close notify alert and are done. */
@@ -2189,7 +2205,7 @@ static CURLcode gtls_recv(struct Curl_cfilter *cf,
   struct gtls_ssl_backend_data *backend =
     (struct gtls_ssl_backend_data *)connssl->backend;
   CURLcode result = CURLE_OK;
-  ssize_t nread;
+  ssize_t nread = 0;
 
   DEBUGASSERT(backend);
 
@@ -2202,10 +2218,13 @@ static CURLcode gtls_recv(struct Curl_cfilter *cf,
     goto out;
   }
   else if(nread == GNUTLS_E_REHANDSHAKE) {
-    /* Either TLSv1.2 renegotiate or a TLSv1.3 session key update. */
-    result = cf_gtls_handshake(cf, data);
-    if(!result)
-      result = CURLE_AGAIN; /* make us get called again. */
+    /* TLSv1.2 renegotiation is disabled; inform the server and fail.
+       (TLSv1.3 key updates are handled inside gnutls_record_recv().) */
+    (void)gnutls_alert_send(backend->gtls.session,
+                            GNUTLS_AL_WARNING,
+                            GNUTLS_A_NO_RENEGOTIATION);
+    failf(data, "GnuTLS: TLS renegotiation refused");
+    result = CURLE_RECV_ERROR;
     goto out;
   }
   else {

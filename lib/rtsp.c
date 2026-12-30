@@ -158,8 +158,6 @@ static CURLcode rtsp_connect(struct Curl_easy *data, bool *done)
   /* Initialize the CSeq if not already done */
   if(data->state.rtsp_next_client_CSeq == 0)
     data->state.rtsp_next_client_CSeq = 1;
-  if(data->state.rtsp_next_server_CSeq == 0)
-    data->state.rtsp_next_server_CSeq = 1;
 
   rtspc->rtp_channel = -1;
   *done = TRUE;
@@ -362,9 +360,10 @@ static CURLcode rtsp_setup_request(struct Curl_easy *data,
   else
     b->stream_uri = "*";
 
-  /* Transport Header for SETUP requests */
-  b->transport = Curl_checkheaders(data, STRCONST("Transport"));
-  if(rtspreq == RTSPREQ_SETUP && !b->transport) {
+  /* Transport Header for SETUP requests. One passed as a custom header is
+     sent together with the other custom headers. */
+  if(rtspreq == RTSPREQ_SETUP &&
+     !Curl_checkheaders(data, STRCONST("Transport"))) {
     /* New Transport: setting? */
     if(CURL_EASY_STR(data, STRING_RTSP_TRANSPORT)) {
       curlx_safefree(b->transport_allocated);

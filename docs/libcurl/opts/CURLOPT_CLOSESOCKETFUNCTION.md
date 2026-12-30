@@ -11,6 +11,8 @@ See-also:
 Protocol:
   - All
 Added-in: 7.21.7
+Example:
+  - externalsocket.c
 ---
 
 # NAME
@@ -88,6 +90,8 @@ int main(void)
   CURL *curl = curl_easy_init();
   if(curl) {
     CURLcode result;
+    curl_easy_setopt(curl, CURLOPT_URL, "https://example.com");
+
     /* call this function to close sockets */
     curl_easy_setopt(curl, CURLOPT_CLOSESOCKETFUNCTION, closesocket);
     curl_easy_setopt(curl, CURLOPT_CLOSESOCKETDATA, &myown);

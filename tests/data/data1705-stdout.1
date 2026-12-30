@@ -32,7 +32,10 @@ IMAP, IMAPS, LDAP, LDAPS, MQTT, POP3, POP3S, RTMP, RTMPS, RTSP, SCP, SFTP,
 SMTP, SMTPS, TELNET, TFTP, WS and WSS.
 
 curl is powered by libcurl for all transfer\-related features. See
-\fIlibcurl(3)\fP for details.
+\fIlibcurl(3)\fP for details. Pass a "<url>" argument.
+Global options are: \fI\-\-fakeitreal\fP.
+\&.Lines starting with a dot or a backslash \\ are escaped.
+\&"Lines starting with a double quote are also escaped."
 .IP "\-v, \-\-fakeitreal"
 Makes curl verbose during the operation. Useful for debugging and seeing
 what\(aqs going on under the hood. A line starting with > means header data sent
@@ -43,11 +46,15 @@ If you only want HTTP headers in the output, \fI\-\-include\fP or \fI\-\-dump\-h
 be more suitable options.
 
 If you think this option still does not give you enough details, consider using
-\fI\-\-trace\fP or \fI\-\-trace\-ascii\fP instead.
+\fI\-\-trace\fP or \fI\-\-trace\-ascii\fP instead. See \fI\-\-proto\fP. (Added in 8.10.0)
 
 Note that verbose output of curl activities and network traffic might contain
 sensitive data, including usernames, credentials or secret data content. Be
 aware and be careful when sharing trace logs with others.
+
+.nf
+curl \--fakeitreal https://example.com
+.fi
 
 End with a quote
 
@@ -60,14 +67,22 @@ This option is global and does not need to be specified for each use of \fI\-\-n
 Providing \fI\-\-fakeitreal\fP multiple times has no extra effect.
 Disable it again with \-\-no-fakeitreal.
 
-Example:
+Examples:
 .nf
 curl --fakeitreal https://example.com
+curl --expand-fakeitreal -v --proto =http,https,sftp \\
+    https://example.com/some/longer/path/to/test/wrapping
+curl -v --fakeitreal --proto =http,https https:\\
+    //example.com/first/path https://example.com/second/path/wit\\
+    h\\backslash https://example.com/third/path/final
 .fi
 
 This option is mutually exclusive with \fI\-\-trace\fP and \fI\-\-trace\-ascii\fP.
 See also \fI\-\-include\fP, \fI\-\-silent\fP, \fI\-\-trace\fP and \fI\-\-trace\-ascii\fP.
 .IP "\-\-proto <protocols>"
+(HTTP HTTPS)
+**WARNING**: this option is experimental. Do not use in production.
+
 Limit what protocols to allow for transfers. Protocols are evaluated left to
 right, are comma separated, and are each a protocol name or \(aqall\(aq, optionally
 prefixed by zero or more modifiers. Available modifiers are:
@@ -81,6 +96,8 @@ Deny this protocol, removing it from the list of protocols already permitted.
 Permit only this protocol (ignoring the list already permitted), though
 subject to later modification by subsequent entries in the comma separated
 list.
+.IP "all modifier"
+Matches all supported protocols.
 .RE
 .IP
 For example: \fI\-\-proto\fP \-ftps uses the default protocols, but disables ftps
@@ -98,12 +115,17 @@ as concatenating the protocols into one instance of the option.
 
 If \fI\-\-proto\fP is provided several times, the last set value is used.
 
-Example:
+Examples:
 .nf
 curl --proto =http,https,sftp https://example.com
+curl --proto =http,https,sftp,ftp,ftps,imap,pop3,smtp,dict:\\
+    more_protocols_here_xyz
+curl --proto =http,https,sftp,ftp,ftps,imap,pop3,smtp,dict,file,g\\
+    opher,ldap,mqtt
 .fi
 
-See also \fI\-\-fakeitreal\fP and \fI\-\-proto\-default\fP.
+For \fI\-\-proto\fP to work, it requires that the underlying libcurl is built to support TLS.
+Added in 8.5.0. See also \fI\-\-fakeitreal\fP and \fI\-\-proto\-default\fP.
 .SH PROXY PROTOCOL PREFIXES
 The proxy string may be specified with a protocol:// prefix to specify
 alternative proxy protocols.
@@ -124,3 +146,9 @@ Makes it the equivalent of \fI\-\-socks4a\fP
 Makes it the equivalent of \fI\-\-socks5\fP
 .IP socks5h://
 Makes it the equivalent of \fI\-\-socks5\-hostname\fP
+.IP "custom scheme"
+A quoted subheader with spaces.
+
+.nf
+proxy://host:1080
+.fi

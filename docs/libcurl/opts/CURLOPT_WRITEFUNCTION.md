@@ -11,6 +11,12 @@ See-also:
 Protocol:
   - All
 Added-in: 7.1
+Example:
+  - ftpget.c
+  - getinmemory.c
+  - sftpget.c
+  - url2file.c
+  - websocket-cb.c
 ---
 
 # NAME
@@ -112,6 +118,8 @@ int main(void)
   CURLcode result;
   CURL *curl = curl_easy_init();
   if(curl) {
+    curl_easy_setopt(curl, CURLOPT_URL, "https://example.com");
+
     /* send all data to this function */
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, cb);
 

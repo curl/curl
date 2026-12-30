@@ -12,6 +12,10 @@ See-also:
 Protocol:
   - All
 Added-in: 7.61.0
+Example:
+  - chkspeed.c
+  - fileupload.c
+  - progressfunc.c
 ---
 # NAME
 

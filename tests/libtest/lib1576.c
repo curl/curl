@@ -85,6 +85,21 @@ static CURLcode test_lib1576(const char *URL)
 
   curl_easy_setopt(curl, CURLOPT_HTTPHEADER, pHeaderList);
   result = curl_easy_perform(curl);
+  if(!result) {
+    /* the method of the redirected request */
+    const char *expected = "CURL";
+    char *method = NULL;
+    if(testnum == 1578 || testnum == 1580)
+      expected = "PUT";
+    else if(testnum == 1579)
+      expected = "GET";
+    result = curl_easy_getinfo(curl, CURLINFO_EFFECTIVE_METHOD, &method);
+    if(!result && (!method || strcmp(method, expected))) {
+      curl_mfprintf(stderr, "Expected %s, got %s\n", expected,
+                    method ? method : "");
+      result = TEST_ERR_FAILURE;
+    }
+  }
 
 test_cleanup:
   curl_easy_cleanup(curl);

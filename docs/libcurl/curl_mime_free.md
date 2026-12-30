@@ -12,6 +12,12 @@ Protocol:
   - IMAP
   - SMTP
 Added-in: 7.56.0
+Example:
+  - mime-cb.c
+  - mime-options.c
+  - multi-post.c
+  - postit2.c
+  - smtp-mime.c
 ---
 
 # NAME
@@ -36,6 +42,11 @@ curl_easy_perform(3) has been called.
 The handle to free is the one you passed to the CURLOPT_MIMEPOST(3)
 option: attached sub part mime structures must not be explicitly freed as they
 are by the top structure freeing.
+
+The mime structure can be freed before or after the easy handle it is attached
+to. Since 7.56.1, freeing it also detaches it from the easy handle, like
+setting CURLOPT_MIMEPOST(3) to NULL, except that freeing does not change the
+HTTP request method.
 
 **mime** is the handle as returned from a previous call to
 curl_mime_init(3) and may be NULL.

@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+FTP
+FTP-ipv6
+IPv6
+wildcardmatch
+connection reuse
+libtest
+</keywords>
+</info>
+
+<reply>
+<data>
+hello
+</data>
+<datacheck>
+hello
+hello
+</datacheck>
+</reply>
+
+<client>
+<features>
+IPv6
+</features>
+<server>
+ftp
+ftp-ipv6
+</server>
+<name>
+FTP wildcard with chunk end callback switching connection
+</name>
+<command>
+ftp://%HOSTIP:%FTPPORT/fully_simulated/UNIX/*.txt ftp://%HOSTIP:%FTPPORT/dir/%TESTNUMBER %FTP6PORT
+</command>
+</client>
+
+<verify>
+<errorcode>
+0
+</errorcode>
+# Both servers log to the same file. The wildcard transfer starts on the IPv4
+# server. Everything from the second USER on is sent to the IPv6 server.
+<protocol crlf="yes">
+USER anonymous
+PASS ftp@example.com
+PWD
+CWD fully_simulated
+CWD UNIX
+EPSV
+TYPE A
+LIST
+EPSV
+TYPE I
+RETR file.txt
+USER anonymous
+PASS ftp@example.com
+PWD
+CWD dir
+EPSV
+TYPE I
+SIZE %TESTNUMBER
+RETR %TESTNUMBER
+CWD /
+CWD fully_simulated
+CWD UNIX
+EPSV
+RETR someothertext.txt
+CWD /
+CWD dir
+EPSV
+SIZE %TESTNUMBER
+RETR %TESTNUMBER
+</protocol>
+</verify>
+</testcase>

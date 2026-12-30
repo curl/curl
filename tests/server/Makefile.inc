@@ -56,6 +56,7 @@ TOOLX_C = \
 # All test servers
 TESTS_C = \
   dnsd.c \
+  ldapd.c \
   mqttd.c \
   resolve.c \
   rtspd.c \

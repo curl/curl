@@ -10,6 +10,7 @@ See-also:
   - CURLOPT_IOCTLDATA (3)
   - CURLOPT_SEEKFUNCTION (3)
 Added-in: 7.12.3
+Deprecated-in: 7.18.0
 ---
 
 # NAME

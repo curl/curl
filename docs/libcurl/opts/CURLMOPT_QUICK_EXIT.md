@@ -9,6 +9,8 @@ See-also:
 Protocol:
   - All
 Added-in: 8.20.0
+Example:
+  - multi-options.c
 ---
 
 # NAME

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+globbing
+--silent
+--write-out
+</keywords>
+</info>
+
+<client>
+<name>
+--silent suppresses an unknown named glob error in --output
+</name>
+<command option="no-output">
+--silent "http://dummy.example/{one,two}" -o "%LOGDIR/#%LTmissing%GT" -w '%{stderr}exitcode=%{exitcode}\n'
+</command>
+</client>
+
+<verify>
+<stderr mode="text">
+exitcode=43
+</stderr>
+<errorcode>
+43
+</errorcode>
+</verify>
+</testcase>
