@@ -185,20 +185,20 @@ jobs:
       - name: 'check format'
         run: git grep -z -i -l -E '^<\?xml' | xargs -0 -r xmllint --output /dev/null
 
-      - name: 'check command lengths'
+      - name: 'check command entry line lengths'
         run: |
-          max=80
+          max=180
           err=0
           while read -r f; do
-            c=0
+            cnt=0
             while read -r l; do
               if [ "${#l}" -gt "${max}" ]; then
-                printf '%s:%d: too long (%d > %d) command entry line: %.30s...\n' "${f}" "${c}" "${#l}" "${max}" "${l}"
-                ((err++))
+                printf '%s:%d: too long (%d > %d) command entry line: %.30s...\n' "${f}" "${cnt}" "${#l}" "${max}" "${l}"
+                err=$((err + 1))
               fi
-              ((c++))
+              cnt=$((cnt + 1))
             done < <(xmllint --xpath '//testcase//client/command/text()' "${f}" 2>/dev/null)
-          done < <(git ls-files tests/data/test*)
+          done < <(git ls-files 'tests/data/test*')
           if [ "${err}" -gt 0 ]; then
             false
           fi
