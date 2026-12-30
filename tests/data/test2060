@@ -69,7 +69,7 @@ sha512-256
 HTTP Digest upload with a modified method and SHA-512-256
 </name>
 <command>
-http://%HOSTIP:%HTTPPORT/%TESTNUMBER -u auser:apasswd --digest -T %LOGDIR/%TESTNUMBER -x  http://%HOSTIP:%HTTPPORT -X GET
+http://%HOSTIP:%HTTPPORT/%TESTNUMBER -u auser:apasswd --digest -T %LOGDIR/%TESTNUMBER -x http://%HOSTIP:%HTTPPORT -X GET
 </command>
 <file name="%LOGDIR/%TESTNUMBER">
 test
