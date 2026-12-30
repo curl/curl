@@ -80,6 +80,21 @@ For example, to insert the word hello 100 times:
 
     %repeat[100 x hello]%
 
+## Generate range
+
+In the preprocess stage, a special instruction can be used to have runtests.pl
+repeat a string with a number in it incrementing or decrementing in a specified
+range.
+
+To insert such range, use this syntax to make the `<string>` repeated for the
+range `<from>` to `<to>`. A `%I` in the string is replaced by the number.
+
+    %range[<from>:<to> <string>]%
+
+For example, to count from 1 to 3, resulting in `foo-1foo-2foo-3`:
+
+    %range[1:3 foo-%I]%
+
 ## Whitespace
 
 To force CRLF newline, add this macro to the end of the line:
