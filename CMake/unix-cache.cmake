@@ -254,10 +254,6 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   # Depends on C library.
 else()
   set(HAVE_STRERROR_R_GLIBC 0)
-endif()
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-  # Depends on C library.
-else()
   set(HAVE_STRERROR_R_POSIX 1)
 endif()
 set(HAVE_STRICMP 0)
