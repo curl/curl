@@ -188,15 +188,18 @@ jobs:
       - name: 'check command lengths'
         run: |
           max=192
-          git ls-files tests/data/test???? | while read -r f; do
+          err=0
+          while read -r f; do
             c=0
-            xmllint --xpath '//testcase//client/command/text()' "${f}" 2>/dev/null | while read -r l; do
-              if [[ "${#l}" -gt "${max}" ]]; then
+            while read -r l; do
+              if [ "${#l}" -gt "${max}" ]; then
                 printf '%s:%d: too long (%d > %d) command entry line: %.30s...\n' "${f}" "${c}" "${#l}" "${max}" "${l}"
+                ((err++))
               fi
               ((c++))
-            done
-          done
+            done < <(xmllint --xpath '//testcase//client/command/text()' "${f}" 2>/dev/null)
+          done < <(git ls-files tests/data/test*)
+          [ "${err}" -eq 0 ] && exit 0 || exit 1
 
   miscchecks:
     name: 'misc checks'
