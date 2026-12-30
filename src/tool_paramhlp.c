@@ -363,6 +363,25 @@ static void protoset_clear(const char **protoset, const char *proto)
   }
 }
 
+/* Return TRUE for a protocol curl supports or used to support, even if it is
+   not built in. */
+static bool known_proto(const char *proto)
+{
+  static const char * const known[] = {
+    "dict", "file", "ftp", "ftps", "gopher", "gophers", "http", "https",
+    "imap", "imaps", "ldap", "ldaps", "mqtt", "mqtts", "pop3", "pop3s",
+    "rtmp", "rtmpe", "rtmps", "rtmpt", "rtmpte", "rtmpts", "rtsp", "rtsps",
+    "scp", "sftp", "smb", "smbs", "smtp", "smtps", "telnet", "tftp",
+    "ws", "wss"
+  };
+  size_t i;
+
+  for(i = 0; i < CURL_ARRAYSIZE(known); i++)
+    if(curl_strequal(known[i], proto))
+      return TRUE;
+  return FALSE;
+}
+
 /*
  * Parse the string and provide an allocated libcurl compatible protocol
  * string output. Return non-zero on failure, zero on success.
@@ -464,13 +483,16 @@ ParameterError proto2num(const char * const *val, char **ostr, const char *str)
           protoset_set(protoset, p);
           break;
         }
-      else { /* unknown protocol */
+      else { /* unknown or not built-in protocol */
         /* If they have specified only this protocol, we say treat it as
            if no protocols are allowed */
         if(action == set)
           protoset[0] = NULL;
-        errorf("unrecognized protocol '%s'", buffer);
-        return PARAM_BAD_USE;
+        if(!known_proto(buffer)) {
+          errorf("unrecognized protocol '%s'", buffer);
+          return PARAM_BAD_USE;
+        }
+        warnf("protocol '%s' is not supported", buffer);
       }
     }
     if(next)
