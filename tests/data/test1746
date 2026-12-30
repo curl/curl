@@ -34,10 +34,7 @@ socks5
 SOCKS5 with only a service name does not offer username/password
 </name>
 <command>
--x socks5://%HOSTIP:%SOCKSPORT
---socks5-basic
---proxy-service-name foo
-http://%HOSTIP:%HTTPPORT/%TESTNUMBER
+-x socks5://%HOSTIP:%SOCKSPORT --socks5-basic --proxy-service-name foo http://%HOSTIP:%HTTPPORT/%TESTNUMBER
 </command>
 </client>
 
