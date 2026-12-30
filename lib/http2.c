@@ -1210,6 +1210,18 @@ static int on_frame_send(nghttp2_session *session, const nghttp2_frame *frame,
 }
 #endif /* CURLVERBOSE */
 
+static bool h2_wake_upload(uint32_t mid, void *ptr, void *userp)
+{
+  struct Curl_cfilter *cf = userp;
+  struct h2_stream_ctx *stream = ptr;
+  struct Curl_easy *data = cf_h2_get_stream_xfer(cf, stream->id, NULL);
+
+  (void)mid;
+  if(data && Curl_req_want_send(data))
+    Curl_multi_mark_dirty(data);
+  return TRUE;
+}
+
 static int on_frame_recv(nghttp2_session *session, const nghttp2_frame *frame,
                          void *userp)
 {
@@ -1272,6 +1284,12 @@ static int on_frame_recv(nghttp2_session *session, const nghttp2_frame *frame,
               ctx->goaway_error, ctx->remote_max_sid);
         Curl_multi_connchanged(data->multi);
       }
+      break;
+    case NGHTTP2_WINDOW_UPDATE:
+      /* It was used up, so none of the uploads were polling for writes */
+      if(Curl_ngh2_session_get_remote_window_size(&ctx->ngh2) ==
+         frame->window_update.window_size_increment)
+        Curl_u32_ptrset_visit(&ctx->streams, h2_wake_upload, cf);
       break;
     default:
       break;
@@ -2425,17 +2443,16 @@ static CURLcode cf_h2_adjust_pollset(struct Curl_cfilter *cf,
   Curl_pollset_check(data, ps, sock, &want_recv, &want_send);
   if(want_recv || want_send) {
     struct h2_stream_ctx *stream = H2_STREAM_CTX(ctx, data);
-    bool c_exhaust, s_exhaust;
+    bool exhausted;
 
     CF_DATA_SAVE(save, cf, data);
-    c_exhaust = want_send &&
-                !Curl_ngh2_session_get_remote_window_size(&ctx->ngh2);
-    s_exhaust = want_send && stream && stream->id >= 0 &&
-                !Curl_ngh2_session_get_stream_remote_window_size(
-                  &ctx->ngh2, stream->id);
-    want_recv = (want_recv || c_exhaust || s_exhaust);
-    want_send = (!s_exhaust && want_send) ||
-                (!c_exhaust && Curl_ngh2_session_want_write(&ctx->ngh2)) ||
+    exhausted = want_send && stream && stream->id >= 0 && !stream->closed &&
+                (!Curl_ngh2_session_get_remote_window_size(&ctx->ngh2) ||
+                 !Curl_ngh2_session_get_stream_remote_window_size(
+                   &ctx->ngh2, stream->id));
+    want_recv = want_recv || exhausted;
+    want_send = (want_send && !exhausted) ||
+                Curl_ngh2_session_want_write(&ctx->ngh2) ||
                 !Curl_bufq_is_empty(&ctx->outbufq);
 
     result = Curl_pollset_set(data, ps, sock, want_recv, want_send);
