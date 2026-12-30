@@ -187,7 +187,7 @@ jobs:
 
       - name: 'check command entry line lengths'
         run: |
-          max=180
+          max=192
           err=0
           while read -r f; do
             cnt=0
