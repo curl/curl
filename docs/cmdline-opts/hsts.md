@@ -25,7 +25,8 @@ other in possibly undesired ways.
 If curl is told to use `http://` for a transfer involving a hostname that
 exists in the HSTS cache, it upgrades the transfer to use HTTPS. Each HSTS
 cache entry has an individual lifetime after which the upgrade is no longer
-performed.
+performed. If the URL uses port number 80, the upgrade changes it to 443. Other
+port numbers are kept.
 
 This also applies to `ipfs://` and `ipns://` transfers when the IPFS gateway
 is an `http://` URL.

@@ -1724,6 +1724,7 @@ TESTCASES = \
   test1735 \
   test1736 \
   test1737 \
+  test1739 \
   test1740 \
   test1741 \
   test1742 \
