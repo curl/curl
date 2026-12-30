@@ -883,7 +883,18 @@ retry:
     written = swrite(sock, buffer, num);
     if(written < 0) {
       if(SOCK_EAGAIN(SOCKERRNO)) {
-        curlx_wait_ms(10);
+        /* wait until writable instead of a fixed sleep (coarse on Windows) */
+        fd_set fds_write;
+        struct timeval tv;
+        if(got_exit_signal) {
+          sendfailure = TRUE;
+          break;
+        }
+        FD_ZERO(&fds_write);
+        FD_SET(sock, &fds_write);
+        tv.tv_sec = 0;
+        tv.tv_usec = 100000;
+        select((int)sock + 1, NULL, &fds_write, NULL, &tv);
         goto retry;
       }
       sendfailure = TRUE;
