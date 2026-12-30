@@ -197,7 +197,7 @@ jobs:
                 err=$((err + 1))
               fi
               cnt=$((cnt + 1))
-            done < <(xmllint --xpath '//testcase//client/command/text()' "${f}" 2>/dev/null)
+            done < <(xmllint --xpath '/testcase/client/command/text()' "${f}" 2>/dev/null)
           done < <(git ls-files 'tests/data/test*')
           if [ "${err}" -gt 0 ]; then
             false
