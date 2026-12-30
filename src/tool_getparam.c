@@ -3090,6 +3090,11 @@ ParameterError getparameter(const char *flag, /* f or -long-flag */
         cleanarg(CURL_UNCONST(nextarg));
     }
     else {
+      if(!consumearg) {
+        /* --option=value for an option that takes no argument */
+        err = PARAM_GOT_EXTRA_PARAMETER;
+        break;
+      }
       if(a->desc & ARG_DEPR) {
         opt_depr(a);
         break;
