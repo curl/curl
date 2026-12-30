@@ -35,6 +35,14 @@ fi
 export CURL_CI=appveyor
 verbose=''
 
+# profiling start
+
+if [ "${APPVEYOR_BUILD_WORKER_IMAGE}" != 'Visual Studio 2015' ]; then
+  mkdir /c/tmp
+  logman create counter my_stats -c '\Processor(*)\% Processor Time' '\System\Processes' '\System\Context Switches/sec' '\Memory\% Committed Bytes In Use' -si 00:00:01 -f csv -o 'C:/tmp/my_stats.csv' -ow
+  logman start my_stats
+fi
+
 # build
 
 if [ -n "${CMAKE_GENERATOR:-}" ]; then
@@ -204,6 +212,13 @@ fi
 
 if [ -n "${CMAKE_GENERATOR:-}" ] && [[ "${APPVEYOR_JOB_NAME}" = *'examples'* ]]; then
   time cmake --build _bld --config "${PRJ_CFG}" --parallel 2 --target curl-examples-build
+fi
+
+# profiling end
+
+if [ "${APPVEYOR_BUILD_WORKER_IMAGE}" != 'Visual Studio 2015' ]; then
+  logman stop my_stats
+  cat /c/tmp/my_stats*.csv
 fi
 
 # disk space used
