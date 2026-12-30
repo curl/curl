@@ -1210,7 +1210,7 @@ jobs:
           ls -l /c/tmp
           cmake --build bld --config "${MATRIX_TYPE}" --target test-ci
           logman stop my_stats
-          cat /c/tmp/my_stats.csv
+          cat /c/tmp/my_stats*.csv
 
       - name: 'build examples'
         timeout-minutes: 5
