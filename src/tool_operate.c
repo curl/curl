@@ -2314,6 +2314,7 @@ static CURLcode serial_transfers(CURLSH *share)
 {
   CURLcode returncode = CURLE_OK;
   CURLcode result = CURLE_OK;
+  CURLcode open_err = CURLE_OK; /* first failure to open an upload file */
   struct per_transfer *per;
   bool added = FALSE;
   bool skipped = FALSE;
@@ -2334,8 +2335,13 @@ static CURLcode serial_transfers(CURLSH *share)
     start = curlx_now();
     if(!per->skip) {
       result = pre_transfer(per);
-      if(result)
-        break;
+      if(result) {
+        /* report this failure and go on with the next transfer */
+        if(!open_err)
+          open_err = result;
+        per->retry_remaining = 0;
+        goto done;
+      }
 
       if(global->libcurl) {
         result = easysrc_perform();
@@ -2365,6 +2371,7 @@ static CURLcode serial_transfers(CURLSH *share)
         result = curl_easy_perform(per->curl);
     }
 
+done:
     returncode = post_per_transfer(per, result, &retry, &delay_ms);
     if(retry) {
       curlx_wait_ms(delay_ms);
@@ -2407,6 +2414,8 @@ static CURLcode serial_transfers(CURLSH *share)
       }
     }
   }
+  if(open_err)
+    returncode = open_err; /* later transfers must not override it */
   if(returncode)
     result = returncode;  /* returncode errors have priority */
 
