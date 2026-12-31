@@ -128,7 +128,10 @@ static CURLcode mac_ascii_to_idn(const char *in, char **out)
       (void)uidna_nameToUnicodeUTF8(idna, in, -1, buffer,
                                     sizeof(buffer) - 1, &info, &err);
       uidna_close(idna);
-      if(!U_FAILURE(err)) {
+      info.errors &= ~(uint32_t)(UIDNA_ERROR_LEADING_HYPHEN |
+                                 UIDNA_ERROR_TRAILING_HYPHEN |
+                                 UIDNA_ERROR_HYPHEN_3_4);
+      if(!U_FAILURE(err) && !info.errors) {
         *out = curlx_strdup(buffer);
         if(*out)
           return CURLE_OK;
@@ -332,11 +335,56 @@ static CURLcode idn_decode(const char *input, char **output)
   return result;
 }
 
+#ifdef USE_LIBIDN2
+static CURLcode check_alabels(const char *host)
+{
+  int flags = IDN2_NFC_INPUT
+#if IDN2_VERSION_NUMBER >= 0x00140000
+    | IDN2_NONTRANSITIONAL
+#endif
+    ;
+  while(*host) {
+    size_t len = strcspn(host, ".");
+    if((len > 4) && curl_strnequal(host, "xn--", 4)) {
+      char label[64];
+      char *dec = NULL;
+      char *enc = NULL;
+      int rc;
+      bool same;
+      /* RFC 5890 section 2.3.2.1 limits an A-label to 63 bytes, no matter how
+         the name is resolved */
+      if(len >= sizeof(label))
+        return CURLE_URL_MALFORMAT;
+      memcpy(label, host, len);
+      label[len] = 0;
+      rc = idn2_to_unicode_8z8z(label, &dec, 0);
+      if(rc == IDN2_OK)
+        rc = idn2_lookup_u8((const uint8_t *)dec, (uint8_t **)&enc, flags);
+      same = (rc == IDN2_OK) && enc && curl_strequal(label, enc);
+      idn2_free(dec);
+      idn2_free(enc);
+      if(rc == IDN2_MALLOC)
+        return CURLE_OUT_OF_MEMORY;
+      if(!same)
+        return CURLE_URL_MALFORMAT;
+    }
+    host += len;
+    if(*host)
+      host++;
+  }
+  return CURLE_OK;
+}
+#endif
+
 static CURLcode idn_encode(const char *puny, char **output)
 {
   char *enc = NULL;
 #ifdef USE_LIBIDN2
-  int rc = idn2_to_unicode_8z8z(puny, &enc, 0);
+  int rc;
+  CURLcode result = check_alabels(puny);
+  if(result)
+    return result;
+  rc = idn2_to_unicode_8z8z(puny, &enc, 0);
   if(rc != IDNA_SUCCESS)
     return rc == IDNA_MALLOC_ERROR ? CURLE_OUT_OF_MEMORY : CURLE_URL_MALFORMAT;
 #elif defined(USE_WIN32_IDN)

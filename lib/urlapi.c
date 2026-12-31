@@ -1833,8 +1833,11 @@ static CURLUcode urlget_host(const CURLU *u, unsigned int flags,
     }
   }
   else if(flags & CURLU_PUNY2IDN) {
-    if(Curl_is_ASCII_name(u->host))
+    if(Curl_is_ASCII_name(u->host)) {
       uc = host_encode(u->host, &allochost);
+      if(!uc && allochost)
+        uc = Curl_hostname_check(allochost, strlen(allochost));
+    }
   }
 
   if(uc) {
