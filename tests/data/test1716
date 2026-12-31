@@ -50,12 +50,14 @@ User-Agent: curl/%VERSION
 Accept: */*
 
 </protocol>
-<stderr mode="text">
-%if verbose-strings
-Failed writing received data to disk/application
-%else
-Error
+%if !verbose-strings
+# C89 builds can still return the full error message.
+<stripfile>
+s|^Error\r?$|Failed writing received data to disk/application|
+</stripfile>
 %endif
+<stderr mode="text">
+Failed writing received data to disk/application
 </stderr>
 </verify>
 </testcase>
