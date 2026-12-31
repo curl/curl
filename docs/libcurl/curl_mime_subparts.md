@@ -40,13 +40,15 @@ curl_mime_subparts(3) succeeds, the mime structure handle belongs to the
 multipart part and must not be freed explicitly. It may however be updated by
 subsequent calls to mime API functions.
 
-A mime structure cannot be added to one of its own parts.
+A mime structure cannot be added to one of its own parts, or if it is already
+attached to another part or to an easy handle.
 
 Before 7.87.0, *part* and *subparts* must be created with the same easy handle.
 
 Setting a part's contents multiple times is valid: only the value set by the
 last call is retained. It is possible to unassign previous part's contents by
-setting *subparts* to NULL.
+setting *subparts* to NULL. libcurl calls curl_mime_free(3) on replaced or
+unassigned mime structures.
 
 # %PROTOCOLS%
 
