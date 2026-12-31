@@ -1074,6 +1074,10 @@ static bool ssl_cf_data_pending(struct Curl_cfilter *cf,
   struct cf_call_data save;
   bool pending;
 
+  /* nothing can be read before that is sent */
+  if(connssl->io_need & CURL_SSL_IO_NEED_SEND)
+    return FALSE;
+
   CF_DATA_SAVE(save, cf, data);
   if(connssl->ssl_impl->data_pending &&
      connssl->ssl_impl->data_pending(cf, data))
