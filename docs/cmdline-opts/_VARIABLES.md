@@ -21,7 +21,7 @@ Example: get the USER environment variable and expand into the URL, fail if
 USER is not set:
 
     --variable '%USER'
-    --expand-url = "https://example.com/api/{{USER}}/method"
+    --expand-url "https://example.com/api/{{USER}}/method"
 
 When expanding variables, curl supports a set of functions that can make the
 variable contents more convenient to use. It can trim leading and trailing
