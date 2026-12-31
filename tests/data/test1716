@@ -5,6 +5,8 @@
 HTTP
 HTTP GET
 retry
+--fail-with-body
+--write-out
 </keywords>
 </info>
 
@@ -33,6 +35,7 @@ CURL_DBG_TRUNCATE_FAIL=1
 </name>
 <command>
 http://%HOSTIP:%HTTPPORT/%TESTNUMBER --retry 2 --retry-delay 0
+--fail-with-body -s -w '%{stderr}%{errormsg}\n'
 </command>
 </client>
 
@@ -47,5 +50,12 @@ User-Agent: curl/%VERSION
 Accept: */*
 
 </protocol>
+<stderr mode="text">
+%if verbose-strings
+Failed writing received data to disk/application
+%else
+Error
+%endif
+</stderr>
 </verify>
 </testcase>
