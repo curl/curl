@@ -1934,6 +1934,20 @@ void Curl_http_method(struct Curl_easy *data,
   *reqp = httpreq;
 }
 
+static const char *check_req_header(struct Curl_easy *data,
+                                    const struct connectdata *conn,
+                                    const char *name, size_t len)
+{
+  const char *hd = Curl_checkheaders(data, name, len);
+#ifndef CURL_DISABLE_PROXY
+  if(!hd && conn->bits.origin_is_proxy && data->set.sep_headers)
+    hd = Curl_checkProxyheaders(data, conn, name, len);
+#else
+  (void)conn;
+#endif
+  return hd;
+}
+
 static CURLcode http_set_aptr_host(struct Curl_easy *data)
 {
   struct connectdata *conn = data->conn;
@@ -1945,7 +1959,7 @@ static CURLcode http_set_aptr_host(struct Curl_easy *data)
 #endif
 
   if(Curl_peer_equal(data->state.initial_origin, data->state.origin))
-    ptr = Curl_checkheaders(data, STRCONST("Host"));
+    ptr = check_req_header(data, conn, STRCONST("Host"));
 
   if(ptr) {
 #ifndef CURL_DISABLE_COOKIES
@@ -2739,20 +2753,6 @@ typedef enum {
   H1_HD_CONNECTION,
   H1_HD_LAST  /* the last, empty header line */
 } http_hd_t;
-
-static const char *check_req_header(struct Curl_easy *data,
-                                    const struct connectdata *conn,
-                                    const char *name, size_t len)
-{
-  const char *hd = Curl_checkheaders(data, name, len);
-#ifndef CURL_DISABLE_PROXY
-  if(!hd && conn->bits.origin_is_proxy && data->set.sep_headers)
-    hd = Curl_checkProxyheaders(data, conn, name, len);
-#else
-  (void)conn;
-#endif
-  return hd;
-}
 
 static CURLcode http_add_hd(struct Curl_easy *data,
                             struct dynbuf *req,
