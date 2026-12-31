@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP GET
+cookies
+</keywords>
+</info>
+
+# Server-side
+<reply>
+<data crlf="headers" nocheck="yes">
+HTTP/1.1 200 OK
+Content-Length: 4
+
+boo
+</data>
+</reply>
+
+# Client-side
+<client>
+<server>
+http
+</server>
+<name>
+Netscape cookie file with a blank or missing path field
+</name>
+<command>
+http://%HOSTIP:%HTTPPORT/%TESTNUMBER -b %LOGDIR/cookies%TESTNUMBER
+</command>
+<file name="%LOGDIR/cookies%TESTNUMBER">
+%HOSTIP%TABFALSE%TAB/%TABFALSE%TAB0%TABfull%TAB1
+%HOSTIP%TABFALSE%TAB%TABFALSE%TAB0%TABblank%TAB2
+%HOSTIP%TABFALSE%TABFALSE%TAB0%TABmissing%TAB3
+</file>
+<features>
+cookies
+</features>
+</client>
+
+# Verify data after the test has been "shot"
+<verify>
+<protocol crlf="headers">
+GET /%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+User-Agent: curl/%VERSION
+Accept: */*
+Cookie: missing=3; blank=2; full=1
+
+</protocol>
+</verify>
+</testcase>

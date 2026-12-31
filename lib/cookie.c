@@ -807,7 +807,7 @@ static CURLcode parse_netscape(struct tempcookie *co,
       break;
     case 2:
       /* The file format allows the path field to remain not filled in */
-      if(strncmp("TRUE", ptr, len) && strncmp("FALSE", ptr, len)) {
+      if(!len || (strncmp("TRUE", ptr, len) && strncmp("FALSE", ptr, len))) {
         /* only if the path does not look like a boolean option! */
         sanitize_cookie_path(&co->path, ptr, len);
         break;
