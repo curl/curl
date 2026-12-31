@@ -1073,6 +1073,40 @@ them by setting them too:
     headers = curl_slist_append(headers, "Host: munged.host.line");
 ~~~
 
+### curl_slist Use
+
+curl_slist is a simple structure representing a list of strings. While
+it's rare that you might need to inspect it directly, there are
+situations like this. The structure is:
+
+~~~c
+struct curl_slist {
+  char *data;
+  struct curl_slist *next; /* NULL whenever there is no tail */
+};
+~~~
+
+So, to get the string at the head of the list, you have to use data
+field:
+
+~~~c
+headers->data
+~~~
+
+And, to enumerate and act on all strings in the list, you probably
+have to loop through the list:
+
+~~~c
+struct curl_slist *process;
+for (process = headers; process; process = process->next) {
+  /* Do something to process->data here */
+}
+~~~
+
+This is unlikely to get extremely useful, but it's worth knowing
+curl_slist structure in case libcurl gives you one. In all the other
+cases, stay with curl_slist_append(3) and curl_slist_free_all(3).
+
 ## Delete Headers
 
 If you replace an existing header with one with no contents, you prevent the
