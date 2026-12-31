@@ -5,6 +5,8 @@
 HTTP
 HTTP GET
 retry
+--fail-with-body
+--write-out
 </keywords>
 </info>
 
@@ -33,6 +35,7 @@ CURL_DBG_TRUNCATE_FAIL=1
 </name>
 <command>
 http://%HOSTIP:%HTTPPORT/%TESTNUMBER --retry 2 --retry-delay 0
+--fail-with-body -s -w '%{stderr}%{errormsg}\n'
 </command>
 </client>
 
@@ -47,5 +50,14 @@ User-Agent: curl/%VERSION
 Accept: */*
 
 </protocol>
+%if !verbose-strings
+# C89 builds can still return the full error message.
+<stripfile>
+s|^Error\r?$|Failed writing received data to disk/application|
+</stripfile>
+%endif
+<stderr mode="text">
+Failed writing received data to disk/application
+</stderr>
 </verify>
 </testcase>

@@ -5,6 +5,7 @@
 HTTP
 HTTP GET
 --fail-with-body
+--write-out
 </keywords>
 </info>
 <reply>
@@ -24,7 +25,7 @@ http
 HTTP GET --fail-with-body on HTTP error return
 </name>
 <command>
-http://%HOSTIP:%HTTPPORT/%TESTNUMBER --fail-with-body
+http://%HOSTIP:%HTTPPORT/%TESTNUMBER --fail-with-body -s -w '%{stderr}%{errormsg}\n'
 </command>
 </client>
 
@@ -36,6 +37,9 @@ User-Agent: curl/%VERSION
 Accept: */*
 
 </protocol>
+<stderr mode="text">
+The requested URL returned error: 404
+</stderr>
 <errorcode>
 22
 </errorcode>
