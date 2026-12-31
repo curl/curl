@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP GET
+HTTP proxy
+--proxy-header
+</keywords>
+</info>
+
+<reply>
+<data crlf="headers">
+HTTP/1.1 200 OK
+Content-Length: 4
+Connection: close
+
+ok!
+</data>
+</reply>
+
+<client>
+<server>
+http
+</server>
+<features>
+proxy
+</features>
+<name>
+HTTP proxy request with --proxy-header replacing User-Agent and removing Accept
+</name>
+<command>
+--proxy http://%HOSTIP:%HTTPPORT --proxy-header "User-Agent: surprise" --proxy-header "Accept:" http://%HOSTIP:%HTTPPORT/%TESTNUMBER
+</command>
+</client>
+
+<verify>
+<protocol crlf="headers">
+GET http://%HOSTIP:%HTTPPORT/%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+Proxy-Connection: Keep-Alive
+User-Agent: surprise
+
+</protocol>
+</verify>
+</testcase>
