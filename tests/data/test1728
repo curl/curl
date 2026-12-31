@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP PUT
+--retry
+stdin
+</keywords>
+</info>
+
+<reply>
+<data crlf="headers">
+HTTP/1.1 503 Service Unavailable
+Content-Length: 0
+
+</data>
+<datacheck crlf="headers">
+HTTP/1.1 503 Service Unavailable
+Content-Length: 0
+
+HTTP/1.1 503 Service Unavailable
+Content-Length: 0
+
+</datacheck>
+</reply>
+
+<client>
+<server>
+http
+</server>
+<name>
+--retry sends the whole stdin upload again
+</name>
+<stdin>
+first line
+second line
+</stdin>
+<command>
+-T - -H "Expect:" http://%HOSTIP:%HTTPPORT/%TESTNUMBER --retry 1
+</command>
+</client>
+
+<verify>
+<protocol>
+PUT /%TESTNUMBER HTTP/1.1%CR
+Host: %HOSTIP:%HTTPPORT%CR
+User-Agent: curl/%VERSION%CR
+Accept: */*%CR
+Transfer-Encoding: chunked%CR
+%CR
+17%CR
+first line
+second line
+%CR
+0%CR
+%CR
+PUT /%TESTNUMBER HTTP/1.1%CR
+Host: %HOSTIP:%HTTPPORT%CR
+User-Agent: curl/%VERSION%CR
+Accept: */*%CR
+Transfer-Encoding: chunked%CR
+%CR
+17%CR
+first line
+second line
+%CR
+0%CR
+%CR
+</protocol>
+</verify>
+</testcase>

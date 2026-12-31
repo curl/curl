@@ -51,6 +51,8 @@ struct per_transfer {
   char *outfile;
   const char *out_scheme; /* scheme of current header output */
   int infd;
+  /* position of stdin when the upload started, -1 if it cannot be rewound */
+  curl_off_t stdin_start;
   struct ProgressData progressbar;
   struct OutStruct outs;
   struct OutStruct heads;
@@ -74,6 +76,7 @@ struct per_transfer {
   uint32_t retry_sleep_default;
   uint32_t retry_sleep;
   BIT(infdopen); /* TRUE if infd needs closing */
+  BIT(stdin_read); /* data was read from stdin during this attempt */
   BIT(readtimedout); /* input wait reached --max-time */
   BIT(noprogress);
   BIT(terminal_binary_ok);
