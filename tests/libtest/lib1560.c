@@ -1214,6 +1214,11 @@ static const struct setgetcase setget_parts_list[] = {
    "query=\"\",",
    "https | [11] | [12] | [13] | example.com | [15] | / | [16] | [17]",
    0, 0, 0, CURLUE_OK},
+  /* blank parts remain blank when URL encoded */
+  {"https://user:pass@example.com/",
+   "user=\"\",password=\"\",options=\"\",query=\"\",fragment=\"\",",
+   "https |  |  |  | example.com | [15] | / |  | ",
+   0, CURLU_URLENCODE, CURLU_GET_EMPTY, CURLUE_OK},
   {"https://example.com",
    "path=get,",
    "https | [11] | [12] | [13] | example.com | [15] | /get | [16] | [17]",
@@ -1513,6 +1518,11 @@ static const struct setcase set_parts_list[] = {
    "custom-scheme:///",
    CURLU_NON_SUPPORT_SCHEME, CURLU_NON_SUPPORT_SCHEME | CURLU_NO_AUTHORITY,
    CURLUE_OK, CURLUE_OK},
+  {"custom-scheme://host",
+   "host=\"\",",
+   "custom-scheme:///",
+   CURLU_NON_SUPPORT_SCHEME, CURLU_NON_SUPPORT_SCHEME | CURLU_NO_AUTHORITY |
+   CURLU_URLENCODE, CURLUE_OK, CURLUE_OK},
   {"https://example.com/",
    "port=0,",
    "https://example.com:0/",
