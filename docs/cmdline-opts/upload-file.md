@@ -41,6 +41,10 @@ stdin is being uploaded.
 
 If this option is used with an HTTP(S) URL, the PUT method is used.
 
+If curl cannot open a file to upload, it continues with the remaining
+transfers unless --fail-early is used. In serial mode, the exit code
+then reports this failure, even if later transfers succeed.
+
 You can specify one --upload-file for each URL on the command line. Each
 --upload-file + URL pair specifies what to upload and to where. curl also
 supports globbing of the --upload-file argument, meaning that you can upload

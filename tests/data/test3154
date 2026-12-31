@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP PUT
+--upload-file
+</keywords>
+</info>
+
+<reply>
+<data crlf="headers" nocheck="yes">
+HTTP/1.1 200 OK
+Content-Length: 0
+
+</data>
+</reply>
+
+<client>
+<server>
+http
+</server>
+<name>
+serial uploads continue after a file cannot be opened
+</name>
+<command option="no-output,no-include">
+-T "{%LOGDIR/first%TESTNUMBER,%LOGDIR/missing,%LOGDIR/third%TESTNUMBER}" -w '%{exitcode}\n' http://%HOSTIP:%HTTPPORT/%TESTNUMBER
+</command>
+<file1 name="%LOGDIR/first%TESTNUMBER">
+first
+</file1>
+<file2 name="%LOGDIR/third%TESTNUMBER">
+third
+</file2>
+</client>
+
+<verify>
+<protocol crlf="headers">
+PUT /%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+User-Agent: curl/%VERSION
+Accept: */*
+Content-Length: 6
+
+first
+PUT /%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+User-Agent: curl/%VERSION
+Accept: */*
+Content-Length: 6
+
+third
+</protocol>
+<stdout mode="text">
+0
+26
+0
+</stdout>
+<errorcode>
+26
+</errorcode>
+</verify>
+</testcase>
