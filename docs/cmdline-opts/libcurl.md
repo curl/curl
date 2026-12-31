@@ -22,3 +22,8 @@ what your command-line operation does.
 
 The source code output should be considered example code and is not production
 ready. You must double-check that the code actually does what you want it do.
+
+To keep the generated example readable, curl abbreviates POST bodies longer
+than 2000 bytes. The generated `CURLOPT_POSTFIELDSIZE_LARGE` setting can still
+contain the original body size. Before running the example, supply the intended
+POST body and set its size to match.
