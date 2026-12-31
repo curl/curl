@@ -26,6 +26,11 @@ curl_slist_append - add a string to an slist
 ~~~c
 #include <curl/curl.h>
 
+struct curl_slist {
+  char *data;
+  struct curl_slist *next;
+};
+
 struct curl_slist *curl_slist_append(struct curl_slist *list,
                                      const char *string);
 ~~~
