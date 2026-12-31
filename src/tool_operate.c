@@ -565,6 +565,7 @@ static CURLcode prepare_retry(struct per_transfer *per, bool *retryp)
   *retryp = !retry_expired(per, 0);
   if(*retryp) {
     bool truncate = TRUE;
+    per->errorbuffer[0] = 0;
     per->retry_remaining--;
 
     /* Skip truncation of outfile if auto-resume is enabled for download and
@@ -682,10 +683,11 @@ static CURLcode post_check_result(struct per_transfer *per, CURLcode result)
     long code = 0;
     curl_easy_getinfo(per->curl, CURLINFO_RESPONSE_CODE, &code);
     if(code >= 400) {
+      curl_msnprintf(per->errorbuffer, CURL_ERROR_SIZE,
+                     "The requested URL returned error: %ld", code);
       if(!global->silent || global->showerror)
-        curl_mfprintf(tool_stderr,
-                      "curl: (%d) The requested URL returned error: %ld\n",
-                      CURLE_HTTP_RETURNED_ERROR, code);
+        curl_mfprintf(tool_stderr, "curl: (%d) %s\n",
+                      CURLE_HTTP_RETURNED_ERROR, per->errorbuffer);
       return CURLE_HTTP_RETURNED_ERROR;
     }
   }
