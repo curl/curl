@@ -1301,6 +1301,9 @@ do_send:
   /* A session ticket or renegotiation first sends the blocked record. Let
    * that happen here, mbedtls_ssl_write() would send the data once more. */
   nwritten = mbedtls_ssl_handshake(&backend->ssl);
+  if(nwritten == MBEDTLS_ERR_SSL_WANT_WRITE)
+    /* it does not read before that is sent */
+    connssl->io_need = CURL_SSL_IO_NEED_SEND;
 
   /* without data, this only sends what is left */
   if(!nwritten && backend->record_unsent)
@@ -1345,7 +1348,6 @@ do_send:
       result = CURLE_AGAIN;
       break;
     case MBEDTLS_ERR_SSL_WANT_WRITE:
-      connssl->io_need = CURL_SSL_IO_NEED_SEND;
       result = CURLE_AGAIN;
       break;
     default:
