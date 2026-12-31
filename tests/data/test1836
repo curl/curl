@@ -27,7 +27,7 @@ http
 proxy
 </features>
 <name>
-HTTP proxy request with --proxy-header replacing User-Agent and removing Accept
+HTTP proxy with --proxy-header replacing User-Agent and Accept
 </name>
 <command>
 --proxy http://%HOSTIP:%HTTPPORT --proxy-header "User-Agent: surprise" --proxy-header "Accept:" http://%HOSTIP:%HTTPPORT/%TESTNUMBER
