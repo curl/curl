@@ -679,7 +679,7 @@ static size_t encoder_qp_read(char *buffer, size_t size, bool ateof,
           }
           else if(pos > MAX_ENCODED_LINE_LENGTH - 3 || in[1] != '\x0D') {
             memcpy(out, "\x3D\x0D\x0A", 4);
-            memcpy(out + 3, qp_esc[c], 4);
+            memcpy(out + 3, qp_esc[c], 3);
             out += 6;
             in++;
             pos = 3;
