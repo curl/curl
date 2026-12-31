@@ -20,7 +20,6 @@ Content-Length: 0
 <client>
 <features>
 SSL
-!mbedtls
 </features>
 <server>
 https

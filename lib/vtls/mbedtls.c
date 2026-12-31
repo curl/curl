@@ -90,7 +90,8 @@ struct mbed_ssl_backend_data {
   CURLcode last_io_result;
   BIT(initialized); /* mbedtls_ssl_context is initialized */
   BIT(sent_shutdown);
-  BIT(send_blocked);
+  BIT(send_blocked); /* the data is encrypted, but was not sent completely */
+  BIT(record_unsent); /* mbedTLS has output left to send */
 };
 
 /** A context for random number generation (RNG).
@@ -146,7 +147,9 @@ static int mbedtls_bio_cf_write(void *bio,
   CURL_TRC_CF(data, cf, "mbedtls_bio_cf_out_write(len=%zu) -> %d, %zu",
               blen, (int)result, nwritten);
   backend->last_io_result = result;
-  if(result == CURLE_AGAIN)
+  backend->record_unsent = (result || (nwritten < blen));
+  /* mbedTLS takes zero as success, even though there is data left */
+  if((result == CURLE_AGAIN) || (!result && !nwritten))
     return MBEDTLS_ERR_SSL_WANT_WRITE;
   return result ? -1 : (int)nwritten;
 }
@@ -1281,10 +1284,8 @@ do_send:
 #endif
   *pnwritten = 0;
   connssl->io_need = CURL_SSL_IO_NEED_NONE;
-  /* mbedTLS is picky when a mbedtls_ssl_write() was previously blocked.
-   * It requires to be called with the same amount of bytes again, or it
-   * loses bytes, e.g. reporting all was sent but they were not.
-   * Remember the blocked length and use that when set. */
+  /* When a send was blocked, its data is already encrypted. Report that
+   * amount as sent once mbedTLS has sent the record. */
   if(backend->send_blocked) {
     if(backend->send_blocked_len > len) {
       DEBUGASSERT(0);
@@ -1297,7 +1298,33 @@ do_send:
     len = backend->send_blocked_len;
   }
 
-  nwritten = mbedtls_ssl_write(&backend->ssl, (const unsigned char *)mem, len);
+  /* A session ticket or renegotiation first sends the blocked record. Let
+   * that happen here, mbedtls_ssl_write() would send the data once more. */
+  nwritten = mbedtls_ssl_handshake(&backend->ssl);
+  if(nwritten == MBEDTLS_ERR_SSL_WANT_WRITE)
+    /* it does not read before that is sent */
+    connssl->io_need = CURL_SSL_IO_NEED_SEND;
+
+  /* without data, this only sends what is left */
+  if(!nwritten && backend->record_unsent)
+    nwritten = mbedtls_ssl_write(&backend->ssl, (const unsigned char *)mem, 0);
+  DEBUGASSERT(nwritten || !backend->record_unsent);
+
+  if(!nwritten && backend->send_blocked)
+    nwritten = (int)len;
+  else if(!nwritten) {
+    int max_len = mbedtls_ssl_get_max_out_record_payload(&backend->ssl);
+    if((max_len > 0) && (len > (size_t)max_len))
+      len = (size_t)max_len;
+    nwritten = mbedtls_ssl_write(&backend->ssl, (const unsigned char *)mem,
+                                 len);
+    /* it may have started a renegotiation instead of encrypting data */
+    if((nwritten == MBEDTLS_ERR_SSL_WANT_WRITE) &&
+       mbedtls_ssl_is_handshake_over(&backend->ssl)) {
+      backend->send_blocked = TRUE;
+      backend->send_blocked_len = len;
+    }
+  }
 
   if(nwritten >= 0) {
     *pnwritten = (size_t)nwritten;
@@ -1321,16 +1348,11 @@ do_send:
       result = CURLE_AGAIN;
       break;
     case MBEDTLS_ERR_SSL_WANT_WRITE:
-      connssl->io_need = CURL_SSL_IO_NEED_SEND;
       result = CURLE_AGAIN;
       break;
     default:
       result = CURLE_SEND_ERROR;
       break;
-    }
-    if((result == CURLE_AGAIN) && !backend->send_blocked) {
-      backend->send_blocked = TRUE;
-      backend->send_blocked_len = len;
     }
   }
 
@@ -1362,11 +1384,15 @@ static CURLcode mbedtls_shutdown(struct Curl_cfilter *cf,
   connssl->io_need = CURL_SSL_IO_NEED_NONE;
   *done = FALSE;
 
-  if(!backend->sent_shutdown) {
-    /* do this only once */
-    backend->sent_shutdown = TRUE;
+  if(!backend->sent_shutdown || backend->record_unsent) {
     if(send_shutdown) {
-      ret = mbedtls_ssl_close_notify(&backend->ssl);
+      /* if a record was blocked, this only sends what is left of it */
+      if(backend->record_unsent)
+        ret = mbedtls_ssl_close_notify(&backend->ssl);
+      if(!ret && !backend->sent_shutdown) {
+        backend->sent_shutdown = TRUE;
+        ret = mbedtls_ssl_close_notify(&backend->ssl);
+      }
       switch(ret) {
       case 0: /* we sent it, receive from the server */
         break;
