@@ -4014,6 +4014,7 @@ AC_CHECK_HEADERS(
   sys/poll.h \
   poll.h \
   sys/resource.h \
+  langinfo.h \
   libgen.h \
   locale.h \
   stdbool.h \
@@ -4192,6 +4193,7 @@ AC_CHECK_FUNCS([\
   getpwuid_r \
   getrlimit \
   mach_absolute_time \
+  nl_langinfo \
   pipe \
   poll \
   sendmmsg \

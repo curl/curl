@@ -595,13 +595,6 @@ and not do any network connection by itself. Example:
 
 See [curl issue 4941](https://github.com/curl/curl/issues/4941)
 
-## UTF-8 filenames in Content-Disposition
-
-RFC 6266 documents how UTF-8 names can be passed to a client in the
-`Content-Disposition` header, and curl does not support this.
-
-[curl issue 1888](https://github.com/curl/curl/issues/1888)
-
 ## Option to make `-Z` merge line-based outputs on stdout
 
 When a user requests multiple line-based files using `-Z` and sends them to

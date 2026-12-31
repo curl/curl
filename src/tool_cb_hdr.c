@@ -31,6 +31,10 @@
 #include "tool_operate.h"
 #include "tool_libinfo.h"
 
+#if defined(HAVE_LANGINFO_H) && defined(HAVE_NL_LANGINFO)
+#include <langinfo.h>
+#endif
+
 #ifdef _WIN32
 #define BOLD    "\x1b[1m"
 #define BOLDOFF "\x1b[22m"
@@ -141,42 +145,13 @@ locdone:
 #endif /* LINK */
 
 /*
- * Copies a filename part and returns an ALLOCATED data buffer.
+ * Turns the name at 'p' within the allocated 'copy' into a filename that is
+ * safe to use: without path and without trailing newline. Takes ownership of
+ * 'copy' and returns an ALLOCATED data buffer, or NULL if no name is left.
  */
-static char *parse_filename(const char *ptr, size_t len, char stop)
+static char *safe_filename(char *copy, char *p)
 {
-  char *copy;
-  char *p;
   char *q;
-
-  copy = curlx_memdup0(ptr, len);
-  if(!copy)
-    return NULL;
-
-  p = copy;
-  if(stop) {
-    /* a Content-Disposition: header */
-    if(*p == '\'' || *p == '"') {
-      /* store the starting quote */
-      stop = *p;
-      p++;
-    }
-
-    /* scan for the end letter and stop there */
-    q = strchr(p, stop);
-    if(q)
-      *q = '\0';
-  }
-  else {
-    /* this is a Location: header, so we need to trim off any queries and
-       fragments present */
-    q = strchr(p, '?'); /* trim off query, if present */
-    if(q)
-      *q = '\0';
-    q = strchr(p, '#'); /* trim off fragment, if present */
-    if(q)
-      *q = '\0';
-  }
 
   /* if the filename contains a path, only use filename portion */
   q = strrchr(p, '/');
@@ -220,6 +195,195 @@ static char *parse_filename(const char *ptr, size_t len, char stop)
   }
 
   return copy;
+}
+
+/*
+ * Copies a filename part and returns an ALLOCATED data buffer.
+ */
+static char *parse_filename(const char *ptr, size_t len, char stop)
+{
+  char *copy;
+  char *p;
+  char *q;
+
+  copy = curlx_memdup0(ptr, len);
+  if(!copy)
+    return NULL;
+
+  p = copy;
+  if(stop) {
+    /* a Content-Disposition: header */
+    if(*p == '\'' || *p == '"') {
+      /* store the starting quote */
+      stop = *p;
+      p++;
+    }
+
+    /* scan for the end letter and stop there */
+    q = strchr(p, stop);
+    if(q)
+      *q = '\0';
+  }
+  else {
+    /* this is a Location: header, so we need to trim off any queries and
+       fragments present */
+    q = strchr(p, '?'); /* trim off query, if present */
+    if(q)
+      *q = '\0';
+    q = strchr(p, '#'); /* trim off fragment, if present */
+    if(q)
+      *q = '\0';
+  }
+  return safe_filename(copy, p);
+}
+
+/*
+ * Tell if the filenames curl creates on this system are UTF-8 encoded.
+ */
+static bool filenames_are_utf8(void)
+{
+#ifdef _WIN32
+#ifdef _UNICODE
+  /* converted from UTF-8 when the file is opened */
+  return TRUE;
+#else
+  return GetACP() == CP_UTF8;
+#endif
+#elif defined(HAVE_LANGINFO_H) && defined(HAVE_NL_LANGINFO)
+  /* go with the character set of the user's locale, which also is what
+     other tools use to show and to read filenames */
+  const char *codeset = nl_langinfo(CODESET);
+  return codeset && (curl_strequal(codeset, "UTF-8") ||
+                     curl_strequal(codeset, "UTF8"));
+#else
+  return FALSE;
+#endif
+}
+
+/*
+ * Tell if the string is well-formed UTF-8 (RFC 3629): no overlong forms, no
+ * surrogates and nothing above U+10FFFF.
+ */
+static bool valid_utf8(const unsigned char *s, size_t len)
+{
+  while(len) {
+    size_t n;
+    size_t i;
+    /* the range allowed for the second byte of the sequence */
+    unsigned char low = 0x80;
+    unsigned char high = 0xBF;
+
+    if(*s < 0x80)
+      n = 1;
+    else if(*s >= 0xC2 && *s <= 0xDF)
+      n = 2;
+    else if(*s >= 0xE0 && *s <= 0xEF) {
+      n = 3;
+      if(*s == 0xE0)
+        low = 0xA0;
+      else if(*s == 0xED)
+        high = 0x9F;
+    }
+    else if(*s >= 0xF0 && *s <= 0xF4) {
+      n = 4;
+      if(*s == 0xF0)
+        low = 0x90;
+      else if(*s == 0xF4)
+        high = 0x8F;
+    }
+    else
+      return FALSE;
+
+    if(n > len)
+      return FALSE;
+    if(n > 1 && (s[1] < low || s[1] > high))
+      return FALSE;
+    for(i = 2; i < n; i++) {
+      if((s[i] & 0xC0) != 0x80)
+        return FALSE;
+    }
+    s += n;
+    len -= n;
+  }
+  return TRUE;
+}
+
+/*
+ * Decodes the value of a 'filename*' parameter (RFC 8187), which looks like
+ * UTF-8'en'%e2%82%ac%20rates.txt
+ *
+ * Returns an ALLOCATED filename, or NULL if the value is malformed, is not
+ * UTF-8 or holds a name that this system cannot store as it is. The plain
+ * 'filename' parameter is the fallback then.
+ */
+static char *decode_ext_filename(const char *p, const char *end)
+{
+  const char *value;
+  char *copy;
+  size_t len = 0;
+  bool ascii = TRUE;
+
+  /* the charset, UTF-8 is the only one a recipient has to support */
+  if((end - p < 6) || !curl_strnequal(p, "UTF-8'", 6))
+    return NULL;
+  p += 6;
+
+  /* the optional language tag */
+  while((p < end) && (ISALNUM(*p) || (*p == '-')))
+    p++;
+  if((p == end) || (*p != '\''))
+    return NULL;
+  value = ++p;
+
+  /* the value ends at the next parameter or at the end of the header, without
+     the whitespace before that */
+  while((p < end) && *p && (*p != ';'))
+    p++;
+  while((p > value) && ISSPACE(p[-1]))
+    p--;
+  end = p;
+  if(end == value)
+    return NULL;
+
+  copy = curlx_malloc((size_t)(end - value) + 1);
+  if(!copy)
+    return NULL;
+
+  /* percent-encoded octets and the "attr-char" set */
+  for(p = value; p < end; len++) {
+    unsigned char c;
+    if(*p == '%') {
+      if((end - p < 3) || !ISXDIGIT(p[1]) || !ISXDIGIT(p[2]))
+        goto fail;
+      c = (unsigned char)((curlx_hexval(p[1]) << 4) | curlx_hexval(p[2]));
+      p += 3;
+    }
+    else if(ISALNUM(*p) || strchr("!#$&+-.^_`|~", *p))
+      c = (unsigned char)*p++;
+    else
+      goto fail;
+
+    if(!c || (c == '\r') || (c == '\n'))
+      /* a 'filename' cannot hold these since a header cannot, and they would
+         cut off the name here */
+      goto fail;
+    if(c >= 0x80)
+      ascii = FALSE;
+    copy[len] = (char)c;
+  }
+  copy[len] = '\0';
+
+  /* a name that is not plain ASCII is used only if it is the UTF-8 it claims
+     to be and this system stores filenames as UTF-8 */
+  if(!ascii &&
+     (!valid_utf8((const unsigned char *)copy, len) || !filenames_are_utf8()))
+    goto fail;
+
+  return safe_filename(copy, copy);
+
+fail:
+  curlx_free(copy);
+  return NULL;
 }
 
 int tool_write_headers(struct HdrCbData *hdrcbdata, FILE *stream)
@@ -316,6 +480,24 @@ static bool set_filename(struct OutStruct *outs,
 }
 
 /*
+ * Moves to the ';' that ends the current Content-Disposition parameter, or
+ * to the end of the header. A ';' within a quoted string does not count, and
+ * a backslash within a quoted string escapes the character after it.
+ */
+static const char *cd_next_param(const char *p, const char *end)
+{
+  bool quoted = FALSE;
+  while((p < end) && *p && (quoted || (*p != ';'))) {
+    if(quoted && (*p == '\\') && (p + 1 < end) && p[1])
+      p++; /* the escaped character is not a quote */
+    else if(*p == '"')
+      quoted = !quoted;
+    p++;
+  }
+  return p;
+}
+
+/*
  * This function sets the filename where output shall be written when curl
  * options --remote-name (-O) and --remote-header-name (-J) have been
  * simultaneously given and additionally server returns an HTTP
@@ -347,45 +529,60 @@ static size_t content_disposition(const char *str, const char *end,
   }
   else if((cb > 20) && checkprefix("Content-disposition:", str)) {
     const char *p = str + 20;
-    /* look for the 'filename=' parameter (encoded filenames (*=) are not
-       supported) */
+    char *filename = NULL;
+    /* look for the 'filename*=' and 'filename=' parameters. A 'filename*='
+       that can be used gets picked over 'filename=', whichever comes first
+       (RFC 6266 section 4.3) */
     for(;;) {
-      char *filename;
-      size_t len;
+      bool extended = FALSE;
 
       while((p < end) && *p && !ISALPHA(*p))
         p++;
       if(p > end - 9)
         break;
 
-      if(!curl_strnequal(p, "filename=", 9)) {
+      if(curl_strnequal(p, "filename=", 9))
+        p += 9;
+      else if((p <= end - 10) && curl_strnequal(p, "filename*=", 10)) {
+        extended = TRUE;
+        p += 10;
+      }
+      else {
         /* no match, find next parameter */
-        while((p < end) && *p && (*p != ';'))
-          p++;
+        p = cd_next_param(p, end);
         if((p < end) && *p)
           continue;
         else
           break;
       }
-      p += 9;
 
       curlx_str_passblanks(&p);
-      len = cb - (size_t)(p - str);
-      filename = parse_filename(p, len, ';');
-      if(filename) {
-        if(!set_filename(outs, per, filename))
-          return CURL_WRITEFUNC_ERROR;
-        outs->is_cd_filename = TRUE;
-        outs->regular_file = TRUE;
-        outs->fopened = FALSE;
-        outs->alloc_filename = TRUE;
-        hdrcbdata->honor_cd_filename = FALSE; /* done now! */
-        if(!tool_create_output_file(outs, per->config))
-          return CURL_WRITEFUNC_ERROR;
-        if(tool_write_headers(&per->hdrcbdata, outs->stream))
-          return CURL_WRITEFUNC_ERROR;
+      if(extended) {
+        char *decoded = decode_ext_filename(p, end);
+        if(decoded) {
+          curlx_free(filename);
+          filename = decoded;
+          break;
+        }
       }
-      break;
+      else if(!filename)
+        filename = parse_filename(p, cb - (size_t)(p - str), ';');
+
+      /* the other kind of filename parameter may follow */
+      p = cd_next_param(p, end);
+    }
+    if(filename) {
+      if(!set_filename(outs, per, filename))
+        return CURL_WRITEFUNC_ERROR;
+      outs->is_cd_filename = TRUE;
+      outs->regular_file = TRUE;
+      outs->fopened = FALSE;
+      outs->alloc_filename = TRUE;
+      hdrcbdata->honor_cd_filename = FALSE; /* done now! */
+      if(!tool_create_output_file(outs, per->config))
+        return CURL_WRITEFUNC_ERROR;
+      if(tool_write_headers(&per->hdrcbdata, outs->stream))
+        return CURL_WRITEFUNC_ERROR;
     }
     /* No usable filename in this header. Do not create the output file
        yet: a later Content-Disposition header may still provide a name, and

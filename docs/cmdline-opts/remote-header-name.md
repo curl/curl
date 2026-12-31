@@ -28,11 +28,16 @@ the destination directory, it is not overwritten and an error occurs - unless
 you allow it by using the --clobber option. If the server does not specify a
 filename then this option has no effect.
 
-There is no attempt to decode %-sequences (yet) in the provided filename, so
-this option may provide you with rather unexpected filenames.
+There is no attempt to decode %-sequences (yet) in a name from the `filename`
+field, so this option may provide you with rather unexpected filenames.
 
-This feature uses the name from the `filename` field, it does not yet support
-the `filename*` field (filenames with explicit character sets).
+If the header has a `filename*` field (a filename with an explicit character
+set) that holds a UTF-8 name, curl decodes that name and picks it over the one
+from the `filename` field (added in 8.25.0). A decoded name with other
+characters than ASCII is only used where filenames are UTF-8: in a UTF-8
+locale, or on Windows with a curl that has the Unicode feature or when the
+active code page is UTF-8 (`CP_UTF8`). Otherwise curl uses the `filename`
+field.
 
 Starting in 8.19.0, when curl follows redirects, it falls back and uses the
 filename extracted from the last redirect header if no `Content-Disposition:`
