@@ -2209,6 +2209,10 @@ static CURLUcode url_encode_part(struct dynbuf *encp,
 {
   const unsigned char *i;
 
+  if(!*part && curlx_dyn_addn(encp, "", 0))
+    /* a blank part is stored as a blank string */
+    return CURLUE_OUT_OF_MEMORY;
+
   for(i = (const unsigned char *)part; *i; i++) {
     CURLcode result;
     if((*i == ' ') && plusencode)
@@ -2272,8 +2276,8 @@ static CURLUcode url_append_query(CURLU *u, struct dynbuf *encp)
     if(!result && addamperand)
       /* add ampersand */
       result = curlx_dyn_addn(&qbuf, "&", 1);
-    if(!result && newp)
-      /* add new query part, NULL when URL encoding an empty string */
+    if(!result)
+      /* add new query part */
       result = curlx_dyn_add(&qbuf, newp);
     if(result)
       goto nomem;
