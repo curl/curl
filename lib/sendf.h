@@ -211,7 +211,8 @@ void Curl_cwriter_def_close(struct Curl_easy *data,
 typedef enum {
   CURL_CRCNTRL_REWIND,
   CURL_CRCNTRL_UNPAUSE,
-  CURL_CRCNTRL_CLEAR_EOS
+  CURL_CRCNTRL_CLEAR_EOS,
+  CURL_CRCNTRL_CAN_REWIND /* fails if an unread reader cannot rewind later */
 } Curl_creader_cntrl;
 
 /* Client Reader Type, provides the implementation */
@@ -343,6 +344,13 @@ CURLcode Curl_client_read(struct Curl_easy *data, char *buf, size_t blen,
  * a retry request.
  */
 bool Curl_creader_needs_rewind(struct Curl_easy *data);
+
+/**
+ * TRUE iff the client readers, not read from yet, are able to rewind
+ * once they have been read. Use this before reading data that needs to
+ * be read a second time.
+ */
+bool Curl_creader_can_rewind(struct Curl_easy *data);
 
 /**
  * TRUE iff client reader will rewind at next start

@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP PUT
+CURLOPT_AWS_SIGV4
+aws-sigv4
+libtest
+</keywords>
+</info>
+
+<reply>
+<data nocheck="yes">
+HTTP/1.1 200 OK
+Date: Thu, 09 Nov 2010 14:49:00 GMT
+Server: test-server/fake
+Content-Length: 0
+
+</data>
+</reply>
+
+<client>
+<server>
+http
+</server>
+# this relies on the Debug feature which allows tests to set the time
+<features>
+SSL
+Debug
+crypto
+aws
+sha256
+</features>
+<name>
+HTTP AWS_SIGV4 signs the payload of an upload it can read twice
+</name>
+<file name="%LOGDIR/upload%TESTNUMBER">
+the payload to sign
+</file>
+<command>
+http://exam.ple.com:9000/%TESTNUMBER exam.ple.com:9000:%HOSTIP:%HTTPPORT %LOGDIR/upload%TESTNUMBER
+</command>
+</client>
+
+<verify>
+<strip>
+^Accept:.*
+</strip>
+<protocol crlf="headers">
+PUT /%TESTNUMBER HTTP/1.1
+Host: exam.ple.com:9000
+Authorization: AWS4-HMAC-SHA256 Credential=xxx/19700101/us-east-1/execute-api/aws4_request, SignedHeaders=host;x-amz-date, Signature=b427d1dcc9d5ce47333e27e3459ee602d894f7ef32c435539895037ce367dcaa
+X-Amz-Date: 19700101T000000Z
+Content-Length: 20
+
+the payload to sign
+PUT /%TESTNUMBER HTTP/1.1
+Host: exam.ple.com:9000
+Authorization: AWS4-HMAC-SHA256 Credential=xxx/19700101/us-east-1/execute-api/aws4_request, SignedHeaders=host;x-amz-date, Signature=da939e71f6fedd00ab60d91b21ce3a8cf6b25641e0d297a2446ae51fb0ed3408
+X-Amz-Date: 19700101T000000Z
+Content-Length: 20
+
+the payload to sign
+PUT /%TESTNUMBER HTTP/1.1
+Host: exam.ple.com:9000
+Authorization: AWS4-HMAC-SHA256 Credential=xxx/19700101/us-east-1/execute-api/aws4_request, SignedHeaders=host;x-amz-date, Signature=b427d1dcc9d5ce47333e27e3459ee602d894f7ef32c435539895037ce367dcaa
+X-Amz-Date: 19700101T000000Z
+Content-Length: 20
+
+the payload to sign
+PUT /%TESTNUMBER HTTP/1.1
+Host: exam.ple.com:9000
+Authorization: AWS4-HMAC-SHA256 Credential=xxx/19700101/us-east-1/execute-api/aws4_request, SignedHeaders=host;x-amz-date, Signature=b427d1dcc9d5ce47333e27e3459ee602d894f7ef32c435539895037ce367dcaa
+X-Amz-Date: 19700101T000000Z
+Content-Length: 20
+
+the payload to sign
+</protocol>
+</verify>
+</testcase>

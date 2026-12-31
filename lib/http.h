@@ -210,6 +210,24 @@ CURLcode Curl_http_output_auth(struct Curl_easy *data,
                                const char *query,
                                bool is_connect);
 
+#ifndef CURL_DISABLE_AWS
+/**
+ * Curl_http_body_sha256() calculates the SHA-256 digest of the body of
+ * the request that Curl_http() is about to send, by reading the body and
+ * rewinding it.
+ *
+ * @param data all information about the current transfer
+ * @param httpreq is the request type
+ * @param digest receives the CURL_SHA256_DIGEST_LEN bytes of the digest
+ * @param hashed is set to FALSE if the body is not able to rewind. It was
+ *        not read then and `digest` is not set.
+ *
+ * @returns CURLcode
+ */
+CURLcode Curl_http_body_sha256(struct Curl_easy *data, Curl_HttpReq httpreq,
+                               uint8_t *digest, bool *hashed);
+#endif
+
 /* Decode HTTP status code string. */
 CURLcode Curl_http_decode_status(int32_t *pstatus, const char *s, size_t len);
 

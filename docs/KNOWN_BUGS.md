@@ -170,15 +170,17 @@ https://curl.se/mail/lib-2012-07/0073.html
 
 # Authentication
 
-## `--aws-sigv4` signs an empty payload hash for bodies not held in memory
+## `--aws-sigv4` signs an empty payload hash for bodies it cannot read twice
 
-`--aws-sigv4` hashes only the in-memory POST fields when it computes the payload hash, so a request
-whose body comes from anywhere else is signed as if it had no body at all: the signature is
-computed over `SHA256("")` while a different body goes on the wire. This affects `-F`
-(multipart/form-data) and `-T` (PUT upload) alike.
+To sign a request body that is not held in memory, like the one of `-F`
+(multipart/form-data) or `-T` (PUT upload), `--aws-sigv4` reads the body an
+extra time before the request is sent. A body that cannot be read again from
+its start, like data piped to stdin or data from a read callback that cannot
+seek, is signed as if it had no body at all: the signature is computed over
+`SHA256("")` while a different body goes on the wire.
 
-`aws:amz:<region>:s3` is not affected, because it sends and signs `UNSIGNED-PAYLOAD` instead. Every
-other service gets the empty hash, with no `x-amz-content-sha256` header sent, and no warning.
+`aws:amz:<region>:s3` is not affected, because it sends and signs
+`UNSIGNED-PAYLOAD` instead.
 
 [curl issue 13351](https://github.com/curl/curl/issues/13351)
 

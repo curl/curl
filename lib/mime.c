@@ -1879,6 +1879,29 @@ static CURLcode mime_rewind(curl_mimepart *part)
          CURLE_OK : CURLE_SEND_FAIL_REWIND;
 }
 
+/* Tell if all content of a part that has not been read yet is able to rewind
+   after it was read. Every part with content is asked to seek to its start,
+   where it already is. */
+static bool mime_can_rewind(curl_mimepart *part)
+{
+  if(part->kind == MIMEKIND_NONE)
+    return TRUE;
+
+  if(part->kind == MIMEKIND_MULTIPART) {
+    curl_mime *mime = part->arg;
+    curl_mimepart *subpart = mime ? mime->firstpart : NULL;
+
+    for(; subpart; subpart = subpart->nextpart) {
+      if(!mime_can_rewind(subpart))
+        return FALSE;
+    }
+    return TRUE;
+  }
+  return part->seekfunc &&
+         (part->seekfunc(part->arg, (curl_off_t)0, SEEK_SET) ==
+          CURL_SEEKFUNC_OK);
+}
+
 /* Compute header list size. This cannot overflow the counter since this is
    all data held in memory. */
 static size_t slist_size(struct curl_slist *s,
@@ -2490,6 +2513,8 @@ static CURLcode cr_mime_cntrl(struct Curl_easy *data,
   case CURL_CRCNTRL_CLEAR_EOS:
     ctx->seen_eos = FALSE;
     break;
+  case CURL_CRCNTRL_CAN_REWIND:
+    return mime_can_rewind(ctx->part) ? CURLE_OK : CURLE_SEND_FAIL_REWIND;
   default:
     break;
   }

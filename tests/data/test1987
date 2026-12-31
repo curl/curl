@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP FORMPOST
+aws-sigv4
+</keywords>
+</info>
+
+<reply>
+<data crlf="headers">
+HTTP/1.1 200 OK
+Date: Tue, 09 Nov 2010 14:49:00 GMT
+Server: test-server/fake
+Content-Length: 0
+
+</data>
+</reply>
+
+<client>
+<server>
+http
+</server>
+<features>
+Debug
+Mime
+aws
+sha256
+</features>
+<setenv>
+CURL_ENTROPY=12345678
+</setenv>
+<name>
+aws-sigv4 signs the payload of a multipart formpost
+</name>
+<file name="%LOGDIR/upload%TESTNUMBER.txt">
+the payload to sign
+</file>
+<command>
+http://fake.fake.fake:8000/%TESTNUMBER -F name=value -F "file=@%LOGDIR/upload%TESTNUMBER.txt" -u user:secret
+--aws-sigv4 "aws:amz:us-east-1:execute-api" --connect-to fake.fake.fake:8000:%HOSTIP:%HTTPPORT
+</command>
+# a duplicated handle gets another boundary and with it another signature
+<disable>
+test-duphandle
+</disable>
+</client>
+
+<verify>
+<protocol>
+POST /%TESTNUMBER HTTP/1.1%CR
+Host: fake.fake.fake:8000%CR
+Authorization: AWS4-HMAC-SHA256 Credential=user/19700101/us-east-1/execute-api/aws4_request, SignedHeaders=host;x-amz-date, Signature=9a9ce1e3bc37ce45a566d1de879205c85e2882035d36337ab45c74e5cb49ef5b%CR
+X-Amz-Date: 19700101T000000Z%CR
+User-Agent: curl/%VERSION%CR
+Accept: */*%CR
+Content-Length: 328%CR
+Content-Type: multipart/form-data; boundary=------------------------qrstuvwxyz0123456789AB%CR
+%CR
+--------------------------qrstuvwxyz0123456789AB%CR
+Content-Disposition: form-data; name="name"%CR
+%CR
+value%CR
+--------------------------qrstuvwxyz0123456789AB%CR
+Content-Disposition: form-data; name="file"; filename="upload%TESTNUMBER.txt"%CR
+Content-Type: text/plain%CR
+%CR
+the payload to sign
+%CR
+--------------------------qrstuvwxyz0123456789AB--%CR
+</protocol>
+</verify>
+</testcase>
