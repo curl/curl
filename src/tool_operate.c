@@ -1106,6 +1106,8 @@ static CURLcode setup_state_dirs(struct OperationConfig *config)
     /* skip if output to stdout */
     if(config->cookiejar && strcmp(config->cookiejar, "-"))
       result = create_dir_hierarchy(config->cookiejar);
+    if(!result && config->hsts)
+      result = create_dir_hierarchy(config->hsts);
   }
   return result;
 }
