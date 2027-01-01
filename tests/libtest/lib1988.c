@@ -66,7 +66,7 @@ static CURLcode test_lib1988(const char *URL)
 
   easy_setopt(curl, CURLOPT_RESOLVE, hosts);
   easy_setopt(curl, CURLOPT_WRITEFUNCTION, tutil_throwaway_cb);
-  easy_setopt(curl, CURLOPT_HTTPAUTH, (long)CURLAUTH_DIGEST);
+  easy_setopt(curl, CURLOPT_HTTPAUTH, CURLAUTH_DIGEST);
 
   /* log in at the first host, which leaves its challenge in the handle */
   easy_setopt(curl, CURLOPT_USERPWD, "alice:secret");

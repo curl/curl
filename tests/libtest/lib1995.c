@@ -67,8 +67,7 @@ static CURLcode test_lib1995(const char *URL)
 
   easy_setopt(curl, CURLOPT_URL, URL);
   easy_setopt(curl, CURLOPT_CONNECT_ONLY, 1L);
-  easy_setopt(curl, CURLOPT_HTTP_VERSION,
-              (long)CURL_HTTP_VERSION_2_PRIOR_KNOWLEDGE);
+  easy_setopt(curl, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_2_PRIOR_KNOWLEDGE);
   easy_setopt(curl, CURLOPT_VERBOSE, 1L);
   easy_setopt(curl, CURLOPT_DEBUGFUNCTION, t1995_debug_cb);
   easy_setopt(curl, CURLOPT_DEBUGDATA, &ctx);
