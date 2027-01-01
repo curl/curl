@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+--config
+</keywords>
+</info>
+
+<reply>
+<data crlf="headers">
+HTTP/1.1 200 OK
+Content-Length: 6
+Content-Type: text/1
+
+-foo-
+</data>
+</reply>
+
+<client>
+<file1 name="%LOGDIR/curlrc">
+silent = true
+header = "a: a"
+</file1>
+<server>
+http
+</server>
+<setenv>
+XDG_CONFIG_HOME=%PWD/%LOGDIR
+HOME
+CURL_HOME
+COLUMNS=10000
+</setenv>
+<name>
+Error out on a bad line in the default config file
+</name>
+<command option="no-q">
+%HOSTIP:%HTTPPORT/%TESTNUMBER --no-progress-meter
+</command>
+</client>
+
+<verify>
+<errorcode>
+2
+</errorcode>
+<protocol nonewline="yes">
+</protocol>
+</verify>
+</testcase>
