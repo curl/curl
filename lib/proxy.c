@@ -415,6 +415,10 @@ static CURLcode parse_proxy(struct Curl_easy *data,
     }
     /* else: no explicit scheme, keep the configured proxytype */
   }
+  else if(uc == CURLUE_OUT_OF_MEMORY) {
+    result = CURLE_OUT_OF_MEMORY;
+    goto error;
+  }
   else {
     failf(data, "Unsupported proxy syntax in \'%s\': %s", proxy,
           curl_url_strerror(uc));

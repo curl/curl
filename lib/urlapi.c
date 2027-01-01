@@ -809,7 +809,8 @@ static CURLUcode urldecode_host(struct dynbuf *host)
     CURLcode result = Curl_urldecode(hostname, 0, &decoded, &dlen,
                                      REJECT_CTRL);
     if(result)
-      return CURLUE_BAD_HOSTNAME;
+      return (result == CURLE_OUT_OF_MEMORY) ?
+        CURLUE_OUT_OF_MEMORY : CURLUE_BAD_HOSTNAME;
     curlx_dyn_reset(host);
     result = curlx_dyn_addn(host, decoded, dlen);
     curlx_free(decoded);
@@ -1660,7 +1661,8 @@ static CURLUcode urlget_format(const CURLU *u, CURLUPart what,
                                      REJECT_CTRL);
     curlx_free(part);
     if(result)
-      return CURLUE_URLDECODE;
+      return (result == CURLE_OUT_OF_MEMORY) ?
+        CURLUE_OUT_OF_MEMORY : CURLUE_URLDECODE;
     part = decoded;
     partlen = dlen;
   }
@@ -2301,44 +2303,54 @@ static CURLUcode url_sethost(CURLU *u, struct dynbuf *encp,
                              unsigned int flags)
 {
   size_t n = curlx_dyn_len(encp);
-  bool bad = FALSE;
+  CURLUcode uc = CURLUE_OK;
   char *newp = curlx_dyn_ptr(encp);
   char *oldzone = u->zoneid;
   u->zoneid = NULL;
   if(!n)
     /* an empty hostname is okay if told so */
-    bad = (flags & CURLU_NO_AUTHORITY) ? FALSE : TRUE;
+    uc = (flags & CURLU_NO_AUTHORITY) ? CURLUE_OK : CURLUE_BAD_HOSTNAME;
   else if(!urlencode) {
     /* if the hostname part was not URL encoded here, it was set already URL
        encoded so we need to decode it to check */
     size_t dlen;
     char *decoded = NULL;
     CURLcode result = Curl_urldecode(newp, n, &decoded, &dlen, REJECT_CTRL);
-    if(result || hostname_check6(u, decoded, dlen, encp))
-      bad = TRUE;
-    else if(decoded[0] != '[') {
+    if(result)
+      uc = (result == CURLE_OUT_OF_MEMORY) ?
+        CURLUE_OUT_OF_MEMORY : CURLUE_BAD_HOSTNAME;
+    else
+      uc = hostname_check6(u, decoded, dlen, encp);
+    if(!uc && (decoded[0] != '[')) {
       struct dynbuf dbuf;
       curlx_dyn_init(&dbuf, CURL_MAX_INPUT_LENGTH);
-      if(curlx_dyn_addn(&dbuf, decoded, dlen))
-        bad = TRUE;
-      else if(ipv4_normalize(&dbuf) == HOST_IPV4) {
-        curlx_dyn_reset(encp);
-        if(curlx_dyn_addn(encp, curlx_dyn_ptr(&dbuf), curlx_dyn_len(&dbuf)))
-          bad = TRUE;
+      result = curlx_dyn_addn(&dbuf, decoded, dlen);
+      if(!result) {
+        int type = ipv4_normalize(&dbuf);
+        if(type == HOST_IPV4) {
+          curlx_dyn_reset(encp);
+          result = curlx_dyn_addn(encp, curlx_dyn_ptr(&dbuf),
+                                  curlx_dyn_len(&dbuf));
+        }
+        else if(type == HOST_ERROR)
+          result = CURLE_OUT_OF_MEMORY;
       }
+      if(result)
+        uc = cc2cu(result);
       curlx_dyn_free(&dbuf);
     }
     curlx_free(decoded);
   }
-  else if(hostname_check6(u, newp, n, encp))
-    bad = TRUE;
-  else if(ipv4_normalize(encp) == HOST_ERROR)
-    bad = TRUE;
-  if(bad) {
+  else {
+    uc = hostname_check6(u, newp, n, encp);
+    if(!uc && (ipv4_normalize(encp) == HOST_ERROR))
+      uc = CURLUE_OUT_OF_MEMORY;
+  }
+  if(uc) {
     curlx_dyn_free(encp);
     curlx_free(u->zoneid);
     u->zoneid = oldzone;
-    return CURLUE_BAD_HOSTNAME;
+    return (uc == CURLUE_OUT_OF_MEMORY) ? uc : CURLUE_BAD_HOSTNAME;
   }
   curlx_free(oldzone);
   return CURLUE_OK;
