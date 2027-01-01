@@ -1108,6 +1108,8 @@ static CURLcode setup_state_dirs(struct OperationConfig *config)
       result = create_dir_hierarchy(config->cookiejar);
     if(!result && config->hsts)
       result = create_dir_hierarchy(config->hsts);
+    if(!result && config->altsvc)
+      result = create_dir_hierarchy(config->altsvc);
   }
   return result;
 }
