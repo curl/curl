@@ -467,7 +467,8 @@ static void http2_data_done(struct Curl_cfilter *cf, struct Curl_easy *data)
       stream->reset = TRUE;
       Curl_ngh2_submit_rst_stream(&ctx->ngh2, NGHTTP2_FLAG_NONE,
                                   stream->id, NGHTTP2_STREAM_CLOSED);
-      flush_egress = TRUE;
+      /* a request that gets sent again elsewhere must not go out here */
+      flush_egress = !CF_CONN(cf)->bits.retry;
     }
 
     if(flush_egress && !Curl_ngh2_in_session(&ctx->ngh2)) {

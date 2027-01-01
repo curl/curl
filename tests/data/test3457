@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+unittest
+HTTP/2
+HTTP POST
+connection reuse
+</keywords>
+</info>
+
+<reply>
+<data crlf="headers">
+HTTP/1.1 200 OK
+Content-Length: 6
+
+hello
+</data>
+<datacheck>
+hello
+hello
+</datacheck>
+</reply>
+
+<client>
+<features>
+unittest
+SSL
+http/2
+nghttpx
+</features>
+<server>
+http
+http/2
+</server>
+<name>
+HTTP/2 POST after a failed send only goes to the new connection
+</name>
+<tool>
+unit3459
+</tool>
+<command>
+https://%HOSTIP:%HTTP2TLSPORT/%TESTNUMBER
+</command>
+</client>
+
+<verify>
+<strip>
+^X-Forwarded-Proto:.*
+^Via:.*
+</strip>
+<protocol crlf="yes" nonewline="yes">
+POST /%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTP2TLSPORT
+Accept: */*
+Content-Length: 5
+Content-Type: application/x-www-form-urlencoded
+
+helloPOST /%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTP2TLSPORT
+Accept: */*
+Content-Length: 5
+Content-Type: application/x-www-form-urlencoded
+
+hello
+</protocol>
+</verify>
+</testcase>
