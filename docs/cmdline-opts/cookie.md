@@ -48,10 +48,10 @@ the use of the HTTP header style.
 The file specified with --cookie is only used as input. No cookies are written
 to that file. To store cookies, use the --cookie-jar option.
 
-If you read cookies from a plain HTTP headers file, make sure each
-`Set-Cookie` line specifies a `Domain` attribute. Without an explicit domain,
-the cookie cannot be reliably matched to a target host and may be applied in
-unexpected ways. We suggest using the Netscape file format instead.
+Since 8.25.0, curl ignores cookies without a domain when reading them from a
+file. If you read cookies from a plain HTTP headers file, make sure each
+`Set-Cookie` line specifies a `Domain` attribute. We suggest using the
+Netscape file format instead.
 
 Users often want to both read cookies from a file and write updated cookies
 back to a file, so using both --cookie and --cookie-jar in the same command

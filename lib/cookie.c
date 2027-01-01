@@ -1168,8 +1168,12 @@ CURLcode Curl_cookie_add(struct Curl_easy *data,
     /* The __Secure- prefix only requires that the cookie be set secure */
     return result;
 
-  iponly = curlx_strlen(&cookie.domain) ? host_is_ipnum(&cookie.domain) :
-    FALSE;
+  if(!curlx_strlen(&cookie.domain)) {
+    infof(data, "ignoring cookie without a domain");
+    return result;
+  }
+
+  iponly = host_is_ipnum(&cookie.domain);
 
   if(!iponly && !(flags & COOKIE_NOPSL) &&
      is_public_suffix(data, &cookie, domain))

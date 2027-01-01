@@ -40,9 +40,9 @@ cookie engine. This adds that single cookie to the internal cookie store.
 We strongly advice against loading cookies from an HTTP header file, as that
 is an inferior data exchange format.
 
-Make sure you set the `domain` property correctly for each cookie so that
-libcurl knows for what targets the cookies should be passed on. Failing to set
-`domain` probably makes it do the wrong thing.
+Set the `domain` property for each cookie so that libcurl knows for what
+targets the cookies should be passed on. Since 8.25.0, libcurl ignores cookies
+without a domain.
 
 If a server sets a cookie of the same name (or maybe you have imported one)
 then both are sent on future transfers to that server.
