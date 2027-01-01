@@ -2490,13 +2490,17 @@ static CURLcode http_cookies(struct Curl_easy *data,
         for(n = Curl_llist_head(&list); n; n = Curl_node_next(n)) {
           struct Cookie *co = Curl_node_elem(n);
           if(co->value) {
-            if(!count) {
+            /* there can be many cookies, avoid the printf machinery */
+            if(!count)
               result = curlx_dyn_addn(r, STRCONST("Cookie: "));
-              if(result)
-                break;
-            }
-            result = curlx_dyn_addf(r, "%s%s=%s", count ? "; " : "",
-                                    co->name, co->value);
+            else
+              result = curlx_dyn_addn(r, STRCONST("; "));
+            if(!result)
+              result = curlx_dyn_add(r, co->name);
+            if(!result)
+              result = curlx_dyn_addn(r, STRCONST("="));
+            if(!result)
+              result = curlx_dyn_add(r, co->value);
             if(result)
               break;
             count++;
@@ -2509,10 +2513,12 @@ static CURLcode http_cookies(struct Curl_easy *data,
     if(addcookies && !result) {
       if(!count)
         result = curlx_dyn_addn(r, STRCONST("Cookie: "));
-      if(!result) {
-        result = curlx_dyn_addf(r, "%s%s", count ? "; " : "", addcookies);
+      else
+        result = curlx_dyn_addn(r, STRCONST("; "));
+      if(!result)
+        result = curlx_dyn_add(r, addcookies);
+      if(!result)
         count++;
-      }
     }
     if(count && !result)
       result = curlx_dyn_addn(r, STRCONST("\r\n"));
