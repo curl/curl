@@ -2,9 +2,9 @@
 #
 # SPDX-License-Identifier: curl
 
-cryptography==50.0.2
-filelock==4.3.0
+cryptography==51.0.1
+filelock==4.7.0
 psutil==7.2.2
 pytest==9.2.0
-pytest-xdist==3.8.0
+pytest-xdist==3.9.0
 websockets==17.4
