@@ -24,6 +24,7 @@
 #include "tool_setup.h"
 
 #include "tool_cfgable.h"
+#include "tool_msgs.h"
 #include "tool_writeout.h"
 #include "tool_writeout_json.h"
 
@@ -876,6 +877,8 @@ void ourWriteOut(struct OperationConfig *config, struct per_transfer *per,
                 fclose_stream = TRUE;
               }
             }
+            else
+              errorf("Too long file name for --write-out");
             ptr = end + 1;
           }
           else
