@@ -1097,6 +1097,19 @@ static CURLcode etag_store(struct OperationConfig *config,
   return CURLE_OK;
 }
 
+/* create directories for the files saved after the transfer */
+static CURLcode setup_state_dirs(struct OperationConfig *config)
+{
+  CURLcode result = CURLE_OK;
+
+  if(config->create_dirs) {
+    /* skip if output to stdout */
+    if(config->cookiejar && strcmp(config->cookiejar, "-"))
+      result = create_dir_hierarchy(config->cookiejar);
+  }
+  return result;
+}
+
 static CURLcode setup_headerfile(struct OperationConfig *config,
                                  struct per_transfer *per,
                                  struct OutStruct *heads)
@@ -1565,6 +1578,10 @@ static CURLcode create_single(struct OperationConfig *config,
         return CURLE_FAILED_INIT;
       }
     }
+
+    result = setup_state_dirs(config);
+    if(result)
+      goto fail;
 
     /* Single header file for all URLs */
     result = setup_headerfile(config, per, heads);

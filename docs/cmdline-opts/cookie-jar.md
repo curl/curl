@@ -38,5 +38,8 @@ does not fail or even report an error clearly. Using --verbose gets a warning
 displayed, but that is the only visible feedback you get about this possibly
 lethal situation.
 
+Use --create-dirs to create missing directories for this file.
+(Added in 8.25.0)
+
 You may want to restrict your umask to prevent other users on the same system
 to access the created file.
