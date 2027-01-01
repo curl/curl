@@ -876,6 +876,8 @@ void ourWriteOut(struct OperationConfig *config, struct per_transfer *per,
                 stream = stream2;
                 fclose_stream = TRUE;
               }
+              else
+                errorf("Failed to open file for --write-out");
             }
             else
               errorf("Too long file name for --write-out");

@@ -41,7 +41,7 @@ Select a specific target destination file to write the output to, by using
 *%output{name}* (added in curl 8.3.0) where *name* is the full filename. The
 output following that instruction is then written to that file. More than one
 *%output{}* instruction can be specified in the same write-out argument.
-If the filename is 512 bytes or longer, curl leaves
+If the filename cannot be created or is 512 bytes or longer, curl leaves
 the output destination to the one used prior to the *%output{}* instruction
 and shows an error. Use *%output{\>\>name}* to append data to an existing
 file.
