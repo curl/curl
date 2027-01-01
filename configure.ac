@@ -1102,7 +1102,7 @@ AS_HELP_STRING([--disable-mqtt],[Disable MQTT support]),
     AC_MSG_RESULT(yes)
     ;;
   esac ],
-    AC_MSG_RESULT(no)
+    AC_MSG_RESULT(yes)
 )
 
 AC_MSG_CHECKING([enable curl_global_init_mem debug build])
