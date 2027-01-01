@@ -92,22 +92,6 @@ static const unsigned char qp_class[] = {
 static const char aschex[] =
   "\x30\x31\x32\x33\x34\x35\x36\x37\x38\x39\x41\x42\x43\x44\x45\x46";
 
-/* Binary --> quoted-printable "=XX" table (4 bytes per entry for fast 32-bit
-   copy). Uses hex escapes so output stays ASCII on non-ASCII platforms. */
-#define QP_H4(h)                                                        \
-  "\x3D" h "\x30", "\x3D" h "\x31", "\x3D" h "\x32", "\x3D" h "\x33",   \
-  "\x3D" h "\x34", "\x3D" h "\x35", "\x3D" h "\x36", "\x3D" h "\x37",   \
-  "\x3D" h "\x38", "\x3D" h "\x39", "\x3D" h "\x41", "\x3D" h "\x42",   \
-  "\x3D" h "\x43", "\x3D" h "\x44", "\x3D" h "\x45", "\x3D" h "\x46"
-
-static const char qp_esc[256][4] = {
-  QP_H4("\x30"), QP_H4("\x31"), QP_H4("\x32"), QP_H4("\x33"),
-  QP_H4("\x34"), QP_H4("\x35"), QP_H4("\x36"), QP_H4("\x37"),
-  QP_H4("\x38"), QP_H4("\x39"), QP_H4("\x41"), QP_H4("\x42"),
-  QP_H4("\x43"), QP_H4("\x44"), QP_H4("\x45"), QP_H4("\x46")
-};
-#undef QP_H4
-
 #ifndef __VMS
 #define filesize(name, stat_data) stat_data.st_size
 #define fopen_read                curlx_fopen
@@ -322,7 +306,7 @@ static size_t encoder_nop_read(char *buffer, size_t size, bool ateof,
     size = insize;
 
   if(size)
-    memcpy(buffer, st->inbuf + st->bufbeg, size);
+    memcpy(buffer, st->buf + st->bufbeg, size);
 
   st->bufbeg += size;
   return size;
@@ -349,7 +333,7 @@ static size_t encoder_7bit_read(char *buffer, size_t size, bool ateof,
     size = cursize;
 
   for(cursize = 0; cursize < size; cursize++) {
-    *buffer = st->inbuf[st->bufbeg];
+    *buffer = st->buf[st->bufbeg];
     if(*buffer++ & 0x80)
       return cursize ? cursize : READ_ERROR;
     st->bufbeg++;
@@ -359,69 +343,6 @@ static size_t encoder_7bit_read(char *buffer, size_t size, bool ateof,
 }
 
 /* Base64 content encoder. */
-#define B64_LINE_GROUPS (MAX_ENCODED_LINE_LENGTH / 4)
-#define B64_LINE_IN     (B64_LINE_GROUPS * 3)
-#define B64_LINE_OUT    (MAX_ENCODED_LINE_LENGTH + 2)
-
-/* 12 bits --> two base64 characters (ASCII codes). */
-#define B64_ROW(c)                                                           \
-  {c,0x41}, {c,0x42}, {c,0x43}, {c,0x44}, {c,0x45}, {c,0x46}, {c,0x47},      \
-  {c,0x48}, {c,0x49}, {c,0x4A}, {c,0x4B}, {c,0x4C}, {c,0x4D}, {c,0x4E},      \
-  {c,0x4F}, {c,0x50}, {c,0x51}, {c,0x52}, {c,0x53}, {c,0x54}, {c,0x55},      \
-  {c,0x56}, {c,0x57}, {c,0x58}, {c,0x59}, {c,0x5A}, {c,0x61}, {c,0x62},      \
-  {c,0x63}, {c,0x64}, {c,0x65}, {c,0x66}, {c,0x67}, {c,0x68}, {c,0x69},      \
-  {c,0x6A}, {c,0x6B}, {c,0x6C}, {c,0x6D}, {c,0x6E}, {c,0x6F}, {c,0x70},      \
-  {c,0x71}, {c,0x72}, {c,0x73}, {c,0x74}, {c,0x75}, {c,0x76}, {c,0x77},      \
-  {c,0x78}, {c,0x79}, {c,0x7A}, {c,0x30}, {c,0x31}, {c,0x32}, {c,0x33},      \
-  {c,0x34}, {c,0x35}, {c,0x36}, {c,0x37}, {c,0x38}, {c,0x39}, {c,0x2B},      \
-  {c,0x2F}
-
-static const unsigned char b64_pair[4096][2] = {
-  B64_ROW(0x41), B64_ROW(0x42), B64_ROW(0x43), B64_ROW(0x44), B64_ROW(0x45),
-  B64_ROW(0x46), B64_ROW(0x47), B64_ROW(0x48), B64_ROW(0x49), B64_ROW(0x4A),
-  B64_ROW(0x4B), B64_ROW(0x4C), B64_ROW(0x4D), B64_ROW(0x4E), B64_ROW(0x4F),
-  B64_ROW(0x50), B64_ROW(0x51), B64_ROW(0x52), B64_ROW(0x53), B64_ROW(0x54),
-  B64_ROW(0x55), B64_ROW(0x56), B64_ROW(0x57), B64_ROW(0x58), B64_ROW(0x59),
-  B64_ROW(0x5A), B64_ROW(0x61), B64_ROW(0x62), B64_ROW(0x63), B64_ROW(0x64),
-  B64_ROW(0x65), B64_ROW(0x66), B64_ROW(0x67), B64_ROW(0x68), B64_ROW(0x69),
-  B64_ROW(0x6A), B64_ROW(0x6B), B64_ROW(0x6C), B64_ROW(0x6D), B64_ROW(0x6E),
-  B64_ROW(0x6F), B64_ROW(0x70), B64_ROW(0x71), B64_ROW(0x72), B64_ROW(0x73),
-  B64_ROW(0x74), B64_ROW(0x75), B64_ROW(0x76), B64_ROW(0x77), B64_ROW(0x78),
-  B64_ROW(0x79), B64_ROW(0x7A), B64_ROW(0x30), B64_ROW(0x31), B64_ROW(0x32),
-  B64_ROW(0x33), B64_ROW(0x34), B64_ROW(0x35), B64_ROW(0x36), B64_ROW(0x37),
-  B64_ROW(0x38), B64_ROW(0x39), B64_ROW(0x2B), B64_ROW(0x2F)
-};
-#undef B64_ROW
-
-/* Encode one full 76-character base64 line (57 input bytes -> 76 output bytes
-   + CRLF). Caller guarantees at least 58 readable input bytes and 78 writable
-   output bytes. */
-static void base64_encode_line(char *ptr, const unsigned char *in)
-{
-  size_t k;
-  uint32_t w32;
-
-  for(k = 0; k < B64_LINE_GROUPS / 2; k++) {
-    uint64_t w = ((uint64_t)in[0] << 56) | ((uint64_t)in[1] << 48) |
-                 ((uint64_t)in[2] << 40) | ((uint64_t)in[3] << 32) |
-                 ((uint64_t)in[4] << 24) | ((uint64_t)in[5] << 16) |
-                 ((uint64_t)in[6] << 8)  | (uint64_t)in[7];
-    memcpy(ptr + 0, b64_pair[(w >> 52) & 0xFFF], 2);
-    memcpy(ptr + 2, b64_pair[(w >> 40) & 0xFFF], 2);
-    memcpy(ptr + 4, b64_pair[(w >> 28) & 0xFFF], 2);
-    memcpy(ptr + 6, b64_pair[(w >> 16) & 0xFFF], 2);
-    in += 6;
-    ptr += 8;
-  }
-
-  w32 = ((uint32_t)in[0] << 24) | ((uint32_t)in[1] << 16) |
-        ((uint32_t)in[2] << 8)  | (uint32_t)in[3];
-  memcpy(ptr, b64_pair[w32 >> 20], 2);
-  memcpy(ptr + 2, b64_pair[(w32 >> 8) & 0xFFF], 2);
-  ptr[4] = '\r';
-  ptr[5] = '\n';
-}
-
 static size_t encoder_base64_read(char *buffer, size_t size, bool ateof,
                                   curl_mimepart *part)
 {
@@ -446,22 +367,6 @@ static size_t encoder_base64_read(char *buffer, size_t size, bool ateof,
       size -= 2;
     }
 
-    /* Fast path: encode full 76-character lines directly. Require strictly
-       more than 57 input bytes so CRLF is only emitted when more data
-       follows and 8-byte/4-byte loads stay in bounds. */
-    if(!st->pos && st->bufend - st->bufbeg > B64_LINE_IN &&
-       size >= B64_LINE_OUT) {
-      const unsigned char *in = (const unsigned char *)st->inbuf + st->bufbeg;
-      size_t lines = CURLMIN((st->bufend - st->bufbeg - 1) / B64_LINE_IN,
-                             size / B64_LINE_OUT);
-      st->bufbeg += lines * B64_LINE_IN;
-      cursize += lines * B64_LINE_OUT;
-      size -= lines * B64_LINE_OUT;
-      for(; lines; lines--, in += B64_LINE_IN, ptr += B64_LINE_OUT)
-        base64_encode_line(ptr, in);
-      continue;
-    }
-
     /* Be sure there is enough space and input data for a base64 group. */
     if(size < 4) {
       if(!cursize)
@@ -472,9 +377,9 @@ static size_t encoder_base64_read(char *buffer, size_t size, bool ateof,
       break;
 
     /* Encode three bytes as four characters. */
-    i = st->inbuf[st->bufbeg++] & 0xFF;
-    i = (i << 8) | (st->inbuf[st->bufbeg++] & 0xFF);
-    i = (i << 8) | (st->inbuf[st->bufbeg++] & 0xFF);
+    i = st->buf[st->bufbeg++] & 0xFF;
+    i = (i << 8) | (st->buf[st->bufbeg++] & 0xFF);
+    i = (i << 8) | (st->buf[st->bufbeg++] & 0xFF);
     *ptr++ = curlx_base64encdec[(i >> 18) & 0x3F];
     *ptr++ = curlx_base64encdec[(i >> 12) & 0x3F];
     *ptr++ = curlx_base64encdec[(i >> 6) & 0x3F];
@@ -499,9 +404,9 @@ static size_t encoder_base64_read(char *buffer, size_t size, bool ateof,
       if(st->bufend != st->bufbeg) {
 
         if(st->bufend - st->bufbeg == 2)
-          i = (st->inbuf[st->bufbeg + 1] & 0xFF) << 8;
+          i = (st->buf[st->bufbeg + 1] & 0xFF) << 8;
 
-        i |= (st->inbuf[st->bufbeg] & 0xFF) << 16;
+        i |= (st->buf[st->bufbeg] & 0xFF) << 16;
         ptr[0] = curlx_base64encdec[(i >> 18) & 0x3F];
         ptr[1] = curlx_base64encdec[(i >> 12) & 0x3F];
         if(++st->bufbeg != st->bufend) {
@@ -552,18 +457,13 @@ static int qp_lookahead_eol(struct mime_encoder_state *st, int ateof, size_t n)
     return 1;
   if(n + 2 > st->bufend)
     return ateof ? 0 : -1;
-  if(qp_class[st->inbuf[n] & 0xFF] == QP_CR &&
-     qp_class[st->inbuf[n + 1] & 0xFF] == QP_LF)
+  if(qp_class[st->buf[n] & 0xFF] == QP_CR &&
+     qp_class[st->buf[n + 1] & 0xFF] == QP_LF)
     return 1;
   return 0;
 }
 
-/* Quoted-printable encoder.
-
-   There are memcpy() calls in this function that copy four bytes when it only
-   needs three. This is on purpose as it turns out to they run faster because
-   of optimizations for 32-bit copies.
- */
+/* Quoted-printable encoder. */
 static size_t encoder_qp_read(char *buffer, size_t size, bool ateof,
                               curl_mimepart *part)
 {
@@ -580,148 +480,12 @@ static size_t encoder_qp_read(char *buffer, size_t size, bool ateof,
   while(st->bufbeg < st->bufend) {
     size_t len = 1;
     size_t consumed = 1;
-    int i;
-
-    /* Fast path: while at least 2 bytes of lookahead and 6 bytes of output
-       space remain, handle literal runs, escaped runs, CRLF, and soft line
-       breaks in bulk. Rare boundary cases break out to the slow path below. */
-    if(st->pos < MAX_ENCODED_LINE_LENGTH &&
-       st->bufend - st->bufbeg >= 3 && size >= 6) {
-      const unsigned char *in = (const unsigned char *)st->inbuf + st->bufbeg;
-      const unsigned char *insafe =
-        (const unsigned char *)st->inbuf + st->bufend - 2;
-      char *out = ptr;
-      char *outend = ptr + size;
-      char *outsafe = outend - 5;
-      size_t pos = st->pos;
-
-      while(in < insafe && out < outsafe) {
-        unsigned char c = *in;
-        unsigned char k = qp_class[c];
-
-        if(k == QP_OK || (k == QP_SP && in[1] != '\x0D')) {
-          if(pos < MAX_ENCODED_LINE_LENGTH - 1) {
-            const unsigned char *start = in;
-            size_t n = CURLMIN((MAX_ENCODED_LINE_LENGTH - 1) - pos,
-                               (size_t)(insafe - in));
-            const unsigned char *stop =
-              in + CURLMIN(n, (size_t)(outend - out));
-            while(in + 8 <= stop) {
-              uint64_t w;
-              uint64_t eq;
-              uint64_t bad;
-              memcpy(&w, in, 8);
-              eq = w ^ UINT64_C(0x3D3D3D3D3D3D3D3D);
-              bad = (w | (w + UINT64_C(0x0101010101010101)) |
-                     ~((w + UINT64_C(0x6060606060606060)) &
-                       (eq + UINT64_C(0x7F7F7F7F7F7F7F7F)))) &
-                    UINT64_C(0x8080808080808080);
-              if(bad || in[8] == '\x0D')
-                break;
-              memcpy(out, &w, 8);
-              out += 8;
-              in += 8;
-            }
-            while(in < stop) {
-              unsigned char ch = *in;
-              unsigned char cls = qp_class[ch];
-              if(cls != QP_OK && !(cls == QP_SP && in[1] != '\x0D'))
-                break;
-              *out++ = (char)ch;
-              in++;
-              if(ch == '\x09')
-                break;
-            }
-            pos += (size_t)(in - start);
-          }
-          else if(in[1] != '\x0D') {
-            memcpy(out, "\x3D\x0D\x0A", 4);
-            out[3] = (char)c;
-            out += 4;
-            in++;
-            pos = 1;
-          }
-          else
-            break;
-        }
-        else if(!(k & 3)) {
-          if(pos <= MAX_ENCODED_LINE_LENGTH - 4) {
-            const unsigned char *start = in;
-            size_t n = CURLMIN((unsigned int)(MAX_ENCODED_LINE_LENGTH - 1 -
-                                              pos) / 3,
-                               (size_t)(insafe - in));
-            const unsigned char *stop;
-            if((size_t)(outend - 1 - out) < n * 3)
-              n = (size_t)(outend - 1 - out) / 3;
-            stop = in + n;
-            memcpy(out, qp_esc[c], 4);
-            out += 3;
-            in++;
-            while(in + 4 <= stop) {
-              uint32_t w;
-              memcpy(&w, in, 4);
-              if((w & 0x80808080U) != 0x80808080U &&
-                 ((qp_class[in[0]] | qp_class[in[1]] |
-                   qp_class[in[2]] | qp_class[in[3]]) & 3))
-                break;
-              memcpy(out, qp_esc[in[0]], 4);
-              memcpy(out + 3, qp_esc[in[1]], 4);
-              memcpy(out + 6, qp_esc[in[2]], 4);
-              memcpy(out + 9, qp_esc[in[3]], 4);
-              out += 12;
-              in += 4;
-            }
-            while(in < stop && !(qp_class[*in] & 3)) {
-              memcpy(out, qp_esc[*in++], 4);
-              out += 3;
-            }
-            pos += (size_t)(in - start) * 3;
-          }
-          else if(pos > MAX_ENCODED_LINE_LENGTH - 3 || in[1] != '\x0D') {
-            memcpy(out, "\x3D\x0D\x0A", 4);
-            memcpy(out + 3, qp_esc[c], 3);
-            out += 6;
-            in++;
-            pos = 3;
-          }
-          else
-            break;
-        }
-        else if(k == QP_CR && in[1] == '\x0A') {
-          out[0] = '\x0D';
-          out[1] = '\x0A';
-          out += 2;
-          in += 2;
-          pos = 0;
-        }
-        else if(k == QP_SP && in[1] == '\x0D' && in[2] == '\x0A' &&
-                pos <= MAX_ENCODED_LINE_LENGTH - 3) {
-          memcpy(out, qp_esc[c], 4);
-          out[3] = '\x0D';
-          out[4] = '\x0A';
-          out += 5;
-          in += 3;
-          pos = 0;
-        }
-        else
-          break;
-      }
-
-      cursize += (size_t)(out - ptr);
-      size -= (size_t)(out - ptr);
-      ptr = out;
-      st->pos = pos;
-      st->bufbeg = (size_t)(in - (const unsigned char *)st->inbuf);
-      if(st->bufbeg == st->bufend)
-        break;
-    }
-
-    i = (unsigned char)st->inbuf[st->bufbeg];
+    int i = (unsigned char)st->buf[st->bufbeg];
     buf[0] = (char)i;
     buf[1] = aschex[(i >> 4) & 0xF];
     buf[2] = aschex[i & 0xF];
 
-    switch(qp_class[st->inbuf[st->bufbeg] & 0xFF]) {
+    switch(qp_class[st->buf[st->bufbeg] & 0xFF]) {
     case QP_OK:          /* Not a special character. */
       break;
     case QP_SP:          /* Space or tab. */
@@ -1022,26 +786,6 @@ static size_t read_encoded_part_content(curl_mimepart *part, char *buffer,
   size_t sz;
   bool ateof = FALSE;
 
-  /* Fast path for in-memory data: encode directly from part->data without
-     staging through the small encstate buffer. */
-  if(part->kind == MIMEKIND_DATA && part->readfunc == mime_mem_read) {
-    if(part->lastreadstatus == 0 || part->lastreadstatus == READ_ERROR)
-      return part->lastreadstatus;
-    if(part->state.offset >= part->datasize) {
-      part->lastreadstatus = 0;
-      return 0;
-    }
-    st->inbuf = part->data;
-    st->bufbeg = curlx_sotouz(part->state.offset);
-    st->bufend = curlx_sotouz(part->datasize);
-    sz = part->encoder->encodefunc(buffer, bufsize, TRUE, part);
-    part->state.offset = st->bufbeg;
-    if(!sz)
-      part->lastreadstatus = 0;
-    return sz;
-  }
-
-  st->inbuf = st->buf;
   for(;;) {
     if(st->bufbeg < st->bufend || ateof) {
       /* Encode buffered data. */
@@ -1058,8 +802,6 @@ static size_t read_encoded_part_content(curl_mimepart *part, char *buffer,
         cursize += sz;
         buffer += sz;
         bufsize -= sz;
-        if(!bufsize)
-          return cursize;
         continue;
       }
     }
