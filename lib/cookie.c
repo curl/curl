@@ -803,11 +803,12 @@ static CURLcode parse_netscape(struct tempcookie *co,
        * domain can access the variable. Set TRUE when the cookie says
        * .example.com and to false when the domain is complete www.example.com
        */
-      co->tailmatch = !!curl_strnequal(ptr, "TRUE", len);
+      co->tailmatch = (len == 4) && curl_strnequal(ptr, "TRUE", 4);
       break;
     case 2:
       /* The file format allows the path field to remain not filled in */
-      if(strncmp("TRUE", ptr, len) && strncmp("FALSE", ptr, len)) {
+      if(!((len == 4) && !strncmp("TRUE", ptr, 4)) &&
+         !((len == 5) && !strncmp("FALSE", ptr, 5))) {
         /* only if the path does not look like a boolean option! */
         sanitize_cookie_path(&co->path, ptr, len);
         break;
@@ -820,7 +821,7 @@ static CURLcode parse_netscape(struct tempcookie *co,
       FALLTHROUGH();
     case 3:
       co->secure = FALSE;
-      if(curl_strnequal(ptr, "TRUE", len)) {
+      if((len == 4) && curl_strnequal(ptr, "TRUE", 4)) {
         if(secure_origin || ci->running)
           co->secure = TRUE;
         else
