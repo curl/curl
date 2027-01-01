@@ -94,7 +94,7 @@ static CURLcode test_lib2343(const char *URL)
   easy_setopt(curl, CURLOPT_USERNAME, libtest_arg2);
   easy_setopt(curl, CURLOPT_SSH_PRIVATE_KEYFILE, libtest_arg3);
   easy_setopt(curl, CURLOPT_SSH_PUBLIC_KEYFILE, libtest_arg4);
-  easy_setopt(curl, CURLOPT_SSH_AUTH_TYPES, (long)CURLSSH_AUTH_PUBLICKEY);
+  easy_setopt(curl, CURLOPT_SSH_AUTH_TYPES, CURLSSH_AUTH_PUBLICKEY);
   easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
   easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
   easy_setopt(curl, CURLOPT_UPLOAD, 1L);

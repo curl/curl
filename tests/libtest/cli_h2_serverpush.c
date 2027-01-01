@@ -90,10 +90,9 @@ static int server_push_callback(CURL *parent,
   curl_easy_setopt(curl, CURLOPT_WRITEDATA, out_push);
 
   if(ctx->push_hsts)
-    curl_easy_setopt(curl, CURLOPT_HSTS_CTRL, (long)CURLHSTS_ENABLE);
+    curl_easy_setopt(curl, CURLOPT_HSTS_CTRL, CURLHSTS_ENABLE);
   if(ctx->push_altsvc)
-    curl_easy_setopt(curl, CURLOPT_ALTSVC_CTRL,
-                     (long)(CURLALTSVC_H1 | CURLALTSVC_H2));
+    curl_easy_setopt(curl, CURLOPT_ALTSVC_CTRL, CURLALTSVC_H1 | CURLALTSVC_H2);
   if(ctx->push_cookie) {
     curl_easy_setopt(curl, CURLOPT_COOKIEFILE, "");
     curl_easy_setopt(curl, CURLOPT_COOKIEJAR, "push_cookies.txt");
