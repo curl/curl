@@ -4,8 +4,8 @@ curl and libcurl 8.25.0
  Command line options:         278
  curl_easy_setopt() options:   313
  Public functions in libcurl:  100
- Authors:                      1662
- Contributors:                 4022
+ Authors:                      1667
+ Contributors:                 4029
 
 This release includes the following changes:
 
@@ -19,8 +19,10 @@ This release includes the following bugfixes:
 
  o BINDINGS: add Gabriel for Swift [27]
  o BINDINGS: add RedC for Python [164]
+ o bufq: release chunks in reset the same way as when read [264]
  o bufq: return CURLE_OUT_OF_MEMORY from Curl_bufq_sipn under SOFT_LIMIT [218]
  o build: drop LDAPS toggle, always enable with LDAP [86]
+ o build: rename `HAVE_*_STRERROR_R` to `HAVE_STRERROR_R_*` [287]
  o cf-h1-proxy: tighten CONNECT framing and headers [247]
  o cf-h2-proxy: silence gcc-17 `-Wnull-dereference` warning [112]
  o cf-socket: drop Win2K-era `SleepEx()` workaround from `verifyconnect()` [89]
@@ -43,6 +45,7 @@ This release includes the following bugfixes:
  o cookie: remove multiple trailing slashes from the 'path' [25]
  o cookie: sort cookies on prio when limited [8]
  o curl_formadd.md: mention duplicate options mean problems [254]
+ o curl_mprintf.md: make it clear these functions are deprecated [283]
  o curl_setup: define __APPLE_USE_RFC_3542 for better QUIC [36]
  o CURLOPT_CHUNK_BGN_FUNCTION: the filename is delivered as-is [230]
  o CURLOPT_COOKIEFILE: expand the security concerns [45]
@@ -58,6 +61,7 @@ This release includes the following bugfixes:
  o dns: start the resolution delay with the first usable address [122]
  o docs: clarify Basic and Digest authentication options [190]
  o docs: clarify how mime structures and easy handles interact [124]
+ o docs: clarify when curl_mime_subparts refuses or frees a mime structure [273]
  o docs: clarify which easy handle curl_mime_subparts needs before 7.87.0 [203]
  o docs: clean up deprecated TLS-SRP options [133]
  o docs: complete the haproxy clientip command example [183]
@@ -65,6 +69,8 @@ This release includes the following bugfixes:
  o docs: document building on Windows with MSVC and vcpkg [125]
  o docs: DoH lookups use a proxy set in the environment [181]
  o docs: encode each form field separately for --data-urlencode [128]
+ o docs: explain POST body abbreviation in --libcurl output [274]
+ o docs: fix --expand-url example [280]
  o docs: fix SHA-256 pinning examples to use base64 [227]
  o docs: IPv6 address literals are recognized [127]
  o docs: put plain text before HTML in email examples [175]
@@ -80,6 +86,7 @@ This release includes the following bugfixes:
  o easygetopt: make curl_easy_option_by_name/id run faster [160]
  o examples/crawler: recognize text/html without parameters [202]
  o examples/htmltitle: only collect the title in the document head [222]
+ o examples: description overhaul [285]
  o examples: return the transfer result in both postit2 examples [215]
  o file: reject upload resume beyond EOF [251]
  o ftp, sftp: fix upload resume without a seek callback [83]
@@ -109,6 +116,7 @@ This release includes the following bugfixes:
  o http2: fix a Curl_ngh2_submit_rst_stream error [114]
  o http2: fix busy loop on blocked upload [225]
  o http2: setup origin for the pushed stream [120]
+ o http2: wake up all uploads when SETTINGS raise the stream window [278]
  o http2: wake up an upload with buffered data on WINDOW_UPDATE [205]
  o http: clear Retry-After on each new response [156]
  o http: clear the file time when following a redirect [199]
@@ -123,6 +131,7 @@ This release includes the following bugfixes:
  o http: ignore Connection headers in 1xx responses [157]
  o http: keep auth masks per peer [100]
  o http: keep CURLOPT_PORT when the same URL is requested again [138]
+ o http: make CURLINFO_REDIRECT_URL match the URL -L would use [284]
  o http: make max-filesize check not count bodies that are never read [101]
  o http: process only the first HSTS header [104]
  o http: reject header name candidates with a colon test before comparing [266]
@@ -135,6 +144,7 @@ This release includes the following bugfixes:
  o httpsig: sign @authority from the URL, in lowercase [239]
  o httpsig: sign @path and @query from CURLOPT_REQUEST_TARGET [233]
  o idn: avoid libidn2 fallback for deviation reasons [14]
+ o imap: stream large SEARCH responses instead of buffering whole [279]
  o include: properly mark more options and functions as deprecated
  o ipv6: require valid zone for link-local addresses [91]
  o ldap: drop `HAVE_LDAP_SSL_H` feature macro and `ldap_ssl.h` include [88]
@@ -183,6 +193,7 @@ This release includes the following bugfixes:
  o openssl: keep SSL_MODE_AUTO_RETRY for QUIC to process all session tickets [47]
  o openssl: mark the connection for close on error [185]
  o openssl: report the negotiated group with BoringSSL and AWS-LC [48]
+ o openssl: retry SSL_shutdown when close_notify blocks [263]
  o OS400: fix build: ccsidcurl [3]
  o pingpong: allow slow uploads for IMAP and SMTP [80]
  o pytest dnsd: improved reliability [49]
@@ -197,7 +208,9 @@ This release includes the following bugfixes:
  o rustls: use the selected provider for certificate verification [149]
  o sasl: clear the decoded length for unknown mechanisms [172]
  o schannel: avoid moving encrypted data after each TLS record [142]
+ o schannel: do not block when sending [282]
  o schannel: grow the encrypted input buffer in larger steps [248]
+ o schannel: keep unread TLS records in place across reads [276]
  o sendf: report the total size when response headers are too large [161]
  o setopt: a NULLed COOKIEFILE disables cookie engine proper [39]
  o setopt: HSTS stays enabled when dropping an HSTS share [17]
@@ -240,7 +253,9 @@ This release includes the following bugfixes:
  o tool_getparam: tweak GetSizeParameter to avoid size_t overflow [54]
  o tool_help: show the manual entry for option aliases [21]
  o tool_operate: allow subsequent transfers to continue [15]
+ o tool_operate: continue after an upload file fails to open [265]
  o tool_operate: discard included headers when retrying a transfer [269]
+ o tool_operate: emit --libcurl perform calls in parallel mode [275]
  o tool_operate: enforce --retry-max-time before starting a retry [236]
  o tool_operate: fail transfer setups properly [16]
  o tool_operate: honor --silent for output glob errors [139]
@@ -261,6 +276,7 @@ This release includes the following bugfixes:
  o unittested: replace `find` and `grep` commands with Perl code [33]
  o url: change port 80 to 443 in the HSTS upgrade [252]
  o url: preserve URL userinfo on same-origin redirects [50]
+ o urlapi: keep blank parts blank with CURLU_URLENCODE [267]
  o urlapi: keep the query when appending a URL encoded empty string [246]
  o urlapi: keep zone id when host set fails [167]
  o vauth/gsasl: clean up prior context before re-initializing [173]
@@ -299,27 +315,28 @@ This release would not have looked like this without help, code, reports and
 advice from friends like these:
 
   0x5t4l1n, Aarish Bhesania, Adam Celermajer, adeadman on github, Aigeus,
-  Ali Mustafa, Andrea Cappuccio, Andrea Palmatè, Andrew Hutson,
-  Andrew Kirillov, Arsenio Zolotarini, Aurelien Pillevesse,
-  Aurélien Pillevesse, Avagnes on github, AYMEN, AYMENJD, Bang Toyo, Bilal,
-  BladeForrm on github, blastwave on github, Bob Swanson, Christian Sagstetter,
-  ᴄʜʀɪsᴛᴏᴘʜᴇʀ ᴍᴇɴɢ, dajiaohuang, Daniel McCarney, Daniel Stenberg,
-  Dennis Felsing, Enfilade, EntropyRoot on github, Erik Janssen,
-  etipton-splunk on github, freedom-winds, gclinch on github, Govind Tiwari,
-  Graham Campbell, Guido Iaquinti, Hammadh7, hongheng, Hugo Almeida, Ion Bazan,
-  Jay Guerette, Jelly-RayTian on github, joe sakkaan, Jorge Rocamora,
-  Ketan Keshav, Kirill Petunin, Lebyy, letunovski on github, lingyicute, lpknv,
-  Markus Härer, Martin Mirchev, Mehmet Rıfat Özkal, michael5757 on github,
-  Michael Sadkov, Michele Chiari, Mike Kruskal, Mohit Raj Deo,
-  Nachiket Suryawanshi, Naitik Shah, Nava, Nicolas George, Nikhil,
-  Nikhil Bharti, Nora Qiu, Oleksii Savenkov, Ossama Moustafa,
-  pere-at-pere on github, Peter N K, PohpeDJH, Rahil Sahu, Rainer Jung,
-  renovate[bot], Richard Simmons, RuslanSemchenko, Scorpion,
-  Sebastian Javier Marchano, sharp, Stam Kapetanakis, Stefan Eissing,
-  ThiruselvamD on github, Treston Cuzzort, Vamsi Krishna, Victor Hugo,
-  Viktor Szakats, Vishal-43, Vladimir Letunovskiy, Weibin Lin, whatchamacallem,
-  Wu Mochen, xmsnmo444, Yibo Liu, Ying Dong, Yudis-bit, Zafer Balkan, Zheng Yu
-  (96 contributors)
+  Ali Mustafa, Allan Quadros, Allan V. C. Quadros, ama6erry, Andrea Cappuccio,
+  Andrea Palmatè, Andrew Hutson, Andrew Kirillov, Arsenio Zolotarini,
+  Aurelien Pillevesse, Aurélien Pillevesse, Avagnes on github,
+  avalanchis on github, AYMEN, AYMENJD, Bang Toyo, Bilal, BladeForrm on github,
+  blastwave on github, Bob Swanson, Christian Sagstetter, ᴄʜʀɪsᴛᴏᴘʜᴇʀ ᴍᴇɴɢ,
+  dajiaohuang, Daniel McCarney, Daniel Stenberg, Dennis Felsing, Enfilade,
+  EntropyRoot on github, Erik Janssen, etipton-splunk on github, freedom-winds,
+  gclinch on github, Govind Tiwari, Graham Campbell, Guido Iaquinti, Hammadh7,
+  hongheng, Hugo Almeida, Ion Bazan, Jay Guerette, Jelly-RayTian on github,
+  joe sakkaan, Jorge Rocamora, Ketan Keshav, Ketan Keshava, Kirill Petunin,
+  Lebyy, letunovski on github, lingyicute, lpknv, Markus Härer, Martin Mirchev,
+  Mehmet Rıfat Özkal, michael5757 on github, Michael Sadkov, Michele Chiari,
+  Mike Kruskal, Mohit Raj Deo, Nachiket Suryawanshi, Naitik Shah, Nava,
+  Nicolas George, Nikhil, Nikhil Bharti, Nora Qiu, Oleksii Savenkov,
+  Ossama Moustafa, pere-at-pere on github, Peter N K, PohpeDJH, Rahil Sahu,
+  Rainer Jung, renovate[bot], Richard Simmons, RuslanSemchenko,
+  Sai Prasad Veluru, Scorpion, Sebastian Javier Marchano, sharp,
+  Stam Kapetanakis, Stefan Eissing, ThiruselvamD on github, Treston Cuzzort,
+  Vamsi Krishna, Victor Hugo, Viktor Szakats, Vishal-43, Vladimir Letunovskiy,
+  Wali Ahed Hussain, Weibin Lin, whatchamacallem, Wu Mochen, xmsnmo444,
+  Yibo Liu, Ying Dong, Yudis-bit, Zafer Balkan, Zheng Yu
+  (103 contributors)
 
 References to bug reports and discussions on issues:
 
@@ -584,8 +601,24 @@ References to bug reports and discussions on issues:
  [260] = https://curl.se/bug/?i=24780
  [261] = https://curl.se/bug/?i=24783
  [262] = https://curl.se/bug/?i=24786
+ [263] = https://curl.se/bug/?i=24660
+ [264] = https://curl.se/bug/?i=24708
+ [265] = https://curl.se/bug/?i=24825
  [266] = https://curl.se/bug/?i=24726
+ [267] = https://curl.se/bug/?i=24824
  [268] = https://curl.se/bug/?i=24734
  [269] = https://curl.se/bug/?i=24769
  [270] = https://curl.se/bug/?i=24775
  [272] = https://curl.se/bug/?i=24772
+ [273] = https://curl.se/bug/?i=24818
+ [274] = https://curl.se/bug/?i=24758
+ [275] = https://curl.se/bug/?i=24787
+ [276] = https://curl.se/bug/?i=24803
+ [278] = https://curl.se/bug/?i=24800
+ [279] = https://curl.se/bug/?i=22435
+ [280] = https://curl.se/bug/?i=24816
+ [282] = https://curl.se/bug/?i=24796
+ [283] = https://curl.se/bug/?i=24810
+ [284] = https://curl.se/bug/?i=24802
+ [285] = https://curl.se/bug/?i=24809
+ [287] = https://curl.se/bug/?i=24794
