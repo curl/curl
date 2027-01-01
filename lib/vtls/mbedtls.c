@@ -1384,11 +1384,15 @@ static CURLcode mbedtls_shutdown(struct Curl_cfilter *cf,
   connssl->io_need = CURL_SSL_IO_NEED_NONE;
   *done = FALSE;
 
-  if(!backend->sent_shutdown) {
-    /* do this only once */
-    backend->sent_shutdown = TRUE;
+  if(!backend->sent_shutdown || backend->record_unsent) {
     if(send_shutdown) {
-      ret = mbedtls_ssl_close_notify(&backend->ssl);
+      /* if a record was blocked, this only sends what is left of it */
+      if(backend->record_unsent)
+        ret = mbedtls_ssl_close_notify(&backend->ssl);
+      if(!ret && !backend->sent_shutdown) {
+        backend->sent_shutdown = TRUE;
+        ret = mbedtls_ssl_close_notify(&backend->ssl);
+      }
       switch(ret) {
       case 0: /* we sent it, receive from the server */
         break;
