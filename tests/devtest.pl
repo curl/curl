@@ -87,7 +87,7 @@ sub logmsg {
 # This is copied from runtests.pl
 #
 sub parseprotocols {
-    my ($line)=@_;
+    my ($line) = @_;
 
     @protocols = split(' ', lc($line));
 
