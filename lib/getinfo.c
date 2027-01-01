@@ -67,6 +67,7 @@ void Curl_initinfo(struct Curl_easy *data)
 
   memset(&info->primary, 0, sizeof(info->primary));
   info->retry_after = 0;
+  info->pxcode = CURLPX_OK;
 
   info->conn_scheme = 0;
   info->conn_protocol = 0;
