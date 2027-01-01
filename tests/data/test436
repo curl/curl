@@ -22,7 +22,6 @@ Content-Type: text/1
 header = "a: a"
 data = "curlrc read"
 request = "PUT"
-request = ""
 </file1>
 <server>
 http
