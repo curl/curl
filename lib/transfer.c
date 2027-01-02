@@ -474,6 +474,7 @@ CURLcode Curl_pretransfer(struct Curl_easy *data)
   data->state.requests = 0;
   data->state.still_connecting = FALSE;
   data->state.followlocation = 0; /* reset the location-follow counter */
+  data->state.rerequests = 0;
   data->state.this_is_a_follow = FALSE; /* reset this */
   data->state.creds_from_initial_url = FALSE;
   data->state.http_ignorecustom = FALSE; /* use custom HTTP method */
