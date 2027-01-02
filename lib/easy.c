@@ -1088,6 +1088,7 @@ CURL *curl_easy_duphandle(CURL *curl)
 
 #ifndef CURL_DISABLE_COOKIES
     outcurl->state.cookielist = NULL;
+    outcurl->state.cookies_loaded = data->state.cookies_loaded;
     if(data->cookies && data->state.cookie_engine) {
       /* If cookies are enabled in the parent handle, we enable them
          in the clone as well! */
@@ -1099,6 +1100,7 @@ CURL *curl_easy_duphandle(CURL *curl)
 
     if(data->state.cookielist) {
       outcurl->state.cookielist = Curl_slist_duplicate(data->state.cookielist);
+      outcurl->state.cookiefiles = data->state.cookiefiles;
       if(!outcurl->state.cookielist)
         goto fail;
     }

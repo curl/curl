@@ -540,6 +540,8 @@ struct UrlState {
 #ifndef CURL_DISABLE_COOKIES
   struct curl_slist *cookielist; /* list of cookie files set by
                                     curl_easy_setopt(COOKIEFILE) calls */
+  size_t cookiefiles; /* number of files in cookielist at the last load, the
+                         ones after that are set since */
 #endif
 
 #ifdef CURLVERBOSE
@@ -602,6 +604,8 @@ struct UrlState {
                 being invoked twice. */
 #ifndef CURL_DISABLE_COOKIES
   BIT(cookie_engine);
+  BIT(cookies_loaded); /* this handle has loaded cookie files, kept when the
+                          list of files is cleared */
 #endif
   BIT(prefer_ascii);   /* ASCII rather than binary */
   BIT(netascii);       /* ASCII uploads use TFTP netascii line ends */

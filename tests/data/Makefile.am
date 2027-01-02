@@ -1813,6 +1813,11 @@ TESTCASES = \
   test1947 \
   test1948 \
   test1949 \
+  test1950 \
+  test1951 \
+  test1952 \
+  test1953 \
+  test1954 \
   test1955 \
   test1956 \
   test1957 \
@@ -1820,6 +1825,7 @@ TESTCASES = \
   test1959 \
   test1960 \
   test1961 \
+  test1962 \
   \
   test1964 \
   test1965 \
