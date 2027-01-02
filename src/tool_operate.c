@@ -700,6 +700,20 @@ static CURLcode post_check_result(struct per_transfer *per, CURLcode result)
   return result;
 }
 
+/*
+ * With -O -J, creating the output file under its URL-derived name must
+ * wait until it is known that no retry follows: a later attempt can
+ * still return a Content-Disposition filename that must be honored (or
+ * refused) before any existing file is truncated. When this returns
+ * TRUE, post_per_transfer() performs the creation instead, once the
+ * retry decision is final.
+ */
+static bool cd_creation_deferred(struct per_transfer *per)
+{
+  return per->hdrcbdata.honor_cd_filename &&
+    ((per->retry_remaining > 0) || (per->num_retries > 0));
+}
+
 static CURLcode post_output_handling(struct per_transfer *per,
                                      CURLcode result)
 {
@@ -714,7 +728,8 @@ static CURLcode post_output_handling(struct per_transfer *per,
 #endif
 
   /* Set file extended attributes */
-  if(!result && config->xattr && outs->fopened && outs->stream) {
+  if(!result && config->xattr && outs->fopened && outs->stream &&
+     !outs->tmp_stream) {
     rc = fwrite_xattr(curl, per->url, fileno(outs->stream), outs->filename);
     if(rc) {
       char errbuf[STRERROR_LEN];
@@ -723,7 +738,8 @@ static CURLcode post_output_handling(struct per_transfer *per,
     }
   }
 
-  if(!result && !outs->stream && !outs->bytes) {
+  if(!result && !outs->stream && !outs->bytes &&
+     !cd_creation_deferred(per)) {
     /* we have received no data despite the transfer was successful
        ==> force creation of an empty output file (if an output file
        was specified) */
@@ -749,6 +765,125 @@ static CURLcode post_output_handling(struct per_transfer *per,
     }
   }
 
+  return result;
+}
+
+/*
+ * If creating the output file was deferred in post_output_handling()
+ * because a retry could still follow, create it now. A failure is
+ * returned as CURLE_WRITE_ERROR so the caller can route it through
+ * the retry decision, like a creation failure raised by
+ * post_output_handling() itself.
+ */
+/*
+ * Discard a body buffered in a temporary stream while the -J filename
+ * decision was still open (see tool_write_cb()). Used when a retry
+ * follows, so the next attempt starts with no output file open, and
+ * when the transfer failed, so no existing file is truncated for a
+ * download that did not complete.
+ */
+static void discard_buffered_output(struct per_transfer *per)
+{
+  struct OutStruct *outs = &per->outs;
+
+  if(outs->tmp_stream) {
+    if(outs->stream)
+      curlx_fclose(outs->stream);
+    outs->stream = NULL;
+    outs->fopened = FALSE;
+    outs->tmp_stream = FALSE;
+    outs->bytes = 0;
+  }
+}
+
+static CURLcode create_deferred_output(struct per_transfer *per,
+                                       CURLcode result)
+{
+  struct OutStruct *outs = &per->outs;
+  struct OperationConfig *config = per->config;
+
+  if(outs->tmp_stream && per->hdrcbdata.honor_cd_filename) {
+    /* The body was buffered in a temporary stream because a retry
+       could still follow. No retry follows and no Content-Disposition
+       filename arrived, so copy the buffered body to the URL-derived
+       output file now that the filename decision is final. On failure
+       the caller only asks for this when the output file did not
+       exist before, preserving the partial download like a
+       non-deferred transfer would. */
+    FILE *tmp = outs->stream;
+    curl_off_t bytes = outs->bytes;
+    char buffer[16384];
+    size_t nread;
+
+    if(fflush(tmp) || fseek(tmp, 0, SEEK_SET))
+      return result ? result : CURLE_WRITE_ERROR;
+    outs->stream = NULL;
+    outs->fopened = FALSE;
+    outs->tmp_stream = FALSE;
+    if(!tool_create_output_file(outs, config)) {
+      /* keep the buffered body so a retry can still discard it */
+      outs->stream = tmp;
+      outs->fopened = TRUE;
+      outs->tmp_stream = TRUE;
+      outs->bytes = bytes;
+      return result ? result : CURLE_WRITE_ERROR;
+    }
+    /* write headers buffered while waiting for a -J filename */
+    if(per->hdrcbdata.headlist &&
+       tool_write_headers(&per->hdrcbdata, outs->stream)) {
+      curlx_fclose(tmp);
+      return result ? result : CURLE_WRITE_ERROR;
+    }
+    while((nread = fread(buffer, 1, sizeof(buffer), tmp)) > 0) {
+      if(fwrite(buffer, 1, nread, outs->stream) != nread) {
+        curlx_fclose(tmp);
+        return result ? result : CURLE_WRITE_ERROR;
+      }
+    }
+    if(ferror(tmp)) {
+      curlx_fclose(tmp);
+      return result ? result : CURLE_WRITE_ERROR;
+    }
+    curlx_fclose(tmp);
+    outs->bytes = bytes;
+    /* Set file extended attributes */
+    if(config->xattr && outs->fopened && outs->stream) {
+      int rc = fwrite_xattr(per->curl, per->url, fileno(outs->stream),
+                            outs->filename);
+      if(rc) {
+        char errbuf[STRERROR_LEN];
+        warnf("Error setting extended attributes on '%s': %s",
+              outs->filename,
+              curlx_strerror(errno, errbuf, sizeof(errbuf)));
+      }
+    }
+    return result;
+  }
+
+  if(!result && !outs->stream && !outs->bytes &&
+     per->hdrcbdata.honor_cd_filename) {
+    long cond_unmet = 0L;
+    /* do not create (or even overwrite) the file in case we get no
+       data because of unmet condition */
+    curl_easy_getinfo(per->curl, CURLINFO_CONDITION_UNMET, &cond_unmet);
+    if(!cond_unmet && !tool_create_output_file(outs, config))
+      return CURLE_WRITE_ERROR;
+    /* write headers buffered while waiting for a -J filename */
+    if(outs->stream && per->hdrcbdata.headlist &&
+       tool_write_headers(&per->hdrcbdata, outs->stream))
+      return CURLE_WRITE_ERROR;
+    /* Set file extended attributes */
+    if(config->xattr && outs->fopened && outs->stream) {
+      int rc = fwrite_xattr(per->curl, per->url, fileno(outs->stream),
+                            outs->filename);
+      if(rc) {
+        char errbuf[STRERROR_LEN];
+        warnf("Error setting extended attributes on '%s': %s",
+              outs->filename,
+              curlx_strerror(errno, errbuf, sizeof(errbuf)));
+      }
+    }
+  }
   return result;
 }
 
@@ -881,8 +1016,46 @@ static CURLcode post_per_transfer(struct per_transfer *per,
       if(*delay) {
         per->retry_result = result;
         *retryp = TRUE;
-        return CURLE_OK;
+        curlx_safefree(per->etag);
+        discard_buffered_output(per);
+        return CURLE_OK; /* retry! */
       }
+    }
+
+    /* If creating the output file was deferred in post_output_handling()
+       because a retry could still follow, and no retry follows, create
+       it now that the -J filename decision is final. A creation failure
+       only becomes known at this point, after the retry decision
+       above: route it through the retry decision as well, like a
+       creation failure raised by post_output_handling() itself. */
+    if(!result) {
+      result = create_deferred_output(per, result);
+      if(result && per->retry_remaining) {
+        *delay = retrycheck(config, per, result);
+        if(*delay) {
+          per->retry_result = result;
+          *retryp = TRUE;
+          discard_buffered_output(per);
+          return CURLE_OK; /* retry! */
+        }
+      }
+    }
+
+    /* A body buffered while the -J filename decision was open is
+       copied to the output file on success (create_deferred_output()
+       above). On final failure, keep the partial body when the
+       output file did not exist before, like a non-deferred
+       transfer; discard it when the file already existed, so a
+       failed download never truncates it. --remove-on-error
+       discards either way. */
+    if(result) {
+      struct OutStruct *outs = &per->outs;
+      curlx_struct_stat st;
+      if(!config->rm_partial && outs->tmp_stream && outs->filename &&
+         curlx_stat(outs->filename, &st))
+        (void)create_deferred_output(per, result);
+      else
+        discard_buffered_output(per);
     }
   }
   return finish_transfer(per, result);
@@ -1360,6 +1533,7 @@ static void setup_header_cb(struct OperationConfig *config,
                             struct OutStruct *etag)
 {
   hdrcbdata->honor_cd_filename = (config->content_disposition && u->useremote);
+  hdrcbdata->cd_trailer_announced = FALSE;
   hdrcbdata->outs = outs;
   hdrcbdata->heads = heads;
   hdrcbdata->etag_save = etag;
