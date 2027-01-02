@@ -1412,6 +1412,8 @@ TESTCASES = \
   test1415 \
   test1416 \
   test1417 \
+  test1418 \
+  test1419 \
   test1420 \
   test1421 \
   test1422 \
@@ -1603,9 +1605,12 @@ TESTCASES = \
   test1608 \
   test1609 \
   test1610 \
+  test1611 \
+  test1612 \
   \
   test1613 \
   test1614 \
+  test1615 \
   \
   test1616 \
   test1617 \
@@ -1729,6 +1734,7 @@ TESTCASES = \
   test1735 \
   test1736 \
   test1737 \
+  test1738 \
   test1739 \
   test1740 \
   test1741 \

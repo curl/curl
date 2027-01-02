@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP GET
+-J
+</keywords>
+</info>
+
+<reply>
+<data nocheck="yes">
+HTTP/1.1 200 OK
+Date: Tue, 09 Nov 2010 14:49:00 GMT
+Server: test-server/fake
+Content-Length: 6
+Connection: close
+Content-Type: text/html
+Content-Disposition: attachment; filename="plain%TESTNUMBER"; filename*=UTF-8''%e2%82%ac-rates%TESTNUMBER
+
+12345
+</data>
+</reply>
+
+<client>
+<server>
+http
+</server>
+<features>
+codeset-utf8
+!win32
+</features>
+<setenv>
+LC_ALL=C.UTF-8
+</setenv>
+<name>
+HTTP GET with -J and a UTF-8 filename* in a UTF-8 locale
+</name>
+<command option="no-output,no-include">
+http://%HOSTIP:%HTTPPORT/%TESTNUMBER -J -O --output-dir %LOGDIR
+</command>
+</client>
+
+<verify>
+<protocol crlf="headers">
+GET /%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+User-Agent: curl/%VERSION
+Accept: */*
+
+</protocol>
+<file name="%LOGDIR/%hex[%e2%82%ac]hex%-rates%TESTNUMBER">
+12345
+</file>
+</verify>
+</testcase>
