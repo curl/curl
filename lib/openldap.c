@@ -978,6 +978,7 @@ static CURLcode oldap_connecting(struct Curl_easy *data, bool *done)
       data, Curl_conn_get_origin(conn), &conn->chain);
     if(result)
       break;
+    oldap_state(data, li, OLDAP_TLS);
     FALLTHROUGH();
   case OLDAP_TLS: {
     bool connected;
