@@ -47,10 +47,10 @@ without reading any initial cookies. If you tell libcurl the filename is "-"
 This option only **reads** cookies. To make libcurl write cookies to file, see
 CURLOPT_COOKIEJAR(3).
 
-If you read cookies from a plain HTTP headers file, make sure each
-`Set-Cookie` line specifies a `Domain` attribute. Without an explicit domain,
-libcurl cannot reliably associate the cookie with a host and it may be applied
-in unexpected ways. We suggest using the Netscape file format instead.
+Since 8.25.0, libcurl ignores cookies without a domain when reading them from
+a file. If you read cookies from a plain HTTP headers file, make sure each
+`Set-Cookie` line specifies a `Domain` attribute. We suggest using the
+Netscape file format instead.
 
 The application does not have to keep the string around after setting this
 option.
