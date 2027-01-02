@@ -57,6 +57,14 @@ class TestProxy:
                 return m.group(1)
         assert False, f'tunnel protocol not found in:\n{"".join(r.trace_lines)}'
 
+    def get_tls_groups_used(self, r: ExecResult):
+        groups = []
+        for line in r.trace_lines:
+            m = re.match(r'.* SSL connection using \S+ / \S+ / (\S+) / \S+$', line)
+            if m:
+                groups.append(m.group(1))
+        return groups
+
     # download via http: proxy (no tunnel)
     def test_10_01_proxy_http(self, env: Env, httpd):
         curl = CurlClient(env=env)
@@ -428,3 +436,90 @@ class TestProxy:
                                extra_args=curl.get_proxy_args(proxys=False))
         r.check_response(count=2, http_status=200)
         assert r.total_connects == 1, r.dump_logs()
+
+    # download via https: proxy with --proxy-curves, check the group used
+    @pytest.mark.skipif(condition=not Env.have_ssl_curl(), reason="curl without SSL")
+    @pytest.mark.parametrize("tunnel", Env.http_h1_h2_protos())
+    @pytest.mark.skipif(condition=not Env.have_nghttpx(), reason="no nghttpx available")
+    @pytest.mark.skipif(condition=not Env.curl_uses_lib('openssl'), reason="proxy-curves not supported")
+    @pytest.mark.skipif(condition=not Env.curl_is_verbose(), reason="needs curl verbose strings")
+    def test_10_18_proxy_curves(self, env: Env, httpd, nghttpx_fwd, tunnel):
+        if tunnel == 'h2' and not env.curl_uses_lib('nghttp2'):
+            pytest.skip('only supported with nghttp2')
+        curl = CurlClient(env=env)
+        url = f'http://localhost:{env.http_port}/data.json'
+        xargs = curl.get_proxy_args(tunnel=True, proto=tunnel)
+        xargs.extend(['--proxy-curves', 'secp384r1'])
+        r = curl.http_download(urls=[url], alpn_proto='http/1.1', with_stats=True,
+                               extra_args=xargs)
+        r.check_response(count=1, http_status=200)
+        assert self.get_tls_groups_used(r) == ['secp384r1']
+
+    @pytest.mark.skipif(condition=not Env.have_ssl_curl(), reason="curl without SSL")
+    @pytest.mark.parametrize("tunnel", Env.http_h1_h2_protos())
+    @pytest.mark.skipif(condition=not Env.have_nghttpx(), reason="no nghttpx available")
+    @pytest.mark.skipif(condition=not Env.curl_uses_lib('openssl'), reason="proxy-curves not supported")
+    @pytest.mark.skipif(condition=not Env.curl_is_debug(), reason="needs curl debug")
+    @pytest.mark.skipif(condition=not Env.curl_is_verbose(), reason="needs curl verbose strings")
+    def test_10_19_noreuse_proxy_curves(self, env: Env, httpd, nghttpx_fwd, tunnel):
+        # different --proxy-curves, no reuse of connection for https:
+        curl = CurlClient(env=env)
+        if tunnel == 'h2' and not env.curl_uses_lib('nghttp2'):
+            pytest.skip('only supported with nghttp2')
+        url = f'https://localhost:{env.https_port}/data.json'
+        proxy_args = curl.get_proxy_args(tunnel=True, proto=tunnel)
+        r1 = curl.http_download(urls=[url], alpn_proto='http/1.1', with_stats=True,
+                                extra_args=proxy_args)
+        r1.check_response(count=1, http_status=200)
+        assert self.get_tunnel_proto_used(r1) == tunnel
+        # get the args, duplicate separated with '--next'
+        x2_args = r1.args[1:]
+        x2_args.append('--next')
+        x2_args.extend(proxy_args)
+        x2_args.extend(['--proxy-curves', 'secp384r1'])
+        r2 = curl.http_download(urls=[url], alpn_proto='http/1.1', with_stats=True,
+                                extra_args=x2_args)
+        r2.check_response(count=2, http_status=200)
+        assert r2.total_connects == 2
+
+    # --proxy-curves applies to the proxy connection only, not the tunneled one
+    @pytest.mark.skipif(condition=not Env.have_ssl_curl(), reason="curl without SSL")
+    @pytest.mark.parametrize("tunnel", Env.http_h1_h2_protos())
+    @pytest.mark.skipif(condition=not Env.have_nghttpx(), reason="no nghttpx available")
+    @pytest.mark.skipif(condition=not Env.curl_uses_lib('openssl'), reason="proxy-curves not supported")
+    @pytest.mark.skipif(condition=not Env.curl_is_verbose(), reason="needs curl verbose strings")
+    def test_10_20_proxy_curves_not_origin(self, env: Env, httpd, nghttpx_fwd, tunnel):
+        if tunnel == 'h2' and not env.curl_uses_lib('nghttp2'):
+            pytest.skip('only supported with nghttp2')
+        curl = CurlClient(env=env)
+        url = f'https://localhost:{env.https_port}/data.json'
+        xargs = curl.get_proxy_args(tunnel=True, proto=tunnel)
+        xargs.extend(['--proxy-curves', 'secp384r1'])
+        r = curl.http_download(urls=[url], alpn_proto='http/1.1', with_stats=True,
+                               extra_args=xargs)
+        r.check_response(count=1, http_status=200)
+        groups = self.get_tls_groups_used(r)
+        assert len(groups) == 2, r.dump_logs()
+        assert groups[0] == 'secp384r1'
+        assert groups[1] != 'secp384r1'
+
+    # --curves applies to the tunneled connection only, not the proxy one
+    @pytest.mark.skipif(condition=not Env.have_ssl_curl(), reason="curl without SSL")
+    @pytest.mark.parametrize("tunnel", Env.http_h1_h2_protos())
+    @pytest.mark.skipif(condition=not Env.have_nghttpx(), reason="no nghttpx available")
+    @pytest.mark.skipif(condition=not Env.curl_uses_lib('openssl'), reason="proxy-curves not supported")
+    @pytest.mark.skipif(condition=not Env.curl_is_verbose(), reason="needs curl verbose strings")
+    def test_10_21_curves_not_proxy(self, env: Env, httpd, nghttpx_fwd, tunnel):
+        if tunnel == 'h2' and not env.curl_uses_lib('nghttp2'):
+            pytest.skip('only supported with nghttp2')
+        curl = CurlClient(env=env)
+        url = f'https://localhost:{env.https_port}/data.json'
+        xargs = curl.get_proxy_args(tunnel=True, proto=tunnel)
+        xargs.extend(['--curves', 'secp384r1'])
+        r = curl.http_download(urls=[url], alpn_proto='http/1.1', with_stats=True,
+                               extra_args=xargs)
+        r.check_response(count=1, http_status=200)
+        groups = self.get_tls_groups_used(r)
+        assert len(groups) == 2, r.dump_logs()
+        assert groups[0] != 'secp384r1'
+        assert groups[1] == 'secp384r1'

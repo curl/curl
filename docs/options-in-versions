@@ -178,6 +178,7 @@
 --proxy-cert-type                    7.52.0
 --proxy-ciphers                      7.52.0
 --proxy-crlfile                      7.52.0
+--proxy-curves                       8.25.0
 --proxy-digest                       7.12.0
 --proxy-header                       7.37.0
 --proxy-http2                        8.1.0

@@ -432,8 +432,8 @@ See [curl issue 5398](https://github.com/curl/curl/issues/5398)
 
 Some TLS related options to the command line tool and libcurl are only
 provided for the server and not for HTTPS proxies. `--proxy-tls-max`,
-`--proxy-tlsv1.3`, `--proxy-curves` and a few more. For more Documentation on
-this see: https://curl.se/libcurl/c/tls-options.html
+`--proxy-tlsv1.3` and a few more. For more Documentation on this see:
+https://curl.se/libcurl/c/tls-options.html
 
 [curl issue 12286](https://github.com/curl/curl/issues/12286)
 
