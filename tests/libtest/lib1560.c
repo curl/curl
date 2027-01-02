@@ -346,6 +346,12 @@ static const struct testcase get_parts_list[] = {
     "evil.example/x",
     "https | [11] | [12] | [13] | [21] | "
     "[15] | /x | [16] | [17]", 0, CURLU_PUNYCODE, CURLUE_OK },
+  { "https://r4---sn-abc.example/x",
+    "https | [11] | [12] | [13] | r4---sn-abc.example | "
+    "[15] | /x | [16] | [17]", 0, CURLU_PUNY2IDN, CURLUE_OK },
+  { "https://xn--trustedevil-9s25d.example/x",
+    "https | [11] | [12] | [13] | [21] | "
+    "[15] | /x | [16] | [17]", 0, CURLU_PUNY2IDN, CURLUE_OK },
 #else
   { "https://r\xc3\xa4ksm\xc3\xb6rg\xc3\xa5s.se",
     "https | [11] | [12] | [13] | [30] | [15] | / | [16] | [17]",
