@@ -15,13 +15,16 @@ HTTP GET
 http
 </server>
 <name>
---skip-existing with file present
+--skip-existing with file present keeps --dump-header untouched
 </name>
 <command option="no-output">
--o %LOGDIR/there http://%HOSTIP:%HTTPPORT/%TESTNUMBER --skip-existing
+--dump-header %LOGDIR/headers --etag-save %LOGDIR/etag -o %LOGDIR/there http://%HOSTIP:%HTTPPORT/%TESTNUMBER --skip-existing
 </command>
 <file name="%LOGDIR/there">
 content
+</file>
+<file name="%LOGDIR/headers">
+old header
 </file>
 </client>
 
@@ -32,5 +35,11 @@ Note: skips transfer, "%LOGDIR/there" exists locally
 <file name="%LOGDIR/there">
 content
 </file>
+<file name="%LOGDIR/headers">
+old header
+</file>
+<notexists>
+%LOGDIR/etag
+</notexists>
 </verify>
 </testcase>

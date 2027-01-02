@@ -1100,7 +1100,6 @@ static CURLcode etag_store(struct OperationConfig *config,
 }
 
 static CURLcode setup_headerfile(struct OperationConfig *config,
-                                 struct per_transfer *per,
                                  struct OutStruct *heads)
 {
   if(config->headerfile) {
@@ -1128,12 +1127,12 @@ static CURLcode setup_headerfile(struct OperationConfig *config,
         if(result)
           return result;
       }
-      if(!per->prev || per->prev->config != config) {
+      if(!config->headerfile_init) {
+        config->headerfile_init = TRUE;
         newfile = curlx_fopen(config->headerfile, "wb");
-        if(newfile)
-          curlx_fclose(newfile);
       }
-      newfile = curlx_fopen(config->headerfile, "ab");
+      else
+        newfile = curlx_fopen(config->headerfile, "ab");
 
       if(!newfile) {
         errorf("Failed to open %s", config->headerfile);
@@ -1412,7 +1411,6 @@ static CURLcode setup_etag_files(struct OperationConfig *config,
   CURLcode result = CURLE_OK;
   *break_loop = FALSE;
 
-  /* --etag-save */
   memset(etag_save, 0, sizeof(*etag_save));
   etag_save->stream = stdout;
 
@@ -1422,6 +1420,16 @@ static CURLcode setup_etag_files(struct OperationConfig *config,
     if(result)
       return result;
   }
+  return result;
+}
+
+/* Open the --etag-save file once the transfer is known to run. */
+static CURLcode setup_etag_save(struct OperationConfig *config,
+                                struct OutStruct *etag_save,
+                                bool *break_loop)
+{
+  CURLcode result = CURLE_OK;
+  *break_loop = FALSE;
 
   if(config->etag_save_file) {
     bool badetag = FALSE;
@@ -1568,11 +1576,6 @@ static CURLcode create_single(struct OperationConfig *config,
       }
     }
 
-    /* Single header file for all URLs */
-    result = setup_headerfile(config, per, heads);
-    if(result)
-      goto fail;
-
     result = select_next_url(state, u, &per->url);
     if(result)
       goto fail;
@@ -1584,6 +1587,13 @@ static CURLcode create_single(struct OperationConfig *config,
     result = setup_outfile(config, per, u, outs, skipped, err);
     if(result)
       goto fail;
+
+    /* Single header file for all URLs */
+    if(!per->skip) {
+      result = setup_headerfile(config, heads);
+      if(result)
+        goto fail;
+    }
 
     result = setup_transfer_upload(config, per);
     if(result)
@@ -1603,6 +1613,14 @@ static CURLcode create_single(struct OperationConfig *config,
     result = append2query(config, per);
     if(result)
       goto fail;
+
+    if(!per->skip) {
+      result = setup_etag_save(config, &per->etag_save, &break_loop);
+      if(result || break_loop) {
+        (void)discard_per_transfer(per);
+        return result;
+      }
+    }
 
     if((!per->outfile || !strcmp(per->outfile, "-")) &&
        !config->use_ascii) {
