@@ -127,7 +127,9 @@ The worst case is then storing 100 numbers that lie in separate intervals.
 Then 100 chunks would need to be allocated and linked, resulting in overall 4
 KB of memory used.
 
-Iterating a sparse bitset works the same as for bitset and table.
+Iterating a sparse bitset works the same as for bitset and table. In addition,
+it is possible to iterate over only the numbers it has in common with a
+`uint32_bset`.
 
 ## `uint32_hash`
 

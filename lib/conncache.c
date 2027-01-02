@@ -770,9 +770,35 @@ static bool cpool_find_act(struct cpool *cpool,
   return FALSE;
 }
 
+static bool cpool_find_idle(struct cpool *cpool,
+                            struct Curl_easy *data,
+                            struct cpool_bundle *bundle,
+                            Curl_cpool_conn_match_cb *conn_cb,
+                            void *userdata)
+{
+  uint32_t cpid;
+
+  if(Curl_uint32_spbset_first_common(&bundle->ids, &cpool->idles, &cpid)) {
+    do {
+      struct connectdata *conn = Curl_uint32_tbl_get(&cpool->conns, cpid);
+      if(!conn || CONN_INUSE(conn)) {
+        /* no longer idle */
+        DEBUGASSERT(conn);
+        Curl_uint32_bset_remove(&cpool->idles, cpid);
+      }
+      else if((data->state.last_conn_id != conn->connection_id) &&
+              cpool_find_act(cpool, data, conn, conn_cb(conn, userdata)))
+        return TRUE;
+    } while(Curl_uint32_spbset_next_common(&bundle->ids, &cpool->idles,
+                                           cpid, &cpid));
+  }
+  return FALSE;
+}
+
 bool Curl_cpool_find(struct Curl_easy *data,
                      const char *destination,
                      bool prune_dead,
+                     bool idle_first,
                      const struct curltime *pnow,
                      Curl_cpool_conn_match_cb *conn_cb,
                      Curl_cpool_done_match_cb *done_cb,
@@ -812,6 +838,11 @@ bool Curl_cpool_find(struct Curl_easy *data,
   bundle = cpool_get_bundle(cpool, destination);
   if(bundle) {
     uint32_t cpid;
+    if(idle_first) {
+      found = cpool_find_idle(cpool, data, bundle, conn_cb, userdata);
+      if(found)
+        goto out;
+    }
     if(Curl_uint32_spbset_first(&bundle->ids, &cpid)) {
       do {
         struct connectdata *conn = Curl_uint32_tbl_get(&cpool->conns, cpid);

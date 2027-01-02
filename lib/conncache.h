@@ -117,6 +117,7 @@ typedef bool Curl_cpool_done_match_cb(void *userdata);
  * @param data        current transfer
  * @param destination match against `conn->destination` in pool
  * @param prune_dead  perform reaping of dead connections at start
+ * @param idle_first  check the idle connections before all others
  * @param pnow        timestamp of operation
  * @param conn_cb     must be present, called for each connection in the
  *                    bundle until it returns TRUE
@@ -126,6 +127,7 @@ typedef bool Curl_cpool_done_match_cb(void *userdata);
 bool Curl_cpool_find(struct Curl_easy *data,
                      const char *destination,
                      bool prune_dead,
+                     bool idle_first,
                      const struct curltime *pnow,
                      Curl_cpool_conn_match_cb *conn_cb,
                      Curl_cpool_done_match_cb *done_cb,

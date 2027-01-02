@@ -311,3 +311,50 @@ bool Curl_uint32_spbset_next(struct uint32_spbset *bset, uint32_t last,
   *pnext = UINT32_MAX;
   return FALSE;
 }
+
+/* Get the smallest number in both sets that is not lower than `low`. */
+static bool uint32_spbset_common(struct uint32_spbset *bset,
+                                 struct uint32_bset *other,
+                                 uint32_t low, uint32_t *pnum)
+{
+  struct uint32_spbset_chunk *chunk;
+  uint32_t i;
+
+  *pnum = UINT32_MAX; /* a value we cannot store */
+  for(chunk = &bset->head; chunk; chunk = chunk->next) {
+    for(i = 0; i < CURL_UINT32_SPBSET_CH_SLOTS; ++i) {
+      uint32_t slot_min = chunk->offset + (i * 64);
+      uint32_t islot = slot_min / 64;
+      uint64_t x;
+
+      if(islot >= other->nslots)
+        return FALSE; /* `other` has no numbers this high */
+      if(islot < (low / 64))
+        continue;
+      x = chunk->slots[i] & other->slots[islot];
+      if(low > slot_min) /* ignore the numbers below low */
+        x &= ~(uint64_t)0 << (low % 64);
+      if(x) {
+        *pnum = slot_min + CURL_CTZ64(x);
+        return TRUE;
+      }
+    }
+  }
+  return FALSE;
+}
+
+/* @unittest 3213 */
+bool Curl_uint32_spbset_first_common(struct uint32_spbset *bset,
+                                     struct uint32_bset *other,
+                                     uint32_t *pfirst)
+{
+  return uint32_spbset_common(bset, other, 0, pfirst);
+}
+
+/* @unittest 3213 */
+bool Curl_uint32_spbset_next_common(struct uint32_spbset *bset,
+                                    struct uint32_bset *other,
+                                    uint32_t last, uint32_t *pnext)
+{
+  return uint32_spbset_common(bset, other, last + 1, pnext);
+}
