@@ -9,6 +9,7 @@ See-also:
   - CURLOPT_HTTPAUTH (3)
   - CURLOPT_HTTPHEADER (3)
   - CURLOPT_PROXYAUTH (3)
+  - CURLOPT_SEEKFUNCTION (3)
 Protocol:
   - HTTP
 Added-in: 7.75.0
@@ -69,6 +70,13 @@ string.
 
 Setting CURLOPT_HTTPAUTH(3) with the CURLAUTH_AWS_SIGV4 bit set is the same as
 setting this option with a **"aws:amz"** parameter.
+
+libcurl signs the hash of the request body. For a body that is not passed in
+with CURLOPT_POSTFIELDS(3), libcurl reads the complete body to calculate the
+hash before it sends the request and then rewinds it, like it does when it has
+to send a request again. A body from a CURLOPT_READFUNCTION(3) callback needs
+a CURLOPT_SEEKFUNCTION(3) callback for this (added in 8.25.0). A body that
+cannot rewind is signed as an empty body.
 
 The application does not have to keep the string around after setting this
 option.

@@ -28,3 +28,9 @@ the endpoint.
 
 The service argument is a string that points to a function provided by a cloud
 (service-code) when the service name is omitted from the endpoint.
+
+curl signs the hash of the request body. To get the hash of a body that is not
+held in memory, like an uploaded file (--upload-file) or a multipart formpost
+(--form), curl reads the body an extra time before it sends the request (added
+in 8.25.0). A body that cannot be read twice, like data piped to stdin, is
+signed as an empty body.

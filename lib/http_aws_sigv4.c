@@ -627,6 +627,33 @@ static CURLcode calc_payload_hash(struct Curl_easy *data,
   return result;
 }
 
+/* Hash a request body that is not held in memory, by reading it before it
+   is sent. Without a body to read, or with one that cannot be read twice,
+   this does what calc_payload_hash() does. */
+static CURLcode calc_read_payload_hash(struct Curl_easy *data,
+                                       Curl_HttpReq httpreq,
+                                       unsigned char *sha_hash, char *sha_hex)
+{
+  bool from_reader = (httpreq == HTTPREQ_PUT ||
+                      httpreq == HTTPREQ_POST_FORM ||
+                      httpreq == HTTPREQ_POST_MIME ||
+                      (httpreq == HTTPREQ_POST && !data->set.postfields));
+
+  if(from_reader) {
+    bool hashed = FALSE;
+    CURLcode result = Curl_http_body_sha256(data, httpreq, sha_hash, &hashed);
+    if(result)
+      return result;
+    if(hashed) {
+      sha256_to_hex(sha_hex, sha_hash);
+      return CURLE_OK;
+    }
+    infof(data, "aws_sigv4: cannot read the request body twice, "
+          "signing an empty payload");
+  }
+  return calc_payload_hash(data, httpreq, sha_hash, sha_hex);
+}
+
 #define S3_UNSIGNED_PAYLOAD "UNSIGNED-PAYLOAD"
 
 static CURLcode calc_s3_payload_hash(struct Curl_easy *data,
@@ -918,7 +945,7 @@ static CURLcode get_payload_hash(struct Curl_easy *data,
                                     curlx_strlen(provider1), sha_hash,
                                     sha_hex, content_sha256_hdr);
     else
-      result = calc_payload_hash(data, httpreq, sha_hash, sha_hex);
+      result = calc_read_payload_hash(data, httpreq, sha_hash, sha_hex);
     if(result)
       return result;
 

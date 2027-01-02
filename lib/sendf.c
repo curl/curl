@@ -38,6 +38,7 @@
 #include "http.h"
 #include "multiif.h"
 #include "progress.h"
+#include "curlx/win32-fopen.h"
 
 static void cl_reset_writer(struct Curl_easy *data)
 {
@@ -967,6 +968,53 @@ static CURLcode cr_in_rewind(struct Curl_easy *data,
   return CURLE_OK;
 }
 
+/* Tell if a reader that has not called its callback yet is able to rewind
+   later. A seek or ioctl callback is asked to go to the start, where it
+   already is. */
+static CURLcode cr_in_can_rewind(struct Curl_easy *data,
+                                 struct Curl_creader *reader)
+{
+  struct cr_in_ctx *ctx = reader->ctx;
+
+  if(ctx->has_used_cb)
+    return CURLE_SEND_FAIL_REWIND;
+
+  if(data->set.seek_func) {
+    struct Curl_mapi_guard guard;
+    int err;
+
+    CURL_CBAPI_START(&guard, data, easy_seek_func);
+    err = data->set.seek_func(data->set.seek_client, 0, SEEK_SET);
+    CURL_CBAPI_END(&guard);
+    CURL_TRC_READ(data, "cr_in, can rewind via set.seek_func -> %d", err);
+    return err ? CURLE_SEND_FAIL_REWIND : CURLE_OK;
+  }
+  if(data->set.ioctl_func) {
+    struct Curl_mapi_guard guard;
+    curlioerr err;
+
+    CURL_CBAPI_START(&guard, data, easy_ioctl_func);
+    err = data->set.ioctl_func(data, CURLIOCMD_RESTARTREAD,
+                               data->set.ioctl_client);
+    CURL_CBAPI_END(&guard);
+    CURL_TRC_READ(data, "cr_in, can rewind via set.ioctl_func -> %d",
+                  (int)err);
+    return err ? CURLE_SEND_FAIL_REWIND : CURLE_OK;
+  }
+  /* A FILE * stream we read ourselves gets rewound to its start with
+     fseek(). That only delivers the same data again from a regular file
+     that is at its start now. */
+  if(ctx->use_fread && data->state.in) {
+    FILE *in = data->state.in;
+    curlx_struct_stat sbuf;
+
+    if(!curlx_fstat(fileno(in), &sbuf) && S_ISREG(sbuf.st_mode) &&
+       !ftell(in))
+      return CURLE_OK;
+  }
+  return CURLE_SEND_FAIL_REWIND;
+}
+
 static CURLcode cr_in_cntrl(struct Curl_easy *data,
                             struct Curl_creader *reader,
                             Curl_creader_cntrl opcode)
@@ -976,6 +1024,8 @@ static CURLcode cr_in_cntrl(struct Curl_easy *data,
   switch(opcode) {
   case CURL_CRCNTRL_REWIND:
     return cr_in_rewind(data, reader);
+  case CURL_CRCNTRL_CAN_REWIND:
+    return cr_in_can_rewind(data, reader);
   case CURL_CRCNTRL_UNPAUSE:
     ctx->is_paused = FALSE;
     break;
@@ -1343,6 +1393,20 @@ bool Curl_creader_needs_rewind(struct Curl_easy *data)
     reader = reader->next;
   }
   return FALSE;
+}
+
+bool Curl_creader_can_rewind(struct Curl_easy *data)
+{
+  struct Curl_creader *reader = data->req.reader.stack;
+  while(reader) {
+    if(reader->crt->cntrl(data, reader, CURL_CRCNTRL_CAN_REWIND)) {
+      CURL_TRC_READ(data, "client reader '%s' cannot rewind",
+                    reader->crt->name);
+      return FALSE;
+    }
+    reader = reader->next;
+  }
+  return TRUE;
 }
 
 static CURLcode cr_null_read(struct Curl_easy *data,

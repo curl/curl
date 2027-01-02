@@ -37,6 +37,15 @@ int tool_seek_cb(void *userdata, curl_off_t offset, int whence)
 {
   struct per_transfer *per = userdata;
 
+#ifdef _WIN32
+  {
+    /* lseek() reports success for pipes and consoles on Windows */
+    curlx_struct_stat sbuf;
+    if(curlx_fstat(per->infd, &sbuf) || !S_ISREG(sbuf.st_mode))
+      return CURL_SEEKFUNC_CANTSEEK;
+  }
+#endif
+
 #if (SIZEOF_CURL_OFF_T > SIZEOF_OFF_T) && !defined(_WIN32)
 
 /* OUR_MAX_SEEK_L has 'long' data type, OUR_MAX_SEEK_O has 'curl_off_t,

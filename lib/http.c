@@ -61,6 +61,7 @@
 #include "http_negotiate.h"
 #include "http_aws_sigv4.h"
 #include "http_httpsig.h"
+#include "curl_sha256.h"
 #include "url.h"
 #include "urlapi-int.h"
 #include "curl_share.h"
@@ -2289,6 +2290,81 @@ static CURLcode set_reader(struct Curl_easy *data, Curl_HttpReq httpreq)
   }
   /* not reached */
 }
+
+#ifndef CURL_DISABLE_AWS
+#define HTTP_BODY_SHA256_BUFSIZE (16 * 1024)
+
+/*
+ * Curl_http_body_sha256() calculates the SHA-256 digest of the request body
+ * before the request is sent. It installs the client readers that Curl_http()
+ * uses for this request, reads the complete body from them and rewinds them.
+ *
+ * It leaves the body alone and sets `*hashed` to FALSE if the body is not
+ * able to rewind, since it cannot be read twice then.
+ */
+CURLcode Curl_http_body_sha256(struct Curl_easy *data, Curl_HttpReq httpreq,
+                               uint8_t *digest, bool *hashed)
+{
+  const struct HMAC_params *sha256 = &Curl_HMAC_SHA256;
+  void *ctx = NULL;
+  char *buf = NULL;
+  bool eos = FALSE;
+  CURLcode result;
+
+  *hashed = FALSE;
+  /* a resumed upload sends another body than the readers deliver */
+  if(!(data->conn->scheme->protocol & PROTO_FAMILY_HTTP) ||
+     data->state.resume_from)
+    return CURLE_OK;
+
+  result = set_reader(data, httpreq);
+  if(result || !Curl_creader_can_rewind(data))
+    return result;
+
+  ctx = curlx_malloc(sha256->ctxtsize);
+  buf = curlx_malloc(HTTP_BODY_SHA256_BUFSIZE);
+  if(!ctx || !buf) {
+    result = CURLE_OUT_OF_MEMORY;
+    goto out;
+  }
+
+  result = sha256->hinit(ctx);
+  if(result)
+    goto out;
+
+  while(!result && !eos) {
+    size_t nread;
+
+    result = Curl_creader_read(data, data->req.reader.stack, buf,
+                               HTTP_BODY_SHA256_BUFSIZE, &nread, &eos);
+    if(!result && nread)
+      result = sha256->hupdate(ctx, buf, nread);
+    else if(!result && !eos) {
+      /* a paused read callback, there is no transfer to wait in yet */
+      failf(data, "Cannot read the request body before sending it");
+      result = CURLE_READ_ERROR;
+    }
+  }
+
+  if(result)
+    (void)sha256->hfinal(digest, ctx);
+  else
+    result = sha256->hfinal(digest, ctx);
+
+  if(!result) {
+    /* rewinds, then removes the readers. Curl_http() installs new ones. */
+    Curl_creader_set_rewind(data, TRUE);
+    result = Curl_client_start(data);
+  }
+  if(!result)
+    *hashed = TRUE;
+
+out:
+  curlx_free(buf);
+  curlx_free(ctx);
+  return result;
+}
+#endif /* !CURL_DISABLE_AWS */
 
 static CURLcode http_resume(struct Curl_easy *data, Curl_HttpReq httpreq)
 {
