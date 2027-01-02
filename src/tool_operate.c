@@ -2687,11 +2687,19 @@ CURLcode operate(int argc, argv_item_t argv[])
   if((argc == 1) ||
      (first_arg && strncmp(first_arg, "-q", 2) &&
       strcmp(first_arg, "--disable"))) {
-    if(!parseconfig(NULL, CONFIG_MAX_LEVELS, &curlrc_path))
-      found_curlrc = TRUE;
+    ParameterError err = parseconfig(NULL, CONFIG_MAX_LEVELS, &curlrc_path);
+    if(!err)
+      /* parseconfig leaves the path NULL when there is no default file */
+      found_curlrc = !!curlrc_path;
+    else {
+      /* The default config file exists but failed to parse or read. Do
+         not run with only the options that came before the bad line
+         applied. */
+      result = CURLE_FAILED_INIT;
+    }
 
     /* If we had no arguments then make sure a URL was specified in .curlrc */
-    if((argc < 2) && (!global->first->url_list)) {
+    if((argc < 2) && !result && (!global->first->url_list)) {
       helpf(NULL);
       result = CURLE_FAILED_INIT;
     }

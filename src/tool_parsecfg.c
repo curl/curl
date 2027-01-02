@@ -256,6 +256,9 @@ ParameterError parseconfig(const char *filename, int max_recursive,
   ParameterError err = PARAM_OK;
   struct OperationConfig *config = global->last;
   char *pathalloc = NULL;
+  /* NULL means the default config file: not finding one is not an error,
+     unlike failing to read a file that is there */
+  bool defaultcfg = !filename;
 
   file = open_config_file(filename, &filename, &pathalloc);
 
@@ -321,13 +324,13 @@ ParameterError parseconfig(const char *filename, int max_recursive,
     if(fileerror)
       err = PARAM_READ_ERROR;
   }
-  else
+  else if(!defaultcfg)
     err = PARAM_READ_ERROR; /* could not open the file */
 
   if((err == PARAM_READ_ERROR) && filename)
     errorf("cannot read config from '%s'", filename);
 
-  if(!err && resolved) {
+  if(!err && resolved && filename) {
     *resolved = curlx_strdup(filename);
     if(!*resolved)
       err = PARAM_NO_MEM;
