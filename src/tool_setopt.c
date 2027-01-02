@@ -161,6 +161,7 @@ const struct NameValue setopt_nv_CURLOPT_FOLLOWLOCATION[] = {
 
 /* These options have non-zero default values. */
 static const struct NameValue setopt_nv_CURLNONZERODEFAULTS[] = {
+  NV1(CURLOPT_HAPPY_EYEBALLS_RES_DELAY_MS, CURL_HET_RES_DEFAULT),
   NV1(CURLOPT_SSL_VERIFYPEER, 1),
   NV1(CURLOPT_SSL_VERIFYHOST, 1),
   NV1(CURLOPT_SSL_ENABLE_NPN, 1),

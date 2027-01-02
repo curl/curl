@@ -34,11 +34,6 @@
 #include "vdns/cf-dns.h"
 #include "vdns/dnscache.h"
 #include "vdns/httpsrr.h"
-#include "curlx/strparse.h"
-
-/* Max time to wait for AAAA before connecting sub-filters, e.g.
- * letting cf-ip-happy.c do its work. */
-#define CURL_HE_AAAA_AWAIT_MS    25
 
 struct cf_dns_ctx {
   struct Curl_dns_entry *dns;
@@ -72,18 +67,7 @@ static struct cf_dns_ctx *cf_dns_ctx_create(struct Curl_easy *data,
   ctx->dns_queries = dns_queries;
   ctx->transport = transport;
   ctx->for_proxy = for_proxy;
-  ctx->he_resolve_delay_ms = CURL_HE_AAAA_AWAIT_MS;
-#ifdef DEBUGBUILD
-  {
-    const char *p = getenv("CURL_DBG_HE_AAAA_AWAIT_MS");
-    if(p) {
-      curl_off_t l;
-      if(!curlx_str_number(&p, &l, UINT32_MAX)) {
-        ctx->he_resolve_delay_ms = (uint32_t)l;
-      }
-    }
-  }
-#endif
+  ctx->he_resolve_delay_ms = data->set.happy_eyeballs_res_delay;
 
   CURL_TRC_DNS(data, "[%s] created DNS filter for %s:%u, transport=%x",
                Curl_resolv_query_str(ctx->dns_queries),
