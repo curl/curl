@@ -22,10 +22,10 @@ openldap
 ldaps test-localhost-ip.pem
 </server>
 <name>
-LDAPS search with verified server certificate via --cacert
+LDAPS search with verified server certificate via --cacert and --ssl-reqd
 </name>
 <command>
---cacert %CERTDIR/certs/test-ca.crt "ldaps://%HOSTIP:%LDAPSPORT/dc=example,dc=com??base"
+--ssl-reqd --cacert %CERTDIR/certs/test-ca.crt "ldaps://%HOSTIP:%LDAPSPORT/dc=example,dc=com??base"
 </command>
 </client>
 

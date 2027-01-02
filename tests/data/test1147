@@ -30,15 +30,16 @@ Funny-head: yesyes
 http
 </server>
 <name>
-Get -H headers from a file
+Get -H headers from a file with mixed LF and CRLF line endings
 </name>
 <file name="%LOGDIR/heads%TESTNUMBER.txt">
-One: 1
+One: 1%CR
 Two: 2
-no-colon
+no-colon%CR
 
+%CR
  And A Funny One : wohoo
-User-Agent:
+User-Agent:%CR
 </file>
 <command>
 http://%HOSTIP:%HTTPPORT/%TESTNUMBER -H @%LOGDIR/heads%TESTNUMBER.txt

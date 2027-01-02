@@ -178,13 +178,16 @@ static CURLcode url_proto_and_rewrite(char **url,
          (curl_strequal(schemep, proto_ipfs) ||
           curl_strequal(schemep, proto_ipns))) {
         result = ipfs_url_rewrite(uh, schemep, url, config);
-        /* short-circuit proto_token, we know it is ipfs or ipns */
-        if(curl_strequal(schemep, proto_ipfs))
-          proto = proto_ipfs;
-        else if(curl_strequal(schemep, proto_ipns))
-          proto = proto_ipns;
         if(result)
           config->synthetic_error = TRUE;
+        else {
+          /* the URL now uses the scheme of the gateway */
+          char *gwscheme;
+          if(!curl_url_get(uh, CURLUPART_SCHEME, &gwscheme, 0)) {
+            proto = proto_token(gwscheme);
+            curl_free(gwscheme);
+          }
+        }
       }
 #endif /* !CURL_DISABLE_IPFS */
       if(uc == CURLUE_OUT_OF_MEMORY)
