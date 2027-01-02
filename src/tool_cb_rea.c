@@ -128,8 +128,8 @@ size_t tool_read_cb(char *buffer, size_t sz, size_t nmemb, void *userdata)
         config->readbusy = TRUE;
         return CURL_READFUNC_PAUSE;
       }
-
-      rc = 0;
+      /* a failed read is not the end of the upload data */
+      return CURL_READFUNC_ABORT;
     }
 #else
     warnf("per->infd != 0: FD == %d. "
@@ -146,8 +146,8 @@ size_t tool_read_cb(char *buffer, size_t sz, size_t nmemb, void *userdata)
         config->readbusy = TRUE;
         return CURL_READFUNC_PAUSE;
       }
-      /* since size_t is unsigned we cannot return negative values fine */
-      rc = 0;
+      /* a failed read is not the end of the upload data */
+      return CURL_READFUNC_ABORT;
     }
   }
 
