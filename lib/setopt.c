@@ -2515,6 +2515,7 @@ static CURLcode setopt_cptr_misc(struct Curl_easy *data, CURLoption option,
       if(!nfiles)
         return CURLE_OUT_OF_MEMORY;
       data->set.a.hsts_files = nfiles;
+      Curl_hsts_setfile(data, data->hsts, ptr);
     }
     else {
       /* clear the list of HSTS files, leave the cache untouched */

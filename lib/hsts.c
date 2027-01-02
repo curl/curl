@@ -35,6 +35,7 @@
 #include "curl_get_line.h"
 #include "parsedate.h"
 #include "curl_share.h"
+#include "slist.h"
 #include "curlx/strparse.h"
 #include "curlx/strcopy.h"
 
@@ -96,6 +97,7 @@ void Curl_hsts_cleanup(struct hsts **hp)
       hsts_free(sts);
     }
     curlx_free(h->filename);
+    Curl_slist_safefree(&h->loaded);
     curlx_free(h);
     *hp = NULL;
   }
@@ -579,6 +581,15 @@ static CURLcode hsts_pull(struct Curl_easy *data, struct hsts *h)
   return CURLE_OK;
 }
 
+static bool hsts_file_loaded(const struct hsts *h, const char *file)
+{
+  const struct curl_slist *l;
+  for(l = h->loaded; l; l = l->next)
+    if(!strcmp(l->data, file))
+      return TRUE;
+  return FALSE;
+}
+
 /*
  * Load the HSTS cache from the given file. The text based line-oriented file
  * format is documented here: https://curl.se/docs/hsts.html
@@ -586,8 +597,12 @@ static CURLcode hsts_pull(struct Curl_easy *data, struct hsts *h)
  * This function only returns error on major problems that prevent hsts
  * handling to work completely. It will ignore individual syntactical errors
  * etc.
+ *
+ * With 'once' set, a file already read into this cache is not read again. A
+ * file is only marked as read after it was opened and read without error, so
+ * a missing file or a failed read is tried again on the next call.
  */
-static CURLcode hsts_load(struct hsts *h, const char *file)
+static CURLcode hsts_load(struct hsts *h, const char *file, bool once)
 {
   CURLcode result = CURLE_OK;
   FILE *fp;
@@ -598,6 +613,9 @@ static CURLcode hsts_load(struct hsts *h, const char *file)
   h->filename = curlx_strdup(file);
   if(!h->filename)
     return CURLE_OUT_OF_MEMORY;
+
+  if(once && hsts_file_loaded(h, file))
+    return CURLE_OK;
 
   fp = curlx_fopen(file, FOPEN_READTEXT);
   if(fp) {
@@ -624,6 +642,8 @@ static CURLcode hsts_load(struct hsts *h, const char *file)
       curlx_dyn_free(&buf); /* free the line buffer */
     }
     curlx_fclose(fp);
+    if(!result && !hsts_file_loaded(h, file))
+      result = Curl_slist_add(&h->loaded, file);
   }
   return result;
 }
@@ -639,7 +659,30 @@ CURLcode Curl_hsts_loadfile(struct Curl_easy *data,
 {
   DEBUGASSERT(h);
   (void)data;
-  return hsts_load(h, file);
+  return hsts_load(h, file, FALSE);
+}
+
+/*
+ * Curl_hsts_setfile() is called when 'file' is set with CURLOPT_HSTS. A file
+ * set again is read again by the next transfer, even if this cache already
+ * read it once.
+ */
+void Curl_hsts_setfile(struct Curl_easy *data, struct hsts *h,
+                       const char *file)
+{
+  struct curl_slist **lp;
+  Curl_share_lock(data, CURL_LOCK_DATA_HSTS, CURL_LOCK_ACCESS_SINGLE);
+  /* a file is at most once in the list */
+  for(lp = &h->loaded; *lp; lp = &(*lp)->next) {
+    if(!strcmp((*lp)->data, file)) {
+      struct curl_slist *l = *lp;
+      *lp = l->next;
+      l->next = NULL;
+      curl_slist_free_all(l);
+      break;
+    }
+  }
+  Curl_share_unlock(data, CURL_LOCK_DATA_HSTS);
 }
 
 /*
@@ -662,7 +705,8 @@ CURLcode Curl_hsts_loadfiles(struct Curl_easy *data,
     for(i = 0; i < Curl_frzn_strs_count(files); ++i) {
       const char *filepath = Curl_frzn_strs_get_str(files, i);
       if(filepath) {
-        result = Curl_hsts_loadfile(data, data->hsts, filepath);
+        /* this runs before every transfer, only read new files */
+        result = hsts_load(data->hsts, filepath, TRUE);
         if(result)
           break;
       }

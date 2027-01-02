@@ -51,6 +51,7 @@ struct stsentry {
 struct hsts {
   struct Curl_llist list;
   char *filename;
+  struct curl_slist *loaded; /* files already read into this cache */
 };
 
 struct hsts *Curl_hsts_init(void);
@@ -66,6 +67,8 @@ CURLcode Curl_hsts_loadcb(struct Curl_easy *data,
                           struct hsts *h);
 CURLcode Curl_hsts_loadfiles(struct Curl_easy *data,
                              struct Curl_frzn_strs *files);
+void Curl_hsts_setfile(struct Curl_easy *data, struct hsts *h,
+                       const char *file);
 
 bool Curl_hsts_applies(struct hsts *h, const struct Curl_peer *dest);
 
