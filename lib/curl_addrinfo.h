@@ -85,6 +85,14 @@ bool Curl_looks_like_ipv6(const char *s, size_t len, bool maybe_url_encoded,
 CURLcode Curl_str2addr(const char *dotted, uint16_t port,
                        struct Curl_addrinfo **addrp);
 
+/*
+ * Curl_printable_address() returns a printable version of the 1st address
+ * given in the 'ai' argument. The result will be stored in the buf that is
+ * bufsize bytes big.
+ */
+void Curl_printable_address(const struct Curl_addrinfo *ai,
+                            char *buf, size_t bufsize);
+
 #ifdef USE_UNIX_SOCKETS
 CURLcode Curl_unix2addr(const char *path, bool abstract,
                         struct Curl_addrinfo **paddr);

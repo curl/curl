@@ -32,4 +32,6 @@ typedef enum {
 
 int curlx_inet_pton(ptonver ver, const char *src, void *dst);
 
+bool curlx_inet_is_ipaddr(const char *address);
+
 #endif /* HEADER_CURL_INET_PTON_H */

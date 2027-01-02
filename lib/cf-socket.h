@@ -29,12 +29,22 @@ struct Curl_addrinfo;
 struct Curl_cfilter;
 struct Curl_cfchain;
 struct Curl_easy;
+struct Curl_multi;
 struct connectdata;
 struct Curl_sockaddr_ex;
 struct ip_quadruple;
 
 #define curl_sa_addr    addr.sa
 #define curl_sa_addrbuf addr.buf
+
+#ifdef USE_IPV6
+/* probe if it seems to work */
+CURLcode Curl_probeipv6(struct Curl_multi *multi);
+bool Curl_ipv6_works(struct Curl_multi *multi);
+#else
+#define Curl_probeipv6(x) CURLE_OK
+#define Curl_ipv6_works(x) FALSE
+#endif
 
 /*
  * Parse interface option, and return the interface name and the host part.

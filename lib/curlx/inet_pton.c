@@ -85,7 +85,8 @@ static int inet_pton4(const char *src, unsigned char *dst)
   }
   if(octets < 4)
     return 0;
-  memcpy(dst, tmp, INADDRSZ);
+  if(dst)
+    memcpy(dst, tmp, INADDRSZ);
   return 1;
 }
 
@@ -175,7 +176,8 @@ static int inet_pton6(const char *src, unsigned char *dst)
   }
   if(tp != endp)
     return 0;
-  memcpy(dst, tmp, IN6ADDRSZ);
+  if(dst)
+    memcpy(dst, tmp, IN6ADDRSZ);
   return 1;
 }
 
@@ -201,4 +203,13 @@ int curlx_inet_pton(ptonver ver, const char *src, void *dst)
     return 0;
   }
   /* NOTREACHED */
+}
+
+/* return true if the given address is a numerical address, either IPv4 or
+   IPv6, also works on IPv6-disabled builds */
+bool curlx_inet_is_ipaddr(const char *address)
+{
+  return address && address[0] &&
+    (inet_pton4(address, NULL) ||
+     inet_pton6(address, NULL));
 }
