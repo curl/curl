@@ -25,7 +25,7 @@ boo
 http
 </server>
 <name>
-HTTP, send cookies when using custom Host:
+HTTP, send cookies when using custom Host: and blank or missing paths
 </name>
 <command>
 http://%HOSTIP:%HTTPPORT/we/want/%TESTNUMBER
@@ -41,6 +41,8 @@ http://%HOSTIP:%HTTPPORT/we/want/%TESTNUMBER?hoge=fuga
 #HttpOnly_.foo.com	TRUE	/we/want/	FALSE	22147483647	test	yes
 .host.foo.com	TRUE	/we/want/	FALSE	22147483647	test2	yes
 .fake.host.foo.com	TRUE	/we/want/	FALSE	22147483647	test4	yes
+.host.foo.com	TRUE%TAB%TABFALSE	22147483647	test5	yes
+.host.foo.com	TRUE	FALSE	22147483647	test6	yes
 
 .foo.com	TRUE	/moo	TRUE	0	test3	maybe
 </file>
@@ -55,13 +57,13 @@ GET /we/want/%TESTNUMBER HTTP/1.1
 Host: www.host.foo.com
 User-Agent: curl/%VERSION
 Accept: */*
-Cookie: test2=yes; test=yes
+Cookie: test2=yes; test=yes; test6=yes; test5=yes
 
 GET /we/want/%TESTNUMBER?hoge=fuga HTTP/1.1
 Host: www.host.foo.com
 User-Agent: curl/%VERSION
 Accept: */*
-Cookie: test2=yes; test=yes
+Cookie: test2=yes; test=yes; test6=yes; test5=yes
 
 </protocol>
 </verify>
