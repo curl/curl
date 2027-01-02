@@ -80,7 +80,17 @@ void Curl_cpool_xfer_init(struct Curl_easy *data);
  * if there was one and it still exists. */
 struct connectdata *Curl_cpool_get_last_conn(struct Curl_easy *data);
 
-/* Add the connection to the pool. */
+/* Detach data from its connection, if it has one, under the lock of the
+ * pool. For a transfer that returns its connection to the pool, use
+ * Curl_cpool_return(). */
+void Curl_cpool_detach(struct Curl_easy *data);
+
+/* Detach data from its connection, if it has one, and close the connection
+ * unless other transfers use it. Both under the lock of the pool. */
+void Curl_cpool_detach_close(struct Curl_easy *data, bool aborted);
+
+/* Add the connection to the pool. On success, the transfer is attached to
+ * the connection, under the lock of the pool. */
 CURLcode Curl_cpool_add(struct Curl_easy *data,
                         struct connectdata *conn,
                         uint32_t max_total,
@@ -153,6 +163,8 @@ typedef cpool_do_result Curl_cpool_return_cb(struct Curl_easy *data,
  * connection pool's lock.
  * The callback is always invoked, even if the transfer has no connection
  * pool associated.
+ * Before that, the transfer is detached from the connection, also under
+ * the lock.
  */
 void Curl_cpool_return(struct Curl_easy *data,
                        struct connectdata *conn,

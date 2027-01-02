@@ -472,11 +472,7 @@ CURLMcode Curl_multi_add_handle(struct Curl_multi *multi,
 
   /* if the handle has a connection still attached (it is/was a connect-only
      handle used with curl_easy_send/recv) then disconnect now */
-  if(data->conn) {
-    struct connectdata *conn = data->conn;
-    Curl_detach_connection(data);
-    Curl_conn_close(data, conn, TRUE);
-  }
+  Curl_cpool_detach_close(data, TRUE);
 
   if(data->multi_easy) {
     /* if this easy handle was previously used for curl_easy_perform(), there
@@ -722,7 +718,6 @@ static CURLcode multi_done(struct Curl_easy *data,
     /* Inform connection filters that this transfer is done and they
      * need to give up any references to `data`. */
     Curl_conn_ev_data_done(data, premature);
-    Curl_detach_connection(data);
     Curl_dnscache_prune(data, pnow);
 
     memset(&mdctx, 0, sizeof(mdctx));
