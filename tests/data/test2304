@@ -17,6 +17,7 @@ Connection: Upgrade
 Something: else
 Sec-WebSocket-Accept: HkPsVga7+8LuxM4RGQ5p9tZHeYs=
 
+
 </data>
 # allow upgrade
 <servercmd>

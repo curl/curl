@@ -14,6 +14,7 @@ libtest
 HTTP/1.1 307 Temporary Redirect OK swsclose
 Content-Length: 0
 Location: /%TESTNUMBER
+
 </data>
 </reply>
 
