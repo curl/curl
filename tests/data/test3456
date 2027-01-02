@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+unittest
+HTTPS
+HTTP POST
+connection reuse
+</keywords>
+</info>
+
+<reply>
+<data crlf="headers">
+HTTP/1.1 200 OK
+Content-Length: 6
+
+hello
+</data>
+<datacheck>
+hello
+hello
+</datacheck>
+</reply>
+
+<client>
+<features>
+unittest
+SSL
+</features>
+<server>
+https
+</server>
+<name>
+HTTPS POST after a failed send only goes to the new connection
+</name>
+<tool>
+unit3459
+</tool>
+<command>
+https://%HOSTIP:%HTTPSPORT/%TESTNUMBER
+</command>
+</client>
+
+<verify>
+<protocol crlf="yes" nonewline="yes">
+POST /%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPSPORT
+Accept: */*
+Content-Length: 5
+Content-Type: application/x-www-form-urlencoded
+
+helloPOST /%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPSPORT
+Accept: */*
+Content-Length: 5
+Content-Type: application/x-www-form-urlencoded
+
+hello
+</protocol>
+</verify>
+</testcase>

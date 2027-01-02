@@ -2050,6 +2050,7 @@ static CURLcode mstate_process_retry(struct Curl_easy *data)
   char *newurl = NULL;
   bool retry = FALSE;
   CURLcode result = (CURLcode)data->mstate_result;
+  bool send_failed = (result == CURLE_SEND_ERROR);
 
   /* Whatever error caused a retry, clear it and let further
    * errors record the reason for a failed retry. */
@@ -2116,7 +2117,9 @@ static CURLcode mstate_process_retry(struct Curl_easy *data)
     /* the upload may have been read after the response was handled */
     if(Curl_creader_needs_rewind(data))
       Curl_creader_set_rewind(data, TRUE);
-    (void)multi_done(data, CURLE_OK, FALSE);
+    /* what a failed send left behind must not go out on the old connection */
+    (void)multi_done(data, send_failed ? CURLE_SEND_ERROR : CURLE_OK,
+                     send_failed);
     /* multi_done() might return CURLE_GOT_NOTHING and store its message */
     data->state.errorbuf = FALSE;
     result = multi_follow(data, handler, newurl, FOLLOW_RETRY);
