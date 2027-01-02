@@ -73,3 +73,8 @@ credentials.
 Those are set during connection setup from the `CURLOPT_*` values. They
 do not require any "initial origin" handling as the origin of a proxy
 does not change for a transfer.
+
+Custom headers passed with `CURLOPT_PROXYHEADER` are not part of this
+comparison, not even when they carry an authentication header such as
+`Proxy-Authorization:`. A CONNECT tunnel set up with custom headers may
+therefore be reused by a transfer that would send different ones.
