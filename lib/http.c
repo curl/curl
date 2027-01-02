@@ -1934,6 +1934,20 @@ void Curl_http_method(struct Curl_easy *data,
   *reqp = httpreq;
 }
 
+static const char *check_req_header(struct Curl_easy *data,
+                                    const struct connectdata *conn,
+                                    const char *name, size_t len)
+{
+  const char *hd = Curl_checkheaders(data, name, len);
+#ifndef CURL_DISABLE_PROXY
+  if(!hd && conn->bits.origin_is_proxy && data->set.sep_headers)
+    hd = Curl_checkProxyheaders(data, conn, name, len);
+#else
+  (void)conn;
+#endif
+  return hd;
+}
+
 static CURLcode http_set_aptr_host(struct Curl_easy *data)
 {
   struct connectdata *conn = data->conn;
@@ -1945,7 +1959,7 @@ static CURLcode http_set_aptr_host(struct Curl_easy *data)
 #endif
 
   if(Curl_peer_equal(data->state.initial_origin, data->state.origin))
-    ptr = Curl_checkheaders(data, STRCONST("Host"));
+    ptr = check_req_header(data, conn, STRCONST("Host"));
 
   if(ptr) {
 #ifndef CURL_DISABLE_COOKIES
@@ -2796,19 +2810,19 @@ static CURLcode http_add_hd(struct Curl_easy *data,
 
   case H1_HD_USER_AGENT: {
     const char *ua = CURL_EASY_STR(data, STRING_USERAGENT);
-    if(ua && *ua && !Curl_checkheaders(data, STRCONST("User-Agent")))
+    if(ua && *ua && !check_req_header(data, conn, STRCONST("User-Agent")))
       result = curlx_dyn_addf(req, "User-Agent: %s\r\n", ua);
     break;
   }
 
   case H1_HD_ACCEPT:
-    if(!Curl_checkheaders(data, STRCONST("Accept")))
+    if(!check_req_header(data, conn, STRCONST("Accept")))
       result = curlx_dyn_add(req, "Accept: */*\r\n");
     break;
 
   case H1_HD_TE:
 #ifdef CURL_HAVE_ZLIB
-    if(!Curl_checkheaders(data, STRCONST("TE")) &&
+    if(!check_req_header(data, conn, STRCONST("TE")) &&
        data->set.http_transfer_encoding) {
       data->state.http_hd_te = TRUE;
       result = curlx_dyn_add(req, "TE: gzip\r\n");
@@ -2818,21 +2832,21 @@ static CURLcode http_add_hd(struct Curl_easy *data,
 
   case H1_HD_ACCEPT_ENCODING: {
     const char *enc = CURL_EASY_STR(data, STRING_ENCODING);
-    if(enc && !Curl_checkheaders(data, STRCONST("Accept-Encoding")))
+    if(enc && !check_req_header(data, conn, STRCONST("Accept-Encoding")))
       result = curlx_dyn_addf(req, "Accept-Encoding: %s\r\n", enc);
     break;
   }
 
   case H1_HD_REFERER:
     if(Curl_bufref_ptr(&data->state.referer) &&
-       !Curl_checkheaders(data, STRCONST("Referer")))
+       !check_req_header(data, conn, STRCONST("Referer")))
       result = curlx_dyn_addf(req, "Referer: %s\r\n",
                               Curl_bufref_ptr(&data->state.referer));
     break;
 
   case H1_HD_PRIORITY:
     if((data->set.priority.rfc9218 != CURL_HTTP_PRIO_U3) &&
-       !Curl_checkheaders(data, STRCONST("Priority"))) {
+       !check_req_header(data, conn, STRCONST("Priority"))) {
       char buf[128];
       Curl_http_prio_hd_val(&data->set.priority, buf, sizeof(buf));
       result = curlx_dyn_addf(req, "Priority: %s\r\n", buf);
@@ -2842,8 +2856,7 @@ static CURLcode http_add_hd(struct Curl_easy *data,
 #ifndef CURL_DISABLE_PROXY
   case H1_HD_PROXY_CONNECTION:
     if(conn->bits.origin_is_proxy &&
-       !Curl_checkheaders(data, STRCONST("Proxy-Connection")) &&
-       !Curl_checkProxyheaders(data, conn, STRCONST("Proxy-Connection")))
+       !check_req_header(data, conn, STRCONST("Proxy-Connection")))
       result = curlx_dyn_add(req, "Proxy-Connection: Keep-Alive\r\n");
     break;
 #endif
@@ -2855,7 +2868,7 @@ static CURLcode http_add_hd(struct Curl_easy *data,
 #ifndef CURL_DISABLE_ALTSVC
   case H1_HD_ALT_USED:
     if(conn->bits.altused && conn->via_peer &&
-       !Curl_checkheaders(data, STRCONST("Alt-Used")))
+       !check_req_header(data, conn, STRCONST("Alt-Used")))
       result = curlx_dyn_addf(req, "Alt-Used: %s:%u\r\n",
                               conn->via_peer->hostname, conn->via_peer->port);
     break;
