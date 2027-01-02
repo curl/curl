@@ -6,6 +6,7 @@ HTTP
 HTTP proxy
 HSTS
 CURLOPT_SHARE
+curl_easy_duphandle
 libtest
 </keywords>
 </info>
@@ -28,7 +29,7 @@ proxy
 http
 </server>
 <name>
-HSTS stays enabled on a handle that stops using an HSTS share
+HSTS stays enabled across share changes and handle duplication
 </name>
 <command>
 http://hsts.example/%TESTNUMBER %HOSTIP:%HTTPPORT %LOGDIR/hsts%TESTNUMBER %LOGDIR/hsts%TESTNUMBER.ro %LOGDIR/hsts%TESTNUMBER.null
@@ -53,6 +54,7 @@ invalid share setopt: 43
 invalid share perform: 1
 after reset: 1
 HSTS NULL, share unset: 1
+HSTS file, duplicate with share: 1 https://hsts.example/%TESTNUMBER
 HSTS file, share unset: 1
 </stdout>
 <file1 name="%LOGDIR/hsts%TESTNUMBER" mode="text">

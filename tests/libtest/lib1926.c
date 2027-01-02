@@ -45,7 +45,10 @@ static CURLcode test_lib1926(const char *URL)
   CURLcode rc;
   CURLSH *share = NULL;
   CURLSH *share_nohsts = NULL;
+  CURLSH *share_fresh = NULL;
   CURL *curl = NULL;
+  CURL *dup = NULL;
+  const char *effective = NULL;
   int given = 0;
 
   global_init(CURL_GLOBAL_ALL);
@@ -149,6 +152,25 @@ static CURLcode test_lib1926(const char *URL)
   easy_setopt(curl, CURLOPT_PROXY, libtest_arg2);
   easy_setopt(curl, CURLOPT_PROTOCOLS_STR, "http");
   easy_setopt(curl, CURLOPT_HSTS, libtest_arg3);
+
+  /* Joining an empty share discards the duplicate's private cache.
+     The duplicate must still load the file at transfer start. */
+  dup = curl_easy_duphandle(curl);
+  share_fresh = curl_share_init();
+  if(!dup || !share_fresh ||
+     curl_share_setopt(share_fresh, CURLSHOPT_SHARE, CURL_LOCK_DATA_HSTS)) {
+    result = TEST_ERR_MAJOR_BAD;
+    goto test_cleanup;
+  }
+  /* Only the original handle should write the file on cleanup. */
+  easy_setopt(dup, CURLOPT_HSTS_CTRL, CURLHSTS_ENABLE | CURLHSTS_READONLYFILE);
+  easy_setopt(dup, CURLOPT_SHARE, share_fresh);
+  rc = curl_easy_perform(dup);
+  result = curl_easy_getinfo(dup, CURLINFO_EFFECTIVE_URL, &effective);
+  if(result)
+    goto test_cleanup;
+  curl_mprintf("HSTS file, duplicate with share: %d %s\n", (int)rc, effective);
+
   easy_setopt(curl, CURLOPT_SHARE, share);
   easy_setopt(curl, CURLOPT_SHARE, NULL);
   rc = curl_easy_perform(curl);
@@ -161,8 +183,10 @@ static CURLcode test_lib1926(const char *URL)
 
 test_cleanup:
   curl_easy_cleanup(curl);
+  curl_easy_cleanup(dup);
   curl_share_cleanup(share);
   curl_share_cleanup(share_nohsts);
+  curl_share_cleanup(share_fresh);
   curl_global_cleanup();
   return result;
 }
