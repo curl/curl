@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="US-ASCII"?>
+<testcase>
+<info>
+<keywords>
+HTTP
+HTTP GET
+chunked Transfer-Encoding
+Content-Range
+Resume
+retry
+</keywords>
+</info>
+
+<reply>
+
+# the entire file, but the end of the chunked encoding is missing
+<data crlf="headers" nocheck="yes">
+HTTP/1.1 200 OK swsbounce swsclose
+Accept-Ranges: bytes
+ETag: "one"
+Transfer-Encoding: chunked
+
+5%CR
+abcde%CR
+</data>
+
+# another version of the file ends at that offset
+<data1 crlf="headers" nocheck="yes" nonewline="yes">
+HTTP/1.1 416 Requested Range Not Satisfiable swsbounce swsclose
+Content-Range: bytes */5
+ETag: "two"
+Content-Length: 4
+
+nope
+</data1>
+
+# all of that version, and again without the end of the encoding
+<data2 crlf="headers" nocheck="yes">
+HTTP/1.1 200 OK swsbounce swsclose
+Accept-Ranges: bytes
+ETag: "two"
+Transfer-Encoding: chunked
+
+5%CR
+ABCDE%CR
+</data2>
+
+# this does not tell where the file ends
+<data3 crlf="headers" nocheck="yes" nonewline="yes">
+HTTP/1.1 416 Requested Range Not Satisfiable swsbounce swsclose
+Content-Length: 4
+
+nope
+</data3>
+
+# the same once more
+<data4 crlf="headers" nocheck="yes">
+HTTP/1.1 200 OK swsbounce swsclose
+Accept-Ranges: bytes
+ETag: "two"
+Transfer-Encoding: chunked
+
+5%CR
+ABCDE%CR
+</data4>
+
+# the file ends at that offset
+<data5 crlf="headers" nocheck="yes" nonewline="yes">
+HTTP/1.1 416 Requested Range Not Satisfiable swsclose
+Content-Range: bytes */5
+Content-Length: 4
+
+nope
+</data5>
+</reply>
+
+<client>
+<server>
+http
+</server>
+<name>
+HTTP retry with auto-resume when nothing is left to get
+</name>
+<command option="no-output,no-include">
+--continue-at - --retry 5 --retry-delay 0.1 --retry-all-errors -o %LOGDIR/outfile%TESTNUMBER http://%HOSTIP:%HTTPPORT/%TESTNUMBER
+</command>
+</client>
+
+<verify>
+<protocol crlf="headers">
+GET /%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+User-Agent: curl/%VERSION
+Accept: */*
+
+GET /%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+Range: bytes=5-
+User-Agent: curl/%VERSION
+Accept: */*
+
+GET /%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+User-Agent: curl/%VERSION
+Accept: */*
+
+GET /%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+Range: bytes=5-
+User-Agent: curl/%VERSION
+Accept: */*
+
+GET /%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+User-Agent: curl/%VERSION
+Accept: */*
+
+GET /%TESTNUMBER HTTP/1.1
+Host: %HOSTIP:%HTTPPORT
+Range: bytes=5-
+User-Agent: curl/%VERSION
+Accept: */*
+
+</protocol>
+<file name="%LOGDIR/outfile%TESTNUMBER" nonewline="yes">
+ABCDE
+</file>
+</verify>
+</testcase>

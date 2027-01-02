@@ -407,13 +407,50 @@ static bool is_outfile_auto_resumable(struct OperationConfig *config,
     result != CURLE_WRITE_ERROR && result != CURLE_RANGE_ERROR;
 }
 
+/* Returns TRUE if a retry was meant to continue a download, but the remote
+   file is not the same anymore */
+static bool has_file_changed(struct per_transfer *per, CURLcode result)
+{
+  long response = 0;
+  struct curl_header *header = NULL;
+  if(!per->validator)
+    return FALSE;
+  curl_easy_getinfo(per->curl, CURLINFO_RESPONSE_CODE, &response);
+  if(response == 416) {
+    /* Nothing is left at that offset. That is only fine if the failed attempt
+       may have got it all and the response tells that the file ends there. */
+    if(result || per->more ||
+       curl_easy_header(per->curl, "Content-Range", 0, CURLH_HEADER, -1,
+                        &header))
+      return TRUE;
+    if(!tool_get_validator(per->curl))
+      return FALSE;
+  }
+  else if(response != 200 && response != 206)
+    return FALSE; /* an error does not tell anything about the file */
+  return !tool_has_validator(per->curl, per->validator);
+}
+
+/* Make the next attempt get the entire file, not only what is missing */
+static void forget_partial_file(struct per_transfer *per)
+{
+  struct OutStruct *outs = &per->outs;
+  outs->bytes += outs->init; /* to be truncated */
+  outs->init = 0;
+  per->dlretry = 0;
+  per->resume_from = 0;
+  curl_easy_setopt(per->curl, CURLOPT_RESUME_FROM_LARGE, per->resume_from);
+  curlx_safefree(per->validator);
+}
+
 enum retryreason {
   RETRY_NO,
   RETRY_ALL_ERRORS,
   RETRY_TIMEOUT,
   RETRY_CONNREFUSED,
   RETRY_HTTP,
-  RETRY_FTP
+  RETRY_FTP,
+  RETRY_CHANGED
 };
 
 /* A retry must start strictly before the deadline, including its delay. */
@@ -435,7 +472,8 @@ static uint32_t retry_sleep(struct OperationConfig *config,
     ": timeout",
     ": connection refused",
     ": HTTP error",
-    ": FTP error"
+    ": FTP error",
+    ": remote file has changed"
   };
   CURL *curl = per->curl;
   uint32_t sleeptime = 0;
@@ -486,10 +524,12 @@ static uint32_t retrycheck(struct OperationConfig *config,
 {
   CURL *curl = per->curl;
   enum retryreason reason = RETRY_NO;
-  if((result == CURLE_OPERATION_TIMEDOUT) ||
-     (result == CURLE_COULDNT_RESOLVE_HOST) ||
-     (result == CURLE_COULDNT_RESOLVE_PROXY) ||
-     (result == CURLE_FTP_ACCEPT_TIMEOUT))
+  if(per->changed)
+    reason = RETRY_CHANGED;
+  else if((result == CURLE_OPERATION_TIMEDOUT) ||
+          (result == CURLE_COULDNT_RESOLVE_HOST) ||
+          (result == CURLE_COULDNT_RESOLVE_PROXY) ||
+          (result == CURLE_FTP_ACCEPT_TIMEOUT))
     /* retry timeout always */
     reason = RETRY_TIMEOUT;
   else if(config->retry_connrefused &&
@@ -574,11 +614,15 @@ static CURLcode prepare_retry(struct per_transfer *per, bool *retryp)
     per->errorbuffer[0] = 0;
     per->retry_remaining--;
 
+    if(per->changed)
+      forget_partial_file(per);
+
     /* Skip truncation of outfile if auto-resume is enabled for download and
        the partially received data is good. Only for HTTP GET requests in
        limited circumstances. */
     if(is_outfile_auto_resumable(config, per, result)) {
       long response = 0;
+      curl_off_t size = 0;
       struct curl_header *header = NULL;
       const char *method = NULL, *scheme = NULL;
 
@@ -609,6 +653,15 @@ static CURLcode prepare_retry(struct per_transfer *per, bool *retryp)
           *retryp = FALSE;
           return CURLE_WRITE_ERROR;
         }
+        if(!per->validator && tool_get_validator(curl)) {
+          per->validator = curlx_strdup(tool_get_validator(curl));
+          if(!per->validator) {
+            *retryp = FALSE;
+            return CURLE_OUT_OF_MEMORY;
+          }
+        }
+        curl_easy_getinfo(curl, CURLINFO_CONTENT_LENGTH_DOWNLOAD_T, &size);
+        per->more = (size > outs->bytes);
         truncate = FALSE;
         outs->init += outs->bytes;
         per->dlretry += outs->bytes;
@@ -873,6 +926,12 @@ static CURLcode post_per_transfer(struct per_transfer *per,
   }
 
   if(!per->skip) {
+    per->changed = has_file_changed(per, result);
+    if(per->changed) {
+      result = CURLE_RANGE_ERROR;
+      curl_msnprintf(per->errorbuffer, sizeof(per->errorbuffer),
+                     "Cannot resume: the remote file has changed");
+    }
     result = post_check_result(per, result);
     result = post_output_handling(per, result);
 
@@ -923,6 +982,7 @@ static CURLcode finish_transfer(struct per_transfer *per, CURLcode result)
     curlx_safefree(per->etag_save.filename);
 
   curlx_safefree(per->etag);
+  curlx_safefree(per->validator);
 
   if(outs->alloc_filename)
     curlx_safefree(outs->filename);
