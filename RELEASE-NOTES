@@ -1,11 +1,11 @@
 curl and libcurl 8.25.0
 
  Public curl releases:         279
- Command line options:         278
- curl_easy_setopt() options:   313
+ Command line options:         281
+ curl_easy_setopt() options:   316
  Public functions in libcurl:  100
- Authors:                      1667
- Contributors:                 4029
+ Authors:                      1666
+ Contributors:                 4027
 
 This release includes the following changes:
 
@@ -13,6 +13,7 @@ This release includes the following changes:
  o curl: support glob ranges going downwards [155]
  o CURLOPT/INFO_RTSP_SERVER_CSEQ: deprecated [168]
  o http: implement RFC 9218 priorities [184]
+ o httpsig: add options for the expires, nonce and tag parameters [249]
  o rtsp: add support for RTSPS (RTSP over TLS) [198]
 
 This release includes the following bugfixes:
@@ -35,6 +36,7 @@ This release includes the following bugfixes:
  o cmake: require a TLS backend for legacy LDAPS (including WinLDAP) [61]
  o cmake: require TLS backend for LDAPS [65]
  o config.md: rephrase a comment in the example [177]
+ o configure: fix reversed default enabled status display for mqtt [291]
  o configure: make HTTPS-RR require threaded resolver or c-ares [130]
  o configure: without SSL, disable LDAPS too [52]
  o content_encoding: make raw deflate detection independent of splits [24]
@@ -73,6 +75,7 @@ This release includes the following bugfixes:
  o docs: fix --expand-url example [280]
  o docs: fix SHA-256 pinning examples to use base64 [227]
  o docs: IPv6 address literals are recognized [127]
+ o docs: mention curl_slist layout in curl_slist_append documentation [293]
  o docs: put plain text before HTML in email examples [175]
  o docs: remove obsolete Kerberos FTP instructions [131]
  o docs: restore lost backslashes in libcurl man pages [217]
@@ -98,6 +101,7 @@ This release includes the following bugfixes:
  o ftp: reject upload resume beyond the source size [144]
  o ftp: wait for the data connection in active mode downloads [204]
  o ftpserver.pl: stay connected after unknown mail commands [200]
+ o getinfo: reset the proxy error for each transfer [288]
  o getinfo: skip the custom method once a redirect drops it [116]
  o getinmemory: limit the response body to 1 MiB [23]
  o gnutls: finish a server-initiated renegotiation before reading data [35]
@@ -118,6 +122,7 @@ This release includes the following bugfixes:
  o http2: setup origin for the pushed stream [120]
  o http2: wake up all uploads when SETTINGS raise the stream window [278]
  o http2: wake up an upload with buffered data on WINDOW_UPDATE [205]
+ o http: build the Cookie: header faster [296]
  o http: clear Retry-After on each new response [156]
  o http: clear the file time when following a redirect [199]
  o http: clear the MIME post pointer on easy handle reset [187]
@@ -162,6 +167,7 @@ This release includes the following bugfixes:
  o managen: split up long(er) examples in man page as well [208]
  o MANUAL: fix the TLS version example [107]
  o MANUAL: restore missing shell line continuations [163]
+ o mbedtls: do not send data twice when a session ticket arrives [281]
  o mime: allow rewinding a part without content [87]
  o mime: avoid size integer overflow [55]
  o mime: fix a busy loop when the data ends on a small read [143]
@@ -179,6 +185,7 @@ This release includes the following bugfixes:
  o multi: rewind the upload when downgrading to HTTP/1.1 [19]
  o multi: state handling overhaul [189]
  o multi: wait for the unpause flush before ending a transfer [117]
+ o netrc: accept tokens longer than 4096 bytes [277]
  o netrc: skip comments correctly [76]
  o ngtcp2: reset an unfinished upload when the response ends [105]
  o ngtcp2: tell nghttp3 when a stream is cancelled [135]
@@ -260,6 +267,7 @@ This release includes the following bugfixes:
  o tool_operate: fail transfer setups properly [16]
  o tool_operate: honor --silent for output glob errors [139]
  o tool_operate: keep the first error when parallel transfers fail together [268]
+ o tool_operate: keep the HTTP status in %{errormsg} with --fail-with-body [295]
  o tool_operate: keep the MIME post per transfer [270]
  o tool_operate: preserve transfer errors with --silent --fail-with-body [259]
  o tool_operate: reset the URL state when moving to the next config [140]
@@ -276,6 +284,7 @@ This release includes the following bugfixes:
  o unittested: replace `find` and `grep` commands with Perl code [33]
  o url: change port 80 to 443 in the HSTS upgrade [252]
  o url: preserve URL userinfo on same-origin redirects [50]
+ o urlapi: fix return codes for OOM [294]
  o urlapi: keep blank parts blank with CURLU_URLENCODE [267]
  o urlapi: keep the query when appending a URL encoded empty string [246]
  o urlapi: keep zone id when host set fails [167]
@@ -290,6 +299,7 @@ This release includes the following bugfixes:
  o winldap: check user/password unicode conversion results before auth [20]
  o wolfssl: disable session reuse for ECH [73]
  o wolfssl: support CRL files for servers and HTTPS proxies [106]
+ o write-out: error on too long %output{} file names [271]
  o write-out: fix %Z timezone and several doc errors [207]
  o write-out: honor --proto-default for input URL parts [4]
  o write-out: warn about long unknown variable names [226]
@@ -317,25 +327,26 @@ advice from friends like these:
   0x5t4l1n, Aarish Bhesania, Adam Celermajer, adeadman on github, Aigeus,
   Ali Mustafa, Allan Quadros, Allan V. C. Quadros, ama6erry, Andrea Cappuccio,
   Andrea Palmatè, Andrew Hutson, Andrew Kirillov, Arsenio Zolotarini,
-  Aurelien Pillevesse, Aurélien Pillevesse, Avagnes on github,
-  avalanchis on github, AYMEN, AYMENJD, Bang Toyo, Bilal, BladeForrm on github,
-  blastwave on github, Bob Swanson, Christian Sagstetter, ᴄʜʀɪsᴛᴏᴘʜᴇʀ ᴍᴇɴɢ,
-  dajiaohuang, Daniel McCarney, Daniel Stenberg, Dennis Felsing, Enfilade,
+  Artyom Bologov, Aurélien Pillevesse, Avagnes on github, avalanchis on github,
+  AYMENJD, Bang Toyo, Bilal, BladeForrm on github, blastwave on github,
+  Bob Swanson, Christian Sagstetter, ᴄʜʀɪsᴛᴏᴘʜᴇʀ ᴍᴇɴɢ, dajiaohuang,
+  Daniel McCarney, Daniel Stenberg, Dennis Felsing, dependabot[bot], Enfilade,
   EntropyRoot on github, Erik Janssen, etipton-splunk on github, freedom-winds,
   gclinch on github, Govind Tiwari, Graham Campbell, Guido Iaquinti, Hammadh7,
-  hongheng, Hugo Almeida, Ion Bazan, Jay Guerette, Jelly-RayTian on github,
-  joe sakkaan, Jorge Rocamora, Ketan Keshav, Ketan Keshava, Kirill Petunin,
-  Lebyy, letunovski on github, lingyicute, lpknv, Markus Härer, Martin Mirchev,
-  Mehmet Rıfat Özkal, michael5757 on github, Michael Sadkov, Michele Chiari,
-  Mike Kruskal, Mohit Raj Deo, Nachiket Suryawanshi, Naitik Shah, Nava,
-  Nicolas George, Nikhil, Nikhil Bharti, Nora Qiu, Oleksii Savenkov,
-  Ossama Moustafa, pere-at-pere on github, Peter N K, PohpeDJH, Rahil Sahu,
-  Rainer Jung, renovate[bot], Richard Simmons, RuslanSemchenko,
-  Sai Prasad Veluru, Scorpion, Sebastian Javier Marchano, sharp,
-  Stam Kapetanakis, Stefan Eissing, ThiruselvamD on github, Treston Cuzzort,
-  Vamsi Krishna, Victor Hugo, Viktor Szakats, Vishal-43, Vladimir Letunovskiy,
-  Wali Ahed Hussain, Weibin Lin, whatchamacallem, Wu Mochen, xmsnmo444,
-  Yibo Liu, Ying Dong, Yudis-bit, Zafer Balkan, Zheng Yu
+  hongheng, Hugo Almeida, Ion Bazan, James Fuller, Jay Guerette,
+  Jelly-RayTian on github, joe sakkaan, Johann Saunier, Jorge Rocamora,
+  Ketan Keshava, Kirill Petunin, Lebyy, letunovski on github, lingyicute,
+  lpknv, Markus Härer, Martin Mirchev, Mehmet Rıfat Özkal,
+  michael5757 on github, Michael Sadkov, Michele Chiari, Mike Kruskal,
+  Mohit Raj Deo, Nachiket Suryawanshi, Naitik Shah, Nava, Nicolas George,
+  Nikhil Bharti, Nora Qiu, Oleksii Savenkov, Ossama Moustafa,
+  pere-at-pere on github, Peter N K, PohpeDJH, Rahil Sahu, Rainer Jung,
+  renovate[bot], Richard Simmons, RuslanSemchenko, Sai Prasad Veluru, Scorpion,
+  Sebastian Javier Marchano, sharp, Stam Kapetanakis, Stefan Eissing,
+  ThiruselvamD on github, Treston Cuzzort, Vamsi Krishna, Victor Hugo,
+  Viktor Szakats, Vishal-43, Vladimir Letunovskiy, Wali Ahed Hussain,
+  Weibin Lin, whatchamacallem, Wu Mochen, xmsnmo444, Yibo Liu, Ying Dong,
+  Yudis-bit, Zafer Balkan, Zheng Yu
   (103 contributors)
 
 References to bug reports and discussions on issues:
@@ -588,6 +599,7 @@ References to bug reports and discussions on issues:
  [246] = https://curl.se/bug/?i=24797
  [247] = https://curl.se/bug/?i=24652
  [248] = https://curl.se/bug/?i=24584
+ [249] = https://curl.se/bug/?i=24594
  [250] = https://curl.se/bug/?i=24784
  [251] = https://curl.se/bug/?i=24579
  [252] = https://curl.se/bug/?i=24795
@@ -609,16 +621,25 @@ References to bug reports and discussions on issues:
  [268] = https://curl.se/bug/?i=24734
  [269] = https://curl.se/bug/?i=24769
  [270] = https://curl.se/bug/?i=24775
+ [271] = https://curl.se/bug/?i=24835
  [272] = https://curl.se/bug/?i=24772
  [273] = https://curl.se/bug/?i=24818
  [274] = https://curl.se/bug/?i=24758
  [275] = https://curl.se/bug/?i=24787
  [276] = https://curl.se/bug/?i=24803
+ [277] = https://curl.se/bug/?i=24815
  [278] = https://curl.se/bug/?i=24800
  [279] = https://curl.se/bug/?i=22435
  [280] = https://curl.se/bug/?i=24816
+ [281] = https://curl.se/bug/?i=24839
  [282] = https://curl.se/bug/?i=24796
  [283] = https://curl.se/bug/?i=24810
  [284] = https://curl.se/bug/?i=24802
  [285] = https://curl.se/bug/?i=24809
  [287] = https://curl.se/bug/?i=24794
+ [288] = https://curl.se/bug/?i=24844
+ [291] = https://curl.se/bug/?i=24841
+ [293] = https://curl.se/bug/?i=24814
+ [294] = https://curl.se/bug/?i=24826
+ [295] = https://curl.se/bug/?i=24823
+ [296] = https://curl.se/bug/?i=24831
